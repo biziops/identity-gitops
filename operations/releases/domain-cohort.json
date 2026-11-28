@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 324,
+  "sourceObjects": 338,
   "releases": [
     {
       "name": "identity-access-domain-ai-operations",
@@ -29,7 +29,7 @@
     {
       "name": "identity-access-domain-payments",
       "namespace": "payments",
-      "objects": 21,
+      "objects": 22,
       "contract": "contracts/identity-access-domain-payments.yaml"
     },
     {
@@ -71,13 +71,13 @@
     {
       "name": "identity-access-domain-supabase-identity",
       "namespace": "supabase-identity",
-      "objects": 37,
+      "objects": 40,
       "contract": "contracts/identity-access-domain-supabase-identity.yaml"
     },
     {
       "name": "identity-access-domain-supabase-pg-re8ch",
       "namespace": "supabase-pg-re8ch",
-      "objects": 1,
+      "objects": 7,
       "contract": "contracts/identity-access-domain-supabase-pg-re8ch.yaml"
     },
     {
@@ -87,7 +87,7 @@
       "contract": "contracts/identity-access-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 215,
+  "publishableObjects": 225,
   "deferred": [
     {
       "identity": "apps/DaemonSet/egress-fabric/personal-access-udp-host-tuning",
@@ -250,7 +250,15 @@
       "reason": "one-shot-job-platform-owned"
     },
     {
+      "identity": "batch/Job/supabase-identity/supabase-oauth-application-runtime-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
       "identity": "batch/Job/supabase-identity/supabase-oauth-client-tenant-mcp-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-oauth-client-toolhive-v1",
       "reason": "one-shot-job-platform-owned"
     },
     {
@@ -291,6 +299,14 @@
     },
     {
       "identity": "batch/Job/supabase-identity/supabase-tenant-runtime-memberships-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-pg-re8ch/supabase-billing-org-cluster-bindings-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-pg-re8ch/supabase-billing-tool-publication-authority-v1",
       "reason": "one-shot-job-platform-owned"
     },
     {

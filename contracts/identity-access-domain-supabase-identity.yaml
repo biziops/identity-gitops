@@ -43,6 +43,7 @@ spec:
     - supabase-identity-kong
     - supabase-identity-kong-config
     - supabase-identity-meta
+    - supabase-identity-open-oauth
     - supabase-identity-privacy-v1
     - supabase-identity-quota
     - supabase-identity-realtime
@@ -53,7 +54,9 @@ spec:
     - supabase-identity-studio-http-redirect
     - supabase-identity-studio-public
     - supabase-multi-organization-memberships-v1
+    - supabase-oauth-application-runtime-v1
     - supabase-oauth-client-tenant-mcp-v1
+    - supabase-oauth-client-toolhive-v1
     - supabase-oauth-clients-access-subscription-v1
     - supabase-oauth-clients-anycam-v1
     - supabase-oauth-clients-catalog-v1
@@ -65,7 +68,7 @@ spec:
     - supabase-tenant-runtime-contexts-v4
     - supabase-tenant-runtime-memberships-v1
     allowClusterScoped: false
-    requireExisting: true
+    requireExisting: false
     forceConflictObjects:
     - apps/Deployment/supabase-identity/identity-avatar-worker
     - apps/Deployment/supabase-identity/supabase-identity-auth
@@ -77,7 +80,9 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-identity-kong-config
     - core/ConfigMap/supabase-identity/supabase-identity-privacy-v1
     - core/ConfigMap/supabase-identity/supabase-multi-organization-memberships-v1
+    - core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-client-tenant-mcp-v1
+    - core/ConfigMap/supabase-identity/supabase-oauth-client-toolhive-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-clients-access-subscription-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-clients-anycam-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-clients-catalog-v1
@@ -100,12 +105,13 @@ spec:
     - gateway.networking.k8s.io/HTTPRoute/supabase-identity/re8ch-supabase-auth-db-rw
     - gateway.networking.k8s.io/HTTPRoute/supabase-identity/supabase-identity-data-db-ro
     - gateway.networking.k8s.io/HTTPRoute/supabase-identity/supabase-identity-data-db-rw
+    - gateway.networking.k8s.io/HTTPRoute/supabase-identity/supabase-identity-open-oauth
     - gateway.networking.k8s.io/HTTPRoute/supabase-identity/supabase-identity-studio-http-redirect
     - gateway.networking.k8s.io/HTTPRoute/supabase-identity/supabase-identity-studio-public
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:7de815903ef0e17c5c480aa801a0941dbd9013df15e0dedad124deb7958b4c6a
+    digest: sha256:e650ef2704dca7087de76860d8af74a474574372ed48d962805d573d7e7b9988
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

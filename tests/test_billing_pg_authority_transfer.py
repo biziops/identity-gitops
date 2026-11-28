@@ -14,9 +14,17 @@ HYPERSWITCH_RETIREMENTS = {
     ('gateway.networking.k8s.io/v1', 'HTTPRoute', 'payments', 'hyperswitch-router-public'),
     ('gateway.networking.k8s.io/v1', 'HTTPRoute', 'payments', 'hyperswitch-web-public'),
 }
+BILLING_MIGRATION_SUPPORT = {
+    ('v1', 'ConfigMap', 'supabase-pg-re8ch', 'supabase-billing-org-cluster-bindings-v1'),
+    ('v1', 'ConfigMap', 'supabase-pg-re8ch', 'supabase-billing-tool-publication-authority-v1'),
+    ('v1', 'ServiceAccount', 'supabase-pg-re8ch', 'supabase-billing-schema-migrator'),
+    ('cilium.io/v2', 'CiliumNetworkPolicy', 'supabase-pg-re8ch', 'supabase-billing-schema-migrator'),
+    ('v1', 'ConfigMap', 'supabase-pg-re8ch', 'supabase-billing-dynamic-mcp-catalog-v2'),
+    ('batch/v1', 'Job', 'supabase-pg-re8ch', 'supabase-billing-dynamic-mcp-catalog-v2'),
+}
 
 
-@pytest.mark.parametrize('namespace,count', [('payments', 21), ('supabase-pg-re8ch', 1)])
+@pytest.mark.parametrize('namespace,count', [('payments', 22), ('supabase-pg-re8ch', 7)])
 def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, count):
     transfer = json.loads((ROOT / 'operations/releases/authority-transfers.json').read_text())[namespace]
     original = (ROOT / transfer['sourcePath']).read_bytes()
@@ -27,6 +35,8 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
     source_objects = {identity(obj): obj for obj in source}
     target_objects = {identity(obj): obj for obj in target}
     expected = set(source_objects) - (HYPERSWITCH_RETIREMENTS if namespace == 'payments' else set())
+    if namespace == 'supabase-pg-re8ch':
+        expected |= BILLING_MIGRATION_SUPPORT
     assert target_objects.keys() == expected
     read_routes = {'commerce-db-ro': ('/commerce/v1', 'commerce-api'),
                    'payment-postgrest-ro': ('/payment/v1', 'nuclio-payment-registry-api')}
@@ -51,7 +61,13 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
             }
             assert all(match['path']['type'] == 'Exact' for match in matches)
     assert len(target) == count
-    assert not {'Secret', 'Role', 'RoleBinding', 'Job'} & {obj['kind'] for obj in target}
+    assert not {'Secret', 'Role', 'RoleBinding'} & {obj['kind'] for obj in target}
+    if namespace == 'supabase-pg-re8ch':
+        assert {obj['metadata']['name'] for obj in target if obj['kind'] == 'Job'} == {
+            'supabase-billing-dynamic-mcp-catalog-v2'
+        }
+    else:
+        assert not {obj['kind'] for obj in target} & {'Job'}
     contract = yaml.safe_load((ROOT / f'contracts/identity-access-domain-{namespace}.yaml').read_text())['spec']
     assert contract['authorization']['fieldManager'] == transfer['fieldManager']
     assert contract['authorization']['forceConflictObjects'] == []
@@ -66,3 +82,61 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
         assert all('PersistentVolumeClaim' not in item for item in contract['lifecycle']['deletionAllowlist'])
     else:
         assert contract['lifecycle']['prune'] is False
+
+
+def test_billing_migration_jobs_remain_native_flux_owned():
+    rendered = list(yaml.safe_load_all(
+        (ROOT / 'clusters/re8ch/billing-runtime-authority-migrations.yaml').read_text()
+    ))
+    jobs = {obj['metadata']['name'] for obj in rendered if obj['kind'] == 'Job'}
+    assert jobs == {
+        'supabase-billing-org-cluster-bindings-v1',
+        'supabase-billing-tool-publication-authority-v1',
+        'supabase-billing-dynamic-mcp-catalog-v2',
+    }
+    cohort = json.loads((ROOT / 'operations/releases/domain-cohort.json').read_text())
+    deferred = {item['identity']: item['reason'] for item in cohort['deferred']}
+    for name in jobs - {'supabase-billing-dynamic-mcp-catalog-v2'}:
+        assert deferred[f'batch/Job/supabase-pg-re8ch/{name}'] == 'one-shot-job-platform-owned'
+    assert 'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2' not in deferred
+
+
+def test_billing_release_executor_bootstrap_covers_exact_schema_migrator_policy():
+    access = list(yaml.safe_load_all(
+        (ROOT / 'operations/releases/domain-access.yaml').read_text()
+    ))
+    role = next(
+        obj for obj in access
+        if obj.get('kind') == 'Role'
+        and obj['metadata'].get('namespace') == 'supabase-pg-re8ch'
+        and obj['metadata']['name'] == 'identity-access-domain-supabase-pg-re8ch'
+    )
+    binding = next(
+        obj for obj in access
+        if obj.get('kind') == 'RoleBinding'
+        and obj['metadata'].get('namespace') == 'supabase-pg-re8ch'
+        and obj['metadata']['name'] == 'identity-access-domain-supabase-pg-re8ch'
+    )
+
+    assert {
+        'apiGroups': ['cilium.io'],
+        'resources': ['ciliumnetworkpolicies'],
+        'resourceNames': ['supabase-billing-schema-migrator'],
+        'verbs': ['get', 'patch', 'update'],
+    } in role['rules']
+    assert {
+        'apiGroups': ['batch'],
+        'resources': ['jobs'],
+        'resourceNames': ['supabase-billing-dynamic-mcp-catalog-v2'],
+        'verbs': ['get', 'patch', 'update'],
+    } in role['rules']
+    assert binding['roleRef'] == {
+        'apiGroup': 'rbac.authorization.k8s.io',
+        'kind': 'Role',
+        'name': role['metadata']['name'],
+    }
+    assert binding['subjects'] == [{
+        'apiGroup': 'rbac.authorization.k8s.io',
+        'kind': 'Group',
+        'name': 're8ch:release-executor:identity-access',
+    }]

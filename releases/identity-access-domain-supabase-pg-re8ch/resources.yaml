@@ -80,3 +80,682 @@ spec:
         key: dedicated
         operator: Equal
         value: pg-re8ch
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: supabase-billing-dynamic-mcp-catalog-v2
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-billing-dynamic-mcp-catalog-v2
+        name: sql
+  ttlSecondsAfterFinished: 604800
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: supabase-billing-schema-migrator
+  namespace: supabase-pg-re8ch
+spec:
+  egress:
+  - toPorts:
+    - ports:
+      - port: '5432'
+        protocol: TCP
+    toServices:
+    - k8sService:
+        namespace: pigsty-external
+        serviceName: pg-re8ch-primary
+  - toEntities:
+    - host
+    toPorts:
+    - ports:
+      - port: '5432'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        io.kubernetes.pod.namespace: kube-system
+        k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: UDP
+      - port: '53'
+        protocol: TCP
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: schema-migration
+      app.kubernetes.io/part-of: supabase-billing
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Apply to re8ch_billing through the reviewed postgres_admin_sql\
+    \ workflow only.\n-- pg-identity remains authoritative for subjects, organizations\
+    \ and membership.\n-- These domains preserve canonical references; they do not\
+    \ mirror identity rows.\nbegin transaction isolation level serializable;\n\nset\
+    \ local role re8ch_billing_migrator;\ncreate schema if not exists bifurcate authorization\
+    \ re8ch_billing_owner;\ncreate schema if not exists bifurcate_api authorization\
+    \ re8ch_billing_owner;\n\ndo $$ begin\n  create domain bifurcate.identity_subject_ref\
+    \ as uuid;\nexception when duplicate_object then null; end $$;\ndo $$ begin\n\
+    \  create domain bifurcate.identity_organization_ref as text\n    check (value\
+    \ <> '*' and value ~ '^[a-z0-9][a-z0-9_-]{0,127}$');\nexception when duplicate_object\
+    \ then null; end $$;\n\ncreate table if not exists bifurcate.mcp_servers (\n \
+    \ server_ref text primary key check (server_ref ~ '^mcpsrv_[a-f0-9]{32}$'),\n\
+    \  owner_org_ref bifurcate.identity_organization_ref not null,\n  slug text not\
+    \ null check (slug ~ '^[a-z][a-z0-9-]{0,62}$'),\n  display_name text not null\
+    \ check (length(display_name) between 1 and 200),\n  service_instance_ref text\
+    \ not null check (length(service_instance_ref) between 1 and 512),\n  lifecycle\
+    \ text not null default 'draft'\n    check (lifecycle in ('draft','active','suspended','retired')),\n\
+    \  created_by_subject bifurcate.identity_subject_ref not null,\n  created_at timestamptz\
+    \ not null default now(),\n  updated_at timestamptz not null default now(),\n\
+    \  unique (owner_org_ref, slug),\n  unique (server_ref, owner_org_ref)\n);\n\n\
+    create table if not exists bifurcate.mcp_tools (\n  tool_ref text primary key\
+    \ check (tool_ref ~ '^mcptool_[a-f0-9]{32}$'),\n  server_ref text not null,\n\
+    \  owner_org_ref bifurcate.identity_organization_ref not null,\n  tool_name text\
+    \ not null check (tool_name ~ '^[A-Za-z0-9_.:-]{1,128}$'),\n  ownership text not\
+    \ null default 'organization'\n    check (ownership in ('organization','platform')),\n\
+    \  lifecycle text not null default 'active'\n    check (lifecycle in ('active','suspended','retired')),\n\
+    \  created_by_subject bifurcate.identity_subject_ref not null,\n  created_at timestamptz\
+    \ not null default now(),\n  foreign key (server_ref, owner_org_ref)\n    references\
+    \ bifurcate.mcp_servers(server_ref, owner_org_ref),\n  unique (server_ref, tool_name),\n\
+    \  unique (server_ref, tool_ref),\n  unique (tool_ref, owner_org_ref)\n);\n\n\
+    create table if not exists bifurcate.mcp_server_revisions (\n  revision_ref text\
+    \ primary key check (revision_ref ~ '^mcprev_[a-f0-9]{32}$'),\n  server_ref text\
+    \ not null,\n  owner_org_ref bifurcate.identity_organization_ref not null,\n \
+    \ revision_number bigint not null check (revision_number > 0),\n  definition jsonb\
+    \ not null check (jsonb_typeof(definition) = 'object'),\n  definition_sha256 text\
+    \ not null check (definition_sha256 ~ '^[a-f0-9]{64}$'),\n  state text not null\
+    \ default 'draft' check (state in ('draft','sealed','retired')),\n  created_by_subject\
+    \ bifurcate.identity_subject_ref not null,\n  created_at timestamptz not null\
+    \ default now(),\n  sealed_at timestamptz,\n  foreign key (server_ref, owner_org_ref)\n\
+    \    references bifurcate.mcp_servers(server_ref, owner_org_ref),\n  unique (server_ref,\
+    \ revision_number),\n  unique (server_ref, revision_ref),\n  unique (revision_ref,\
+    \ owner_org_ref),\n  unique (revision_ref, server_ref, owner_org_ref),\n  check\
+    \ ((state <> 'sealed') or sealed_at is not null)\n);\n\ncreate table if not exists\
+    \ bifurcate.mcp_revision_tools (\n  revision_ref text not null,\n  server_ref\
+    \ text not null,\n  owner_org_ref bifurcate.identity_organization_ref not null,\n\
+    \  tool_ref text not null,\n  ordinal integer not null check (ordinal >= 0),\n\
+    \  input_schema jsonb not null check (jsonb_typeof(input_schema) = 'object'),\n\
+    \  tool_definition jsonb not null check (jsonb_typeof(tool_definition) = 'object'),\n\
+    \  schema_sha256 text not null check (schema_sha256 ~ '^[a-f0-9]{64}$'),\n  primary\
+    \ key (revision_ref, tool_ref),\n  foreign key (revision_ref, server_ref, owner_org_ref)\n\
+    \    references bifurcate.mcp_server_revisions(revision_ref, server_ref, owner_org_ref),\n\
+    \  foreign key (server_ref, tool_ref)\n    references bifurcate.mcp_tools(server_ref,\
+    \ tool_ref),\n  foreign key (tool_ref, owner_org_ref)\n    references bifurcate.mcp_tools(tool_ref,\
+    \ owner_org_ref),\n  unique (revision_ref, ordinal),\n  unique (revision_ref,\
+    \ tool_ref, schema_sha256)\n);\n\ncreate table if not exists bifurcate.mcp_active_revisions\
+    \ (\n  server_ref text primary key,\n  owner_org_ref bifurcate.identity_organization_ref\
+    \ not null,\n  revision_ref text not null,\n  activated_by_subject bifurcate.identity_subject_ref\
+    \ not null,\n  activation_sequence bigint not null check (activation_sequence\
+    \ > 0),\n  activated_at timestamptz not null default now(),\n  foreign key (server_ref,\
+    \ owner_org_ref)\n    references bifurcate.mcp_servers(server_ref, owner_org_ref),\n\
+    \  foreign key (revision_ref, server_ref, owner_org_ref)\n    references bifurcate.mcp_server_revisions(revision_ref,\
+    \ server_ref, owner_org_ref),\n  unique (server_ref, activation_sequence)\n);\n\
+    \ncreate table if not exists bifurcate.mcp_catalog_registrations (\n  registration_ref\
+    \ text primary key check (registration_ref ~ '^mcpreg_[a-f0-9]{32}$'),\n  owner_org_ref\
+    \ bifurcate.identity_organization_ref not null,\n  server_ref text not null,\n\
+    \  revision_ref text not null,\n  requested_by_subject bifurcate.identity_subject_ref\
+    \ not null,\n  oauth_client_ref text not null check (oauth_client_ref ~ '^oauthcl_[A-Za-z0-9_-]{16,200}$'),\n\
+    \  operation_key text not null check (length(operation_key) between 1 and 200),\n\
+    \  request_sha256 text not null check (request_sha256 ~ '^[a-f0-9]{64}$'),\n \
+    \ state text not null default 'requested'\n    check (state in ('requested','validated','approved','published','rejected','revoked')),\n\
+    \  reviewed_by_subject bifurcate.identity_subject_ref,\n  review_reason text check\
+    \ (review_reason is null or length(review_reason) between 1 and 500),\n  created_at\
+    \ timestamptz not null default now(),\n  updated_at timestamptz not null default\
+    \ now(),\n  published_at timestamptz,\n  revoked_at timestamptz,\n  foreign key\
+    \ (server_ref, owner_org_ref)\n    references bifurcate.mcp_servers(server_ref,\
+    \ owner_org_ref),\n  foreign key (revision_ref, server_ref, owner_org_ref)\n \
+    \   references bifurcate.mcp_server_revisions(revision_ref, server_ref, owner_org_ref),\n\
+    \  unique (owner_org_ref, operation_key),\n  check ((state not in ('approved','published'))\
+    \ or\n    (reviewed_by_subject is not null and reviewed_by_subject <> requested_by_subject)),\n\
+    \  check ((state <> 'published') or published_at is not null),\n  check ((state\
+    \ <> 'revoked') or revoked_at is not null),\n  check ((state <> 'rejected') or\
+    \ review_reason is not null)\n);\n\ncreate table if not exists bifurcate.mcp_catalog_outbox\
+    \ (\n  event_id bigint generated always as identity primary key,\n  aggregate_kind\
+    \ text not null check (aggregate_kind in ('server','revision','registration')),\n\
+    \  aggregate_ref text not null check (length(aggregate_ref) between 1 and 200),\n\
+    \  event_type text not null check (event_type ~ '^[a-z][a-z0-9_.-]{2,127}$'),\n\
+    \  event_version integer not null default 1 check (event_version = 1),\n  payload\
+    \ jsonb not null check (jsonb_typeof(payload) = 'object'),\n  deduplication_key\
+    \ text not null check (length(deduplication_key) between 1 and 300),\n  created_at\
+    \ timestamptz not null default now(),\n  published_at timestamptz,\n  publish_attempts\
+    \ integer not null default 0 check (publish_attempts >= 0),\n  last_error text,\n\
+    \  unique (deduplication_key)\n);\ncreate index if not exists mcp_catalog_outbox_pending_idx\n\
+    \  on bifurcate.mcp_catalog_outbox(event_id) where published_at is null;\n\ncreate\
+    \ or replace function bifurcate.reject_mcp_revision_payload_mutation() returns\
+    \ trigger\nlanguage plpgsql set search_path = pg_catalog, pg_temp as $$\nbegin\n\
+    \  if old.server_ref is distinct from new.server_ref\n     or old.owner_org_ref\
+    \ is distinct from new.owner_org_ref\n     or old.revision_number is distinct\
+    \ from new.revision_number\n     or old.definition is distinct from new.definition\n\
+    \     or old.definition_sha256 is distinct from new.definition_sha256\n     or\
+    \ old.created_by_subject is distinct from new.created_by_subject then\n    raise\
+    \ exception 'MCP server revision payloads are immutable' using errcode = '55000';\n\
+    \  end if;\n  if old.state <> 'draft' and old.state is distinct from new.state\
+    \ then\n    raise exception 'sealed MCP server revision state is immutable' using\
+    \ errcode = '55000';\n  end if;\n  return new;\nend;\n$$;\ndrop trigger if exists\
+    \ mcp_server_revision_payload_immutable on bifurcate.mcp_server_revisions;\ncreate\
+    \ trigger mcp_server_revision_payload_immutable before update on bifurcate.mcp_server_revisions\n\
+    for each row execute function bifurcate.reject_mcp_revision_payload_mutation();\n\
+    \ncreate or replace function bifurcate.reject_sealed_mcp_revision_tool_mutation()\
+    \ returns trigger\nlanguage plpgsql set search_path = bifurcate, pg_catalog, pg_temp\
+    \ as $$\ndeclare v_revision text;\nbegin\n  v_revision := coalesce(new.revision_ref,\
+    \ old.revision_ref);\n  if exists (select 1 from mcp_server_revisions where revision_ref\
+    \ = v_revision and state <> 'draft') then\n    raise exception 'sealed MCP revision\
+    \ tools are immutable' using errcode = '55000';\n  end if;\n  if tg_op = 'DELETE'\
+    \ then\n    return old;\n  end if;\n  return new;\nend;\n$$;\ndrop trigger if\
+    \ exists sealed_mcp_revision_tools_immutable on bifurcate.mcp_revision_tools;\n\
+    create trigger sealed_mcp_revision_tools_immutable before insert or update or\
+    \ delete\non bifurcate.mcp_revision_tools for each row\nexecute function bifurcate.reject_sealed_mcp_revision_tool_mutation();\n\
+    \ncreate or replace function bifurcate_api.request_mcp_catalog_registration(\n\
+    \  p_registration_ref text, p_owner_org_ref text, p_server_ref text,\n  p_revision_ref\
+    \ text, p_requested_by_subject uuid, p_operation_key text,\n  p_request_sha256\
+    \ text, p_oauth_client_ref text\n) returns table(registration_ref text, state\
+    \ text, idempotent_replay boolean)\nlanguage plpgsql security definer\nset search_path\
+    \ = bifurcate, pg_catalog, pg_temp\nas $$\ndeclare v_existing bifurcate.mcp_catalog_registrations%rowtype;\n\
+    begin\n  insert into mcp_catalog_registrations(registration_ref, owner_org_ref,\
+    \ server_ref,\n    revision_ref, requested_by_subject, operation_key, request_sha256,\
+    \ oauth_client_ref)\n  values(p_registration_ref, p_owner_org_ref, p_server_ref,\
+    \ p_revision_ref,\n    p_requested_by_subject, p_operation_key, p_request_sha256,\
+    \ p_oauth_client_ref)\n  on conflict (owner_org_ref, operation_key) do nothing\n\
+    \  returning * into v_existing;\n  if found then\n    insert into mcp_catalog_outbox(aggregate_kind,\
+    \ aggregate_ref, event_type, payload,\n      deduplication_key)\n    values('registration',\
+    \ p_registration_ref, 'catalog.registration.requested',\n      jsonb_build_object('registrationRef',\
+    \ p_registration_ref,\n        'ownerOrgRef', p_owner_org_ref, 'serverRef', p_server_ref,\n\
+    \        'revisionRef', p_revision_ref, 'requestSha256', p_request_sha256,\n \
+    \       'oauthClientRef', p_oauth_client_ref),\n      'catalog.registration.requested:'\
+    \ || p_registration_ref);\n    return query select p_registration_ref, 'requested'::text,\
+    \ false;\n    return;\n  end if;\n  select * into strict v_existing from mcp_catalog_registrations\n\
+    \   where owner_org_ref = p_owner_org_ref and operation_key = p_operation_key;\n\
+    \  if v_existing.registration_ref is distinct from p_registration_ref\n     or\
+    \ v_existing.server_ref is distinct from p_server_ref\n     or v_existing.revision_ref\
+    \ is distinct from p_revision_ref\n     or v_existing.requested_by_subject is\
+    \ distinct from p_requested_by_subject\n     or v_existing.request_sha256 is distinct\
+    \ from p_request_sha256\n     or v_existing.oauth_client_ref is distinct from\
+    \ p_oauth_client_ref then\n    raise exception 'operation key already exists with\
+    \ different registration content'\n      using errcode = '23505';\n  end if;\n\
+    \  return query select v_existing.registration_ref, v_existing.state, true;\n\
+    end;\n$$;\n\ncreate or replace function bifurcate_api.transition_mcp_catalog_registration(\n\
+    \  p_registration_ref text, p_expected_state text, p_next_state text,\n  p_actor_subject\
+    \ uuid, p_reason text default null\n) returns table(registration_ref text, state\
+    \ text)\nlanguage plpgsql security definer\nset search_path = bifurcate, pg_catalog,\
+    \ pg_temp\nas $$\ndeclare v_row bifurcate.mcp_catalog_registrations%rowtype;\n\
+    declare v_allowed boolean := false;\nbegin\n  select * into strict v_row from\
+    \ mcp_catalog_registrations\n   where mcp_catalog_registrations.registration_ref\
+    \ = p_registration_ref for update;\n  if v_row.state <> p_expected_state then\n\
+    \    raise exception 'registration state changed' using errcode = '40001';\n \
+    \ end if;\n  v_allowed := (v_row.state = 'requested' and p_next_state in ('validated','rejected'))\n\
+    \    or (v_row.state = 'validated' and p_next_state in ('approved','rejected'))\n\
+    \    or (v_row.state = 'approved' and p_next_state in ('published','revoked'))\n\
+    \    or (v_row.state = 'published' and p_next_state = 'revoked');\n  if not v_allowed\
+    \ then\n    raise exception 'invalid registration state transition' using errcode\
+    \ = '22023';\n  end if;\n  if p_next_state in ('approved','published') and p_actor_subject\
+    \ = v_row.requested_by_subject then\n    raise exception 'registration approval\
+    \ requires a different subject' using errcode = '42501';\n  end if;\n  if p_next_state\
+    \ in ('rejected','revoked') and p_reason is null then\n    raise exception 'rejection\
+    \ and revocation require a reason' using errcode = '22023';\n  end if;\n  if p_next_state\
+    \ = 'published' and not exists (\n    select 1 from mcp_server_revisions r where\
+    \ r.revision_ref = v_row.revision_ref\n      and r.server_ref = v_row.server_ref\
+    \ and r.owner_org_ref = v_row.owner_org_ref\n      and r.state = 'sealed') then\n\
+    \    raise exception 'only a sealed revision can be published' using errcode =\
+    \ '55000';\n  end if;\n  update mcp_catalog_registrations set state = p_next_state,\n\
+    \    reviewed_by_subject = case when p_next_state in ('approved','published','rejected')\n\
+    \      then p_actor_subject else reviewed_by_subject end,\n    review_reason =\
+    \ case when p_next_state in ('rejected','revoked') then p_reason else review_reason\
+    \ end,\n    published_at = case when p_next_state = 'published' then now() else\
+    \ published_at end,\n    revoked_at = case when p_next_state = 'revoked' then\
+    \ now() else revoked_at end,\n    updated_at = now()\n  where mcp_catalog_registrations.registration_ref\
+    \ = p_registration_ref;\n  insert into mcp_catalog_outbox(aggregate_kind, aggregate_ref,\
+    \ event_type, payload,\n    deduplication_key)\n  values('registration', p_registration_ref,\
+    \ 'catalog.registration.' || p_next_state,\n    jsonb_build_object('registrationRef',\
+    \ p_registration_ref, 'ownerOrgRef', v_row.owner_org_ref,\n      'serverRef',\
+    \ v_row.server_ref, 'revisionRef', v_row.revision_ref,\n      'state', p_next_state),\n\
+    \    'catalog.registration.' || p_next_state || ':' || p_registration_ref);\n\
+    \  return query select p_registration_ref, p_next_state;\nend;\n$$;\n\ncreate\
+    \ or replace function bifurcate_api.activate_mcp_catalog_revision(\n  p_registration_ref\
+    \ text, p_actor_subject uuid, p_expected_active_revision_ref text default null\n\
+    ) returns table(server_ref text, revision_ref text, activation_sequence bigint)\n\
+    language plpgsql security definer\nset search_path = bifurcate, pg_catalog, pg_temp\n\
+    as $$\ndeclare v_row bifurcate.mcp_catalog_registrations%rowtype;\ndeclare v_sequence\
+    \ bigint;\ndeclare v_active_revision_ref text;\nbegin\n  select * into strict\
+    \ v_row from mcp_catalog_registrations\n   where mcp_catalog_registrations.registration_ref\
+    \ = p_registration_ref for update;\n  if v_row.state <> 'published' then\n   \
+    \ raise exception 'only a published registration can become active' using errcode\
+    \ = '55000';\n  end if;\n  perform 1 from mcp_servers s where s.server_ref = v_row.server_ref\
+    \ for update;\n  select a.revision_ref into v_active_revision_ref from mcp_active_revisions\
+    \ a\n    where a.server_ref = v_row.server_ref;\n  if v_active_revision_ref is\
+    \ distinct from p_expected_active_revision_ref then\n    raise exception 'active\
+    \ MCP revision changed' using errcode = '40001';\n  end if;\n  select coalesce(max(a.activation_sequence),\
+    \ 0) + 1 into v_sequence\n    from mcp_active_revisions a where a.server_ref =\
+    \ v_row.server_ref;\n  insert into mcp_active_revisions(server_ref, owner_org_ref,\
+    \ revision_ref,\n    activated_by_subject, activation_sequence)\n  values(v_row.server_ref,\
+    \ v_row.owner_org_ref, v_row.revision_ref,\n    p_actor_subject, v_sequence)\n\
+    \  on conflict on constraint mcp_active_revisions_pkey do update set\n    revision_ref\
+    \ = excluded.revision_ref,\n    activated_by_subject = excluded.activated_by_subject,\n\
+    \    activation_sequence = excluded.activation_sequence,\n    activated_at = now();\n\
+    \  insert into mcp_catalog_outbox(aggregate_kind, aggregate_ref, event_type, payload,\n\
+    \    deduplication_key)\n  values('revision', v_row.revision_ref, 'catalog.revision.activated',\n\
+    \    jsonb_build_object('serverRef', v_row.server_ref, 'ownerOrgRef', v_row.owner_org_ref,\n\
+    \      'revisionRef', v_row.revision_ref, 'activationSequence', v_sequence),\n\
+    \    'catalog.revision.activated:' || v_row.server_ref || ':' || v_sequence);\n\
+    \  return query select v_row.server_ref, v_row.revision_ref, v_sequence;\nend;\n\
+    $$;\n\ncreate or replace view bifurcate.active_mcp_catalog as\nselect s.server_ref,\
+    \ s.owner_org_ref, s.slug, s.display_name, s.service_instance_ref,\n       a.revision_ref,\
+    \ a.activation_sequence, r.definition_sha256,\n       t.tool_ref, t.tool_name,\
+    \ rt.schema_sha256, rt.input_schema, rt.tool_definition,\n       r.definition\
+    \ as revision_definition\nfrom bifurcate.mcp_active_revisions a\njoin bifurcate.mcp_servers\
+    \ s using (server_ref, owner_org_ref)\njoin bifurcate.mcp_server_revisions r using\
+    \ (revision_ref, server_ref, owner_org_ref)\njoin bifurcate.mcp_revision_tools\
+    \ rt using (revision_ref, server_ref, owner_org_ref)\njoin bifurcate.mcp_tools\
+    \ t using (tool_ref, server_ref, owner_org_ref)\nwhere s.lifecycle = 'active'\
+    \ and r.state = 'sealed' and t.lifecycle = 'active';\n\ncreate or replace function\
+    \ bifurcate_api.claim_mcp_catalog_projection_events(p_limit integer default 100)\n\
+    returns table(event_id bigint, event_type text, payload jsonb)\nlanguage sql security\
+    \ definer\nset search_path = bifurcate, pg_catalog, pg_temp\nas $$\n  with claimed\
+    \ as (\n    select o.event_id from mcp_catalog_outbox o\n    where o.published_at\
+    \ is null\n    order by o.event_id\n    limit greatest(1, least(p_limit, 256))\n\
+    \    for update skip locked\n  ), updated as (\n    update mcp_catalog_outbox\
+    \ o set publish_attempts = publish_attempts + 1\n    from claimed c where o.event_id\
+    \ = c.event_id\n    returning o.event_id, o.event_type, o.payload\n  ) select\
+    \ * from updated order by event_id;\n$$;\n\ncreate or replace function bifurcate_api.ack_mcp_catalog_projection_event(p_event_id\
+    \ bigint)\nreturns boolean language sql security definer\nset search_path = bifurcate,\
+    \ pg_catalog, pg_temp\nas $$\n  with updated as (\n    update mcp_catalog_outbox\
+    \ set published_at = coalesce(published_at, now()), last_error = null\n    where\
+    \ event_id = p_event_id returning 1\n  ) select exists(select 1 from updated);\n\
+    $$;\n\nrevoke all on schema bifurcate from public;\nrevoke all on all tables in\
+    \ schema bifurcate from public;\nrevoke all on all functions in schema bifurcate\
+    \ from public;\nrevoke all on schema bifurcate_api from public;\nrevoke all on\
+    \ all functions in schema bifurcate_api from public;\ngrant usage on schema bifurcate\
+    \ to billing_commerce_runtime;\ngrant select on bifurcate.active_mcp_catalog to\
+    \ billing_commerce_runtime;\ngrant usage on schema bifurcate_api to billing_commerce_runtime;\n\
+    grant execute on function bifurcate_api.request_mcp_catalog_registration(text,text,text,text,uuid,text,text,text)\n\
+    \  to billing_commerce_runtime;\ngrant execute on function bifurcate_api.transition_mcp_catalog_registration(text,text,text,uuid,text)\n\
+    \  to billing_commerce_runtime;\ngrant execute on function bifurcate_api.activate_mcp_catalog_revision(text,uuid,text)\n\
+    \  to billing_commerce_runtime;\ngrant execute on function bifurcate_api.claim_mcp_catalog_projection_events(integer)\n\
+    \  to billing_commerce_runtime;\ngrant execute on function bifurcate_api.ack_mcp_catalog_projection_event(bigint)\n\
+    \  to billing_commerce_runtime;\ndo $$\nbegin\n  if exists (select 1 from pg_roles\
+    \ where rolname = 'billing_supabase_pgrst_rw') then\n    grant billing_commerce_runtime\
+    \ to billing_supabase_pgrst_rw;\n  end if;\n  if exists (select 1 from pg_roles\
+    \ where rolname = 'billing_supabase_pgrst_ro') then\n    grant billing_commerce_runtime\
+    \ to billing_supabase_pgrst_ro;\n  end if;\nend\n$$;\nnotify pgrst, 'reload schema';\n\
+    \ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-billing-dynamic-mcp-catalog-v2
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Apply to re8ch_billing through the reviewed postgres_admin_sql\
+    \ workflow only.\n-- Identity remains membership authority; this contract consumes\
+    \ short-lived,\n-- audience-limited Identity claims and never accepts an organization\
+    \ parameter.\nbegin transaction isolation level serializable;\nset local role\
+    \ re8ch_billing_migrator;\n\ncreate table if not exists billing.org_cluster_bindings\
+    \ (\n  cluster_ref text primary key check (cluster_ref ~ '^[a-z0-9][a-z0-9._:/-]{2,199}$'),\n\
+    \  org_ref text not null check (org_ref ~ '^[a-z0-9][a-z0-9._-]{1,127}$'),\n \
+    \ binding_role text not null check (binding_role in ('owner','operator','viewer')),\n\
+    \  lifecycle text not null check (lifecycle in ('Ready','revoked')),\n  binding_digest\
+    \ text not null check (binding_digest ~ '^sha256:[0-9a-f]{64}$'),\n  operation_key\
+    \ text not null check (length(operation_key) between 1 and 200),\n  request_hash\
+    \ text not null check (request_hash ~ '^[0-9a-f]{64}$'),\n  created_by_subject\
+    \ uuid not null,\n  created_at timestamptz not null default now(),\n  updated_at\
+    \ timestamptz not null default now(),\n  revoked_at timestamptz,\n  unique (org_ref,\
+    \ operation_key),\n  check ((lifecycle = 'Ready' and revoked_at is null) or\n\
+    \         (lifecycle = 'revoked' and revoked_at is not null))\n);\ncreate index\
+    \ if not exists org_cluster_bindings_org_idx\n  on billing.org_cluster_bindings(org_ref,\
+    \ lifecycle, cluster_ref);\nalter table billing.org_cluster_bindings enable row\
+    \ level security;\nrevoke all on billing.org_cluster_bindings from public, authenticated;\n\
+    \ncreate or replace function billing.current_identity_org_context()\nreturns table(subject_id\
+    \ uuid, org_ref text, membership_role text)\nlanguage plpgsql stable security\
+    \ definer set search_path=pg_catalog,pg_temp as $$\ndeclare v_claims jsonb; v_subject\
+    \ text;\nbegin\n  v_claims := nullif(current_setting('request.jwt.claims', true),\
+    \ '')::jsonb;\n  v_subject := v_claims ->> 'sub';\n  if v_subject is null or v_subject\
+    \ !~\n    '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'\
+    \ then\n    raise exception 'Identity subject claim is not a canonical UUID' using\
+    \ errcode='28000';\n  end if;\n  if coalesce(v_claims ->> 'org_membership_state','')\
+    \ <> 'active' then\n    raise exception 'active organization membership required'\
+    \ using errcode='42501';\n  end if;\n  if coalesce(v_claims ->> 'org_ref','')\
+    \ !~ '^[a-z0-9][a-z0-9._-]{1,127}$' then\n    raise exception 'active organization\
+    \ claim required' using errcode='28000';\n  end if;\n  if coalesce(v_claims ->>\
+    \ 'org_role','') not in ('owner','admin','member','viewer') then\n    raise exception\
+    \ 'recognized organization role required' using errcode='42501';\n  end if;\n\
+    \  return query select v_subject::uuid, v_claims ->> 'org_ref', v_claims ->> 'org_role';\n\
+    end $$;\nrevoke all on function billing.current_identity_org_context() from public;\n\
+    \ncreate or replace function commerce_api.register_active_org_cluster_binding(\n\
+    \  p_cluster_ref text, p_binding_role text, p_binding_digest text, p_operation_key\
+    \ text\n) returns jsonb\nlanguage plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare v_subject uuid; v_org text; v_org_role text; v_hash text; v_claims\
+    \ jsonb;\n  v_existing billing.org_cluster_bindings;\nbegin\n  select subject_id,org_ref,membership_role\
+    \ into v_subject,v_org,v_org_role\n    from billing.current_identity_org_context();\n\
+    \  if v_org_role not in ('owner','admin') then\n    raise exception 'organization\
+    \ owner or admin required' using errcode='42501';\n  end if;\n  if p_cluster_ref\
+    \ is null or p_cluster_ref !~ '^[a-z0-9][a-z0-9._:/-]{2,199}$' then raise exception\
+    \ 'invalid cluster reference'; end if;\n  if p_binding_role not in ('owner','operator','viewer')\
+    \ then raise exception 'invalid cluster binding role'; end if;\n  if p_binding_digest\
+    \ is null or p_binding_digest !~ '^sha256:[0-9a-f]{64}$' then raise exception\
+    \ 'invalid binding digest'; end if;\n  if nullif(btrim(p_operation_key),'') is\
+    \ null or length(p_operation_key)>200 then raise exception 'operation key is required';\
+    \ end if;\n  v_claims := nullif(current_setting('request.jwt.claims',true),'')::jsonb;\n\
+    \  if coalesce(v_claims ->> 'cluster_binding_action','') <> 'register'\n     or\
+    \ coalesce(v_claims ->> 'cluster_ref','') <> p_cluster_ref\n     or coalesce(v_claims\
+    \ ->> 'cluster_binding_digest','') <> p_binding_digest then\n    raise exception\
+    \ 'provider-attested cluster binding claims required' using errcode='42501';\n\
+    \  end if;\n  v_hash := encode(public.digest(convert_to(jsonb_build_object(\n\
+    \    'clusterRef',p_cluster_ref,'bindingRole',p_binding_role,'bindingDigest',p_binding_digest\n\
+    \  )::text,'UTF8'),'sha256'),'hex');\n  perform pg_advisory_xact_lock(hashtextextended('org-cluster-binding:'||v_org||':'||p_operation_key,0));\n\
+    \  select * into v_existing from billing.org_cluster_bindings\n    where org_ref=v_org\
+    \ and operation_key=p_operation_key;\n  if found then\n    if v_existing.request_hash<>v_hash\
+    \ then raise exception 'operation key is bound to a different cluster binding\
+    \ request' using errcode='22023'; end if;\n    return jsonb_build_object('clusterRef',v_existing.cluster_ref,'orgRef',v_existing.org_ref,\n\
+    \      'bindingRole',v_existing.binding_role,'lifecycle',v_existing.lifecycle,\n\
+    \      'bindingDigest',v_existing.binding_digest,'idempotentReplay',true);\n \
+    \ end if;\n  if exists(select 1 from billing.org_cluster_bindings where cluster_ref=p_cluster_ref)\
+    \ then\n    raise exception 'cluster reference is already bound' using errcode='23505';\n\
+    \  end if;\n  insert into billing.org_cluster_bindings(cluster_ref,org_ref,binding_role,lifecycle,\n\
+    \    binding_digest,operation_key,request_hash,created_by_subject)\n  values(p_cluster_ref,v_org,p_binding_role,'Ready',p_binding_digest,p_operation_key,v_hash,v_subject);\n\
+    \  return jsonb_build_object('clusterRef',p_cluster_ref,'orgRef',v_org,'bindingRole',p_binding_role,\n\
+    \    'lifecycle','Ready','bindingDigest',p_binding_digest,'idempotentReplay',false);\n\
+    end $$;\n\ncreate or replace function commerce_api.revoke_active_org_cluster_binding(\n\
+    \  p_cluster_ref text, p_expected_binding_digest text\n) returns jsonb\nlanguage\
+    \ plpgsql volatile security definer set search_path=pg_catalog,pg_temp as $$\n\
+    declare v_org text; v_org_role text;\nbegin\n  select org_ref,membership_role\
+    \ into v_org,v_org_role from billing.current_identity_org_context();\n  if v_org_role\
+    \ not in ('owner','admin') then raise exception 'organization owner or admin required'\
+    \ using errcode='42501'; end if;\n  update billing.org_cluster_bindings set lifecycle='revoked',revoked_at=now(),updated_at=now()\n\
+    \    where cluster_ref=p_cluster_ref and org_ref=v_org and lifecycle='Ready'\n\
+    \      and binding_digest=p_expected_binding_digest;\n  if not found then raise\
+    \ exception 'Ready cluster binding with expected digest not found' using errcode='P0002';\
+    \ end if;\n  return jsonb_build_object('clusterRef',p_cluster_ref,'orgRef',v_org,'lifecycle','revoked');\n\
+    end $$;\n\ncreate or replace function commerce_api.verify_active_org_cluster_binding(\n\
+    \  p_cluster_ref text, p_required_role text default 'viewer'\n) returns jsonb\n\
+    language plpgsql stable security definer set search_path=pg_catalog,pg_temp as\
+    \ $$\ndeclare v_org text; v_membership_role text; v_binding billing.org_cluster_bindings;\n\
+    \  v_membership_rank integer; v_binding_rank integer; v_required_rank integer;\n\
+    begin\n  select org_ref,membership_role into v_org,v_membership_role\n    from\
+    \ billing.current_identity_org_context();\n  if p_required_role not in ('owner','operator','viewer')\
+    \ then raise exception 'invalid required cluster role'; end if;\n  select * into\
+    \ v_binding from billing.org_cluster_bindings\n    where cluster_ref=p_cluster_ref\
+    \ and org_ref=v_org and lifecycle='Ready';\n  if not found then raise exception\
+    \ 'active organization has no Ready cluster binding' using errcode='42501'; end\
+    \ if;\n  v_membership_rank := case v_membership_role\n    when 'owner' then 3\
+    \ when 'admin' then 3 when 'member' then 2 else 1 end;\n  v_binding_rank := case\
+    \ v_binding.binding_role\n    when 'owner' then 3 when 'operator' then 2 else\
+    \ 1 end;\n  v_required_rank := case p_required_role\n    when 'owner' then 3 when\
+    \ 'operator' then 2 else 1 end;\n  if least(v_membership_rank,v_binding_rank)\
+    \ < v_required_rank then\n    raise exception 'cluster binding role is insufficient'\
+    \ using errcode='42501';\n  end if;\n  return jsonb_build_object('clusterRef',v_binding.cluster_ref,'orgRef',v_binding.org_ref,\n\
+    \    'bindingRole',v_binding.binding_role,'lifecycle',v_binding.lifecycle,\n \
+    \   'effectiveRole',case least(v_membership_rank,v_binding_rank)\n      when 3\
+    \ then 'owner' when 2 then 'operator' else 'viewer' end,\n    'bindingDigest',v_binding.binding_digest);\n\
+    end $$;\n\nrevoke all on function commerce_api.register_active_org_cluster_binding(text,text,text,text)\
+    \ from public;\nrevoke all on function commerce_api.revoke_active_org_cluster_binding(text,text)\
+    \ from public;\nrevoke all on function commerce_api.verify_active_org_cluster_binding(text,text)\
+    \ from public;\ngrant execute on function commerce_api.register_active_org_cluster_binding(text,text,text,text),\n\
+    \  commerce_api.revoke_active_org_cluster_binding(text,text),\n  commerce_api.verify_active_org_cluster_binding(text,text)\
+    \ to authenticated;\nnotify pgrst,'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-billing-org-cluster-bindings-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Apply to re8ch_billing through the reviewed postgres_admin_sql\
+    \ workflow only.\n-- This is Bifurcate/Catalog business state. It deliberately\
+    \ contains no OAuth\n-- client, user, session, credential, or organization-membership\
+    \ tables.\nbegin transaction isolation level serializable;\n\nset local role re8ch_billing_migrator;\n\
+    create schema if not exists bifurcate authorization re8ch_billing_owner;\n\ncreate\
+    \ table if not exists bifurcate.tool_publications (\n  publication_ref text primary\
+    \ key check (publication_ref ~ '^toolpub_[a-z0-9][a-z0-9_-]{7,95}$'),\n  owner_org_ref\
+    \ text not null check (owner_org_ref <> '*' and owner_org_ref ~ '^[a-z0-9][a-z0-9_-]{0,127}$'),\n\
+    \  slug text not null check (slug ~ '^[a-z][a-z0-9-]{0,62}$'),\n  display_name\
+    \ text not null check (length(display_name) between 1 and 200),\n  lifecycle text\
+    \ not null default 'draft' check (lifecycle in ('draft','published','suspended','retired')),\n\
+    \  created_by_subject uuid not null,\n  created_at timestamptz not null default\
+    \ now(),\n  updated_at timestamptz not null default now(),\n  unique (owner_org_ref,\
+    \ slug),\n  unique (publication_ref, owner_org_ref)\n);\n\ncreate table if not\
+    \ exists bifurcate.tool_revisions (\n  revision_ref text primary key check (revision_ref\
+    \ ~ '^toolrev_[a-f0-9]{32}$'),\n  publication_ref text not null references bifurcate.tool_publications(publication_ref),\n\
+    \  revision_number bigint not null check (revision_number > 0),\n  definition\
+    \ jsonb not null check (jsonb_typeof(definition) = 'object'),\n  definition_sha256\
+    \ text not null check (definition_sha256 ~ '^[a-f0-9]{64}$'),\n  lifecycle text\
+    \ not null default 'draft' check (lifecycle in ('draft','published','withdrawn')),\n\
+    \  created_by_subject uuid not null,\n  created_at timestamptz not null default\
+    \ now(),\n  unique (publication_ref, revision_number),\n  unique (publication_ref,\
+    \ revision_ref),\n  unique (revision_ref, definition_sha256)\n);\n\ncreate table\
+    \ if not exists bifurcate.tool_audiences (\n  audience_ref text primary key check\
+    \ (audience_ref ~ '^toolaud_[a-f0-9]{32}$'),\n  publication_ref text not null\
+    \ references bifurcate.tool_publications(publication_ref),\n  target_org_ref text\
+    \ not null check (target_org_ref <> '*' and target_org_ref ~ '^[a-z0-9][a-z0-9_-]{0,127}$'),\n\
+    \  audience_kind text not null check (audience_kind in ('organization','admin')),\n\
+    \  state text not null default 'pending_approval' check (state in ('pending_approval','active','revoked')),\n\
+    \  requested_by_subject uuid not null,\n  approved_by_subject uuid,\n  approved_at\
+    \ timestamptz,\n  created_at timestamptz not null default now(),\n  revoked_at\
+    \ timestamptz,\n  unique (publication_ref, target_org_ref),\n  unique (audience_ref,\
+    \ publication_ref, target_org_ref),\n  check ((state <> 'active') or (approved_by_subject\
+    \ is not null and approved_at is not null)),\n  check ((audience_kind <> 'admin')\
+    \ or state <> 'active' or approved_by_subject <> requested_by_subject),\n  check\
+    \ ((state <> 'revoked') or revoked_at is not null)\n);\n\ncreate or replace function\
+    \ bifurcate.force_admin_audience_pending() returns trigger\nlanguage plpgsql set\
+    \ search_path = pg_catalog, pg_temp as $$\nbegin\n  if new.audience_kind = 'admin'\
+    \ then\n    new.state := 'pending_approval';\n    new.approved_by_subject := null;\n\
+    \    new.approved_at := null;\n  end if;\n  return new;\nend;\n$$;\ndrop trigger\
+    \ if exists admin_audience_starts_pending on bifurcate.tool_audiences;\ncreate\
+    \ trigger admin_audience_starts_pending before insert on bifurcate.tool_audiences\n\
+    for each row execute function bifurcate.force_admin_audience_pending();\n\ncreate\
+    \ table if not exists bifurcate.tool_installations (\n  installation_ref text\
+    \ primary key check (installation_ref ~ '^toolins_[a-f0-9]{32}$'),\n  audience_ref\
+    \ text not null,\n  publication_ref text not null,\n  installed_org_ref text not\
+    \ null check (installed_org_ref <> '*'),\n  revision_ref text not null,\n  state\
+    \ text not null default 'pending' check (state in ('pending','installed','suspended','removed')),\n\
+    \  installed_by_subject uuid not null,\n  installed_at timestamptz,\n  removed_at\
+    \ timestamptz,\n  created_at timestamptz not null default now(),\n  foreign key\
+    \ (audience_ref, publication_ref, installed_org_ref)\n    references bifurcate.tool_audiences(audience_ref,\
+    \ publication_ref, target_org_ref),\n  foreign key (publication_ref, revision_ref)\n\
+    \    references bifurcate.tool_revisions(publication_ref, revision_ref),\n  unique\
+    \ (publication_ref, installed_org_ref),\n  unique (installation_ref, installed_org_ref),\n\
+    \  check ((state <> 'installed') or installed_at is not null),\n  check ((state\
+    \ <> 'removed') or removed_at is not null)\n);\n\ncreate table if not exists bifurcate.tool_bindings\
+    \ (\n  binding_ref text primary key check (binding_ref ~ '^toolbind_[a-f0-9]{32}$'),\n\
+    \  installation_ref text not null,\n  owner_org_ref text not null check (owner_org_ref\
+    \ <> '*'),\n  service_instance_ref text not null,\n  service_binding_ref text\
+    \ not null,\n  provider_kind text not null,\n  state text not null default 'pending'\
+    \ check (state in ('pending','ready','failed','revoked')),\n  ready_at timestamptz,\n\
+    \  revoked_at timestamptz,\n  created_at timestamptz not null default now(),\n\
+    \  updated_at timestamptz not null default now(),\n  foreign key (installation_ref,\
+    \ owner_org_ref)\n    references bifurcate.tool_installations(installation_ref,\
+    \ installed_org_ref),\n  unique (installation_ref, service_binding_ref),\n  check\
+    \ ((state <> 'ready') or ready_at is not null),\n  check ((state <> 'revoked')\
+    \ or revoked_at is not null)\n);\n\ncreate or replace view bifurcate.ready_tool_bindings\
+    \ as\nselect b.binding_ref, b.installation_ref, b.owner_org_ref as active_org_ref,\n\
+    \       p.owner_org_ref, b.service_instance_ref,\n       b.service_binding_ref,\
+    \ b.provider_kind, i.publication_ref, i.revision_ref,\n       r.definition ->>\
+    \ 'toolRef' as tool_ref,\n       r.definition ->> 'providerAudience' as provider_audience,\n\
+    \       r.definition -> 'allowedScopes' as allowed_scopes\nfrom bifurcate.tool_bindings\
+    \ b\njoin bifurcate.tool_installations i using (installation_ref)\njoin bifurcate.tool_audiences\
+    \ a using (audience_ref, publication_ref)\njoin bifurcate.tool_revisions r using\
+    \ (revision_ref, publication_ref)\njoin bifurcate.tool_publications p using (publication_ref)\n\
+    where b.state = 'ready' and i.state = 'installed' and a.state = 'active'\n  and\
+    \ r.lifecycle = 'published' and p.lifecycle = 'published';\n\ncreate schema if\
+    \ not exists bifurcate_api authorization re8ch_billing_owner;\ncreate or replace\
+    \ function bifurcate_api.resolve_tool_invocation(p_binding_ref text, p_active_org_ref\
+    \ text)\nreturns table(binding_ref text, tool_ref text, active_org_ref text, owner_org_ref\
+    \ text,\n              provider_audience text, allowed_scopes jsonb, max_ttl_seconds\
+    \ integer)\nlanguage sql security definer stable\nset search_path = bifurcate,\
+    \ pg_catalog, pg_temp\nas $$\n  select b.binding_ref, b.tool_ref, p_active_org_ref,\
+    \ b.owner_org_ref,\n         b.provider_audience, b.allowed_scopes, 300\n    from\
+    \ bifurcate.ready_tool_bindings b\n   where b.binding_ref = p_binding_ref\n  \
+    \   and b.active_org_ref = p_active_org_ref\n     and b.tool_ref ~ '^[a-z][a-z0-9+.-]*://[^[:space:]]{1,512}$'\n\
+    \     and length(b.provider_audience) between 1 and 512\n     and jsonb_typeof(b.allowed_scopes)\
+    \ = 'array'\n     and jsonb_array_length(b.allowed_scopes) between 1 and 16;\n\
+    $$;\n\ncreate or replace function bifurcate_api.list_ready_tool_installations()\n\
+    returns table(\n  publication_ref text, publication_slug text, publication_display_name\
+    \ text, publication_owner_org_ref text,\n  revision_ref text, revision_number\
+    \ bigint, revision_definition_sha256 text,\n  audience_ref text, audience_kind\
+    \ text,\n  installation_ref text, installed_at timestamptz,\n  binding_ref text,\
+    \ provider_kind text, service_instance_ref text,\n  service_binding_ref text,\
+    \ binding_ready_at timestamptz\n)\nlanguage plpgsql stable security definer\n\
+    set search_path = pg_catalog, pg_temp\nas $$\ndeclare v_active_org_ref text;\n\
+    begin\n  select org_ref into v_active_org_ref from billing.current_identity_org_context();\n\
+    \  if v_active_org_ref is null or v_active_org_ref !~ '^[a-z0-9][a-z0-9._-]{1,127}$'\
+    \ then\n    raise exception 'active organization context required' using errcode='42501';\n\
+    \  end if;\n  return query\n  select p.publication_ref, p.slug, p.display_name,\
+    \ p.owner_org_ref,\n         r.revision_ref, r.revision_number, r.definition_sha256,\n\
+    \         a.audience_ref, a.audience_kind,\n         i.installation_ref, i.installed_at,\n\
+    \         b.binding_ref, b.provider_kind, b.service_instance_ref,\n         b.service_binding_ref,\
+    \ b.ready_at\n    from bifurcate.tool_installations i\n    join bifurcate.tool_audiences\
+    \ a on a.audience_ref=i.audience_ref\n      and a.publication_ref=i.publication_ref\
+    \ and a.target_org_ref=i.installed_org_ref\n    join bifurcate.tool_publications\
+    \ p on p.publication_ref=i.publication_ref\n    join bifurcate.tool_revisions\
+    \ r on r.revision_ref=i.revision_ref and r.publication_ref=i.publication_ref\n\
+    \    join bifurcate.tool_bindings b on b.installation_ref=i.installation_ref and\
+    \ b.owner_org_ref=i.installed_org_ref\n   where i.installed_org_ref=v_active_org_ref\
+    \     and p.lifecycle='published'\n     and r.lifecycle='published'\n     and\
+    \ a.state='active'\n     and i.state='installed'\n     and b.state='ready'\n \
+    \  order by p.slug, i.installation_ref, b.binding_ref;\nend;\n$$;\n\ncreate table\
+    \ if not exists bifurcate.usage_events (\n  event_ref text primary key check (event_ref\
+    \ ~ '^ue_[a-f0-9]{32}$'),\n  producer_ref text not null check (length(producer_ref)\
+    \ between 1 and 200),\n  idempotency_key text not null check (length(idempotency_key)\
+    \ between 1 and 200),\n  owner_org_ref text not null check (owner_org_ref <> '*'),\n\
+    \  resource_ref text not null,\n  service_class text not null,\n  meter_code text\
+    \ not null,\n  quantity numeric not null check (quantity >= 0),\n  unit text not\
+    \ null,\n  period_start timestamptz not null,\n  period_end timestamptz not null,\n\
+    \  observed_at timestamptz not null,\n  dimensions jsonb not null default '{}'::jsonb\
+    \ check (jsonb_typeof(dimensions) = 'object'),\n  schema_version text not null\
+    \ check (schema_version = 'usage.re8ch.com/v1'),\n  content_sha256 text not null\
+    \ check (content_sha256 ~ '^[a-f0-9]{64}$'),\n  pricing_applied boolean not null\
+    \ default false check (pricing_applied = false),\n  accounting_posted boolean\
+    \ not null default false check (accounting_posted = false),\n  received_at timestamptz\
+    \ not null default now(),\n  unique (producer_ref, idempotency_key),\n  check\
+    \ (period_start < period_end)\n);\n\ncreate or replace function bifurcate.accept_usage_event(\n\
+    \  p_event_ref text, p_producer_ref text, p_idempotency_key text,\n  p_owner_org_ref\
+    \ text, p_resource_ref text, p_service_class text,\n  p_meter_code text, p_quantity\
+    \ numeric, p_unit text,\n  p_period_start timestamptz, p_period_end timestamptz,\
+    \ p_observed_at timestamptz,\n  p_dimensions jsonb, p_schema_version text, p_content_sha256\
+    \ text\n) returns table(event_ref text, idempotent_replay boolean)\nlanguage plpgsql\
+    \ security definer\nset search_path = bifurcate, pg_catalog, pg_temp\nas $$\n\
+    declare v_existing bifurcate.usage_events%rowtype;\nbegin\n  insert into bifurcate.usage_events(event_ref,\
+    \ producer_ref, idempotency_key,\n    owner_org_ref, resource_ref, service_class,\
+    \ meter_code, quantity, unit,\n    period_start, period_end, observed_at, dimensions,\
+    \ schema_version, content_sha256)\n  values(p_event_ref, p_producer_ref, p_idempotency_key,\
+    \ p_owner_org_ref,\n    p_resource_ref, p_service_class, p_meter_code, p_quantity,\
+    \ p_unit,\n    p_period_start, p_period_end, p_observed_at, coalesce(p_dimensions,\
+    \ '{}'::jsonb),\n    p_schema_version, p_content_sha256)\n  on conflict (producer_ref,\
+    \ idempotency_key) do nothing\n  returning * into v_existing;\n  if found then\n\
+    \    return query select p_event_ref, false;\n    return;\n  end if;\n  select\
+    \ * into strict v_existing from bifurcate.usage_events\n    where producer_ref\
+    \ = p_producer_ref and idempotency_key = p_idempotency_key;\n  -- The caller-provided\
+    \ digest is audit metadata, not replay authority. Compare\n  -- every canonical\
+    \ business field so a producer cannot reuse a key and digest\n  -- while changing\
+    \ the event payload.\n  if v_existing.event_ref is distinct from p_event_ref\n\
+    \     or v_existing.owner_org_ref is distinct from p_owner_org_ref\n     or v_existing.resource_ref\
+    \ is distinct from p_resource_ref\n     or v_existing.service_class is distinct\
+    \ from p_service_class\n     or v_existing.meter_code is distinct from p_meter_code\n\
+    \     or v_existing.quantity is distinct from p_quantity\n     or v_existing.unit\
+    \ is distinct from p_unit\n     or v_existing.period_start is distinct from p_period_start\n\
+    \     or v_existing.period_end is distinct from p_period_end\n     or v_existing.observed_at\
+    \ is distinct from p_observed_at\n     or v_existing.dimensions is distinct from\
+    \ coalesce(p_dimensions, '{}'::jsonb)\n     or v_existing.schema_version is distinct\
+    \ from p_schema_version\n     or v_existing.content_sha256 is distinct from p_content_sha256\
+    \ then\n    raise exception 'idempotency key already exists with different content'\n\
+    \      using errcode = '23505';\n  end if;\n  return query select v_existing.event_ref,\
+    \ true;\nend;\n$$;\n\ncreate or replace function bifurcate.reject_revision_mutation()\
+    \ returns trigger\nlanguage plpgsql set search_path = pg_catalog, pg_temp as $$\n\
+    begin\n  if old.definition is distinct from new.definition\n     or old.definition_sha256\
+    \ is distinct from new.definition_sha256\n     or old.publication_ref is distinct\
+    \ from new.publication_ref\n     or old.revision_number is distinct from new.revision_number\
+    \ then\n    raise exception 'tool revision payloads are immutable' using errcode\
+    \ = '55000';\n  end if;\n  return new;\nend;\n$$;\ndrop trigger if exists tool_revision_payload_immutable\
+    \ on bifurcate.tool_revisions;\ncreate trigger tool_revision_payload_immutable\
+    \ before update on bifurcate.tool_revisions\nfor each row execute function bifurcate.reject_revision_mutation();\n\
+    \nrevoke all on schema bifurcate from public;\nrevoke all on all tables in schema\
+    \ bifurcate from public;\nrevoke all on all functions in schema bifurcate from\
+    \ public;\nrevoke all on schema bifurcate_api from public;\nrevoke all on all\
+    \ functions in schema bifurcate_api from public;\ngrant usage on schema bifurcate\
+    \ to billing_commerce_runtime;\ngrant select on bifurcate.ready_tool_bindings\
+    \ to billing_commerce_runtime;\ngrant usage on schema bifurcate_api to billing_commerce_runtime;\n\
+    grant execute on function bifurcate_api.resolve_tool_invocation(text,text) to\
+    \ billing_commerce_runtime;\ngrant execute on function bifurcate_api.list_ready_tool_installations()\
+    \ to billing_commerce_runtime;\ngrant execute on function bifurcate.accept_usage_event(text,text,text,text,text,text,text,numeric,text,timestamptz,timestamptz,timestamptz,jsonb,text,text)\n\
+    \  to billing_commerce_runtime;\ndo $$\nbegin\n  if exists (select 1 from pg_roles\
+    \ where rolname = 'billing_supabase_pgrst_rw') then\n    grant billing_commerce_runtime\
+    \ to billing_supabase_pgrst_rw;\n  end if;\n  if exists (select 1 from pg_roles\
+    \ where rolname = 'billing_supabase_pgrst_ro') then\n    grant billing_commerce_runtime\
+    \ to billing_supabase_pgrst_ro;\n  end if;\nend\n$$;\nnotify pgrst, 'reload schema';\n\
+    \ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-billing-tool-publication-authority-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+automountServiceAccountToken: false
+kind: ServiceAccount
+metadata:
+  name: supabase-billing-schema-migrator
+  namespace: supabase-pg-re8ch

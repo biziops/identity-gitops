@@ -32,6 +32,9 @@ RETIREMENTS = {
         'gateway.networking.k8s.io/HTTPRoute/payments/hyperswitch-web-public',
     },
 }
+PUBLISHABLE_ONE_SHOT_JOBS = {
+    'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2',
+}
 
 def group(item):
     return item['apiVersion'].split('/')[0] if '/' in item['apiVersion'] else 'core'
@@ -55,7 +58,8 @@ def classify(item,reserved):
     if item['metadata'].get('namespace') in TRANSFERRED:return 'transferred-to-agent-runtime'
     if ident in reserved:return 'existing-release-contract'
     if group(item)=='rbac.authorization.k8s.io':return 'platform-owned-rbac'
-    if item['kind']=='Job':return 'one-shot-job-platform-owned'
+    if item['kind']=='Job' and ident not in PUBLISHABLE_ONE_SHOT_JOBS:
+        return 'one-shot-job-platform-owned'
     if item['kind']=='Secret':return 'secret-provisioning'
     if contains_encrypted(item):return 'restricted-cloud-decryption'
     if group(item) in FLUX_GROUPS:return 'helm-render' if item['kind']=='HelmRelease' else 'retired-flux-control-resource'
@@ -99,7 +103,7 @@ def compile_outputs():
             'authorityDomain':DOMAIN,'target':{'cluster':'re8ch','namespace':namespace},
             'source':{'renderer':'kustomize','revision':'github-main-reviewed','repository':REPOSITORY,'path':'releases/'+name},
             'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},
-            'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({group(d)+'/'+d['kind'] for d in objects}|retired_resources),'objectNames':sorted({d['metadata']['name'] for d in objects}|retired_names),'allowClusterScoped':False,'requireExisting':True,'forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},
+            'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({group(d)+'/'+d['kind'] for d in objects}|retired_resources),'objectNames':sorted({d['metadata']['name'] for d in objects}|retired_names),'allowClusterScoped':False,'requireExisting':namespace != 'supabase-identity','forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},
             'inventory':{'digest':digest(canonical(inventory))},
             'lifecycle':{'prune':bool(retired),'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':retired}}}
         body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True)
@@ -117,6 +121,12 @@ def compile_outputs():
         for (api,resource),names in sorted(rules.items()):
             verbs=['get','patch','update']
             role_rules.append({'apiGroups':['' if api=='core' else api],'resources':[resource],'resourceNames':sorted(names),'verbs':verbs})
+            # Kubernetes cannot authorize create by resourceName because the
+            # object name is not part of the authorization attributes. The
+            # signed contract and executor enforce the exact object allowlist.
+            if namespace == 'supabase-identity':
+                role_rules.append({'apiGroups':['' if api=='core' else api],
+                                   'resources':[resource],'verbs':['create']})
         retired_rules=defaultdict(set)
         for value in retired:
             api,kind,_,object_name=value.rsplit('/',3)

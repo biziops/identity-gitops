@@ -4,9 +4,13 @@ resources:
 - resources.yaml
 - cube-userhub-oauth.yaml
 - grafana-userhub-oauth.yaml
+- toolhive-userhub-oauth.yaml
 - stalwart-userhub-oauth.yaml
+- oauth-application-runtime.yaml
+- open-oauth-route.yaml
 - payments-authority-resources.yaml
 - supabase-pg-re8ch-authority-resources.yaml
+- billing-runtime-authority-migrations.yaml
 patches:
 - target: {group: apps, version: v1, kind: Deployment, name: hyperswitch-web, namespace: payments}
   patch: |-

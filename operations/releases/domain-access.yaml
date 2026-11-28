@@ -437,6 +437,7 @@ rules:
   resourceNames:
   - commerce-postgrest-ro
   - commerce-postgrest-rw
+  - nuclio-payment-registry-api
   - payment-postgrest
   - payment-postgrest-ro
   - re8ch-catalog
@@ -1183,6 +1184,12 @@ rules:
   - patch
   - update
 - apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+- apiGroups:
   - ''
   resources:
   - configmaps
@@ -1193,7 +1200,9 @@ rules:
   - supabase-identity-kong-config
   - supabase-identity-privacy-v1
   - supabase-multi-organization-memberships-v1
+  - supabase-oauth-application-runtime-v1
   - supabase-oauth-client-tenant-mcp-v1
+  - supabase-oauth-client-toolhive-v1
   - supabase-oauth-clients-access-subscription-v1
   - supabase-oauth-clients-anycam-v1
   - supabase-oauth-clients-catalog-v1
@@ -1211,6 +1220,12 @@ rules:
 - apiGroups:
   - ''
   resources:
+  - configmaps
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
   - resourcequotas
   resourceNames:
   - supabase-identity-quota
@@ -1218,6 +1233,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - resourcequotas
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1236,6 +1257,12 @@ rules:
   - patch
   - update
 - apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - create
+- apiGroups:
   - gateway.networking.k8s.io
   resources:
   - httproutes
@@ -1243,12 +1270,19 @@ rules:
   - re8ch-supabase-auth-db-rw
   - supabase-identity-data-db-ro
   - supabase-identity-data-db-rw
+  - supabase-identity-open-oauth
   - supabase-identity-studio-http-redirect
   - supabase-identity-studio-public
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - create
 - apiGroups:
   - gateway.networking.k8s.io
   resources:
@@ -1260,6 +1294,12 @@ rules:
   - patch
   - update
 - apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - referencegrants
+  verbs:
+  - create
+- apiGroups:
   - networking.k8s.io
   resources:
   - ingresses
@@ -1269,6 +1309,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - ingresses
+  verbs:
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -1310,11 +1356,44 @@ rules:
   - patch
   - update
 - apiGroups:
+  - batch
+  resources:
+  - jobs
+  resourceNames:
+  - supabase-billing-dynamic-mcp-catalog-v2
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cilium.io
+  resources:
+  - ciliumnetworkpolicies
+  resourceNames:
+  - supabase-billing-schema-migrator
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - ''
   resources:
   - configmaps
   resourceNames:
   - ssa-state-identity-access-domain-supabase-pg-re8ch
+  - supabase-billing-dynamic-mcp-catalog-v2
+  - supabase-billing-org-cluster-bindings-v1
+  - supabase-billing-tool-publication-authority-v1
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - serviceaccounts
+  resourceNames:
+  - supabase-billing-schema-migrator
   verbs:
   - get
   - patch
