@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 338,
+  "sourceObjects": 333,
   "releases": [
     {
       "name": "identity-access-domain-ai-operations",
@@ -371,26 +371,6 @@
     },
     {
       "identity": "core/PersistentVolumeClaim/mail-system/stalwart-idp-flk-local-data",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Secret/auth/ghcr-re8ch",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/auth/re8ch-auth-broker-client",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/mail-system/stalwart-idp-oidc-keys",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Secret/mail-system/stalwart-idp-recovery",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Secret/mail-system/stalwart-recovery-admin",
       "reason": "transferred-to-agent-runtime"
     },
     {
