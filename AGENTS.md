@@ -5,8 +5,7 @@
 - Pin images and OCI/Helm artifacts by digest.
 - The production root is `clusters/re8ch`.
 - Do not add product-owned User Hub or application auth-gateway Deployments.
-- Local Flux writers are permanently retired and forbidden. Never create, restore, scale, restart, repair, proxy or grant RBAC to Source, Kustomize, Helm, Notification, image automation, compatibility or domain Flux controllers.
-- Retained Flux CRDs and manifests are historical/migration inputs only. GitHub webhooks/Actions plus the bounded cloud SSA executor are the sole delivery path, including emergency recovery.
+- GitHub Actions and the bounded cloud SSA executor are the sole delivery path.
 
 - Before using RE8CH self-service or platform tools, read [docs/RE8CH-TOOLS.md](docs/RE8CH-TOOLS.md) and discover the current authenticated catalog.
 
