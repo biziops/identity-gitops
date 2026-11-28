@@ -32,13 +32,14 @@ spec:
     - supabase-billing-dynamic-mcp-catalog-v2
     - supabase-billing-org-cluster-bindings-v1
     - supabase-billing-schema-migrator
+    - supabase-billing-tenant-runtime-state-v1
     - supabase-billing-tool-publication-authority-v1
     - supabase-rest
     allowClusterScoped: false
     requireExisting: true
     forceConflictObjects: []
   inventory:
-    digest: sha256:faec7542cd4a1f305a6d6f73254646f77d9bc25841a4224b6433385f59f80c47
+    digest: sha256:0d03eef0d0d810a554c97e0abedcb27653c05017db8c50bdca62de98aaa71f54
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

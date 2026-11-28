@@ -11,6 +11,7 @@ resources:
 - payments-authority-resources.yaml
 - supabase-pg-re8ch-authority-resources.yaml
 - billing-runtime-authority-migrations.yaml
+- tenant-runtime-state-migration
 patches:
 - target: {group: apps, version: v1, kind: Deployment, name: hyperswitch-web, namespace: payments}
   patch: |-

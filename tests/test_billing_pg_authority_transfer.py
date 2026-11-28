@@ -21,10 +21,12 @@ BILLING_MIGRATION_SUPPORT = {
     ('cilium.io/v2', 'CiliumNetworkPolicy', 'supabase-pg-re8ch', 'supabase-billing-schema-migrator'),
     ('v1', 'ConfigMap', 'supabase-pg-re8ch', 'supabase-billing-dynamic-mcp-catalog-v2'),
     ('batch/v1', 'Job', 'supabase-pg-re8ch', 'supabase-billing-dynamic-mcp-catalog-v2'),
+    ('v1', 'ConfigMap', 'supabase-pg-re8ch', 'supabase-billing-tenant-runtime-state-v1'),
+    ('batch/v1', 'Job', 'supabase-pg-re8ch', 'supabase-billing-tenant-runtime-state-v1'),
 }
 
 
-@pytest.mark.parametrize('namespace,count', [('payments', 22), ('supabase-pg-re8ch', 7)])
+@pytest.mark.parametrize('namespace,count', [('payments', 22), ('supabase-pg-re8ch', 9)])
 def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, count):
     transfer = json.loads((ROOT / 'operations/releases/authority-transfers.json').read_text())[namespace]
     original = (ROOT / transfer['sourcePath']).read_bytes()
@@ -64,7 +66,8 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
     assert not {'Secret', 'Role', 'RoleBinding'} & {obj['kind'] for obj in target}
     if namespace == 'supabase-pg-re8ch':
         assert {obj['metadata']['name'] for obj in target if obj['kind'] == 'Job'} == {
-            'supabase-billing-dynamic-mcp-catalog-v2'
+            'supabase-billing-dynamic-mcp-catalog-v2',
+            'supabase-billing-tenant-runtime-state-v1',
         }
     else:
         assert not {obj['kind'] for obj in target} & {'Job'}
@@ -88,17 +91,22 @@ def test_billing_migration_jobs_remain_native_flux_owned():
     rendered = list(yaml.safe_load_all(
         (ROOT / 'clusters/re8ch/billing-runtime-authority-migrations.yaml').read_text()
     ))
+    rendered.extend(yaml.safe_load_all(
+        (ROOT / 'clusters/re8ch/tenant-runtime-state-migration/migration.yaml').read_text()
+    ))
     jobs = {obj['metadata']['name'] for obj in rendered if obj['kind'] == 'Job'}
     assert jobs == {
         'supabase-billing-org-cluster-bindings-v1',
         'supabase-billing-tool-publication-authority-v1',
         'supabase-billing-dynamic-mcp-catalog-v2',
+        'supabase-billing-tenant-runtime-state-v1',
     }
     cohort = json.loads((ROOT / 'operations/releases/domain-cohort.json').read_text())
     deferred = {item['identity']: item['reason'] for item in cohort['deferred']}
-    for name in jobs - {'supabase-billing-dynamic-mcp-catalog-v2'}:
+    for name in jobs - {'supabase-billing-dynamic-mcp-catalog-v2', 'supabase-billing-tenant-runtime-state-v1'}:
         assert deferred[f'batch/Job/supabase-pg-re8ch/{name}'] == 'one-shot-job-platform-owned'
     assert 'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2' not in deferred
+    assert 'batch/Job/supabase-pg-re8ch/supabase-billing-tenant-runtime-state-v1' not in deferred
 
 
 def test_billing_release_executor_bootstrap_covers_exact_schema_migrator_policy():
@@ -127,7 +135,10 @@ def test_billing_release_executor_bootstrap_covers_exact_schema_migrator_policy(
     assert {
         'apiGroups': ['batch'],
         'resources': ['jobs'],
-        'resourceNames': ['supabase-billing-dynamic-mcp-catalog-v2'],
+        'resourceNames': [
+            'supabase-billing-dynamic-mcp-catalog-v2',
+            'supabase-billing-tenant-runtime-state-v1',
+        ],
         'verbs': ['get', 'patch', 'update'],
     } in role['rules']
     assert binding['roleRef'] == {

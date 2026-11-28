@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: supabase-pg-re8ch
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+configMapGenerator:
+- name: supabase-billing-tenant-runtime-state-v1
+  files:
+  - migration.sql=tenant-runtime-state.sql
+resources:
+- migration.yaml

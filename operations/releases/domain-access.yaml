@@ -1361,6 +1361,7 @@ rules:
   - jobs
   resourceNames:
   - supabase-billing-dynamic-mcp-catalog-v2
+  - supabase-billing-tenant-runtime-state-v1
   verbs:
   - get
   - patch
@@ -1383,6 +1384,7 @@ rules:
   - ssa-state-identity-access-domain-supabase-pg-re8ch
   - supabase-billing-dynamic-mcp-catalog-v2
   - supabase-billing-org-cluster-bindings-v1
+  - supabase-billing-tenant-runtime-state-v1
   - supabase-billing-tool-publication-authority-v1
   verbs:
   - get

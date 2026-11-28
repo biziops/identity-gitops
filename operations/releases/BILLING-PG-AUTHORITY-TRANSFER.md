@@ -30,6 +30,9 @@ creates these missing objects from the merged declaration; static-release then
 adopts them with `requireExisting=true` and exact get/patch/update RBAC. This
 avoids namespace-wide create while retaining immutable release and readback
 evidence. Do not copy migrations into commerce-billing or another static domain.
+The tenant Catalog runtime state migration follows the same exact precreate and
+adoption boundary. Its dynamic data remains in PostgreSQL; Git contains only the
+versioned idempotent schema migration and opaque server-held Secret references.
 
 `authority-transfers.json` binds previous digest, repository and source commit.
 The new repository signs a new authority envelope without rebuilding product

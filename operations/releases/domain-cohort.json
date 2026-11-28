@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 338,
+  "sourceObjects": 340,
   "releases": [
     {
       "name": "identity-access-domain-ai-operations",
@@ -77,7 +77,7 @@
     {
       "name": "identity-access-domain-supabase-pg-re8ch",
       "namespace": "supabase-pg-re8ch",
-      "objects": 7,
+      "objects": 9,
       "contract": "contracts/identity-access-domain-supabase-pg-re8ch.yaml"
     },
     {
@@ -87,7 +87,7 @@
       "contract": "contracts/identity-access-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 225,
+  "publishableObjects": 227,
   "deferred": [
     {
       "identity": "apps/DaemonSet/egress-fabric/personal-access-udp-host-tuning",
