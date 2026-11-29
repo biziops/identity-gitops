@@ -1190,11 +1190,28 @@ rules:
   verbs:
   - create
 - apiGroups:
+  - batch
+  resources:
+  - jobs
+  resourceNames:
+  - supabase-agent-town-presence-v1
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+- apiGroups:
   - ''
   resources:
   - configmaps
   resourceNames:
   - ssa-state-identity-access-domain-supabase-identity
+  - supabase-agent-town-presence-v1
   - supabase-identity-broker-groups-v2
   - supabase-identity-env
   - supabase-identity-kong-config
