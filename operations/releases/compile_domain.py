@@ -34,6 +34,7 @@ RETIREMENTS = {
 }
 PUBLISHABLE_ONE_SHOT_JOBS = {
     'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2',
+    'batch/Job/supabase-identity/supabase-agent-town-presence-v1',
 }
 
 def group(item):
