@@ -31,6 +31,15 @@ def test_existing_release_remains_single_writer():
     assert compiler.classify(item,{ident})=='existing-release-contract'
     assert compiler.classify(item,set()) is None
 
+
+@pytest.mark.parametrize('name', [
+    'supabase-agent-federation-channels-v1',
+    'supabase-agent-federation-dispatch-v1',
+])
+def test_agent_federation_migrations_are_publishable(name):
+    item = obj('Job', 'batch/v1', namespace='supabase-identity', name=name)
+    assert compiler.classify(item, set()) is None
+
 def test_long_namespace_names_do_not_collide():
     names=[compiler.release_name('a'*56+suffix) for suffix in ['-first','-other']]
     assert len(set(names))==2

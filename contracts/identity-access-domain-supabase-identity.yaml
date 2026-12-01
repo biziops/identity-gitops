@@ -36,6 +36,8 @@ spec:
     - identity-avatar-worker
     - re8ch-supabase-auth-db-rw
     - supabase-agent-directory-v2
+    - supabase-agent-federation-channels-v1
+    - supabase-agent-federation-dispatch-v1
     - supabase-agent-town-presence-v1
     - supabase-identity
     - supabase-identity-auth
@@ -79,8 +81,12 @@ spec:
     - apps/Deployment/supabase-identity/supabase-identity-rest
     - apps/Deployment/supabase-identity/supabase-identity-rest-ro
     - batch/Job/supabase-identity/supabase-agent-directory-v2
+    - batch/Job/supabase-identity/supabase-agent-federation-channels-v1
+    - batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1
     - batch/Job/supabase-identity/supabase-agent-town-presence-v1
     - core/ConfigMap/supabase-identity/supabase-agent-directory-v2
+    - core/ConfigMap/supabase-identity/supabase-agent-federation-channels-v1
+    - core/ConfigMap/supabase-identity/supabase-agent-federation-dispatch-v1
     - core/ConfigMap/supabase-identity/supabase-agent-town-presence-v1
     - core/ConfigMap/supabase-identity/supabase-identity-broker-groups-v2
     - core/ConfigMap/supabase-identity/supabase-identity-env
@@ -118,7 +124,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:8d35299c3265040202007c1d8ac3e84d6dc0ade64072dc42a6ba2aded33ae0b2
+    digest: sha256:4773f907657a1972d7a1e4a26eb66a0bf498a87891b601af627e3b91c609d1fb
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
