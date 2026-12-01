@@ -122,15 +122,16 @@ data:
     \ secrets\nimport ssl\nimport time\nimport urllib.error\nimport urllib.request\n\
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib\
     \ import Path\nfrom urllib.parse import parse_qs, quote, urlencode, urlparse\n\
-    \nfrom core import (DEFAULT_NODES, Node, authorization, canonical_subject, clash_meta_import_url,\
-    \ issue_token, mihomo_config, proxy_password,\n                  public_node,\
-    \ shadowrocket_config, shadowrocket_import_url, SHADOWROCKET_PROFILE_REVISION,\
-    \ subscription_body,\n                  subscription_headers, v2box_subscription_body,\
-    \ v2box_subscription_import_url, verify_token)\n\nNAMESPACE = os.getenv(\"POD_NAMESPACE\"\
-    , \"egress-fabric\")\nSTATE_NAME = os.getenv(\"STATE_CONFIGMAP\", \"access-subscription-devices\"\
-    )\nAUTH_NAME = os.getenv(\"AUTH_CONFIGMAP\", \"access-members-cache\")\nUSAGE_NAME\
-    \ = os.getenv(\"USAGE_CONFIGMAP\", \"access-device-usage\")\nRULES_ROOT = Path(os.getenv(\"\
-    RULES_ROOT\", \"/rules\"))\nBASE_URL = os.getenv(\"PUBLIC_BASE_URL\", \"https://sub.access.re8ch.com\"\
+    \nfrom core import (DEFAULT_NODES, Node, SUBSCRIPTION_RENEWAL_GRACE_SECONDS, authorization,\
+    \ canonical_subject, clash_meta_import_url, issue_token, mihomo_config, proxy_password,\n\
+    \                  public_node, shadowrocket_config, shadowrocket_import_url,\
+    \ SHADOWROCKET_PROFILE_REVISION, subscription_body,\n                  subscription_headers,\
+    \ v2box_subscription_body, v2box_subscription_import_url, verify_token)\n\nNAMESPACE\
+    \ = os.getenv(\"POD_NAMESPACE\", \"egress-fabric\")\nSTATE_NAME = os.getenv(\"\
+    STATE_CONFIGMAP\", \"access-subscription-devices\")\nAUTH_NAME = os.getenv(\"\
+    AUTH_CONFIGMAP\", \"access-members-cache\")\nUSAGE_NAME = os.getenv(\"USAGE_CONFIGMAP\"\
+    , \"access-device-usage\")\nRULES_ROOT = Path(os.getenv(\"RULES_ROOT\", \"/rules\"\
+    ))\nBASE_URL = os.getenv(\"PUBLIC_BASE_URL\", \"https://sub.access.re8ch.com\"\
     ).rstrip(\"/\")\nHMAC_SECRET = Path(os.getenv(\"HMAC_SECRET_PATH\", \"/secrets/hmac-key\"\
     )).read_bytes().strip()\nIDENTITY_ALIASES = json.loads(os.getenv(\"IDENTITY_ALIASES_JSON\"\
     , \"{}\"))\nOAUTH_ISSUER = \"https://db-rw.re8ch.com/auth/v1\"\nOAUTH_AUTHORIZE_URL\
@@ -321,18 +322,40 @@ data:
     \    relative = path.removeprefix(\"/s/\").split(\"?\", 1)[0]\n    suffix = \"\
     \"\n    for candidate in (\"/mihomo.yaml\", \"/shadowrocket.conf\", \"/v2box.txt\"\
     ):\n        if relative.endswith(candidate):\n            relative, suffix = relative[:-len(candidate)],\
-    \ candidate\n            break\n    token = relative.strip(\"/\")\n    payload\
-    \ = verify_token(HMAC_SECRET, token)\n    record = devices_state().get(payload[\"\
-    jti\"])\n    if not record or not record.get(\"enabled\") or record.get(\"tokenHash\"\
-    ) != hashlib.sha256(token.encode()).hexdigest():\n        raise PermissionError(\"\
-    subscription revoked\")\n    member_for(canonical_subject(record.get(\"subject\"\
-    ), None, IDENTITY_ALIASES))\n    return token, payload, record, suffix\n\n\ndef\
-    \ checked_rule(path: str) -> tuple[str, Path]:\n    relative = path.removeprefix(\"\
-    /r/\").split(\"?\", 1)[0]\n    token, marker, filename = relative.partition(\"\
-    /current/\")\n    if not marker or not filename or Path(filename).name != filename:\n\
-    \        raise ValueError(\"invalid rule path\")\n    payload = verify_token(HMAC_SECRET,\
-    \ token)\n    record = devices_state().get(payload[\"jti\"])\n    if not record\
-    \ or not record.get(\"enabled\") or record.get(\"tokenHash\") != hashlib.sha256(token.encode()).hexdigest():\n\
+    \ candidate\n            break\n    token = relative.strip(\"/\")\n    now = int(time.time())\n\
+    \    payload = verify_token(HMAC_SECRET, token, now=now,\n                   \
+    \        expiry_grace_seconds=SUBSCRIPTION_RENEWAL_GRACE_SECONDS)\n    record\
+    \ = devices_state().get(payload[\"jti\"])\n    token_hash = hashlib.sha256(token.encode()).hexdigest()\n\
+    \    current_token = record and record.get(\"tokenHash\") == token_hash\n    predecessor_token\
+    \ = (record and record.get(\"previousTokenHash\") == token_hash\n            \
+    \             and int(record.get(\"previousTokenExpiresAt\", 0)) > now)\n    if\
+    \ not record or not record.get(\"enabled\") or not (current_token or predecessor_token):\n\
+    \        raise PermissionError(\"subscription revoked\")\n    member_for(canonical_subject(record.get(\"\
+    subject\"), None, IDENTITY_ALIASES))\n    if int(payload[\"exp\"]) <= now:\n \
+    \       renewed = issue_token(HMAC_SECRET, payload[\"sub\"], payload[\"device\"\
+    ], now=int(payload[\"exp\"]),\n                              token_id=payload[\"\
+    jti\"])\n        renewed_payload = verify_token(HMAC_SECRET, renewed, now=now)\n\
+    \        new_hash = hashlib.sha256(renewed.encode()).hexdigest()\n        predecessor_expires_at\
+    \ = int(payload[\"exp\"]) + SUBSCRIPTION_RENEWAL_GRACE_SECONDS\n\n        def\
+    \ renew(devices):\n            current = devices.get(payload[\"jti\"])\n     \
+    \       if not current or not current.get(\"enabled\"):\n                raise\
+    \ PermissionError(\"subscription revoked\")\n            if current.get(\"tokenHash\"\
+    ) == token_hash:\n                current.update({\"expiresAt\": renewed_payload[\"\
+    exp\"], \"tokenHash\": new_hash,\n                                \"previousTokenHash\"\
+    : token_hash,\n                                \"previousTokenExpiresAt\": predecessor_expires_at,\n\
+    \                                \"lastSubscriptionAt\": now})\n            elif\
+    \ not (current.get(\"tokenHash\") == new_hash\n                      and current.get(\"\
+    previousTokenHash\") == token_hash\n                      and int(current.get(\"\
+    previousTokenExpiresAt\", 0)) > now):\n                raise PermissionError(\"\
+    subscription revoked\")\n            return dict(current)\n\n        record =\
+    \ update_devices(renew)\n        return renewed, renewed_payload, record, suffix\n\
+    \    return token, payload, record, suffix\n\n\ndef checked_rule(path: str) ->\
+    \ tuple[str, Path]:\n    relative = path.removeprefix(\"/r/\").split(\"?\", 1)[0]\n\
+    \    token, marker, filename = relative.partition(\"/current/\")\n    if not marker\
+    \ or not filename or Path(filename).name != filename:\n        raise ValueError(\"\
+    invalid rule path\")\n    payload = verify_token(HMAC_SECRET, token)\n    record\
+    \ = devices_state().get(payload[\"jti\"])\n    if not record or not record.get(\"\
+    enabled\") or record.get(\"tokenHash\") != hashlib.sha256(token.encode()).hexdigest():\n\
     \        raise PermissionError(\"subscription revoked\")\n    member_for(canonical_subject(record.get(\"\
     subject\"), None, IDENTITY_ALIASES))\n    return token, RULES_ROOT / \"current\"\
     \ / filename\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def redirect(self,\
@@ -641,21 +664,21 @@ data:
     \ dataclass\nfrom datetime import datetime, timezone\nfrom urllib.parse import\
     \ quote, urlencode\n\nMONTHLY_SOFT_LIMIT = 300 * 1024**3\nAUTH_MAX_STALE_SECONDS\
     \ = 24 * 60 * 60\nPROFILE_TITLE = \"access re8ch com\"\nSHADOWROCKET_PROFILE_REVISION\
-    \ = \"20261201-locked-publication-1\"\n\n# Client subscriptions are reviewed desired\
-    \ state, not a projection of either\n# Kubernetes cluster. Runtime observations\
-    \ may block a release, but must never\n# add or remove endpoints from an already\
-    \ reviewed publication revision.\nLOCKED_PUBLICATION_IDS = frozenset({\n    \"\
-    direct-la-anytls\",\n    \"direct-la-hysteria2\",\n    \"direct-la2-anytls\",\n\
-    \    \"direct-de-anytls\",\n    \"direct-kl-anytls\",\n    \"direct-cn-anytls\"\
-    ,\n})\n\n# Keep critical mainland cloud consoles deterministic even when an upstream\n\
-    # community ruleset is incomplete or temporarily unavailable.\nCN_CLOUD_DIRECT_DOMAINS\
-    \ = (\n    \"cloud.tencent.com\",\n    \"tencentcloud.com\",\n    \"tencentcloudapi.com\"\
-    ,\n    \"qcloud.com\",\n    \"myqcloud.com\",\n    \"qcloudcdn.com\",\n    \"\
-    aliyun.com\",\n    \"aliyuncs.com\",\n    \"alicdn.com\",\n    \"huaweicloud.com\"\
-    ,\n    \"huaweicloudapis.com\",\n    \"myhuaweicloud.com\",\n)\n\n# Remote-control\
-    \ traffic must never inherit the cross-border exit. Process\n# rules cover ToDesk's\
-    \ P2P sessions and dynamic UDP destinations; the domain\n# rule also protects\
-    \ clients that only honor system-proxy bypasses.\nREMOTE_CONTROL_DIRECT_DOMAINS\
+    \ = \"20261202-subscription-renewal-2\"\nSUBSCRIPTION_RENEWAL_GRACE_SECONDS =\
+    \ 30 * 86400\n\n# Client subscriptions are reviewed desired state, not a projection\
+    \ of either\n# Kubernetes cluster. Runtime observations may block a release, but\
+    \ must never\n# add or remove endpoints from an already reviewed publication revision.\n\
+    LOCKED_PUBLICATION_IDS = frozenset({\n    \"direct-la-anytls\",\n    \"direct-la-hysteria2\"\
+    ,\n    \"direct-la2-anytls\",\n    \"direct-de-anytls\",\n    \"direct-kl-anytls\"\
+    ,\n    \"direct-cn-anytls\",\n})\n\n# Keep critical mainland cloud consoles deterministic\
+    \ even when an upstream\n# community ruleset is incomplete or temporarily unavailable.\n\
+    CN_CLOUD_DIRECT_DOMAINS = (\n    \"cloud.tencent.com\",\n    \"tencentcloud.com\"\
+    ,\n    \"tencentcloudapi.com\",\n    \"qcloud.com\",\n    \"myqcloud.com\",\n\
+    \    \"qcloudcdn.com\",\n    \"aliyun.com\",\n    \"aliyuncs.com\",\n    \"alicdn.com\"\
+    ,\n    \"huaweicloud.com\",\n    \"huaweicloudapis.com\",\n    \"myhuaweicloud.com\"\
+    ,\n)\n\n# Remote-control traffic must never inherit the cross-border exit. Process\n\
+    # rules cover ToDesk's P2P sessions and dynamic UDP destinations; the domain\n\
+    # rule also protects clients that only honor system-proxy bypasses.\nREMOTE_CONTROL_DIRECT_DOMAINS\
     \ = (\"todesk.com\",)\nREMOTE_CONTROL_DIRECT_PROCESSES = (\"ToDesk\", \"ToDesk_Service\"\
     , \"ToDesk_Session_Proxy\")\n\n\n@dataclass(frozen=True)\nclass Publication:\n\
     \    protocol: str\n    server: str\n    port: int\n    sni: str\n\n\n@dataclass(frozen=True)\n\
@@ -780,25 +803,26 @@ data:
     \ return member\n\n\ndef b64url(raw: bytes) -> str:\n    return base64.urlsafe_b64encode(raw).decode().rstrip(\"\
     =\")\n\n\ndef b64url_decode(value: str) -> bytes:\n    return base64.urlsafe_b64decode(value\
     \ + \"=\" * (-len(value) % 4))\n\n\ndef issue_token(secret: bytes, subject: str,\
-    \ device: str, ttl_days: int = 90, now: int | None = None) -> str:\n    issued\
-    \ = int(now if now is not None else time.time())\n    payload = {\"sub\": subject,\
-    \ \"device\": device, \"iat\": issued, \"exp\": issued + ttl_days * 86400,\n \
-    \              \"jti\": hashlib.sha256(f\"{subject}\\0{device}\\0{issued}\\0{secrets.token_hex(8)}\"\
-    .encode()).hexdigest()[:24]}\n    body = b64url(json.dumps(payload, separators=(\"\
-    ,\", \":\"), sort_keys=True).encode())\n    signature = b64url(hmac.new(secret,\
-    \ body.encode(), hashlib.sha256).digest())\n    return f\"{body}.{signature}\"\
-    \n\n\ndef verify_token(secret: bytes, token: str, now: int | None = None) -> dict:\n\
-    \    body, signature = token.split(\".\", 1)\n    expected = b64url(hmac.new(secret,\
+    \ device: str, ttl_days: int = 90, now: int | None = None,\n                token_id:\
+    \ str | None = None) -> str:\n    issued = int(now if now is not None else time.time())\n\
+    \    payload = {\"sub\": subject, \"device\": device, \"iat\": issued, \"exp\"\
+    : issued + ttl_days * 86400,\n               \"jti\": token_id or hashlib.sha256(f\"\
+    {subject}\\0{device}\\0{issued}\\0{secrets.token_hex(8)}\".encode()).hexdigest()[:24]}\n\
+    \    body = b64url(json.dumps(payload, separators=(\",\", \":\"), sort_keys=True).encode())\n\
+    \    signature = b64url(hmac.new(secret, body.encode(), hashlib.sha256).digest())\n\
+    \    return f\"{body}.{signature}\"\n\n\ndef verify_token(secret: bytes, token:\
+    \ str, now: int | None = None,\n                 expiry_grace_seconds: int = 0)\
+    \ -> dict:\n    body, signature = token.split(\".\", 1)\n    expected = b64url(hmac.new(secret,\
     \ body.encode(), hashlib.sha256).digest())\n    if not hmac.compare_digest(signature,\
     \ expected):\n        raise ValueError(\"invalid subscription token\")\n    payload\
-    \ = json.loads(b64url_decode(body))\n    if int(payload[\"exp\"]) <= int(now if\
-    \ now is not None else time.time()):\n        raise ValueError(\"subscription\
-    \ token expired\")\n    return payload\n\n\ndef proxy_password(secret: bytes,\
-    \ token_id: str) -> str:\n    return hmac.new(secret, f\"proxy:{token_id}\".encode(),\
-    \ hashlib.sha256).hexdigest()\n\n\ndef node_uri(node: Node, password: str) ->\
-    \ str:\n    label = quote(node.name, safe=\"\")\n    query = urlencode({\"sni\"\
-    : node.publication.sni, \"insecure\": \"0\"})\n    if node.protocol == \"anytls\"\
-    :\n        return f\"anytls://{password}@{node.server}:{node.port}/?{query}#{label}\"\
+    \ = json.loads(b64url_decode(body))\n    current = int(now if now is not None\
+    \ else time.time())\n    if int(payload[\"exp\"]) + expiry_grace_seconds <= current:\n\
+    \        raise ValueError(\"subscription token expired\")\n    return payload\n\
+    \n\ndef proxy_password(secret: bytes, token_id: str) -> str:\n    return hmac.new(secret,\
+    \ f\"proxy:{token_id}\".encode(), hashlib.sha256).hexdigest()\n\n\ndef node_uri(node:\
+    \ Node, password: str) -> str:\n    label = quote(node.name, safe=\"\")\n    query\
+    \ = urlencode({\"sni\": node.publication.sni, \"insecure\": \"0\"})\n    if node.protocol\
+    \ == \"anytls\":\n        return f\"anytls://{password}@{node.server}:{node.port}/?{query}#{label}\"\
     \n    if node.protocol == \"hysteria2\":\n        return f\"hysteria2://{password}@{node.server}:{node.port}/?{query}#{label}\"\
     \n    raise ValueError(f\"unsupported protocol: {node.protocol}\")\n\n\ndef subscription_body(password:\
     \ str, nodes: tuple[Node, ...] = DEFAULT_NODES) -> bytes:\n    raw = \"\\n\".join(node_uri(node,\
@@ -1186,7 +1210,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261201-locked-publication-1
+        access.re8ch.com/code-revision: 20261202-subscription-renewal-2
       labels:
         app.kubernetes.io/component: authorization
         app.kubernetes.io/name: access-controller
@@ -1277,11 +1301,11 @@ spec:
     type: Recreate
   template:
     metadata:
-      annotations:
-        access.re8ch.com/code-revision: 20261201-locked-publication-1
       labels:
         app.kubernetes.io/component: rules
         app.kubernetes.io/name: access-rule-sync
+      annotations:
+        access.re8ch.com/code-revision: 20261202-subscription-renewal-2
     spec:
       automountServiceAccountToken: false
       containers:
@@ -1339,7 +1363,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261201-locked-publication-1
+        access.re8ch.com/code-revision: 20261202-subscription-renewal-2
       labels:
         app.kubernetes.io/component: portal
         app.kubernetes.io/name: access-subscription
@@ -11982,9 +12006,6 @@ spec:
         app.kubernetes.io/name: stalwart-webmail
     spec:
       automountServiceAccountToken: false
-      # Keep OAuth token exchange and JMAP discovery independent from the
-      # cross-region cluster DNS path. The authoritative mail workload already
-      # uses the same bounded public resolvers on overseas-flk.
       dnsConfig:
         nameservers:
         - 1.1.1.1
@@ -12588,12 +12609,17 @@ spec:
           automountServiceAccountToken: false
           containers:
           - args:
-            - |
-              export STALWART_URL=http://stalwart.mail-system.svc.cluster.local:8080
+            - 'export STALWART_URL=http://stalwart.mail-system.svc.cluster.local:8080
+
               export STALWART_USER="${STALWART_RECOVERY_ADMIN%%:*}"
+
               export STALWART_PASSWORD="${STALWART_RECOVERY_ADMIN#*:}"
+
               unset STALWART_RECOVERY_ADMIN
+
               /cli/usr/local/bin/stalwart-cli create Action/ReloadTlsCertificates
+
+              '
             command:
             - /bin/sh
             - -ceu
