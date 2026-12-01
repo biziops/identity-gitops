@@ -571,6 +571,57 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
+  name: supabase-agent-directory-v2
+  namespace: supabase-identity
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-identity-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      restartPolicy: Never
+      volumes:
+      - configMap:
+          name: supabase-agent-directory-v2
+        name: sql
+  ttlSecondsAfterFinished: 604800
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
   name: supabase-agent-town-presence-v1
   namespace: supabase-identity
 spec:
@@ -618,6 +669,30 @@ spec:
           name: supabase-agent-town-presence-v1
         name: sql
   ttlSecondsAfterFinished: 604800
+---
+apiVersion: v1
+data:
+  migration.sql: "begin;\n\ncreate or replace function api.my_agent_directory()\n\
+    returns table(\n  agent_ref text, display_name text, role_title text, avatar_url\
+    \ text,\n  state text, activity_category text, status_started_at timestamptz,\n\
+    \  heartbeat_at timestamptz, public_status_url text, public_work_url text)\nlanguage\
+    \ sql stable security definer set search_path = pg_catalog, pg_temp as $$\n  select\
+    \ i.agent_ref, i.display_name, i.role_title, i.avatar_url,\n    case\n      when\
+    \ p.heartbeat_at is null or p.heartbeat_at < now() - interval '5 minutes' then\
+    \ 'offline'\n      when p.heartbeat_at < now() - interval '90 seconds' then 'degraded'\n\
+    \      else p.reported_state\n    end,\n    case when p.heartbeat_at is null or\
+    \ p.heartbeat_at < now() - interval '5 minutes'\n      then 'none' else p.activity_category\
+    \ end,\n    p.status_started_at, p.heartbeat_at, p.public_status_url, p.public_work_url\n\
+    \  from core.agent_identities i\n  join core.agent_presence p using (agent_ref)\n\
+    \  where i.public_enabled\n    and core.can_access_tenant_resources(api.current_user_id(),\
+    \ i.tenant_ref)\n  order by i.agent_ref\n$$;\nalter function api.my_agent_directory()\
+    \ owner to supabase_admin;\nrevoke all on function api.my_agent_directory() from\
+    \ public, anon, service_role;\ngrant execute on function api.my_agent_directory()\
+    \ to authenticated;\n\nnotify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-agent-directory-v2
+  namespace: supabase-identity
 ---
 apiVersion: v1
 data:
