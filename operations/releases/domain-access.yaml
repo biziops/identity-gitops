@@ -211,7 +211,7 @@ rules:
   - configmaps
   resourceNames:
   - access-dns-config
-  - access-subscription-code-9b5k4f4ddb
+  - access-subscription-code-d46kh47kc8
   - edge-access-anytls
   - personal-access-mihomo
   - ssa-state-identity-access-domain-egress-fabric

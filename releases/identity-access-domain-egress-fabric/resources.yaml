@@ -316,7 +316,7 @@ spec:
       serviceAccountName: access-controller
       volumes:
       - configMap:
-          name: access-subscription-code-9b5k4f4ddb
+          name: access-subscription-code-d46kh47kc8
         name: code
       - name: hmac
         secret:
@@ -383,7 +383,7 @@ spec:
           type: RuntimeDefault
       volumes:
       - configMap:
-          name: access-subscription-code-9b5k4f4ddb
+          name: access-subscription-code-d46kh47kc8
         name: code
       - name: rules
         persistentVolumeClaim:
@@ -481,7 +481,7 @@ spec:
       serviceAccountName: access-subscription
       volumes:
       - configMap:
-          name: access-subscription-code-9b5k4f4ddb
+          name: access-subscription-code-d46kh47kc8
         name: code
       - name: hmac
         secret:
@@ -1439,20 +1439,19 @@ apiVersion: v1
 data:
   app.py: "#!/usr/bin/env python3\n\"\"\"Auth Gateway-fronted Store, admin API and\
     \ device-scoped subscription service.\"\"\"\n\nfrom __future__ import annotations\n\
-    \nimport hashlib\nimport hmac\nimport ipaddress\nimport json\nimport mimetypes\n\
-    import os\nimport secrets\nimport socket\nimport ssl\nimport time\nimport urllib.error\n\
-    import urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
-    from pathlib import Path\nfrom urllib.parse import parse_qs, quote, urlencode,\
-    \ urlparse\n\nfrom core import (DEFAULT_NODES, Node, Publication, RuntimeTarget,\
-    \ authorization, canonical_subject, clash_meta_import_url, issue_token, mihomo_config,\
-    \ proxy_password,\n                  public_node, shadowrocket_config, shadowrocket_import_url,\
-    \ SHADOWROCKET_PROFILE_REVISION, subscription_body,\n                  subscription_headers,\
-    \ v2box_subscription_body, v2box_subscription_import_url, verify_token)\n\nNAMESPACE\
-    \ = os.getenv(\"POD_NAMESPACE\", \"egress-fabric\")\nSTATE_NAME = os.getenv(\"\
-    STATE_CONFIGMAP\", \"access-subscription-devices\")\nAUTH_NAME = os.getenv(\"\
-    AUTH_CONFIGMAP\", \"access-members-cache\")\nUSAGE_NAME = os.getenv(\"USAGE_CONFIGMAP\"\
-    , \"access-device-usage\")\nRULES_ROOT = Path(os.getenv(\"RULES_ROOT\", \"/rules\"\
-    ))\nBASE_URL = os.getenv(\"PUBLIC_BASE_URL\", \"https://sub.access.re8ch.com\"\
+    \nimport hashlib\nimport hmac\nimport json\nimport mimetypes\nimport os\nimport\
+    \ secrets\nimport ssl\nimport time\nimport urllib.error\nimport urllib.request\n\
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib\
+    \ import Path\nfrom urllib.parse import parse_qs, quote, urlencode, urlparse\n\
+    \nfrom core import (DEFAULT_NODES, Node, authorization, canonical_subject, clash_meta_import_url,\
+    \ issue_token, mihomo_config, proxy_password,\n                  public_node,\
+    \ shadowrocket_config, shadowrocket_import_url, SHADOWROCKET_PROFILE_REVISION,\
+    \ subscription_body,\n                  subscription_headers, v2box_subscription_body,\
+    \ v2box_subscription_import_url, verify_token)\n\nNAMESPACE = os.getenv(\"POD_NAMESPACE\"\
+    , \"egress-fabric\")\nSTATE_NAME = os.getenv(\"STATE_CONFIGMAP\", \"access-subscription-devices\"\
+    )\nAUTH_NAME = os.getenv(\"AUTH_CONFIGMAP\", \"access-members-cache\")\nUSAGE_NAME\
+    \ = os.getenv(\"USAGE_CONFIGMAP\", \"access-device-usage\")\nRULES_ROOT = Path(os.getenv(\"\
+    RULES_ROOT\", \"/rules\"))\nBASE_URL = os.getenv(\"PUBLIC_BASE_URL\", \"https://sub.access.re8ch.com\"\
     ).rstrip(\"/\")\nHMAC_SECRET = Path(os.getenv(\"HMAC_SECRET_PATH\", \"/secrets/hmac-key\"\
     )).read_bytes().strip()\nIDENTITY_ALIASES = json.loads(os.getenv(\"IDENTITY_ALIASES_JSON\"\
     , \"{}\"))\nOAUTH_ISSUER = \"https://db-rw.re8ch.com/auth/v1\"\nOAUTH_AUTHORIZE_URL\
@@ -1468,14 +1467,16 @@ data:
     \ solid #353a44;border-radius:12px;padding:18px}.recommended{border-color:#72d993}.badge{display:inline-block;background:#244a31;color:#a8f0bd;padding:3px\
     \ 8px;border-radius:99px;font-size:13px;font-weight:700}.muted{color:#aaa}.warning{color:#ffd28a}.row{display:flex;gap:8px;flex-wrap:wrap}.steps{padding-left:22px;line-height:1.65}code.url{display:block;margin-top:10px;padding:10px;background:#0f1114;border-radius:8px;overflow-wrap:anywhere;color:#9ee6a8}@media(max-width:700px){.choice-grid{grid-template-columns:1fr}main{padding:20px\
     \ 12px}}</style>\n<main><h1>access re8ch com</h1><p>Mihomo/Shadowrocket \u5B8C\
-    \u6574\u914D\u7F6E\uFF1A\u6D1B\u6749\u77F6\u53CC\u8282\u70B9\u4F18\u5148\u3001\
-    \u5FB7\u56FD\u8282\u70B9\u53EF\u7528\u65F6\u5907\u7528\u3001\u8282\u70B9\u5168\
-    \u4E0D\u53EF\u7528\u65F6\u76F4\u8FDE \xB7 \u6BCF\u6708 300 GB \u8F6F\u63D0\u9192\
-    </p><p id=a></p><form id=f><input id=n maxlength=64 placeholder='\u8BBE\u5907\u540D\
-    \u79F0\uFF0C\u4F8B\u5982 iPhone'><button>\u521B\u5EFA\u8BBE\u5907</button></form><div\
-    \ id=new></div><div id=o></div><p class=muted>\u8BBE\u5907\u5730\u5740\u53EA\u663E\
-    \u793A\u4E00\u6B21\uFF1B\u652F\u6301 V2Box \u8282\u70B9\u8BA2\u9605\u4EE5\u53CA\
-    \ Shadowrocket \u5B8C\u6574\u914D\u7F6E\u3002</p></main>\n<script>const o=document.querySelector('#o'),a=document.querySelector('#a'),nn=document.querySelector('#new');function\
+    \u6574\u914D\u7F6E\uFF1A\u6D1B\u6749\u77F6 1\u3001\u6D1B\u6749\u77F6 2\u3001\u5FB7\
+    \u56FD Falkenstein\u3001\u5A04\u5E95\u56DB\u4E2A\u771F\u5B9E\u516C\u7F51\u8282\
+    \u70B9\uFF1B\u6D1B\u6749\u77F6\u53CC\u8282\u70B9\u4F18\u5148\u3001\u5FB7\u56FD\
+    \u5907\u7528\u3001\u5A04\u5E95\u53EF\u624B\u52A8\u9009\u62E9 \xB7 \u6BCF\u6708\
+    \ 300 GB \u8F6F\u63D0\u9192</p><p id=a></p><form id=f><input id=n maxlength=64\
+    \ placeholder='\u8BBE\u5907\u540D\u79F0\uFF0C\u4F8B\u5982 iPhone'><button>\u521B\
+    \u5EFA\u8BBE\u5907</button></form><div id=new></div><div id=o></div><p class=muted>\u8BBE\
+    \u5907\u5730\u5740\u53EA\u663E\u793A\u4E00\u6B21\uFF1B\u652F\u6301 V2Box \u8282\
+    \u70B9\u8BA2\u9605\u4EE5\u53CA Shadowrocket \u5B8C\u6574\u914D\u7F6E\u3002</p></main>\n\
+    <script>const o=document.querySelector('#o'),a=document.querySelector('#a'),nn=document.querySelector('#new');function\
     \ esc(s){let d=document.createElement('div');d.textContent=s;return d.innerHTML}function\
     \ size(n){return (n/1073741824).toFixed(2)+' GB'}function when(n){return n?new\
     \ Date(n*1000).toLocaleString():'\u5C1A\u65E0'}async function load(){let r=await\
@@ -1566,64 +1567,25 @@ data:
     : f\"Bearer {token}\", \"Content-Type\": content_type})\n    context = ssl.create_default_context(cafile=\"\
     /var/run/secrets/kubernetes.io/serviceaccount/ca.crt\")\n    with urllib.request.urlopen(request,\
     \ context=context, timeout=5) as response:\n        return json.load(response)\
-    \ if response.length != 0 else {}\n\n\ndef edge_access_nodes(nodes: list[dict],\
-    \ pods: list[dict], probe) -> tuple[Node, ...]:\n    ready_pods = {\n        pod.get(\"\
-    spec\", {}).get(\"nodeName\")\n        for pod in pods\n        if pod.get(\"\
-    metadata\", {}).get(\"labels\", {}).get(\"app.kubernetes.io/name\") == \"edge-access-anytls\"\
-    \n        and any(item.get(\"type\") == \"Ready\" and item.get(\"status\") ==\
-    \ \"True\"\n                for item in pod.get(\"status\", {}).get(\"conditions\"\
-    , []))\n    }\n    discovered = []\n    for node in nodes:\n        metadata =\
-    \ node.get(\"metadata\", {})\n        name = metadata.get(\"name\", \"\")\n  \
-    \      if name not in ready_pods or metadata.get(\"labels\", {}).get(\"networking.re8ch.com/edge-access-anytls\"\
-    ) != \"enabled\":\n            continue\n        if not any(item.get(\"type\"\
-    ) == \"Ready\" and item.get(\"status\") == \"True\"\n                   for item\
-    \ in node.get(\"status\", {}).get(\"conditions\", [])):\n            continue\n\
-    \        addresses = [item.get(\"address\", \"\") for item in node.get(\"status\"\
-    , {}).get(\"addresses\", [])\n                     if item.get(\"type\") == \"\
-    ExternalIP\"]\n        public_ip = next((ip for ip in addresses if _global_ipv4(ip)),\
-    \ \"\")\n        if not public_ip or not probe(public_ip):\n            continue\n\
-    \        capacity = int(metadata.get(\"annotations\", {}).get(\"networking.re8ch.com/capacity-mbps\"\
-    , \"0\"))\n        if capacity < 100:\n            continue\n        region =\
-    \ metadata.get(\"labels\", {}).get(\"topology.kubernetes.io/region\", \"global\"\
-    )\n        labels = {(\"overseas-la-2\", \"us-ca\"): \"\U0001F1FA\U0001F1F8 \u6D1B\
-    \u6749\u77F6 2 \xB7 EdgeAccess\",\n                  (\"overseas-flk\", \"de-fsn\"\
-    ): \"\U0001F1E9\U0001F1EA \u5FB7\u56FD Falkenstein \xB7 EdgeAccess\"}\n      \
-    \  discovered.append(Node(f\"edge-access-{name}\", labels.get((name, region),\
-    \ f\"\U0001F310 EdgeAccess \xB7 {name}\"),\n                               Publication(\"\
-    anytls\", public_ip, 24443, \"access.re8ch.com\"),\n                         \
-    \      RuntimeTarget(\"edge-access-anytls\", \"edge-access-anytls\", region, capacity)))\n\
-    \    return tuple(sorted(discovered, key=lambda node: node.node_id))\n\n\ndef\
-    \ _global_ipv4(value: str) -> bool:\n    try:\n        address = ipaddress.ip_address(value)\n\
-    \        return address.version == 4 and address.is_global\n    except ValueError:\n\
-    \        return False\n\n\ndef _edge_tls_ready(address: str) -> bool:\n    try:\n\
-    \        with socket.create_connection((address, 24443), timeout=2) as connection:\n\
-    \            with ssl.create_default_context().wrap_socket(connection, server_hostname=\"\
-    access.re8ch.com\"):\n                return True\n    except (OSError, ssl.SSLError):\n\
-    \        return False\n\n\ndef subscription_nodes() -> tuple[Node, ...]:\n   \
-    \ try:\n        nodes = kube_request(\"GET\", \"/api/v1/nodes\").get(\"items\"\
-    , [])\n        pods = kube_request(\"GET\", f\"/api/v1/namespaces/{NAMESPACE}/pods?labelSelector=app.kubernetes.io%2Fname%3Dedge-access-anytls\"\
-    ).get(\"items\", [])\n        return DEFAULT_NODES + edge_access_nodes(nodes,\
-    \ pods, _edge_tls_ready)\n    except (OSError, ValueError, KeyError) as exc:\n\
-    \        print(json.dumps({\"level\": \"warning\", \"event\": \"edge-access-discovery-failed\"\
-    , \"error\": type(exc).__name__}), flush=True)\n        return DEFAULT_NODES\n\
-    \n\ndef configmap(name: str) -> tuple[dict, dict]:\n    item = kube_request(\"\
-    GET\", f\"/api/v1/namespaces/{NAMESPACE}/configmaps/{name}\")\n    return item,\
-    \ item.get(\"data\", {})\n\n\ndef json_state(name: str, key: str) -> dict:\n \
-    \   _item, data = configmap(name)\n    return json.loads(data.get(key, \"{}\"\
-    ))\n\n\ndef devices_state() -> dict:\n    return json_state(STATE_NAME, \"devices.json\"\
-    )\n\n\ndef auth_state() -> dict:\n    return json_state(AUTH_NAME, \"members.json\"\
-    )\n\n\ndef usage_state() -> dict:\n    try:\n        _item, data = configmap(USAGE_NAME)\n\
-    \        merged = {}\n        for key, raw in data.items():\n            if not\
-    \ key.startswith(\"usage-\"):\n                continue\n            for device,\
-    \ stats in json.loads(raw).get(\"devices\", {}).items():\n                item\
-    \ = merged.setdefault(device, {\"upload\": 0, \"download\": 0, \"activeConnections\"\
-    : 0})\n                item[\"upload\"] += int(stats.get(\"upload\", 0))\n   \
-    \             item[\"download\"] += int(stats.get(\"download\", 0))\n        \
-    \        item[\"activeConnections\"] += int(stats.get(\"activeConnections\", 0))\n\
-    \                if int(stats.get(\"lastSeenAt\", 0)) > int(item.get(\"lastSeenAt\"\
-    , 0) or 0):\n                    item[\"lastSeenAt\"] = stats.get(\"lastSeenAt\"\
-    )\n        return merged\n    except urllib.error.HTTPError as exc:\n        if\
-    \ exc.code == 404:\n            return {}\n        raise\n\n\ndef update_devices(mutator,\
+    \ if response.length != 0 else {}\n\n\ndef subscription_nodes() -> tuple[Node,\
+    \ ...]:\n    return DEFAULT_NODES\n\n\ndef configmap(name: str) -> tuple[dict,\
+    \ dict]:\n    item = kube_request(\"GET\", f\"/api/v1/namespaces/{NAMESPACE}/configmaps/{name}\"\
+    )\n    return item, item.get(\"data\", {})\n\n\ndef json_state(name: str, key:\
+    \ str) -> dict:\n    _item, data = configmap(name)\n    return json.loads(data.get(key,\
+    \ \"{}\"))\n\n\ndef devices_state() -> dict:\n    return json_state(STATE_NAME,\
+    \ \"devices.json\")\n\n\ndef auth_state() -> dict:\n    return json_state(AUTH_NAME,\
+    \ \"members.json\")\n\n\ndef usage_state() -> dict:\n    try:\n        _item,\
+    \ data = configmap(USAGE_NAME)\n        merged = {}\n        for key, raw in data.items():\n\
+    \            if not key.startswith(\"usage-\"):\n                continue\n  \
+    \          for device, stats in json.loads(raw).get(\"devices\", {}).items():\n\
+    \                item = merged.setdefault(device, {\"upload\": 0, \"download\"\
+    : 0, \"activeConnections\": 0})\n                item[\"upload\"] += int(stats.get(\"\
+    upload\", 0))\n                item[\"download\"] += int(stats.get(\"download\"\
+    , 0))\n                item[\"activeConnections\"] += int(stats.get(\"activeConnections\"\
+    , 0))\n                if int(stats.get(\"lastSeenAt\", 0)) > int(item.get(\"\
+    lastSeenAt\", 0) or 0):\n                    item[\"lastSeenAt\"] = stats.get(\"\
+    lastSeenAt\")\n        return merged\n    except urllib.error.HTTPError as exc:\n\
+    \        if exc.code == 404:\n            return {}\n        raise\n\n\ndef update_devices(mutator,\
     \ attempts: int = 5) -> dict:\n    for _ in range(attempts):\n        item, data\
     \ = configmap(STATE_NAME)\n        devices = json.loads(data.get(\"devices.json\"\
     , \"{}\"))\n        result = mutator(devices)\n        item[\"data\"] = {**data,\
@@ -2000,20 +1962,21 @@ data:
     \ dataclass\nfrom datetime import datetime, timezone\nfrom urllib.parse import\
     \ quote, urlencode\n\nMONTHLY_SOFT_LIMIT = 300 * 1024**3\nAUTH_MAX_STALE_SECONDS\
     \ = 24 * 60 * 60\nPROFILE_TITLE = \"access re8ch com\"\nSHADOWROCKET_PROFILE_REVISION\
-    \ = \"20261003-la-preferred-de-fallback-1\"\n\n# Emergency publication gate: overseas-edge-50\
-    \ is retired and overseas-kl is\n# still recovering. Keep clients on the two independently\
-    \ reachable LA\n# listeners instead of allowing URL-test/fallback groups to flap\
-    \ across stale\n# routes. Re-enable KL only after its host and both protocols\
-    \ pass qualification.\nACTIVE_PUBLICATION_IDS = frozenset({\"direct-la-anytls\"\
-    , \"direct-la-hysteria2\"})\n\n# Keep critical mainland cloud consoles deterministic\
-    \ even when an upstream\n# community ruleset is incomplete or temporarily unavailable.\n\
-    CN_CLOUD_DIRECT_DOMAINS = (\n    \"cloud.tencent.com\",\n    \"tencentcloud.com\"\
-    ,\n    \"tencentcloudapi.com\",\n    \"qcloud.com\",\n    \"myqcloud.com\",\n\
-    \    \"qcloudcdn.com\",\n    \"aliyun.com\",\n    \"aliyuncs.com\",\n    \"alicdn.com\"\
-    ,\n    \"huaweicloud.com\",\n    \"huaweicloudapis.com\",\n    \"myhuaweicloud.com\"\
-    ,\n)\n\n# Remote-control traffic must never inherit the cross-border exit. Process\n\
-    # rules cover ToDesk's P2P sessions and dynamic UDP destinations; the domain\n\
-    # rule also protects clients that only honor system-proxy bypasses.\nREMOTE_CONTROL_DIRECT_DOMAINS\
+    \ = \"20261201-locked-publication-1\"\n\n# Client subscriptions are reviewed desired\
+    \ state, not a projection of either\n# Kubernetes cluster. Runtime observations\
+    \ may block a release, but must never\n# add or remove endpoints from an already\
+    \ reviewed publication revision.\nLOCKED_PUBLICATION_IDS = frozenset({\n    \"\
+    direct-la-anytls\",\n    \"direct-la-hysteria2\",\n    \"direct-la2-anytls\",\n\
+    \    \"direct-de-anytls\",\n    \"direct-kl-anytls\",\n    \"direct-cn-anytls\"\
+    ,\n})\n\n# Keep critical mainland cloud consoles deterministic even when an upstream\n\
+    # community ruleset is incomplete or temporarily unavailable.\nCN_CLOUD_DIRECT_DOMAINS\
+    \ = (\n    \"cloud.tencent.com\",\n    \"tencentcloud.com\",\n    \"tencentcloudapi.com\"\
+    ,\n    \"qcloud.com\",\n    \"myqcloud.com\",\n    \"qcloudcdn.com\",\n    \"\
+    aliyun.com\",\n    \"aliyuncs.com\",\n    \"alicdn.com\",\n    \"huaweicloud.com\"\
+    ,\n    \"huaweicloudapis.com\",\n    \"myhuaweicloud.com\",\n)\n\n# Remote-control\
+    \ traffic must never inherit the cross-border exit. Process\n# rules cover ToDesk's\
+    \ P2P sessions and dynamic UDP destinations; the domain\n# rule also protects\
+    \ clients that only honor system-proxy bypasses.\nREMOTE_CONTROL_DIRECT_DOMAINS\
     \ = (\"todesk.com\",)\nREMOTE_CONTROL_DIRECT_PROCESSES = (\"ToDesk\", \"ToDesk_Service\"\
     , \"ToDesk_Session_Proxy\")\n\n\n@dataclass(frozen=True)\nclass Publication:\n\
     \    protocol: str\n    server: str\n    port: int\n    sni: str\n\n\n@dataclass(frozen=True)\n\
@@ -2056,56 +2019,70 @@ data:
     \u5761 \xB7 Hysteria2\", Publication(\"hysteria2\", \"route-kl.access.re8ch.com\"\
     , 4444, \"route-kl.access.re8ch.com\"), RuntimeTarget(\"personal-access-my-kul\"\
     , \"access-hysteria2\", \"my-kul\", 100, healthy=False)),\n    Node(\"direct-la-anytls\"\
-    , \"\U0001F1FA\U0001F1F8 Edge Direct \xB7 \u6D1B\u6749\u77F6 \xB7 AnyTLS\", Publication(\"\
-    anytls\", \"direct-la.access.re8ch.com\", 24443, \"direct-la.access.re8ch.com\"\
+    , \"\U0001F1FA\U0001F1F8 Edge Direct \xB7 \u6D1B\u6749\u77F6 1 \xB7 AnyTLS\",\
+    \ Publication(\"anytls\", \"direct-la.access.re8ch.com\", 24443, \"direct-la.access.re8ch.com\"\
     ), RuntimeTarget(\"personal-access-us-la\", \"access-anytls\", \"us-la-direct\"\
     , 100)),\n    Node(\"direct-la-hysteria2\", \"\U0001F1FA\U0001F1F8 Edge Direct\
-    \ \xB7 \u6D1B\u6749\u77F6 \xB7 Hysteria2\", Publication(\"hysteria2\", \"direct-la.access.re8ch.com\"\
+    \ \xB7 \u6D1B\u6749\u77F6 1 \xB7 Hysteria2\", Publication(\"hysteria2\", \"direct-la.access.re8ch.com\"\
     , 24444, \"direct-la.access.re8ch.com\"), RuntimeTarget(\"personal-access-us-la\"\
-    , \"access-hysteria2\", \"us-la-direct\", 100)),\n    Node(\"direct-ca-hysteria2\"\
-    , \"\U0001F1FA\U0001F1F8 Edge Direct \xB7 \u6D1B\u6749\u77F6 2 \xB7 Hysteria2\"\
-    , Publication(\"hysteria2\", \"direct-ca.access.re8ch.com\", 24444, \"direct-ca.access.re8ch.com\"\
-    ), RuntimeTarget(\"personal-access-us-ca\", \"access-hysteria2\", \"us-ca-direct\"\
-    , 100)),\n    Node(\"direct-kl-anytls\", \"\U0001F1F2\U0001F1FE Edge Direct \xB7\
-    \ \u5409\u9686\u5761 \xB7 AnyTLS\", Publication(\"anytls\", \"direct-kl.access.re8ch.com\"\
-    , 24443, \"direct-kl.access.re8ch.com\"), RuntimeTarget(\"personal-access-my-kul\"\
-    , \"access-anytls\", \"my-kul-direct\", 100)),\n    Node(\"direct-kl-hysteria2\"\
-    , \"\U0001F1F2\U0001F1FE Edge Direct \xB7 \u5409\u9686\u5761 \xB7 Hysteria2\"\
-    , Publication(\"hysteria2\", \"direct-kl.access.re8ch.com\", 24444, \"direct-kl.access.re8ch.com\"\
-    ), RuntimeTarget(\"personal-access-my-kul\", \"access-hysteria2\", \"my-kul-direct\"\
-    , 100)),\n    Node(\"direct-cn-anytls\", \"\U0001F1E8\U0001F1F3 Edge Direct \xB7\
-    \ \u5A04\u5E95 \xB7 AnyTLS\", Publication(\"anytls\", \"direct-cn.access.re8ch.com\"\
-    , 24443, \"direct-cn.access.re8ch.com\"), RuntimeTarget(\"personal-access-cn-loudi\"\
-    , \"access-anytls\", \"cn-loudi-direct\", 100)),\n    Node(\"direct-cn-hysteria2\"\
-    , \"\U0001F1E8\U0001F1F3 Edge Direct \xB7 \u5A04\u5E95 \xB7 Hysteria2\", Publication(\"\
-    hysteria2\", \"direct-cn.access.re8ch.com\", 24444, \"direct-cn.access.re8ch.com\"\
-    ), RuntimeTarget(\"personal-access-cn-loudi\", \"access-hysteria2\", \"cn-loudi-direct\"\
-    , 100)),\n)\n\nSERVICE_RULESETS = (\n    (\"ai\", \"\U0001F916 AI\"), (\"google\"\
-    , \"\U0001F50E Google / YouTube\"), (\"telegram\", \"\u2708\uFE0F Telegram\"),\n\
-    \    (\"streaming\", \"\U0001F3AC Streaming\"), (\"social\", \"\U0001F4AC Social\"\
-    ), (\"developer\", \"\U0001F9D1\u200D\U0001F4BB Developer\"),\n    (\"cloud\"\
-    , \"\u2601\uFE0F Cloud Storage\"), (\"speedtest\", \"\U0001F4F6 Speed Test\"),\n\
-    \    (\"apple\", \"\U0001F34E Apple\"), (\"microsoft\", \"\U0001FA9F Microsoft\"\
-    ), (\"games\", \"\U0001F3AE Games\"),\n)\n\n\ndef publication_enabled(node: Node)\
-    \ -> bool:\n    return node.node_id in ACTIVE_PUBLICATION_IDS or node.node_id.startswith(\"\
-    edge-access-\")\n\n\ndef published_nodes(nodes: tuple[Node, ...] = DEFAULT_NODES)\
-    \ -> tuple[Node, ...]:\n    return tuple(\n        node for node in nodes\n  \
-    \      if publication_enabled(node)\n        and node.runtime.healthy\n      \
-    \  and node.runtime.qualified_mbps >= 100\n    )\n\n\ndef priority_nodes(active:\
-    \ tuple[Node, ...]) -> tuple[tuple[Node, ...], tuple[Node, ...]]:\n    \"\"\"\
-    Prefer both LA hosts, retaining Hysteria2 on the first host as a spare.\"\"\"\n\
-    \    by_id = {node.node_id: node for node in active}\n    # direct-la is the qualified\
-    \ overseas-la host until its new EdgeAccess\n    # listener is enabled. Do not\
-    \ drop it when overseas-la-2 is discovered.\n    la_one = by_id.get(\"edge-access-overseas-la\"\
-    ) or by_id.get(\"direct-la-anytls\")\n    preferred = tuple(node for node in (\n\
-    \        la_one, by_id.get(\"edge-access-overseas-la-2\"), by_id.get(\"direct-la-hysteria2\"\
-    )) if node)\n    backup = tuple(node for node in active if node.node_id == \"\
-    edge-access-overseas-flk\")\n    return preferred, backup\n\n\ndef public_node(node:\
-    \ Node) -> dict:\n    # Runtime Service/listener names are control-plane details.\
-    \  Status clients\n    # receive only publication data plus non-sensitive qualification\
-    \ signals.\n    enabled = publication_enabled(node)\n    return {\n        \"\
-    id\": node.node_id,\n        \"name\": node.name,\n        **asdict(node.publication),\n\
-    \        \"region\": node.runtime.region,\n        \"healthy\": enabled and node.runtime.healthy,\n\
+    , \"access-hysteria2\", \"us-la-direct\", 100)),\n    Node(\"direct-la2-anytls\"\
+    , \"\U0001F1FA\U0001F1F8 Edge Direct \xB7 \u6D1B\u6749\u77F6 2 \xB7 AnyTLS\",\
+    \ Publication(\"anytls\", \"179.253.231.159\", 24443, \"access.re8ch.com\"), RuntimeTarget(\"\
+    edge-access-anytls\", \"edge-access-anytls\", \"us-ca\", 1000)),\n    Node(\"\
+    direct-de-anytls\", \"\U0001F1E9\U0001F1EA Edge Direct \xB7 \u5FB7\u56FD Falkenstein\
+    \ \xB7 AnyTLS\", Publication(\"anytls\", \"2.28.106.230\", 24443, \"access.re8ch.com\"\
+    ), RuntimeTarget(\"edge-access-anytls\", \"edge-access-anytls\", \"de-fsn\", 400)),\n\
+    \    Node(\"direct-ca-hysteria2\", \"\U0001F1FA\U0001F1F8 Edge Direct \xB7 \u6D1B\
+    \u6749\u77F6 2 \xB7 Hysteria2\", Publication(\"hysteria2\", \"direct-ca.access.re8ch.com\"\
+    , 24444, \"direct-ca.access.re8ch.com\"), RuntimeTarget(\"personal-access-us-ca\"\
+    , \"access-hysteria2\", \"us-ca-direct\", 100)),\n    Node(\"direct-kl-anytls\"\
+    , \"\U0001F1F2\U0001F1FE Edge Direct \xB7 \u5409\u9686\u5761 \xB7 AnyTLS\", Publication(\"\
+    anytls\", \"direct-kl.access.re8ch.com\", 24443, \"direct-kl.access.re8ch.com\"\
+    ), RuntimeTarget(\"personal-access-my-kul\", \"access-anytls\", \"my-kul-direct\"\
+    , 100)),\n    Node(\"direct-kl-hysteria2\", \"\U0001F1F2\U0001F1FE Edge Direct\
+    \ \xB7 \u5409\u9686\u5761 \xB7 Hysteria2\", Publication(\"hysteria2\", \"direct-kl.access.re8ch.com\"\
+    , 24444, \"direct-kl.access.re8ch.com\"), RuntimeTarget(\"personal-access-my-kul\"\
+    , \"access-hysteria2\", \"my-kul-direct\", 100)),\n    Node(\"direct-cn-anytls\"\
+    , \"\U0001F1E8\U0001F1F3 Edge Direct \xB7 \u5A04\u5E95 \xB7 AnyTLS\", Publication(\"\
+    anytls\", \"direct-cn.access.re8ch.com\", 24443, \"direct-cn.access.re8ch.com\"\
+    ), RuntimeTarget(\"personal-access-cn-loudi\", \"access-anytls\", \"cn-loudi-direct\"\
+    , 100)),\n    Node(\"direct-cn-hysteria2\", \"\U0001F1E8\U0001F1F3 Edge Direct\
+    \ \xB7 \u5A04\u5E95 \xB7 Hysteria2\", Publication(\"hysteria2\", \"direct-cn.access.re8ch.com\"\
+    , 24444, \"direct-cn.access.re8ch.com\"), RuntimeTarget(\"personal-access-cn-loudi\"\
+    , \"access-hysteria2\", \"cn-loudi-direct\", 100)),\n    Node(\"relay-kl-cn-anytls\"\
+    , \"\U0001F1F2\U0001F1FE\u2192\U0001F1E8\U0001F1F3 \u5409\u9686\u5761\u4E2D\u8F6C\
+    \ \xB7 \u5A04\u5E95\u51FA\u53E3 \xB7 AnyTLS\", Publication(\"anytls\", \"direct-kl.access.re8ch.com\"\
+    , 25443, \"direct-kl.access.re8ch.com\"), RuntimeTarget(\"personal-access-my-kul\"\
+    , \"access-anytls-loudi-relay\", \"my-kul-cn-loudi-relay\", 100)),\n)\n\nSERVICE_RULESETS\
+    \ = (\n    (\"ai\", \"\U0001F916 AI\"), (\"google\", \"\U0001F50E Google / YouTube\"\
+    ), (\"telegram\", \"\u2708\uFE0F Telegram\"),\n    (\"streaming\", \"\U0001F3AC\
+    \ Streaming\"), (\"social\", \"\U0001F4AC Social\"), (\"developer\", \"\U0001F9D1\
+    \u200D\U0001F4BB Developer\"),\n    (\"cloud\", \"\u2601\uFE0F Cloud Storage\"\
+    ), (\"speedtest\", \"\U0001F4F6 Speed Test\"),\n    (\"apple\", \"\U0001F34E Apple\"\
+    ), (\"microsoft\", \"\U0001FA9F Microsoft\"), (\"games\", \"\U0001F3AE Games\"\
+    ),\n)\n\n\ndef publication_enabled(node: Node) -> bool:\n    return node.node_id\
+    \ in LOCKED_PUBLICATION_IDS\n\n\ndef published_nodes(nodes: tuple[Node, ...] =\
+    \ DEFAULT_NODES) -> tuple[Node, ...]:\n    published, endpoints = [], set()\n\
+    \    for node in nodes:\n        if not (publication_enabled(node) and node.runtime.healthy\
+    \ and node.runtime.qualified_mbps >= 100):\n            continue\n        endpoint\
+    \ = (node.protocol, node.server, node.port)\n        if endpoint in endpoints:\n\
+    \            continue\n        endpoints.add(endpoint)\n        published.append(node)\n\
+    \    return tuple(published)\n\n\ndef priority_nodes(active: tuple[Node, ...])\
+    \ -> tuple[tuple[Node, ...], tuple[Node, ...]]:\n    \"\"\"Prefer both LA hosts,\
+    \ retaining Hysteria2 on the first host as a spare.\"\"\"\n    by_id = {node.node_id:\
+    \ node for node in active}\n    # direct-la is the qualified overseas-la host\
+    \ until its new EdgeAccess\n    # listener is enabled. Do not drop it when overseas-la-2\
+    \ is discovered.\n    la_one = by_id.get(\"edge-access-overseas-la\") or by_id.get(\"\
+    direct-la-anytls\")\n    la_two = by_id.get(\"direct-la2-anytls\") or by_id.get(\"\
+    edge-access-overseas-la-2\")\n    preferred = tuple(node for node in (\n     \
+    \   la_one, la_two, by_id.get(\"direct-la-hysteria2\")) if node)\n    backup =\
+    \ tuple(node for node in active if node.node_id in {\"direct-de-anytls\", \"edge-access-overseas-flk\"\
+    })\n    return preferred, backup\n\n\ndef public_node(node: Node) -> dict:\n \
+    \   # Runtime Service/listener names are control-plane details.  Status clients\n\
+    \    # receive only publication data plus non-sensitive qualification signals.\n\
+    \    enabled = publication_enabled(node)\n    return {\n        \"id\": node.node_id,\n\
+    \        \"name\": node.name,\n        **asdict(node.publication),\n        \"\
+    region\": node.runtime.region,\n        \"healthy\": enabled and node.runtime.healthy,\n\
     \        \"qualifiedMbps\": node.runtime.qualified_mbps,\n        \"qualified\"\
     : enabled and node.runtime.healthy and node.runtime.qualified_mbps >= 100,\n \
     \   }\n\n\ndef canonical_subject(user: str | None, email: str | None, aliases:\
@@ -2211,8 +2188,8 @@ data:
     \ for domain in REMOTE_CONTROL_DIRECT_DOMAINS],\n                \"  - RULE-SET,private,DIRECT\"\
     , \"  - RULE-SET,private-ip,DIRECT,no-resolve\",\n                *[f\"  - DOMAIN-SUFFIX,{domain},DIRECT\"\
     \ for domain in CN_CLOUD_DIRECT_DOMAINS],\n                \"  - RULE-SET,apple,\U0001F34E\
-    \ Apple\", \"  - RULE-SET,microsoft,\U0001FA9F Microsoft\", \"  - RULE-SET,openai,\U0001F916\
-    \ AI\",\n                \"  - RULE-SET,anthropic,\U0001F916 AI\", \"  - RULE-SET,google,\U0001F50E\
+    \ Apple\", \"  - RULE-SET,microsoft,\U0001FA9F Microsoft\", \"  - RULE-SET,openai,PROXY\"\
+    ,\n                \"  - RULE-SET,anthropic,PROXY\", \"  - RULE-SET,google,\U0001F50E\
     \ Google / YouTube\", \"  - RULE-SET,youtube,\U0001F50E Google / YouTube\",\n\
     \                \"  - RULE-SET,telegram,\u2708\uFE0F Telegram\", \"  - RULE-SET,netflix,\U0001F3AC\
     \ Streaming\", \"  - RULE-SET,disney,\U0001F3AC Streaming\",\n               \
@@ -2261,9 +2238,9 @@ data:
     )\n    mapping = ((\"private\", \"DIRECT\", \"\"), (\"adblock\", \"\U0001F6E1\uFE0F\
     \ Ad Blocking\", \"\"),\n               (\"direct-services\", \"DIRECT\", \"\"\
     ), (\"apple\", \"\U0001F34E Apple\", \"\"),\n               (\"microsoft\", \"\
-    \U0001FA9F Microsoft\", \"\"), (\"ai\", \"\U0001F916 AI\", \"\"),\n          \
-    \     (\"google\", \"\U0001F50E Google / YouTube\", \"\"), (\"telegram\", \"\u2708\
-    \uFE0F Telegram\", \"\"),\n               (\"streaming\", \"\U0001F3AC Streaming\"\
+    \U0001FA9F Microsoft\", \"\"), (\"ai\", \"PROXY\", \"\"),\n               (\"\
+    google\", \"\U0001F50E Google / YouTube\", \"\"), (\"telegram\", \"\u2708\uFE0F\
+    \ Telegram\", \"\"),\n               (\"streaming\", \"\U0001F3AC Streaming\"\
     , \"\"), (\"social\", \"\U0001F4AC Social\", \"\"),\n               (\"developer\"\
     , \"\U0001F9D1\u200D\U0001F4BB Developer\", \"\"), (\"cloud\", \"\u2601\uFE0F\
     \ Cloud Storage\", \"\"),\n               (\"speedtest\", \"\U0001F4F6 Speed Test\"\
@@ -2271,9 +2248,11 @@ data:
     DIRECT\", \"\"), (\"cn-ip\", \"DIRECT\", \",no-resolve\"))\n    lines.extend([\"\
     \", \"[Rule]\"])\n    lines.extend(f\"PROCESS-NAME,{process},DIRECT\" for process\
     \ in REMOTE_CONTROL_DIRECT_PROCESSES)\n    lines.extend(f\"DOMAIN-SUFFIX,{domain},DIRECT\"\
-    \ for domain in REMOTE_CONTROL_DIRECT_DOMAINS)\n    lines.extend([\"DOMAIN,auth.openai.com,\U0001F916\
-    \ AI\", \"DOMAIN-SUFFIX,openai.com,\U0001F916 AI\", \"DOMAIN-SUFFIX,chatgpt.com,\U0001F916\
-    \ AI\"])\n    lines.extend(f\"DOMAIN-SUFFIX,{domain},DIRECT\" for domain in CN_CLOUD_DIRECT_DOMAINS)\n\
+    \ for domain in REMOTE_CONTROL_DIRECT_DOMAINS)\n    # AI traffic follows the main\
+    \ PROXY selection. Selecting Loudi must not be\n    # bypassed by a separately\
+    \ persisted AI policy group.\n    lines.extend([\"DOMAIN,auth.openai.com,PROXY\"\
+    , \"DOMAIN-SUFFIX,openai.com,PROXY\", \"DOMAIN-SUFFIX,chatgpt.com,PROXY\"])\n\
+    \    lines.extend(f\"DOMAIN-SUFFIX,{domain},DIRECT\" for domain in CN_CLOUD_DIRECT_DOMAINS)\n\
     \    for rule_id, policy, option in mapping:\n        lines.append(f\"RULE-SET,{base_url}/r/{token}/current/{rule_id}.list,{policy}{option}\"\
     )\n    lines.extend([\"DOMAIN-SUFFIX,cn,DIRECT\", \"GEOIP,CN,DIRECT,no-resolve\"\
     , \"FINAL,PROXY\", \"\"])\n    return \"\\n\".join(lines).encode()\n\n\ndef shadowrocket_import_url(config_url:\
@@ -2482,7 +2461,7 @@ data:
     , \"error\": type(exc).__name__}), flush=True)\n        time.sleep(5)\n"
 kind: ConfigMap
 metadata:
-  name: access-subscription-code-9b5k4f4ddb
+  name: access-subscription-code-d46kh47kc8
   namespace: egress-fabric
 ---
 apiVersion: v1
