@@ -1167,6 +1167,21 @@ data:
     \ v_run.external_ref);\nend $$;\nalter function api.update_agent_child_dispatch(text,text,text,text,text,jsonb)\
     \ owner to supabase_admin;\nrevoke all on function api.update_agent_child_dispatch(text,text,text,text,text,jsonb)\
     \ from public, anon, authenticated;\ngrant execute on function api.update_agent_child_dispatch(text,text,text,text,text,jsonb)\
+    \ to service_role;\n\ncreate or replace function api.agent_child_runs_for_agent(\n\
+    \  p_agent_ref text, p_task_ref text default null)\nreturns setof jsonb language\
+    \ plpgsql stable security definer\n  set search_path = pg_catalog, pg_temp as\
+    \ $$\ndeclare v_tenant text;\nbegin\n  select tenant_ref into v_tenant from core.agent_identities\
+    \ where agent_ref = p_agent_ref;\n  if not found then raise exception 'agent identity\
+    \ is not registered' using errcode = '23503'; end if;\n  return query select jsonb_build_object(\n\
+    \    'runRef', r.run_ref, 'taskRef', r.task_ref, 'state', r.state,\n    'executorKind',\
+    \ r.executor_kind, 'childAgentRef', r.child_agent_ref,\n    'externalRef', r.external_ref,\
+    \ 'revision', r.revision,\n    'evidenceRefs', r.evidence_refs, 'createdAt', r.created_at,\
+    \ 'updatedAt', r.updated_at)\n  from core.agent_child_runs r\n  where r.tenant_ref\
+    \ = v_tenant and r.parent_agent_ref = p_agent_ref\n    and (p_task_ref is null\
+    \ or r.task_ref = p_task_ref)\n  order by r.created_at desc\n  limit 100;\nend\
+    \ $$;\nalter function api.agent_child_runs_for_agent(text,text) owner to supabase_admin;\n\
+    revoke all on function api.agent_child_runs_for_agent(text,text) from public,\
+    \ anon, authenticated;\ngrant execute on function api.agent_child_runs_for_agent(text,text)\
     \ to service_role;\n\nnotify pgrst, 'reload schema';\ncommit;\n"
 kind: ConfigMap
 metadata:

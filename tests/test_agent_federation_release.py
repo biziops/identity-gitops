@@ -24,6 +24,21 @@ def test_federation_migrations_are_ordered_and_bounded():
         assert pod["restartPolicy"] == "Never"
         assert pod["containers"][0]["image"].startswith("docker.io/library/postgres@sha256:")
 
+    dispatch = DISPATCH.read_text()
+    assert "api.agent_child_runs_for_agent" in dispatch
+    assert "r.tenant_ref = v_tenant and r.parent_agent_ref = p_agent_ref" in dispatch
+    assert "order by r.created_at desc\n      limit 100" in dispatch
+    assert "'dispatchToken'" not in dispatch.split("api.agent_child_runs_for_agent", 1)[1]
+    assert "'dispatchOwner'" not in dispatch.split("api.agent_child_runs_for_agent", 1)[1]
+    assert (
+        "revoke all on function api.agent_child_runs_for_agent(text,text) "
+        "from public, anon, authenticated" in dispatch
+    )
+    assert (
+        "grant execute on function api.agent_child_runs_for_agent(text,text) "
+        "to service_role" in dispatch
+    )
+
 
 def test_generated_release_contract_contains_federation_jobs():
     contract = yaml.safe_load(
