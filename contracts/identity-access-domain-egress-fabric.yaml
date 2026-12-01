@@ -60,7 +60,7 @@ spec:
     - access-rule-cache
     - access-rule-sync
     - access-subscription
-    - access-subscription-code-9b5k4f4ddb
+    - access-subscription-code-d46kh47kc8
     - access-subscription-portal
     - edge-access-anytls
     - mosdns
@@ -103,7 +103,7 @@ spec:
     - cilium.io/CiliumNetworkPolicy/egress-fabric/access-subscription-portal
     - cilium.io/CiliumNetworkPolicy/egress-fabric/personal-access-public-ingress
     - core/ConfigMap/egress-fabric/access-dns-config
-    - core/ConfigMap/egress-fabric/access-subscription-code-9b5k4f4ddb
+    - core/ConfigMap/egress-fabric/access-subscription-code-d46kh47kc8
     - core/ConfigMap/egress-fabric/edge-access-anytls
     - core/ConfigMap/egress-fabric/personal-access-mihomo
     - core/Service/egress-fabric/access-dns
@@ -143,7 +143,7 @@ spec:
     - policy/PodDisruptionBudget/egress-fabric/access-subscription
     - policy/PodDisruptionBudget/egress-fabric/mosdns
   inventory:
-    digest: sha256:93583a63b48c2a3d44d9b28f205e5e00a8d606368e6effaf3b21fffa4e6153ae
+    digest: sha256:d7d4bf9a0f55cf02dc1096f8cb3d674231d9e5c8a39f6a0c40638739598dca93
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
