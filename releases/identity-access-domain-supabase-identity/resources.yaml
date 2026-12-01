@@ -1269,60 +1269,61 @@ data:
     \ v_existing.client_type, 'pkceRequired', v_existing.pkce_required,\n      'idempotentReplay',\
     \ true, 'clientSecretIssued', false\n    );\n  end if;\n\n  v_id := gen_random_uuid();\n\
     \  if p_client_type = 'confidential' then\n    v_secret := rtrim(translate(encode(public.gen_random_bytes(32),\
-    \ 'base64'), '+/', '-_'), '=');\n    v_hash := public.crypt(v_secret, public.gen_salt('bf',\
-    \ 12));\n  else\n    v_hash := '';\n  end if;\n  select string_agg(value, ','\
-    \ order by value) into v_redirects\n    from jsonb_array_elements_text(p_redirect_uris);\n\
-    \n  insert into auth.oauth_clients(\n    id, client_secret_hash, registration_type,\
-    \ client_type,\n    token_endpoint_auth_method, redirect_uris, grant_types,\n\
-    \    client_name, client_uri\n  ) values (\n    v_id, v_hash, 'dynamic', p_client_type,\n\
-    \    case when p_client_type = 'public' then 'none' else 'client_secret_basic'\
-    \ end,\n    v_redirects, 'authorization_code,refresh_token', btrim(p_name), p_client_uri\n\
-    \  );\n  insert into core.oauth_applications(\n    id, owner_org_ref, name, client_uri,\
-    \ client_type, pkce_required,\n    lifecycle, created_by_user_id, operation_key,\
-    \ request_hash\n  ) values (v_id, v_org, btrim(p_name), p_client_uri, p_client_type,\
-    \ true,\n    'active', v_user, p_operation_key, v_request_hash);\n  insert into\
-    \ core.oauth_application_redirect_uris(application_id, redirect_uri)\n    select\
-    \ v_id, value from jsonb_array_elements_text(p_redirect_uris);\n\n  return jsonb_strip_nulls(jsonb_build_object(\n\
-    \    'applicationId', v_id, 'clientId', v_id, 'ownerOrgRef', v_org,\n    'lifecycle',\
-    \ 'active', 'clientType', p_client_type, 'pkceRequired', true,\n    'idempotentReplay',\
-    \ false, 'clientSecretIssued', p_client_type = 'confidential',\n    'clientSecret',\
-    \ v_secret\n  ));\nend $$;\n\ncreate or replace function api.my_oauth_applications()\n\
-    returns table(\n  application_id uuid, owner_org_ref text, name text, client_uri\
-    \ text,\n  client_type text, pkce_required boolean, lifecycle text,\n  redirect_uris\
-    \ jsonb, created_at timestamptz, updated_at timestamptz\n) language sql stable\
-    \ security definer set search_path = pg_catalog, pg_temp as $$\n  select a.id,\
-    \ a.owner_org_ref, a.name, a.client_uri, a.client_type,\n    a.pkce_required,\
-    \ a.lifecycle,\n    coalesce((select jsonb_agg(r.redirect_uri order by r.redirect_uri)\n\
-    \      from core.oauth_application_redirect_uris r where r.application_id = a.id),\
-    \ '[]'::jsonb),\n    a.created_at, a.updated_at\n  from core.oauth_applications\
-    \ a\n  join core.active_oauth_org(api.current_user_id()) active\n    on active.tenant_ref\
-    \ = a.owner_org_ref\n  order by a.created_at, a.id\n$$;\n\ncreate or replace function\
-    \ api.set_oauth_application_lifecycle(\n  p_application_id uuid, p_lifecycle text\n\
-    ) returns jsonb\nlanguage plpgsql volatile security definer set search_path =\
-    \ pg_catalog, pg_temp as $$\ndeclare v_user uuid := api.current_user_id(); v_owner\
-    \ text;\nbegin\n  if v_user is null then raise exception 'authenticated user required'\
-    \ using errcode = '28000'; end if;\n  if p_lifecycle not in ('active', 'suspended',\
-    \ 'deleted') then raise exception 'invalid OAuth application lifecycle'; end if;\n\
-    \  if not core.can_manage_oauth_application(v_user, p_application_id) then raise\
-    \ exception 'OAuth application management denied' using errcode = '42501'; end\
-    \ if;\n  if exists (select 1 from core.oauth_applications where id = p_application_id\
-    \ and lifecycle = 'deleted' and p_lifecycle <> 'deleted') then\n    raise exception\
-    \ 'deleted OAuth application is terminal; restore requires a separate reviewed\
-    \ contract' using errcode = '55000';\n  end if;\n  update core.oauth_applications\
-    \ set lifecycle = p_lifecycle, updated_at = now()\n    where id = p_application_id\
-    \ returning owner_org_ref into v_owner;\n  update auth.oauth_clients set deleted_at\
-    \ = case when p_lifecycle = 'active' then null else now() end,\n    updated_at\
-    \ = now() where id = p_application_id;\n  return jsonb_build_object('applicationId',\
-    \ p_application_id, 'ownerOrgRef', v_owner, 'lifecycle', p_lifecycle);\nend $$;\n\
-    \ncreate or replace function api.rotate_oauth_application_secret(\n  p_application_id\
-    \ uuid, p_operation_key text\n)\nreturns jsonb\nlanguage plpgsql volatile security\
-    \ definer set search_path = pg_catalog, pg_temp as $$\ndeclare v_user uuid :=\
-    \ api.current_user_id(); v_secret text; v_owner text;\nbegin\n  if v_user is null\
+    \ 'base64'), '+/', '-_'), '=');\n    v_hash := rtrim(translate(encode(public.digest(convert_to(v_secret,\
+    \ 'UTF8'), 'sha256'), 'base64'), '+/', '-_'), '=');\n  else\n    v_hash := '';\n\
+    \  end if;\n  select string_agg(value, ',' order by value) into v_redirects\n\
+    \    from jsonb_array_elements_text(p_redirect_uris);\n\n  insert into auth.oauth_clients(\n\
+    \    id, client_secret_hash, registration_type, client_type,\n    token_endpoint_auth_method,\
+    \ redirect_uris, grant_types,\n    client_name, client_uri\n  ) values (\n   \
+    \ v_id, v_hash, 'dynamic', p_client_type,\n    case when p_client_type = 'public'\
+    \ then 'none' else 'client_secret_basic' end,\n    v_redirects, 'authorization_code,refresh_token',\
+    \ btrim(p_name), p_client_uri\n  );\n  insert into core.oauth_applications(\n\
+    \    id, owner_org_ref, name, client_uri, client_type, pkce_required,\n    lifecycle,\
+    \ created_by_user_id, operation_key, request_hash\n  ) values (v_id, v_org, btrim(p_name),\
+    \ p_client_uri, p_client_type, true,\n    'active', v_user, p_operation_key, v_request_hash);\n\
+    \  insert into core.oauth_application_redirect_uris(application_id, redirect_uri)\n\
+    \    select v_id, value from jsonb_array_elements_text(p_redirect_uris);\n\n \
+    \ return jsonb_strip_nulls(jsonb_build_object(\n    'applicationId', v_id, 'clientId',\
+    \ v_id, 'ownerOrgRef', v_org,\n    'lifecycle', 'active', 'clientType', p_client_type,\
+    \ 'pkceRequired', true,\n    'idempotentReplay', false, 'clientSecretIssued',\
+    \ p_client_type = 'confidential',\n    'clientSecret', v_secret\n  ));\nend $$;\n\
+    \ncreate or replace function api.my_oauth_applications()\nreturns table(\n  application_id\
+    \ uuid, owner_org_ref text, name text, client_uri text,\n  client_type text, pkce_required\
+    \ boolean, lifecycle text,\n  redirect_uris jsonb, created_at timestamptz, updated_at\
+    \ timestamptz\n) language sql stable security definer set search_path = pg_catalog,\
+    \ pg_temp as $$\n  select a.id, a.owner_org_ref, a.name, a.client_uri, a.client_type,\n\
+    \    a.pkce_required, a.lifecycle,\n    coalesce((select jsonb_agg(r.redirect_uri\
+    \ order by r.redirect_uri)\n      from core.oauth_application_redirect_uris r\
+    \ where r.application_id = a.id), '[]'::jsonb),\n    a.created_at, a.updated_at\n\
+    \  from core.oauth_applications a\n  join core.active_oauth_org(api.current_user_id())\
+    \ active\n    on active.tenant_ref = a.owner_org_ref\n  order by a.created_at,\
+    \ a.id\n$$;\n\ncreate or replace function api.set_oauth_application_lifecycle(\n\
+    \  p_application_id uuid, p_lifecycle text\n) returns jsonb\nlanguage plpgsql\
+    \ volatile security definer set search_path = pg_catalog, pg_temp as $$\ndeclare\
+    \ v_user uuid := api.current_user_id(); v_owner text;\nbegin\n  if v_user is null\
     \ then raise exception 'authenticated user required' using errcode = '28000';\
-    \ end if;\n  if nullif(btrim(p_operation_key), '') is null or length(p_operation_key)\
-    \ > 200 then raise exception 'operation key is required'; end if;\n  if not core.can_manage_oauth_application(v_user,\
+    \ end if;\n  if p_lifecycle not in ('active', 'suspended', 'deleted') then raise\
+    \ exception 'invalid OAuth application lifecycle'; end if;\n  if not core.can_manage_oauth_application(v_user,\
     \ p_application_id) then raise exception 'OAuth application management denied'\
-    \ using errcode = '42501'; end if;\n  select owner_org_ref into v_owner from core.oauth_applications\n\
+    \ using errcode = '42501'; end if;\n  if exists (select 1 from core.oauth_applications\
+    \ where id = p_application_id and lifecycle = 'deleted' and p_lifecycle <> 'deleted')\
+    \ then\n    raise exception 'deleted OAuth application is terminal; restore requires\
+    \ a separate reviewed contract' using errcode = '55000';\n  end if;\n  update\
+    \ core.oauth_applications set lifecycle = p_lifecycle, updated_at = now()\n  \
+    \  where id = p_application_id returning owner_org_ref into v_owner;\n  update\
+    \ auth.oauth_clients set deleted_at = case when p_lifecycle = 'active' then null\
+    \ else now() end,\n    updated_at = now() where id = p_application_id;\n  return\
+    \ jsonb_build_object('applicationId', p_application_id, 'ownerOrgRef', v_owner,\
+    \ 'lifecycle', p_lifecycle);\nend $$;\n\ncreate or replace function api.rotate_oauth_application_secret(\n\
+    \  p_application_id uuid, p_operation_key text\n)\nreturns jsonb\nlanguage plpgsql\
+    \ volatile security definer set search_path = pg_catalog, pg_temp as $$\ndeclare\
+    \ v_user uuid := api.current_user_id(); v_secret text; v_owner text;\nbegin\n\
+    \  if v_user is null then raise exception 'authenticated user required' using\
+    \ errcode = '28000'; end if;\n  if nullif(btrim(p_operation_key), '') is null\
+    \ or length(p_operation_key) > 200 then raise exception 'operation key is required';\
+    \ end if;\n  if not core.can_manage_oauth_application(v_user, p_application_id)\
+    \ then raise exception 'OAuth application management denied' using errcode = '42501';\
+    \ end if;\n  select owner_org_ref into v_owner from core.oauth_applications\n\
     \    where id = p_application_id and client_type = 'confidential' and lifecycle\
     \ = 'active';\n  if v_owner is null then raise exception 'active confidential\
     \ OAuth application required'; end if;\n  perform pg_advisory_xact_lock(hashtextextended('oauth-secret-rotation:'\
@@ -1332,8 +1333,9 @@ data:
     \ p_application_id, 'ownerOrgRef', v_owner,\n      'idempotentReplay', true, 'clientSecretIssued',\
     \ false);\n  end if;\n  v_secret := rtrim(translate(encode(public.gen_random_bytes(32),\
     \ 'base64'), '+/', '-_'), '=');\n  update auth.oauth_clients set client_secret_hash\
-    \ = public.crypt(v_secret, public.gen_salt('bf', 12)), updated_at = now()\n  \
-    \  where id = p_application_id and deleted_at is null;\n  insert into core.oauth_application_secret_rotations(application_id,\
+    \ =\n    rtrim(translate(encode(public.digest(convert_to(v_secret, 'UTF8'), 'sha256'),\
+    \ 'base64'), '+/', '-_'), '='),\n    updated_at = now()\n    where id = p_application_id\
+    \ and deleted_at is null;\n  insert into core.oauth_application_secret_rotations(application_id,\
     \ operation_key, requested_by_user_id)\n    values (p_application_id, p_operation_key,\
     \ v_user);\n  return jsonb_build_object('applicationId', p_application_id, 'ownerOrgRef',\
     \ v_owner,\n    'idempotentReplay', false, 'clientSecretIssued', true, 'clientSecret',\
