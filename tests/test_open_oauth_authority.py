@@ -39,7 +39,9 @@ def test_oauth_migration_authority_is_single_versioned_source():
     assert "grant execute" in migration and "to authenticated" in migration
     assert "alter function core.active_oauth_org(uuid) owner to supabase_admin" in migration
     assert "grant execute on function core.active_oauth_org(uuid) to supabase_auth_admin" in migration
-    assert "alter function api.create_oauth_application(text,jsonb,text,text,text) owner to supabase_auth_admin" in migration
+    assert "alter function api.create_oauth_application(text,jsonb,text,text,text,text) owner to supabase_auth_admin" in migration
+    assert "p_token_endpoint_auth_method text default null" in migration
+    assert "token_endpoint_auth_method = 'client_secret_post'" in migration
     assert "public.gen_salt('bf'" not in migration
     assert migration.count("public.digest(convert_to(v_secret, 'UTF8'), 'sha256')") == 2
 
