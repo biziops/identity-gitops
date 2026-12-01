@@ -251,7 +251,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261202-subaccess-internal-auth-1
+        access.re8ch.com/code-revision: 20261202-transport-qualified-4
       labels:
         app.kubernetes.io/component: authorization
         app.kubernetes.io/name: access-controller
@@ -343,7 +343,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261202-subaccess-internal-auth-1
+        access.re8ch.com/code-revision: 20261202-transport-qualified-4
       labels:
         app.kubernetes.io/component: rules
         app.kubernetes.io/name: access-rule-sync
@@ -404,7 +404,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261202-subaccess-internal-auth-1
+        access.re8ch.com/code-revision: 20261202-transport-qualified-4
       labels:
         app.kubernetes.io/component: portal
         app.kubernetes.io/name: access-subscription
@@ -1471,16 +1471,15 @@ data:
     \ solid #353a44;border-radius:12px;padding:18px}.recommended{border-color:#72d993}.badge{display:inline-block;background:#244a31;color:#a8f0bd;padding:3px\
     \ 8px;border-radius:99px;font-size:13px;font-weight:700}.muted{color:#aaa}.warning{color:#ffd28a}.row{display:flex;gap:8px;flex-wrap:wrap}.steps{padding-left:22px;line-height:1.65}code.url{display:block;margin-top:10px;padding:10px;background:#0f1114;border-radius:8px;overflow-wrap:anywhere;color:#9ee6a8}@media(max-width:700px){.choice-grid{grid-template-columns:1fr}main{padding:20px\
     \ 12px}}</style>\n<main><h1>access re8ch com</h1><p>Mihomo/Shadowrocket \u5B8C\
-    \u6574\u914D\u7F6E\uFF1A\u6D1B\u6749\u77F6 1\u3001\u6D1B\u6749\u77F6 2\u3001\u5FB7\
-    \u56FD Falkenstein\u3001\u5A04\u5E95\u56DB\u4E2A\u771F\u5B9E\u516C\u7F51\u8282\
-    \u70B9\uFF1B\u6D1B\u6749\u77F6\u53CC\u8282\u70B9\u4F18\u5148\u3001\u5FB7\u56FD\
-    \u5907\u7528\u3001\u5A04\u5E95\u53EF\u624B\u52A8\u9009\u62E9 \xB7 \u6BCF\u6708\
-    \ 300 GB \u8F6F\u63D0\u9192</p><p id=a></p><form id=f><input id=n maxlength=64\
-    \ placeholder='\u8BBE\u5907\u540D\u79F0\uFF0C\u4F8B\u5982 iPhone'><button>\u521B\
-    \u5EFA\u8BBE\u5907</button></form><div id=new></div><div id=o></div><p class=muted>\u8BBE\
-    \u5907\u5730\u5740\u53EA\u663E\u793A\u4E00\u6B21\uFF1B\u652F\u6301 V2Box \u8282\
-    \u70B9\u8BA2\u9605\u4EE5\u53CA Shadowrocket \u5B8C\u6574\u914D\u7F6E\u3002</p></main>\n\
-    <script>const o=document.querySelector('#o'),a=document.querySelector('#a'),nn=document.querySelector('#new');function\
+    \u6574\u914D\u7F6E\uFF1A\u6D1B\u6749\u77F6 1 AnyTLS/Hysteria2\u3001\u5409\u9686\
+    \u5761 AnyTLS\u3001\u5A04\u5E95 AnyTLS \u56DB\u4E2A\u5F53\u524D\u53D1\u5E03\u8282\
+    \u70B9\uFF1B\u5931\u53BB\u72EC\u7ACB\u4F20\u8F93\u8D44\u683C\u7684\u5165\u53E3\
+    \u4F1A\u4ECE\u65B0\u914D\u7F6E\u64A4\u56DE \xB7 \u6BCF\u6708 300 GB \u8F6F\u63D0\
+    \u9192</p><p id=a></p><form id=f><input id=n maxlength=64 placeholder='\u8BBE\u5907\
+    \u540D\u79F0\uFF0C\u4F8B\u5982 iPhone'><button>\u521B\u5EFA\u8BBE\u5907</button></form><div\
+    \ id=new></div><div id=o></div><p class=muted>\u8BBE\u5907\u5730\u5740\u53EA\u663E\
+    \u793A\u4E00\u6B21\uFF1B\u652F\u6301 V2Box \u8282\u70B9\u8BA2\u9605\u4EE5\u53CA\
+    \ Shadowrocket \u5B8C\u6574\u914D\u7F6E\u3002</p></main>\n<script>const o=document.querySelector('#o'),a=document.querySelector('#a'),nn=document.querySelector('#new');function\
     \ esc(s){let d=document.createElement('div');d.textContent=s;return d.innerHTML}function\
     \ size(n){return (n/1073741824).toFixed(2)+' GB'}function when(n){return n?new\
     \ Date(n*1000).toLocaleString():'\u5C1A\u65E0'}async function load(){let r=await\
@@ -2009,12 +2008,18 @@ data:
     \ dataclass\nfrom datetime import datetime, timezone\nfrom urllib.parse import\
     \ quote, urlencode\n\nMONTHLY_SOFT_LIMIT = 300 * 1024**3\nAUTH_MAX_STALE_SECONDS\
     \ = 24 * 60 * 60\nPROFILE_TITLE = \"access re8ch com\"\nSHADOWROCKET_PROFILE_REVISION\
-    \ = \"20261202-subscription-renewal-3\"\nSUBSCRIPTION_RENEWAL_GRACE_SECONDS =\
-    \ 30 * 86400\n\n# Client subscriptions are reviewed desired state, not a projection\
+    \ = \"20261202-transport-qualified-4\"\nSUBSCRIPTION_RENEWAL_GRACE_SECONDS = 30\
+    \ * 86400\n\n# Client subscriptions are reviewed desired state, not a projection\
     \ of either\n# Kubernetes cluster. Runtime observations may block a release, but\
     \ must never\n# add or remove endpoints from an already reviewed publication revision.\n\
     LOCKED_PUBLICATION_IDS = frozenset({\n    \"direct-la-anytls\",\n    \"direct-la-hysteria2\"\
     ,\n    \"direct-la2-anytls\",\n    \"direct-de-anytls\",\n    \"direct-kl-anytls\"\
+    ,\n    \"direct-cn-anytls\",\n})\n\n# Publication intent and transport qualification\
+    \ are separate contracts.  The\n# locked set is stable across cluster discovery,\
+    \ while this set is advanced\n# only after an independent probe reaches the declared\
+    \ public listener.  A\n# declared EndpointSlice or Ready control-plane object\
+    \ is not qualification.\nTRANSPORT_QUALIFIED_PUBLICATION_IDS = frozenset({\n \
+    \   \"direct-la-anytls\",\n    \"direct-la-hysteria2\",\n    \"direct-kl-anytls\"\
     ,\n    \"direct-cn-anytls\",\n})\n\n# Keep critical mainland cloud consoles deterministic\
     \ even when an upstream\n# community ruleset is incomplete or temporarily unavailable.\n\
     CN_CLOUD_DIRECT_DOMAINS = (\n    \"cloud.tencent.com\",\n    \"tencentcloud.com\"\
@@ -2108,40 +2113,42 @@ data:
     ), (\"speedtest\", \"\U0001F4F6 Speed Test\"),\n    (\"apple\", \"\U0001F34E Apple\"\
     ), (\"microsoft\", \"\U0001FA9F Microsoft\"), (\"games\", \"\U0001F3AE Games\"\
     ),\n)\n\n\ndef publication_enabled(node: Node) -> bool:\n    return node.node_id\
-    \ in LOCKED_PUBLICATION_IDS\n\n\ndef published_nodes(nodes: tuple[Node, ...] =\
-    \ DEFAULT_NODES) -> tuple[Node, ...]:\n    published, endpoints = [], set()\n\
-    \    for node in nodes:\n        if not (publication_enabled(node) and node.runtime.healthy\
-    \ and node.runtime.qualified_mbps >= 100):\n            continue\n        endpoint\
-    \ = (node.protocol, node.server, node.port)\n        if endpoint in endpoints:\n\
-    \            continue\n        endpoints.add(endpoint)\n        published.append(node)\n\
-    \    return tuple(published)\n\n\ndef priority_nodes(active: tuple[Node, ...])\
-    \ -> tuple[tuple[Node, ...], tuple[Node, ...]]:\n    \"\"\"Prefer both LA hosts,\
-    \ retaining Hysteria2 on the first host as a spare.\"\"\"\n    by_id = {node.node_id:\
-    \ node for node in active}\n    # direct-la is the qualified overseas-la host\
-    \ until its new EdgeAccess\n    # listener is enabled. Do not drop it when overseas-la-2\
-    \ is discovered.\n    la_one = by_id.get(\"edge-access-overseas-la\") or by_id.get(\"\
-    direct-la-anytls\")\n    la_two = by_id.get(\"direct-la2-anytls\") or by_id.get(\"\
-    edge-access-overseas-la-2\")\n    preferred = tuple(node for node in (\n     \
-    \   la_one, la_two, by_id.get(\"direct-la-hysteria2\")) if node)\n    backup =\
-    \ tuple(node for node in active if node.node_id in {\"direct-de-anytls\", \"edge-access-overseas-flk\"\
-    })\n    return preferred, backup\n\n\ndef public_node(node: Node) -> dict:\n \
-    \   # Runtime Service/listener names are control-plane details.  Status clients\n\
-    \    # receive only publication data plus non-sensitive qualification signals.\n\
-    \    enabled = publication_enabled(node)\n    return {\n        \"id\": node.node_id,\n\
-    \        \"name\": node.name,\n        **asdict(node.publication),\n        \"\
-    region\": node.runtime.region,\n        \"healthy\": enabled and node.runtime.healthy,\n\
-    \        \"qualifiedMbps\": node.runtime.qualified_mbps,\n        \"qualified\"\
-    : enabled and node.runtime.healthy and node.runtime.qualified_mbps >= 100,\n \
-    \   }\n\n\ndef canonical_subject(user: str | None, email: str | None, aliases:\
-    \ dict[str, str]) -> str:\n    normalized_aliases = {str(key).strip().casefold():\
-    \ str(value).strip() for key, value in aliases.items()}\n    for candidate in\
-    \ (email, user):\n        value = str(candidate or \"\").strip()\n        if value\
-    \ and value.casefold() in normalized_aliases:\n            return normalized_aliases[value.casefold()]\n\
-    \    subject = str(user or email or \"\").strip()\n    if not subject:\n     \
-    \   raise ValueError(\"Dex identity required\")\n    return subject.casefold()\n\
-    \n\ndef authorization(cache: dict, subject: str, now: int | None = None) -> dict:\n\
-    \    current = int(time.time() if now is None else now)\n    last_success = int(cache.get(\"\
-    lastSuccess\", 0) or 0)\n    if not last_success or current - last_success > AUTH_MAX_STALE_SECONDS:\n\
+    \ in LOCKED_PUBLICATION_IDS\n\n\ndef publication_qualified(node: Node) -> bool:\n\
+    \    return (\n        publication_enabled(node)\n        and node.node_id in\
+    \ TRANSPORT_QUALIFIED_PUBLICATION_IDS\n        and node.runtime.healthy\n    \
+    \    and node.runtime.qualified_mbps >= 100\n    )\n\n\ndef published_nodes(nodes:\
+    \ tuple[Node, ...] = DEFAULT_NODES) -> tuple[Node, ...]:\n    published, endpoints\
+    \ = [], set()\n    for node in nodes:\n        if not publication_qualified(node):\n\
+    \            continue\n        endpoint = (node.protocol, node.server, node.port)\n\
+    \        if endpoint in endpoints:\n            continue\n        endpoints.add(endpoint)\n\
+    \        published.append(node)\n    return tuple(published)\n\n\ndef priority_nodes(active:\
+    \ tuple[Node, ...]) -> tuple[tuple[Node, ...], tuple[Node, ...]]:\n    \"\"\"\
+    Prefer both LA hosts, retaining Hysteria2 on the first host as a spare.\"\"\"\n\
+    \    by_id = {node.node_id: node for node in active}\n    # direct-la is the qualified\
+    \ overseas-la host until its new EdgeAccess\n    # listener is enabled. Do not\
+    \ drop it when overseas-la-2 is discovered.\n    la_one = by_id.get(\"edge-access-overseas-la\"\
+    ) or by_id.get(\"direct-la-anytls\")\n    la_two = by_id.get(\"direct-la2-anytls\"\
+    ) or by_id.get(\"edge-access-overseas-la-2\")\n    preferred = tuple(node for\
+    \ node in (\n        la_one, la_two, by_id.get(\"direct-la-hysteria2\")) if node)\n\
+    \    backup = tuple(node for node in active if node.node_id in {\"direct-de-anytls\"\
+    , \"edge-access-overseas-flk\"})\n    return preferred, backup\n\n\ndef public_node(node:\
+    \ Node) -> dict:\n    # Runtime Service/listener names are control-plane details.\
+    \  Status clients\n    # receive only publication data plus non-sensitive qualification\
+    \ signals.\n    enabled = publication_enabled(node)\n    qualified = publication_qualified(node)\n\
+    \    return {\n        \"id\": node.node_id,\n        \"name\": node.name,\n \
+    \       **asdict(node.publication),\n        \"region\": node.runtime.region,\n\
+    \        \"healthy\": qualified,\n        \"qualifiedMbps\": node.runtime.qualified_mbps,\n\
+    \        \"qualified\": qualified,\n    }\n\n\ndef canonical_subject(user: str\
+    \ | None, email: str | None, aliases: dict[str, str]) -> str:\n    normalized_aliases\
+    \ = {str(key).strip().casefold(): str(value).strip() for key, value in aliases.items()}\n\
+    \    for candidate in (email, user):\n        value = str(candidate or \"\").strip()\n\
+    \        if value and value.casefold() in normalized_aliases:\n            return\
+    \ normalized_aliases[value.casefold()]\n    subject = str(user or email or \"\"\
+    ).strip()\n    if not subject:\n        raise ValueError(\"Dex identity required\"\
+    )\n    return subject.casefold()\n\n\ndef authorization(cache: dict, subject:\
+    \ str, now: int | None = None) -> dict:\n    current = int(time.time() if now\
+    \ is None else now)\n    last_success = int(cache.get(\"lastSuccess\", 0) or 0)\n\
+    \    if not last_success or current - last_success > AUTH_MAX_STALE_SECONDS:\n\
     \        raise PermissionError(\"authorization cache stale\")\n    member = cache.get(\"\
     members\", {}).get(subject)\n    if not member or not member.get(\"authorized\"\
     ):\n        raise PermissionError(\"GitHub repository access required\")\n   \
