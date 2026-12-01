@@ -4,6 +4,8 @@ resources:
 - resources.yaml
 - agent-town-presence.yaml
 - agent-directory-v2.yaml
+- agent-federation-channels.yaml
+- agent-federation-dispatch.yaml
 - cube-userhub-oauth.yaml
 - grafana-userhub-oauth.yaml
 - toolhive-userhub-oauth.yaml

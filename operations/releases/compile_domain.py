@@ -36,6 +36,8 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2',
     'batch/Job/supabase-identity/supabase-agent-town-presence-v1',
     'batch/Job/supabase-identity/supabase-agent-directory-v2',
+    'batch/Job/supabase-identity/supabase-agent-federation-channels-v1',
+    'batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1',
 }
 
 def group(item):
