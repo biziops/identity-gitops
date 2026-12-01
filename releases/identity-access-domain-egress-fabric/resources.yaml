@@ -251,7 +251,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261202-subscription-renewal-2
+        access.re8ch.com/code-revision: 20261202-subscription-renewal-3
       labels:
         app.kubernetes.io/component: authorization
         app.kubernetes.io/name: access-controller
@@ -343,7 +343,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261202-subscription-renewal-2
+        access.re8ch.com/code-revision: 20261202-subscription-renewal-3
       labels:
         app.kubernetes.io/component: rules
         app.kubernetes.io/name: access-rule-sync
@@ -404,7 +404,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261202-subscription-renewal-2
+        access.re8ch.com/code-revision: 20261202-subscription-renewal-3
       labels:
         app.kubernetes.io/component: portal
         app.kubernetes.io/name: access-subscription
@@ -1651,9 +1651,15 @@ data:
     \ = devices_state().get(payload[\"jti\"])\n    token_hash = hashlib.sha256(token.encode()).hexdigest()\n\
     \    current_token = record and record.get(\"tokenHash\") == token_hash\n    predecessor_token\
     \ = (record and record.get(\"previousTokenHash\") == token_hash\n            \
-    \             and int(record.get(\"previousTokenExpiresAt\", 0)) > now)\n    if\
-    \ not record or not record.get(\"enabled\") or not (current_token or predecessor_token):\n\
-    \        raise PermissionError(\"subscription revoked\")\n    member_for(canonical_subject(record.get(\"\
+    \             and int(record.get(\"previousTokenExpiresAt\", 0)) > now)\n    legacy_renewal_token\
+    \ = (record and record.get(\"enabled\") and int(payload[\"exp\"]) <= now\n   \
+    \                         and not record.get(\"previousTokenHash\")\n        \
+    \                    and payload.get(\"device\") == record.get(\"name\")\n   \
+    \                         and canonical_subject(payload.get(\"sub\"), None, IDENTITY_ALIASES)\n\
+    \                            == canonical_subject(record.get(\"subject\"), None,\
+    \ IDENTITY_ALIASES))\n    if not record or not record.get(\"enabled\") or not\
+    \ (current_token or predecessor_token or legacy_renewal_token):\n        raise\
+    \ PermissionError(\"subscription revoked\")\n    member_for(canonical_subject(record.get(\"\
     subject\"), None, IDENTITY_ALIASES))\n    if int(payload[\"exp\"]) <= now:\n \
     \       renewed = issue_token(HMAC_SECRET, payload[\"sub\"], payload[\"device\"\
     ], now=int(payload[\"exp\"]),\n                              token_id=payload[\"\
@@ -1666,6 +1672,14 @@ data:
     ) == token_hash:\n                current.update({\"expiresAt\": renewed_payload[\"\
     exp\"], \"tokenHash\": new_hash,\n                                \"previousTokenHash\"\
     : token_hash,\n                                \"previousTokenExpiresAt\": predecessor_expires_at,\n\
+    \                                \"lastSubscriptionAt\": now})\n            elif\
+    \ (legacy_renewal_token and not current.get(\"previousTokenHash\")\n         \
+    \         and current.get(\"name\") == payload.get(\"device\")\n             \
+    \     and canonical_subject(current.get(\"subject\"), None, IDENTITY_ALIASES)\n\
+    \                  == canonical_subject(payload.get(\"sub\"), None, IDENTITY_ALIASES)):\n\
+    \                current.update({\"expiresAt\": renewed_payload[\"exp\"], \"tokenHash\"\
+    : new_hash,\n                                \"previousTokenHash\": token_hash,\n\
+    \                                \"previousTokenExpiresAt\": predecessor_expires_at,\n\
     \                                \"lastSubscriptionAt\": now})\n            elif\
     \ not (current.get(\"tokenHash\") == new_hash\n                      and current.get(\"\
     previousTokenHash\") == token_hash\n                      and int(current.get(\"\
@@ -1987,7 +2001,7 @@ data:
     \ dataclass\nfrom datetime import datetime, timezone\nfrom urllib.parse import\
     \ quote, urlencode\n\nMONTHLY_SOFT_LIMIT = 300 * 1024**3\nAUTH_MAX_STALE_SECONDS\
     \ = 24 * 60 * 60\nPROFILE_TITLE = \"access re8ch com\"\nSHADOWROCKET_PROFILE_REVISION\
-    \ = \"20261202-subscription-renewal-2\"\nSUBSCRIPTION_RENEWAL_GRACE_SECONDS =\
+    \ = \"20261202-subscription-renewal-3\"\nSUBSCRIPTION_RENEWAL_GRACE_SECONDS =\
     \ 30 * 86400\n\n# Client subscriptions are reviewed desired state, not a projection\
     \ of either\n# Kubernetes cluster. Runtime observations may block a release, but\
     \ must never\n# add or remove endpoints from an already reviewed publication revision.\n\
