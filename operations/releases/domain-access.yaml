@@ -1194,6 +1194,7 @@ rules:
   resources:
   - jobs
   resourceNames:
+  - supabase-agent-directory-v2
   - supabase-agent-town-presence-v1
   verbs:
   - get
@@ -1211,6 +1212,7 @@ rules:
   - configmaps
   resourceNames:
   - ssa-state-identity-access-domain-supabase-identity
+  - supabase-agent-directory-v2
   - supabase-agent-town-presence-v1
   - supabase-identity-broker-groups-v2
   - supabase-identity-env
