@@ -1140,7 +1140,7 @@ data:
     , \"error\": type(exc).__name__}), flush=True)\n        time.sleep(5)\n"
 kind: ConfigMap
 metadata:
-  name: access-subscription-code-d46kh47kc8
+  name: access-subscription-code-9b5k4f4ddb
   namespace: egress-fabric
 ---
 apiVersion: v1
@@ -1186,7 +1186,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261003-gotrue-github-id-1
+        access.re8ch.com/code-revision: 20261201-locked-publication-1
       labels:
         app.kubernetes.io/component: authorization
         app.kubernetes.io/name: access-controller
@@ -1251,7 +1251,7 @@ spec:
       serviceAccountName: access-controller
       volumes:
       - configMap:
-          name: access-subscription-code-d46kh47kc8
+          name: access-subscription-code-9b5k4f4ddb
         name: code
       - name: hmac
         secret:
@@ -1277,6 +1277,8 @@ spec:
     type: Recreate
   template:
     metadata:
+      annotations:
+        access.re8ch.com/code-revision: 20261201-locked-publication-1
       labels:
         app.kubernetes.io/component: rules
         app.kubernetes.io/name: access-rule-sync
@@ -1318,7 +1320,7 @@ spec:
           type: RuntimeDefault
       volumes:
       - configMap:
-          name: access-subscription-code-d46kh47kc8
+          name: access-subscription-code-9b5k4f4ddb
         name: code
       - name: rules
         persistentVolumeClaim:
@@ -1337,7 +1339,7 @@ spec:
   template:
     metadata:
       annotations:
-        access.re8ch.com/code-revision: 20261003-gotrue-auth-host-1
+        access.re8ch.com/code-revision: 20261201-locked-publication-1
       labels:
         app.kubernetes.io/component: portal
         app.kubernetes.io/name: access-subscription
@@ -1416,7 +1418,7 @@ spec:
       serviceAccountName: access-subscription
       volumes:
       - configMap:
-          name: access-subscription-code-d46kh47kc8
+          name: access-subscription-code-9b5k4f4ddb
         name: code
       - name: hmac
         secret:
