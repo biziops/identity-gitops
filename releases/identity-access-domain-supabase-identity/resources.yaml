@@ -512,6 +512,7 @@ spec:
   template:
     metadata:
       annotations:
+        identity.re8ch.com/agent-directory-schema-revision: agent-directory-v2
         identity.re8ch.com/agent-town-schema-revision: agent-town-presence-v1
         identity.re8ch.com/privacy-schema-revision: supabase-identity-privacy-v1
         identity.re8ch.com/schema-revision: supabase-platform-admin-api-v5
