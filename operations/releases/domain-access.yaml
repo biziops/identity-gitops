@@ -1198,6 +1198,7 @@ rules:
   - supabase-agent-federation-channels-v1
   - supabase-agent-federation-dispatch-v1
   - supabase-agent-town-presence-v1
+  - supabase-codex-session-presence-v1
   verbs:
   - get
   - patch
@@ -1218,6 +1219,7 @@ rules:
   - supabase-agent-federation-channels-v1
   - supabase-agent-federation-dispatch-v1
   - supabase-agent-town-presence-v1
+  - supabase-codex-session-presence-v1
   - supabase-identity-broker-groups-v2
   - supabase-identity-env
   - supabase-identity-kong-config
