@@ -103,11 +103,19 @@ jobs:
           kubectl config --kubeconfig "$kubeconfig" use-context release-executor
           export KUBECONFIG="$kubeconfig"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
-          test "$(kubectl auth can-i patch "configmap/$state_name" -n "$TARGET_NAMESPACE")" = yes
-          for denied in "create configmaps -n $TARGET_NAMESPACE" "get secrets -n $TARGET_NAMESPACE" \
+          for required in "patch configmap/$state_name -n $TARGET_NAMESPACE" "create configmaps -n $TARGET_NAMESPACE"; do
+            read -r -a request <<<"$required"
+            result="$(kubectl auth can-i "${request[@]}")"
+            echo "required capability: $required => $result"
+            test "$result" = yes
+          done
+          for denied in "delete configmaps -n $TARGET_NAMESPACE" "get secrets -n $TARGET_NAMESPACE" \
             'patch kustomizations.kustomize.toolkit.fluxcd.io -n flux-system' "get pods/log -n $TARGET_NAMESPACE" \
             "create serviceaccounts/token -n $TARGET_NAMESPACE" 'impersonate users'; do
-            read -r -a request <<<"$denied"; test "$(kubectl auth can-i "${request[@]}")" = no
+            read -r -a request <<<"$denied"
+            result="$(kubectl auth can-i "${request[@]}")"
+            echo "denied capability: $denied => $result"
+            test "$result" = no
           done
           echo "KUBECONFIG=$kubeconfig" >> "$GITHUB_ENV"
       - id: accepted

@@ -28,7 +28,7 @@ def test_oauth_migration_authority_is_single_versioned_source():
     config, job = list(yaml.safe_load_all(
         (ROOT / "clusters/re8ch/oauth-application-runtime.yaml").read_text()
     ))
-    assert config["metadata"]["name"] == "supabase-oauth-application-runtime-v1"
+    assert config["metadata"]["name"] == "supabase-oauth-application-runtime-v2"
     assert job["metadata"]["name"] == config["metadata"]["name"]
     assert job["spec"]["template"]["spec"]["volumes"][0]["configMap"]["name"] == config["metadata"]["name"]
     assert "@sha256:" in job["spec"]["template"]["spec"]["containers"][0]["image"]
@@ -37,8 +37,8 @@ def test_oauth_migration_authority_is_single_versioned_source():
                      "set_oauth_application_lifecycle", "rotate_oauth_application_secret"):
         assert f"api.{function}" in migration
     assert "grant execute" in migration and "to authenticated" in migration
-    assert "alter function core.active_oauth_org(uuid) owner to supabase_admin" in migration
-    assert "grant execute on function core.active_oauth_org(uuid) to supabase_auth_admin" in migration
+    assert "alter function core.active_oauth_org(uuid) owner to supabase_auth_admin" in migration
+    assert "alter function core.can_manage_oauth_application(uuid, uuid) owner to supabase_auth_admin" in migration
     assert "alter function api.create_oauth_application(text,jsonb,text,text,text,text) owner to supabase_auth_admin" in migration
     assert "p_token_endpoint_auth_method text default null" in migration
     assert "token_endpoint_auth_method = 'client_secret_post'" in migration
@@ -52,17 +52,17 @@ def test_litellm_uses_open_oauth_instead_of_a_static_client_seed():
     assert not (ROOT / "clusters/re8ch/litellm-userhub-oauth.yaml").exists()
 
 
-def test_static_release_contains_route_and_configmap_without_duplicate_job():
+def test_static_release_contains_route_and_reviewed_runtime_job():
     resources = list(yaml.safe_load_all(
         (ROOT / "releases/identity-access-domain-supabase-identity/resources.yaml").read_text()
     ))
     identities = {(item["kind"], item["metadata"]["name"]) for item in resources}
     assert ("HTTPRoute", "supabase-identity-open-oauth") in identities
-    assert ("ConfigMap", "supabase-oauth-application-runtime-v1") in identities
-    assert ("Job", "supabase-oauth-application-runtime-v1") not in identities
+    assert ("ConfigMap", "supabase-oauth-application-runtime-v2") in identities
+    assert ("Job", "supabase-oauth-application-runtime-v2") in identities
     cohort = yaml.safe_load((ROOT / "operations/releases/domain-cohort.json").read_text())
-    assert {item["identity"] for item in cohort["deferred"]} >= {
-        "batch/Job/supabase-identity/supabase-oauth-application-runtime-v1"
+    assert "batch/Job/supabase-identity/supabase-oauth-application-runtime-v2" not in {
+        item["identity"] for item in cohort["deferred"]
     }
 
 
@@ -70,7 +70,7 @@ def test_identity_release_can_create_reviewed_runtime_objects():
     contract = yaml.safe_load((ROOT / "contracts/identity-access-domain-supabase-identity.yaml").read_text())
     authorization = contract["spec"]["authorization"]
     assert authorization["requireExisting"] is False
-    assert "supabase-oauth-application-runtime-v1" in authorization["objectNames"]
+    assert "supabase-oauth-application-runtime-v2" in authorization["objectNames"]
 
 
 def test_identity_executor_can_create_only_named_reviewed_objects():
@@ -81,7 +81,7 @@ def test_identity_executor_can_create_only_named_reviewed_objects():
                             and rule["resources"] == ["configmaps"] and "resourceNames" in rule)
     create_configmaps = next(rule for rule in role["rules"] if rule["apiGroups"] == [""]
                              and rule["resources"] == ["configmaps"] and rule["verbs"] == ["create"])
-    assert "supabase-oauth-application-runtime-v1" in named_configmaps["resourceNames"]
+    assert "supabase-oauth-application-runtime-v2" in named_configmaps["resourceNames"]
     assert "resourceNames" not in create_configmaps
 
 
@@ -90,8 +90,8 @@ def test_open_oauth_has_an_exact_non_pruning_release_contract():
     assert contract["spec"]["authorization"] == {
         "fieldManager": "re8ch-release/identity-access-openoauth-runtime",
         "resources": ["core/ConfigMap"],
-        "objectNames": ["supabase-oauth-application-runtime-v1"],
+        "objectNames": ["supabase-oauth-application-runtime-v2"],
         "allowClusterScoped": False,
-        "requireExisting": True,
+        "requireExisting": False,
     }
     assert contract["spec"]["lifecycle"]["prune"] is False
