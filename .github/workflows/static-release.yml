@@ -196,13 +196,22 @@ jobs:
           kubectl config --kubeconfig "$kubeconfig" use-context release-executor
           export KUBECONFIG="$kubeconfig"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
-          for required in "patch configmap/$state_name -n $TARGET_NAMESPACE" "create configmaps -n $TARGET_NAMESPACE"; do
+          required_capabilities=("patch configmap/$state_name -n $TARGET_NAMESPACE")
+          if [[ "$RELEASE_ID" == identity-access-domain-supabase-identity ]]; then
+            required_capabilities+=("create configmaps -n $TARGET_NAMESPACE"
+              "get job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "patch job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "update job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "create jobs.batch -n $TARGET_NAMESPACE")
+          fi
+          for required in "${required_capabilities[@]}"; do
             read -r -a request <<<"$required"
             result="$(kubectl auth can-i "${request[@]}")"
             echo "required capability: $required => $result"
             test "$result" = yes
           done
-          for denied in "delete configmaps -n $TARGET_NAMESPACE" "get secrets -n $TARGET_NAMESPACE" \
+          for denied in "delete configmaps -n $TARGET_NAMESPACE" "delete jobs.batch -n $TARGET_NAMESPACE" \
+            "get secrets -n $TARGET_NAMESPACE" \
             'patch helmreleases.helm.toolkit.fluxcd.io -n flux-identity-system' "get pods/log -n $TARGET_NAMESPACE" \
             "create serviceaccounts/token -n $TARGET_NAMESPACE" 'impersonate users'; do
             read -r -a request <<<"$denied"

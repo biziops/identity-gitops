@@ -83,6 +83,35 @@ def test_identity_executor_can_create_only_named_reviewed_objects():
                              and rule["resources"] == ["configmaps"] and rule["verbs"] == ["create"])
     assert "supabase-oauth-application-runtime-v2" in named_configmaps["resourceNames"]
     assert "resourceNames" not in create_configmaps
+    named_jobs = next(rule for rule in role["rules"] if rule["apiGroups"] == ["batch"]
+                      and rule["resources"] == ["jobs"] and "resourceNames" in rule)
+    create_jobs = next(rule for rule in role["rules"] if rule["apiGroups"] == ["batch"]
+                       and rule["resources"] == ["jobs"] and rule["verbs"] == ["create"])
+    assert "supabase-oauth-application-runtime-v2" in named_jobs["resourceNames"]
+    assert named_jobs["verbs"] == ["get", "patch", "update"]
+    assert "resourceNames" not in create_jobs
+    assert all("delete" not in rule["verbs"] for rule in role["rules"]
+               if rule["resources"] == ["jobs"])
+    assert role["metadata"]["annotations"] == {
+        "delivery.re8ch.com/access-policy-revision": "openoauth-job-v2"
+    }
+
+
+def test_release_gates_prove_openoauth_job_access_and_high_risk_denials():
+    for workflow in ("identity-access-reconcile.yml", "static-release.yml"):
+        source = (ROOT / ".github/workflows" / workflow).read_text()
+        for required in (
+            "get job/supabase-oauth-application-runtime-v2",
+            "patch job/supabase-oauth-application-runtime-v2",
+            "update job/supabase-oauth-application-runtime-v2",
+            "create jobs.batch",
+        ):
+            assert required in source
+        for denied in (
+            "delete jobs.batch", "get secrets", "get pods/log",
+            "create serviceaccounts/token", "impersonate users",
+        ):
+            assert denied in source
 
 
 def test_open_oauth_has_an_exact_non_pruning_release_contract():

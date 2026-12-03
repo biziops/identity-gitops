@@ -1168,6 +1168,8 @@ kind: Role
 metadata:
   name: identity-access-domain-supabase-identity
   namespace: supabase-identity
+  annotations:
+    delivery.re8ch.com/access-policy-revision: openoauth-job-v2
 rules:
 - apiGroups:
   - apps
