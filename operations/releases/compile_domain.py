@@ -39,6 +39,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     'batch/Job/supabase-identity/supabase-agent-directory-v2',
     'batch/Job/supabase-identity/supabase-agent-federation-channels-v1',
     'batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1',
+    'batch/Job/supabase-identity/supabase-oauth-application-runtime-v2',
 }
 
 def group(item):

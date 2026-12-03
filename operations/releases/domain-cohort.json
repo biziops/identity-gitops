@@ -71,7 +71,7 @@
     {
       "name": "identity-access-domain-supabase-identity",
       "namespace": "supabase-identity",
-      "objects": 50,
+      "objects": 51,
       "contract": "contracts/identity-access-domain-supabase-identity.yaml"
     },
     {
@@ -87,7 +87,7 @@
       "contract": "contracts/identity-access-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 237,
+  "publishableObjects": 238,
   "deferred": [
     {
       "identity": "apps/DaemonSet/egress-fabric/personal-access-udp-host-tuning",
@@ -247,10 +247,6 @@
     },
     {
       "identity": "batch/Job/supabase-identity/supabase-multi-organization-memberships-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-application-runtime-v1",
       "reason": "one-shot-job-platform-owned"
     },
     {

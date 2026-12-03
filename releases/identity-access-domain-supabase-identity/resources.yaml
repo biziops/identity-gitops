@@ -824,6 +824,55 @@ spec:
         name: sql
   ttlSecondsAfterFinished: 604800
 ---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-oauth-application-runtime-v2
+  namespace: supabase-identity
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 "$GOTRUE_DB_DATABASE_URL" -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: GOTRUE_DB_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: GOTRUE_DB_DATABASE_URL
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-oauth-application-runtime-v2
+        name: sql
+  ttlSecondsAfterFinished: 604800
+---
 apiVersion: v1
 data:
   migration.sql: "begin;\n\ncreate or replace function api.my_agent_directory()\n\
@@ -1853,11 +1902,10 @@ data:
     \  join auth.users u on u.id = m.user_id\n  where a.user_id = p_user and m.status\
     \ = 'active' and o.status = 'active'\n    and u.deleted_at is null and m.role\
     \ in ('owner', 'admin', 'member')\n$$;\nalter function core.active_oauth_org(uuid)\
-    \ owner to supabase_admin;\nrevoke all on function core.active_oauth_org(uuid)\
+    \ owner to supabase_auth_admin;\nrevoke all on function core.active_oauth_org(uuid)\
     \ from public, anon, authenticated, service_role;\ngrant usage on schema api to\
     \ supabase_auth_admin;\ngrant execute on function api.current_user_id() to supabase_auth_admin;\n\
-    grant usage on schema core to supabase_auth_admin;\ngrant execute on function\
-    \ core.active_oauth_org(uuid) to supabase_auth_admin;\n\ncreate or replace function\
+    grant usage on schema core to supabase_auth_admin;\n\ncreate or replace function\
     \ core.can_manage_oauth_application(\n  p_user uuid, p_application uuid\n) returns\
     \ boolean\nlanguage sql stable security definer set search_path = pg_catalog,\
     \ pg_temp as $$\n  select exists (\n    select 1 from core.oauth_applications\
@@ -1868,20 +1916,19 @@ data:
     \ m.user_id = p_user\n      and m.status = 'active' and o.status = 'active' and\
     \ u.deleted_at is null\n      and (m.role in ('owner', 'admin')\n        or (m.role\
     \ = 'member' and app.created_by_user_id = p_user))\n  )\n$$;\nalter function core.can_manage_oauth_application(uuid,\
-    \ uuid) owner to supabase_admin;\nrevoke all on function core.can_manage_oauth_application(uuid,\
-    \ uuid) from public, anon, authenticated, service_role;\ngrant execute on function\
-    \ core.can_manage_oauth_application(uuid, uuid) to supabase_auth_admin;\n\ndrop\
-    \ function if exists api.create_oauth_application(text,jsonb,text,text,text);\n\
-    create or replace function api.create_oauth_application(\n  p_name text,\n  p_redirect_uris\
-    \ jsonb,\n  p_operation_key text,\n  p_client_uri text default null,\n  p_client_type\
-    \ text default 'public',\n  p_token_endpoint_auth_method text default null\n)\
-    \ returns jsonb\nlanguage plpgsql volatile security definer set search_path =\
-    \ pg_catalog, pg_temp as $$\ndeclare\n  v_user uuid := api.current_user_id();\n\
-    \  v_org text;\n  v_role text;\n  v_id uuid;\n  v_secret text;\n  v_hash text;\n\
-    \  v_redirects text;\n  v_request_hash text;\n  v_existing core.oauth_applications;\n\
-    begin\n  if v_user is null then raise exception 'authenticated user required'\
-    \ using errcode = '28000'; end if;\n  select tenant_ref, member_role into v_org,\
-    \ v_role from core.active_oauth_org(v_user);\n  if v_org is null then raise exception\
+    \ uuid) owner to supabase_auth_admin;\nrevoke all on function core.can_manage_oauth_application(uuid,\
+    \ uuid) from public, anon, authenticated, service_role;\n\ndrop function if exists\
+    \ api.create_oauth_application(text,jsonb,text,text,text);\ncreate or replace\
+    \ function api.create_oauth_application(\n  p_name text,\n  p_redirect_uris jsonb,\n\
+    \  p_operation_key text,\n  p_client_uri text default null,\n  p_client_type text\
+    \ default 'public',\n  p_token_endpoint_auth_method text default null\n) returns\
+    \ jsonb\nlanguage plpgsql volatile security definer set search_path = pg_catalog,\
+    \ pg_temp as $$\ndeclare\n  v_user uuid := api.current_user_id();\n  v_org text;\n\
+    \  v_role text;\n  v_id uuid;\n  v_secret text;\n  v_hash text;\n  v_redirects\
+    \ text;\n  v_request_hash text;\n  v_existing core.oauth_applications;\nbegin\n\
+    \  if v_user is null then raise exception 'authenticated user required' using\
+    \ errcode = '28000'; end if;\n  select tenant_ref, member_role into v_org, v_role\
+    \ from core.active_oauth_org(v_user);\n  if v_org is null then raise exception\
     \ 'active organization membership required' using errcode = '42501'; end if;\n\
     \  if nullif(btrim(p_name), '') is null or length(p_name) > 120 then raise exception\
     \ 'application name must contain 1 to 120 characters'; end if;\n  if nullif(btrim(p_operation_key),\
@@ -2005,7 +2052,7 @@ data:
     \ to authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n"
 kind: ConfigMap
 metadata:
-  name: supabase-oauth-application-runtime-v1
+  name: supabase-oauth-application-runtime-v2
   namespace: supabase-identity
 ---
 apiVersion: v1
