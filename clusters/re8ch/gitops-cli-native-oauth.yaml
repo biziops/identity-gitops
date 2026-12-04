@@ -16,7 +16,8 @@ data:
      if not exists(select 1 from auth.oauth_clients where id='2892bd14-c8f5-5c34-8eff-dddc446e55f5'
       and client_secret_hash='' and client_type='public' and token_endpoint_auth_method='none'
       and redirect_uris='http://127.0.0.1:43821/callback/gitops' and grant_types='authorization_code'
-      and deleted_at is null) then raise exception 'GitOps client binding differs; reviewed migration required';end if;
+      and registration_type='manual' and client_name='RE8CH GitOps CLI'
+      and client_uri='https://operate.tools.re8ch.com' and deleted_at is null) then raise exception 'GitOps client binding differs; reviewed migration required';end if;
     end $$;
 
     -- The standard audience is preserved for the native GoTrue userinfo and existing
