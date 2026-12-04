@@ -20,4 +20,5 @@ def test_native_cli_seed_exact_objects_and_existing_private_owners():
     release=list(yaml.safe_load_all((ROOT/'releases/identity-access-domain-supabase-identity/resources.yaml').read_text()))
     for d in docs:assert d in release
     deployment=next(d for d in release if d['kind']=='Deployment' and d['metadata']['name']=='supabase-identity-auth')
-    assert not any(e['name']=='GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED' for e in deployment['spec']['template']['spec']['containers'][0]['env'])
+    # Hook activation is an explicit later patch, separate from the registration seed.
+    assert not any('HOOK_CUSTOM_ACCESS' in e['name'] for c in pod['initContainers']+pod['containers'] for e in c['env'])

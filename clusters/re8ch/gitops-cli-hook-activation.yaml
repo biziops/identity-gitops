@@ -1,0 +1,13 @@
+# Deliver only after the native CLI registration Job has completed and the
+# current hook configuration has been read back; the existing image is reused.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: supabase-identity-auth, namespace: supabase-identity}
+spec:
+  template:
+    spec:
+      containers:
+        - name: auth
+          env:
+            - {name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED, value: 'true'}
+            - {name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI, value: pg-functions://postgres/auth/gitops_cli_access_token_hook}
