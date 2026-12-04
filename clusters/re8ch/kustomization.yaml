@@ -12,6 +12,7 @@ resources:
 - toolhive-userhub-oauth.yaml
 - stalwart-userhub-oauth.yaml
 - oauth-application-runtime.yaml
+- gitops-cli-native-oauth.yaml
 - open-oauth-route.yaml
 - payments-authority-resources.yaml
 - supabase-pg-re8ch-authority-resources.yaml
