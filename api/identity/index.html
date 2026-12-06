@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.re8ch.com; frame-src 'none'; object-src 'none'; base-uri 'none'">
+<title>RE8CH Identity APIs</title><link rel="icon" href="data:,"></head><body>
+<header><h1>Identity API contracts</h1><p>Users, organizations and privacy are separate producer contracts. Organization is the SQL/PostgREST RPC contract, distinct from the Go v2 organization facade. Producer fixture server URLs are preserved; this page does not declare production endpoints. Documentation is not runtime or lifecycle acceptance evidence.</p><a href="../ownership.json">Ownership inventory</a> · <a href="source-lock.json">Pinned producer source</a> · <a href="coverage.json">Coverage and gaps</a></header>
+<div id="app"></div><script src="./docs/scalar-1.87.0.js"></script><script>
+Scalar.createApiReference('#app', {sources: [
+{title:'Users', slug:'users', url:'./identity-users.yaml'},
+{title:'Organizations', slug:'organizations', url:'./identity-organization.yaml'},
+{title:'Privacy', slug:'privacy', url:'./identity-privacy.yaml'}
+], withDefaultFonts:false, telemetry:false, agent:{disabled:true}, persistAuth:false,
+persistSelectedClient:false, showDeveloperTools:'never', hideClientButton:true});
+</script></body></html>

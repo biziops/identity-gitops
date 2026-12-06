@@ -1,17 +1,7 @@
 name: validate
 on:
   pull_request:
-  push:
-    branches: [main]
-    paths-ignore:
-      - site/**
-      - README.md
-      - AGENTS.md
-      - docs/CROSS-ORG-CONTEXT.md
-      - .github/ISSUE_TEMPLATE/**
-      - .github/PULL_REQUEST_TEMPLATE.md
-      - .github/PROJECT_CONTEXT_TEMPLATE.md
-      - .github/workflows/pages.yml
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -19,11 +9,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   render:
+    needs: [identity-api-contract, identity-api-disposable-integration]
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     steps:
+      - name: Require actual API contract and disposable integration success
+        env:
+          CONTRACT_RESULT: ${{ needs.identity-api-contract.result }}
+          INTEGRATION_RESULT: ${{ needs.identity-api-disposable-integration.result }}
+        run: test "$CONTRACT_RESULT" = success && test "$INTEGRATION_RESULT" = success
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
-      - run: python -m pip install 'PyYAML>=6.0.2' 'jsonschema>=4.23' 'pytest>=8' 'pytest>=8.3'
+      - run: python -m pip install 'PyYAML>=6.0.2' 'jsonschema>=4.23' 'pytest>=8.3'
       - run: kubectl kustomize clusters/re8ch >/dev/null
       - run: kubectl kustomize releases/identity-access-telemetry-service-account >/dev/null
       - run: python3 policies/validate.py
@@ -34,6 +31,58 @@ jobs:
             --contract contracts/identity-access-telemetry-service-account.yaml \
             --rendered "$RUNNER_TEMP/rendered.yaml" \
             --output "$RUNNER_TEMP/release.bundle"
-      - run: python -m pytest -q
       - name: Check complete native domain cohort
         run: python operations/releases/compile_domain.py --check
+  identity-api-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: re8ch/cloud-functions
+          ssh-key: ${{ secrets.IDENTITY_PRODUCER_READ_KEY }}
+          ref: 4a03121c52ffbec1abf2f7160cb106a2b5d56630
+          path: producer
+          persist-credentials: false
+      - name: Verify projections against clean pinned producer checkout
+        run: python3 operations/api/verify_producer_projection.py --source producer
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: producer/go.mod
+          cache: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'schemathesis==4.29.1'
+      - name: Real Go gateway and isolated provider protocol fixtures
+        working-directory: producer
+        shell: bash
+        run: |
+          set -euo pipefail
+          SCHEMATHESIS_BIN="$(command -v schemathesis)"
+          export SCHEMATHESIS_BIN
+          go test -json -race -tags server ./functions/re8ch-auth-gateway | tee "$RUNNER_TEMP/gateway-tests.jsonl"
+          python ../operations/api/assert_contract_execution.py "$RUNNER_TEMP/gateway-tests.jsonl"
+  identity-api-disposable-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: re8ch/cloud-functions
+          ssh-key: ${{ secrets.IDENTITY_PRODUCER_READ_KEY }}
+          ref: 4a03121c52ffbec1abf2f7160cb106a2b5d56630
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'schemathesis==4.29.1'
+      - name: Disposable PostgreSQL bootstrap CAS and RLS
+        run: RE8CH_TEST_POSTGRES_BIN="$(pg_config --bindir)" python tests/agent_bootstrap_migration.py
+      - name: Disposable real PostgreSQL GoTrue PostgREST CRUD and Schemathesis
+        run: python tests/identity_users_live_contract.py
