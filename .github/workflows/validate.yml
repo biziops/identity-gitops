@@ -41,6 +41,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: re8ch/cloud-functions
+          ssh-key: ${{ secrets.IDENTITY_PRODUCER_READ_KEY }}
           ref: 4a03121c52ffbec1abf2f7160cb106a2b5d56630
           path: producer
           persist-credentials: false
@@ -70,6 +71,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: re8ch/cloud-functions
+          ssh-key: ${{ secrets.IDENTITY_PRODUCER_READ_KEY }}
           ref: 4a03121c52ffbec1abf2f7160cb106a2b5d56630
           persist-credentials: false
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5

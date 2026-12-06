@@ -26,3 +26,7 @@ The source-required `identity-api-contract` gate installs Schemathesis 4.29.1 ex
 The separate required disposable-integration job runs producer bootstrap PostgreSQL/CAS/RLS and real PostgreSQL + GoTrue + PostgREST CRUD/Schemathesis fixtures. These isolated dependencies do not attest production migrations, production credentials, runtime image versions, or all tenant/provider APIs. Missing local Docker/PostgreSQL dependencies must be reported rather than converted to passing acceptance. Current live DDL application and full organization/privacy Schemathesis lifecycle coverage remain unverified.
 
 Generated-test success does not prove that every operation reached valid positive state-space. Independent CRUD and explicit denial assertions remain necessary alongside schema generation. This batch does not claim exhaustive positive lifecycle coverage.
+
+## Producer source access
+
+The two API contract CI jobs read the fixed private producer revision using `IDENTITY_PRODUCER_READ_KEY`, an independent deploy key registered read-only on `re8ch/cloud-functions` only. Checkout keeps `persist-credentials: false`. This credential permits source reading for verification; it grants no runtime, database, publishing or release authority and must not reuse a production or personal token. Credential provisioning and rotation remain with the authorized GitHub credential custodian. Fork workflows without that secret fail closed rather than skipping the required tests.

@@ -116,3 +116,20 @@ def test_producer_verifier_rejects_untrusted_boundary(tmp_path, change):
         (projection / 'identity-users.yaml').unlink()
     with pytest.raises(ValueError):
         load_script('verify_producer_projection').verify(source, projection.parents[1])
+
+
+def test_producer_checkouts_use_only_scoped_read_key_without_persistence():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/validate.yml').read_text())
+    count = 0
+    for job_name in ('identity-api-contract', 'identity-api-disposable-integration'):
+        job = workflow['jobs'][job_name]
+        checkouts = [step for step in job['steps'] if step.get('with', {}).get('repository') == 're8ch/cloud-functions']
+        assert len(checkouts) == 1
+        args = checkouts[0]['with']
+        assert args['ssh-key'] == '${{ secrets.IDENTITY_PRODUCER_READ_KEY }}'
+        assert args['persist-credentials'] is False
+        assert args['ref'] == '4a03121c52ffbec1abf2f7160cb106a2b5d56630'
+        assert 'token' not in args
+        count += 1
+    assert count == 2
+    assert workflow['permissions'] == {'contents': 'read'}
