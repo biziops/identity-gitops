@@ -100,6 +100,10 @@ spec:
     spec:
       containers:
       - env:
+        - name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED
+          value: 'true'
+        - name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI
+          value: pg-functions://postgres/auth/gitops_cli_access_token_hook
         - name: GOTRUE_API_HOST
           value: 0.0.0.0
         - name: GOTRUE_API_PORT
