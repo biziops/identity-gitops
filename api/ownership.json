@@ -275,8 +275,7 @@
         "bifurcate_api submit/register/transition/activate/claim/ack RPCs"
       ],
       "current_release_contracts": [
-        "identity-access-domain-supabase-pg-re8ch (v2 migration)",
-        "Agent exact catalog runtime contract (cross-repo; not re-audited here)"
+        "8iops/agent-gitops catalog source custody; runtime delivery contracts remain separately reviewed"
       ],
       "reasonable_business_owner": "8iops/agent-gitops owns the MCP tool catalog/publication business contract (existing Agent core catalog). Commercial Catalog, pricing and orders remain Commerce-owned.",
       "cross_domain_dependencies": [
@@ -299,19 +298,12 @@
           "path": "platform/apps/tenant-mcp/authoritative_catalog.go",
           "url": "https://github.com/re8ch/service-backend/blob/fb0e6a2f9fcef6cd33613c2c547a49cead559a9a/platform/apps/tenant-mcp/authoritative_catalog.go#L16",
           "line": 16
-        },
-        {
-          "repository": "re8ch/identity-gitops",
-          "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
-          "path": "operations/migrations/catalog-audience-v3/README.md",
-          "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/operations/migrations/catalog-audience-v3/README.md#L5",
-          "line": 5
         }
       ],
-      "notes": "Audience-v3 and notifications-v1 are explicitly staged migration candidates, absent from production cohort; actual DB upgrade/current view/outbox/consumer version not verified.",
+      "notes": "Old v2 source is historical upgrade fixture in the catalog owner repository, never an automatic replay. Source custody is distinct from live schema and permission verification.",
       "status": "current declarations; runtime and migration application are not established by this inventory",
-      "targetOwnership": "MCP catalog/publication business contract routes to 8iops/agent-gitops; commercial Catalog routes to Commerce. SQL/Go producer source and current migration custody have not moved. Data permissions and schema migration handoff remain tracked by service-backend#4388.",
-      "currentMigrationCustodian": "See referenced migration source and declared Identity release contract; custody does not transfer business ownership."
+      "targetOwnership": "8iops/agent-gitops owns MCP catalog business contract and migration source; actual data privileges/runtime acceptance remain tracked by service-backend#4388.",
+      "currentMigrationCustodian": "8iops/agent-gitops for MCP catalog v3/notifications source; Identity no longer packages old v2 CM/Job."
     },
     {
       "id": "tenant-runtime-and-credential-governance",
@@ -4916,9 +4908,8 @@
       "id": "identity-access-domain-supabase-pg-re8ch",
       "source": {
         "repository": "re8ch/identity-gitops",
-        "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
         "path": "contracts/identity-access-domain-supabase-pg-re8ch.yaml",
-        "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/contracts/identity-access-domain-supabase-pg-re8ch.yaml"
+        "basis": "this reviewed revision; previousSource is the historical inventory snapshot, not the current declaration"
       },
       "authorityDomain": "identity-access",
       "fieldManager": "re8ch-release/main-data-storage-supabase-pg-re8ch",
@@ -4936,13 +4927,11 @@
         "fieldManager": "re8ch-release/main-data-storage-supabase-pg-re8ch",
         "resources": [
           "apps/Deployment",
-          "batch/Job",
           "cilium.io/CiliumNetworkPolicy",
           "core/ConfigMap",
           "core/ServiceAccount"
         ],
         "objectNames": [
-          "supabase-billing-dynamic-mcp-catalog-v2",
           "supabase-billing-org-cluster-bindings-v1",
           "supabase-billing-schema-migrator",
           "supabase-billing-tool-publication-authority-v1",
@@ -5004,26 +4993,6 @@
           ]
         },
         {
-          "apiVersion": "batch/v1",
-          "kind": "Job",
-          "name": "supabase-billing-dynamic-mcp-catalog-v2",
-          "namespace": "supabase-pg-re8ch",
-          "source": {
-            "repository": "re8ch/identity-gitops",
-            "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
-            "path": "releases/identity-access-domain-supabase-pg-re8ch/resources.yaml",
-            "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/releases/identity-access-domain-supabase-pg-re8ch/resources.yaml"
-          },
-          "images": [
-            "docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7"
-          ],
-          "database_projection": [
-            {
-              "PGDATABASE": "re8ch_billing"
-            }
-          ]
-        },
-        {
           "apiVersion": "cilium.io/v2",
           "kind": "CiliumNetworkPolicy",
           "name": "supabase-billing-schema-migrator",
@@ -5035,22 +5004,6 @@
             "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/releases/identity-access-domain-supabase-pg-re8ch/resources.yaml"
           },
           "images": []
-        },
-        {
-          "apiVersion": "v1",
-          "kind": "ConfigMap",
-          "name": "supabase-billing-dynamic-mcp-catalog-v2",
-          "namespace": "supabase-pg-re8ch",
-          "source": {
-            "repository": "re8ch/identity-gitops",
-            "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
-            "path": "releases/identity-access-domain-supabase-pg-re8ch/resources.yaml",
-            "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/releases/identity-access-domain-supabase-pg-re8ch/resources.yaml"
-          },
-          "images": [],
-          "data_keys": [
-            "migration.sql"
-          ]
         },
         {
           "apiVersion": "v1",
@@ -5115,7 +5068,13 @@
           "images": []
         }
       ],
-      "runtime_verified": false
+      "runtime_verified": false,
+      "previousSource": {
+        "repository": "re8ch/identity-gitops",
+        "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
+        "path": "contracts/identity-access-domain-supabase-pg-re8ch.yaml",
+        "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/contracts/identity-access-domain-supabase-pg-re8ch.yaml"
+      }
     },
     {
       "id": "identity-access-domain-tenant-infrastructure",
@@ -7839,60 +7798,6 @@
         "functions": []
       },
       "runtime_applied": "not_verified"
-    },
-    {
-      "source": {
-        "repository": "re8ch/identity-gitops",
-        "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
-        "path": "operations/migrations/catalog-audience-v3/migration.sql",
-        "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/operations/migrations/catalog-audience-v3/migration.sql"
-      },
-      "ddl": {
-        "schemas": [
-          "bifurcate",
-          "bifurcate_api"
-        ],
-        "tables": [
-          "bifurcate.mcp_active_revisions",
-          "bifurcate.mcp_catalog_outbox",
-          "bifurcate.mcp_catalog_registrations",
-          "bifurcate.mcp_revision_audiences",
-          "bifurcate.mcp_revision_tools",
-          "bifurcate.mcp_server_revisions",
-          "bifurcate.mcp_servers",
-          "bifurcate.mcp_tools"
-        ],
-        "functions": [
-          "bifurcate.mcp_json_sha256",
-          "bifurcate.mcp_payload_has_no_sensitive_keys",
-          "bifurcate.reject_mcp_revision_payload_mutation",
-          "bifurcate.reject_sealed_mcp_revision_tool_mutation",
-          "bifurcate.valid_mcp_upstream_definition",
-          "bifurcate_api.ack_mcp_catalog_projection_event",
-          "bifurcate_api.activate_mcp_catalog_revision",
-          "bifurcate_api.claim_mcp_catalog_projection_events",
-          "bifurcate_api.request_mcp_catalog_registration",
-          "bifurcate_api.submit_mcp_server_revision",
-          "bifurcate_api.transition_mcp_catalog_registration"
-        ]
-      },
-      "runtime_applied": "explicitly_staged_not_in_release_cohort"
-    },
-    {
-      "source": {
-        "repository": "re8ch/identity-gitops",
-        "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
-        "path": "operations/migrations/catalog-notifications-v1/migration.sql",
-        "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/operations/migrations/catalog-notifications-v1/migration.sql"
-      },
-      "ddl": {
-        "schemas": [],
-        "tables": [],
-        "functions": [
-          "bifurcate.notify_mcp_catalog_change"
-        ]
-      },
-      "runtime_applied": "explicitly_staged_not_in_release_cohort"
     }
   ],
   "declaredSqlConfigMaps": [
@@ -8325,39 +8230,6 @@
       ]
     },
     {
-      "configMap": "supabase-billing-dynamic-mcp-catalog-v2",
-      "source": {
-        "repository": "re8ch/identity-gitops",
-        "revision": "2f82a3864c37fd9d169b4dc75422463754467908",
-        "path": "releases/identity-access-domain-supabase-pg-re8ch/resources.yaml",
-        "url": "https://github.com/re8ch/identity-gitops/blob/2f82a3864c37fd9d169b4dc75422463754467908/releases/identity-access-domain-supabase-pg-re8ch/resources.yaml"
-      },
-      "sqlKey": "migration.sql",
-      "sha256": "656714709d8d057702b39f1f086037ebc77736fe6bd12ec4f5a5dd998f59b9ae",
-      "schemas": [
-        "bifurcate",
-        "bifurcate_api"
-      ],
-      "tables": [
-        "bifurcate.mcp_active_revisions",
-        "bifurcate.mcp_catalog_outbox",
-        "bifurcate.mcp_catalog_registrations",
-        "bifurcate.mcp_revision_tools",
-        "bifurcate.mcp_server_revisions",
-        "bifurcate.mcp_servers",
-        "bifurcate.mcp_tools"
-      ],
-      "functions": [
-        "bifurcate.reject_mcp_revision_payload_mutation",
-        "bifurcate.reject_sealed_mcp_revision_tool_mutation",
-        "bifurcate_api.ack_mcp_catalog_projection_event",
-        "bifurcate_api.activate_mcp_catalog_revision",
-        "bifurcate_api.claim_mcp_catalog_projection_events",
-        "bifurcate_api.request_mcp_catalog_registration",
-        "bifurcate_api.transition_mcp_catalog_registration"
-      ]
-    },
-    {
       "configMap": "supabase-billing-org-cluster-bindings-v1",
       "source": {
         "repository": "re8ch/identity-gitops",
@@ -8438,7 +8310,14 @@
   "businessContractChangeRouting": {
     "mcpToolCatalogPublication": "8iops/agent-gitops",
     "commercialCatalogPricingOrders": "Commerce product / re8ch-business/catalog",
-    "currentMigrationCustodian": "Identity where declared by current migration/release source; no writer transfer implied",
+    "currentMigrationCustodian": "8iops/agent-gitops for MCP catalog v3/notifications source; Identity retains other declared billing migration support; no DDL execution implied.",
     "handoffTracking": "https://github.com/re8ch/service-backend/issues/4388"
+  },
+  "catalogSourceCustody": {
+    "repository": "8iops/agent-gitops",
+    "scope": "MCP catalog v3 and notification migration sources, historical v2 fixture and local regression tests",
+    "producerSource": "re8ch/service-backend SQL and Go remain unchanged",
+    "runtimeMigrationStatus": "Source transfer does not execute DDL; governed SQL readback/acceptance tracked in service-backend#4388",
+    "identityRemaining": "Shared billing migrator support, org-cluster and tool-publication migration support, and existing non-catalog desired state remain unchanged."
   }
 }
