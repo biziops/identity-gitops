@@ -48,3 +48,7 @@ Cross-organization references use `owner/repository#number` or full URLs. See
 [`docs/CROSS-ORG-CONTEXT.md`](docs/CROSS-ORG-CONTEXT.md), the
 [sanitized context site](https://re8ch.github.io/identity-gitops/) and
 [`docs/RE8CH-TOOLS.md`](docs/RE8CH-TOOLS.md).
+
+## Identity API and ownership
+
+[API reference](api/identity/index.html) · [Domain ownership](docs/DOMAIN-OWNERSHIP.md) · [Machine-readable inventory](api/ownership.json). These pinned projections are not production migration or runtime attestations.

@@ -19,19 +19,22 @@ def test_pages_uses_verified_deploy_action_and_static_scope():
     workflow = (ROOT / ".github/workflows/pages.yml").read_text()
 
     assert f"actions/deploy-pages@{DEPLOY_PAGES_SHA}" in workflow
-    assert 'paths: ["site/**", ".github/workflows/pages.yml"]' in workflow
+    assert 'paths: ["site/**", "api/**", "operations/api/build_site.py", ".github/workflows/pages.yml"]' in workflow
+    assert 'path: ${{ runner.temp }}/identity-pages' in workflow
 
 
-def test_main_validation_ignores_only_static_context_paths():
+def test_validation_runs_once_per_pr_head_with_required_api_jobs():
     workflow = (ROOT / ".github/workflows/validate.yml").read_text()
-
-    assert "pull_request:" in workflow
-    assert "paths-ignore:" in workflow
-    for path in STATIC_CONTEXT_PATHS:
-        assert f"- {path}" in workflow
-
-    for runtime_path in ("clusters/**", "contracts/**", "releases/**", "policies/**"):
-        assert runtime_path not in STATIC_CONTEXT_PATHS
+    events = workflow.split("permissions:", 1)[0]
+    assert "pull_request:" in events
+    assert "workflow_dispatch:" in events
+    assert "push:" not in events
+    assert workflow.count("python -m pytest -q") == 1
+    assert "needs: [identity-api-contract, identity-api-disposable-integration]" in workflow
+    assert "if: ${{ always() }}" in workflow
+    assert 'test "$CONTRACT_RESULT" = success && test "$INTEGRATION_RESULT" = success' in workflow
+    assert "schemathesis==4.29.1" in workflow
+    assert "assert_contract_execution.py" in workflow
 
 
 def test_runtime_reconcile_has_no_push_trigger():
