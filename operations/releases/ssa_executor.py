@@ -9,6 +9,7 @@ persists accepted state, and prunes only explicitly authorized stale objects.
 from __future__ import annotations
 
 from profile import replay_provenance, REPLAY_AUDIENCE
+from repository_provenance import reference as artifact_reference
 import argparse
 import contextlib
 import datetime as dt
@@ -237,6 +238,8 @@ class Executor:
         github = operation["github"]
         if os.environ.get("EXECUTOR_AUDIENCE") and os.environ["EXECUTOR_AUDIENCE"] != github["audience"]:
             raise Rejected("operation audience differs from the actual OIDC execution audience")
+        if os.environ.get("EXECUTOR_AUDIENCE") and os.environ.get("GITHUB_REPOSITORY") != github["repository"]:
+            raise Rejected("operation repository differs from the actual execution repository")
         github_fields = ("repository", "workflow", "ref", "environment", "audience")
         publisher = all(github[key] == provenance[key] for key in github_fields)
         replay = replay_provenance(contract)
@@ -249,7 +252,7 @@ class Executor:
                 raise Rejected("replay identity permits only unforced reconcile")
             if not state or state.get("releaseId") != operation["releaseId"] or state.get("acceptedDigest", state.get("healthyDigest")) != state.get("appliedDigest"):
                 raise Rejected("replay identity requires healthy accepted state")
-            expected = f"oci://ghcr.io/re8ch/identity-gitops-release/{operation['releaseId']}"
+            expected = artifact_reference(provenance["repository"], operation["releaseId"])
             if (state["bundleReference"] != expected or operation["bundle"]["reference"] != expected
                     or operation["bundle"]["digest"] != state["appliedDigest"]
                     or operation["bundle"]["payloadDigest"] != state["payloadDigest"]

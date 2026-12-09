@@ -15,6 +15,7 @@ import yaml
 
 from unified_bundle import canonical, digest, validate_schema
 from profile import replay_provenance
+from repository_provenance import replay_contract
 
 
 def state_configmap_name(release_id: str) -> str:
@@ -49,9 +50,8 @@ def accepted_bundle(configmap: Path, contract_path: Path) -> dict[str, str]:
         raise ValueError("release is blocked or suspended")
     if state.get("acceptedDigest", state.get("healthyDigest")) != state["appliedDigest"]:
         raise ValueError("replay requires a previously healthy accepted digest")
-    expected = f"oci://ghcr.io/re8ch/identity-gitops-release/{release_id}"
-    if state["bundleReference"] != expected:
-        raise ValueError("accepted bundle is outside the release repository")
+    expected = state["bundleReference"]
+    replay_contract(contract_path, expected)
     if state["inventoryDigest"] != contract["spec"]["inventory"]["digest"]:
         raise ValueError("contract inventory changed; publish a reviewed release instead")
     return {"reference": expected, "digest": state["appliedDigest"]}
@@ -176,6 +176,7 @@ def main() -> int:
     accepted = sub.add_parser("accepted-bundle")
     accepted.add_argument("--configmap", type=Path, required=True)
     accepted.add_argument("--contract", type=Path, required=True)
+    accepted.add_argument("--provenance", action="store_true")
     patch = sub.add_parser("state-patch")
     patch.add_argument("--configmap", type=Path, required=True)
     patch.add_argument("--state-dir", type=Path, required=True)
@@ -186,7 +187,13 @@ def main() -> int:
     if args.command == "hydrate": hydrate(args.configmap, args.state_dir, args.release_id)
     elif args.command == "request": request(args.contract, args.metadata, args.state_dir, args.reference, args.digest, args.output, args.action, args.force_object, args.replay_only)
     elif args.command == "persist": persist(args.state_dir, args.release_id, args.namespace, args.result, args.output)
-    elif args.command == "accepted-bundle": print(compact(accepted_bundle(args.configmap, args.contract)))
+    elif args.command == "accepted-bundle":
+        result = accepted_bundle(args.configmap, args.contract)
+        if args.provenance:
+            path = replay_contract(args.contract, result["reference"])
+            contract = yaml.safe_load(path.read_text())
+            result.update(contract=str(path), signer=contract["spec"]["provenance"]["signer"])
+        print(compact(result))
     elif args.command == "state-patch": state_patch(args.configmap, args.state_dir, args.release_id, args.result, args.output)
     else: print(state_configmap_name(args.release_id))
     return 0

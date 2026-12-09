@@ -115,7 +115,7 @@ jobs:
           [[ "${fields[4]}" == .github/workflows/static-release.yml ]]
           [[ "${fields[5]}" == '${{ needs.validate.outputs.domain }}' ]]
           [[ "${fields[6]}" == '${{ needs.validate.outputs.signer }}' ]]
-          reference="oci://ghcr.io/re8ch/identity-gitops-release/${fields[2]}"
+          reference="oci://ghcr.io/biziops/identity-gitops-release/${fields[2]}"
           verify_args=()
           if [[ -n "$REUSE_DIGEST" ]]; then
             [[ "$REUSE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1

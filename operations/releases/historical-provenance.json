@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "repository": "re8ch/identity-gitops",
+  "sourceCommit": "c4ca2463fdbb29c3c96b7a51d0dd8cb4c451f696",
+  "contracts": {
+    "identity-access-domain-ai-operations": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-ai-operations.yaml",
+      "sha256": "847aa8eb4b329f05dac2b6d3b5b7c9b4d6c04b366e253667dc67f9e7875abf0b"
+    },
+    "identity-access-domain-auth": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-auth.yaml",
+      "sha256": "8f30f5792d984da760d6f4589cfcf50a2c5f06babb40789d72583e14d54032d5"
+    },
+    "identity-access-domain-egress-fabric": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-egress-fabric.yaml",
+      "sha256": "d6aee4f934867456322c961bf53ce3fde47e1cf60007378f447973dd99a35749"
+    },
+    "identity-access-domain-opensandbox-system": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-opensandbox-system.yaml",
+      "sha256": "796f7026f47c81aeef4ddb6763b5efc37104a49a79625fb9f44449b6849beef2"
+    },
+    "identity-access-domain-payments": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-payments.yaml",
+      "sha256": "e0beecb930b0efceb8ea946ec770c2ba1c51c07aafb570af441207def3d5c35d"
+    },
+    "identity-access-domain-re8ch-anysite": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-re8ch-anysite.yaml",
+      "sha256": "c9c0b874d31d6850bd35e914d24cb8315fa3706b5968edc9f3fc13e43d68fdce"
+    },
+    "identity-access-domain-re8ch-dataspace": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-re8ch-dataspace.yaml",
+      "sha256": "5ce8416d374f46efb2053d5afe76e02c4eb0eeb3a459054fe05d429c6e90173c"
+    },
+    "identity-access-domain-re8ch-ledger": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-re8ch-ledger.yaml",
+      "sha256": "d3cdb3b6aa5dd7df92206714c97e16363979ec798647840bcf4bbb8da8a2fb8d"
+    },
+    "identity-access-domain-re8ch-neo4j": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-re8ch-neo4j.yaml",
+      "sha256": "3014cdf18014c666a26dce94d523d08c4055b0b15fe791c991d6111488318759"
+    },
+    "identity-access-domain-re8ch-secretary": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-re8ch-secretary.yaml",
+      "sha256": "f985ef251af69daab1f2feae30d899f2243529d88cd0e367377edf65cacaace1"
+    },
+    "identity-access-domain-supabase-billing": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-supabase-billing.yaml",
+      "sha256": "8cc82872ca0fdefdf924be511ab51986692b24797192e680c48c6e9caa698868"
+    },
+    "identity-access-domain-supabase-identity": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-supabase-identity.yaml",
+      "sha256": "f6a159467d18d8da803be35bda8bed219dc7d3cd0ea2c44649cfc6508945c903"
+    },
+    "identity-access-domain-supabase-pg-re8ch": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-supabase-pg-re8ch.yaml",
+      "sha256": "4d298d8d00ff5a2516b8c9e5a4d929ba2d789ef7a7cb018d57aca9bb84789c3c"
+    },
+    "identity-access-domain-tenant-infrastructure": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-domain-tenant-infrastructure.yaml",
+      "sha256": "20ea2927a05c1e07a221a8ce2f112533cc98edab0dac0c769cb5df809056229e"
+    },
+    "identity-access-telemetry-service-account": {
+      "path": "operations/releases/legacy-contracts/re8ch/identity-access-telemetry-service-account.yaml",
+      "sha256": "f4cf45c40c4db1f1b7ad13d0402099bfe8a720e4c7000d4934de3c013f692118"
+    }
+  }
+}

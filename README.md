@@ -1,8 +1,8 @@
 # biziops Identity GitOps
 
 <!-- gitops-status:start -->
-[![Reconcile](https://github.com/re8ch/identity-gitops/actions/workflows/identity-access-reconcile.yml/badge.svg?branch=main)](https://github.com/re8ch/identity-gitops/actions/workflows/identity-access-reconcile.yml?query=branch%3Amain)
-[![Contract validation](https://github.com/re8ch/identity-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/re8ch/identity-gitops/actions/workflows/validate.yml?query=branch%3Amain)
+[![Reconcile](https://github.com/biziops/identity-gitops/actions/workflows/identity-access-reconcile.yml/badge.svg?branch=main)](https://github.com/biziops/identity-gitops/actions/workflows/identity-access-reconcile.yml?query=branch%3Amain)
+[![Contract validation](https://github.com/biziops/identity-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/biziops/identity-gitops/actions/workflows/validate.yml?query=branch%3Amain)
 
 A badge reports its latest workflow, not whole-domain health. Inspect the run's
 declared scope, accepted digest, SSA result and separate runtime observation.
@@ -14,9 +14,9 @@ product-owned.
 
 ## Supplier and customer-data boundary
 
-biziops is the intended independent supplier and RE8CH is its declared customer.
-The current repository remains `re8ch/identity-gitops`; its migration to
-`biziops/identity-gitops` and customer-configuration extraction are planned.
+biziops owns this Identity supplier; RE8CH is its declared customer.
+Repository handoff preserves historical artifact provenance. Customer configuration
+and database extraction remain separate work.
 [Supplier declaration](contracts/supplier.json) · [Data and migration contract](docs/SUPPLIER-BOUNDARY.md).
 No Atlantic Identity subscription is declared.
 
@@ -54,7 +54,7 @@ or an approved evidence system.
 
 Cross-organization references use `owner/repository#number` or full URLs. See
 [`docs/CROSS-ORG-CONTEXT.md`](docs/CROSS-ORG-CONTEXT.md), the
-[sanitized context site](https://re8ch.github.io/identity-gitops/) and
+[sanitized context site](https://biziops.github.io/identity-gitops/) and
 [`docs/RE8CH-TOOLS.md`](docs/RE8CH-TOOLS.md).
 
 ## Identity API and ownership

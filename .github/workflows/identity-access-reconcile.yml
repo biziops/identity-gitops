@@ -148,11 +148,13 @@ jobs:
           fi
           python operations/releases/operation_materialize.py hydrate --configmap "$RUNNER_TEMP/state-cm.json" --state-dir "$root" --release-id "$RELEASE_ID"
           python operations/releases/operation_materialize.py accepted-bundle --configmap "$RUNNER_TEMP/state-cm.json" \
-              --contract "$CONTRACT" > "$RUNNER_TEMP/accepted-bundle.json"
+              --contract "$CONTRACT" --provenance > "$RUNNER_TEMP/accepted-bundle.json"
           OCI_REFERENCE="$(jq -r .reference "$RUNNER_TEMP/accepted-bundle.json")"
           OCI_DIGEST="$(jq -r .digest "$RUNNER_TEMP/accepted-bundle.json")"
+          export CONTRACT="$(jq -r .contract "$RUNNER_TEMP/accepted-bundle.json")"
+          artifact_signer="$(jq -r .signer "$RUNNER_TEMP/accepted-bundle.json")"
           immutable="${OCI_REFERENCE#oci://}@${OCI_DIGEST}"
-          cosign verify --certificate-identity '${{ matrix.signer }}' \
+          cosign verify --certificate-identity "$artifact_signer" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
           flux pull artifact "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
           python operations/releases/operation_materialize.py request --replay-only --contract "$CONTRACT" --metadata "$RUNNER_TEMP/pulled/bundle-metadata.json" \

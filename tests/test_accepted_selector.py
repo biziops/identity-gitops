@@ -15,7 +15,8 @@ def fixture(tmp_path):
     value,op,bundle=prepare(tmp_path)
     root=tmp_path/'state'
     executor.Executor(runner=Runner(),now=lambda:NOW).reconcile(value,op,bundle,root,False)
-    state=executor.Store(root,'demo').state();state['bundleReference']='oci://ghcr.io/re8ch/identity-gitops-release/demo'
+    state=executor.Store(root,'demo').state();state['bundleReference']='oci://ghcr.io/biziops/identity-gitops-release/demo'
+    value['spec']['provenance']['repository']='biziops/identity-gitops'
     path=tmp_path/'contract.yaml';path.write_text(yaml.safe_dump(value))
     entry={'release-id':'demo','namespace':'demo','contract':'contract.yaml'}
     cm={'metadata':{'name':'ssa-state-demo','namespace':'demo'},'data':{'accepted-state.json':json.dumps(state)}}

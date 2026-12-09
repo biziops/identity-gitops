@@ -8,14 +8,16 @@ from profile import replay_matrix, replay_provenance, REPOSITORY, WORKFLOW, ENVI
 
 ROOT=Path(__file__).resolve().parents[1]
 
+@pytest.mark.parametrize('build_repository', ['re8ch/identity-gitops', REPOSITORY])
 @pytest.mark.parametrize('fault',[None,'missing','unhealthy','blocked','digest','reference','inventory','force','rollback','actual-audience'])
-def test_replay_requires_exact_healthy_acceptance(tmp_path,monkeypatch,fault):
+def test_replay_requires_exact_healthy_acceptance(tmp_path,monkeypatch,fault,build_repository):
     c,op,bundle=prepare(tmp_path,sequence=2)
     c['spec']['authorityDomain']='identity-access'
-    c['spec']['provenance'].update(repository=REPOSITORY,workflow=WORKFLOW,environment=ENVIRONMENT,audience=AUDIENCE,signer=SIGNER)
+    signer=f'https://github.com/{build_repository}/{WORKFLOW}@refs/heads/main'
+    c['spec']['provenance'].update(repository=build_repository,workflow=WORKFLOW,environment=ENVIRONMENT,audience=AUDIENCE,signer=signer)
     archive,manifest=compile_bundle(c,rendered());bundle.write_bytes(archive)
     op['contractDigest']=digest(canonical(c))
-    op['bundle'].update(reference='oci://ghcr.io/re8ch/identity-gitops-release/demo',digest=digest(archive),payloadDigest=digest(archive),signer=SIGNER)
+    op['bundle'].update(reference=f'oci://ghcr.io/{build_repository.split("/")[0]}/identity-gitops-release/demo',digest=digest(archive),payloadDigest=digest(archive),signer=signer)
     op['github'].update(replay_provenance(c))
     op['previousApprovedDigest']=digest(archive)
     state=dict(releaseId='demo',sequence=1,healthyDigest=digest(archive),appliedDigest=digest(archive),payloadDigest=digest(archive),bundleReference=op['bundle']['reference'],inventoryDigest=op['inventoryDigest'])

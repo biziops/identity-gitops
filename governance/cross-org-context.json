@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "repository": "re8ch/identity-gitops",
+  "repository": "biziops/identity-gitops",
   "project": "https://github.com/orgs/8iops/projects/3",
   "parentProgram": "https://github.com/re8ch/service-backend/issues/2890",
   "relatedRepositories": [
