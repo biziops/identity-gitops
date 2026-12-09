@@ -51,8 +51,9 @@ def accepted_bundle(configmap: Path, contract_path: Path) -> dict[str, str]:
     if state.get("acceptedDigest", state.get("healthyDigest")) != state["appliedDigest"]:
         raise ValueError("replay requires a previously healthy accepted digest")
     expected = state["bundleReference"]
-    replay_contract(contract_path, expected)
-    if state["inventoryDigest"] != contract["spec"]["inventory"]["digest"]:
+    historical = replay_contract(contract_path, expected)
+    selected = yaml.safe_load(historical.read_text())
+    if state["inventoryDigest"] != selected["spec"]["inventory"]["digest"]:
         raise ValueError("contract inventory changed; publish a reviewed release instead")
     return {"reference": expected, "digest": state["appliedDigest"]}
 

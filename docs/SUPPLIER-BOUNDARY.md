@@ -21,8 +21,9 @@ or credentials are to be introduced here as migration fixtures.
 The canonical source and execution repository is `biziops/identity-gitops`.
 Historical `re8ch/identity-gitops` artifacts retain their original reference,
 contract bytes and signer. The accepted-bundle selector permits that provenance
-only through hash-committed legacy contracts whose entire normalized content
-matches the current contract. New publication uses the biziops namespace and
+only through hash-committed legacy contracts and a separately committed successor
+contract. Historical target identity stays exact; accepted state still binds the
+original inventory and artifact digest. New publication uses the biziops namespace and
 signer; replay execution uses the new repository identity in both cases.
 
 Identity and accounting databases, schemas, records, PVCs and credential payloads

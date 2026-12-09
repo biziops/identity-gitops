@@ -1,10 +1,10 @@
 """Bind migrated execution to exact, unmodified historical build contracts."""
-import copy
 import hashlib
 import json
 from pathlib import Path
 
 import yaml
+from unified_bundle import canonical, digest
 
 ROOT = Path(__file__).resolve().parents[2]
 CURRENT = 'biziops/identity-gitops'
@@ -38,10 +38,8 @@ def replay_contract(path, bundle_reference):
     historical = yaml.safe_load(raw)
     if historical['spec']['provenance']['repository'] != LEGACY:
         raise ValueError('historical build repository differs')
-    normalized = copy.deepcopy(historical)
-    normalized['spec']['source']['repository'] = CURRENT
-    normalized['spec']['provenance']['repository'] = CURRENT
-    normalized['spec']['provenance']['signer'] = f'https://github.com/{CURRENT}/.github/workflows/static-release.yml@refs/heads/main'
-    if normalized != current:
-        raise ValueError('contract changed beyond reviewed repository handoff; publish a reviewed release')
+    if digest(canonical(current)) != entry['successorContractDigest']:
+        raise ValueError('current contract changed beyond reviewed repository handoff; publish a reviewed release')
+    if historical['metadata']['name'] != release_id or historical['spec']['target'] != current['spec']['target']:
+        raise ValueError('historical release target differs')
     return historical_path
