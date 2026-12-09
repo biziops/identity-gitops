@@ -73,7 +73,8 @@ def test_accepted_replay_never_recreates_missing_resources(tmp_path):
     state.update(appliedDigest=digest(archive), acceptedDigest=digest(archive), healthyDigest=digest(archive),
                  payloadDigest=digest(archive), bundleReference=op['bundle']['reference'])
     store.accept(state)
-    runner = Runner(live={'metadata':{}})
+    from test_existing_objects import ExistingRunner
+    runner = ExistingRunner('missing')
     with pytest.raises(executor.Rejected):
         executor.Executor(runner=runner, now=lambda: NOW).reconcile(c, op, bundle, state_dir, False)
     assert not any(argv[:2] == ['kubectl','apply'] for argv, _ in runner.calls)
