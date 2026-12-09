@@ -579,21 +579,25 @@ class Executor:
                 raise Rejected(f"unknown bundle stages: {sorted(unknown)}")
             stages = [stage for stage in stages if stage["name"] in selected_stages]
         selected_objects = [by_identity[identity] for stage in stages for identity in stage["inventory"]]
-        if contract["spec"]["authorization"].get("requireExisting", False):
+        # Accepted replay never recreates missing resources, including one-shot database Jobs.
+        replay = replay_provenance(contract)
+        require_existing = contract["spec"]["authorization"].get("requireExisting", False) or (
+            replay is not None and all(operation["github"][key] == value for key, value in replay.items()))
+        if require_existing:
             selected_objects = self.with_existing_versions(selected_objects)
             by_identity.update({object_identity(item): item for item in selected_objects})
         if not selected_objects and not finalize:
             raise Rejected("stage selection contains no objects")
         for stage in stages:
             stage_objects = [by_identity[identity] for identity in stage["inventory"]]
-            self.apply(stage_objects, manager, dry_run=True, force_objects=requested_force, require_existing=contract["spec"]["authorization"].get("requireExisting", False))
+            self.apply(stage_objects, manager, dry_run=True, force_objects=requested_force, require_existing=require_existing)
         attempted_inventory, applied_inventory = [], []
         command_timed_out = False
         try:
             for stage in stages:
                 for identity in stage["inventory"]:
                     attempted_inventory.append(identity)
-                    self.apply([by_identity[identity]], manager, dry_run=False, force_objects=requested_force, require_existing=contract["spec"]["authorization"].get("requireExisting", False))
+                    self.apply([by_identity[identity]], manager, dry_run=False, force_objects=requested_force, require_existing=require_existing)
                     applied_inventory.append(identity)
             lifecycle = contract["spec"]["lifecycle"]
             healthy, reason = self.application_health(

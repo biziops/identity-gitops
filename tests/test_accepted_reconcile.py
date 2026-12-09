@@ -52,3 +52,28 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     assert publisher['jobs']['execute']['concurrency']==workflow['jobs']['reconcile']['concurrency']=={'group':'identity-access-runtime-write','queue':'max','cancel-in-progress':False}
     assert 'packages: write' not in text
     assert 'flux push' not in text and 'cosign sign' not in text and 'compile_' not in text
+
+
+def test_accepted_replay_never_recreates_missing_resources(tmp_path):
+    from test_ssa_release_executor import Runner
+    c, initial, bundle = prepare(tmp_path)
+    state_dir = tmp_path / 'state'
+    executor.Executor(runner=Runner(), now=lambda: NOW).reconcile(c, initial, bundle, state_dir, False)
+    c['spec']['authorityDomain'] = 'identity-access'
+    c['spec']['provenance'].update(repository=REPOSITORY, workflow=WORKFLOW, environment=ENVIRONMENT, audience=AUDIENCE, signer=SIGNER)
+    archive, _ = compile_bundle(c, rendered())
+    bundle.write_bytes(archive)
+    op = dict(initial, operationId='00000000-0000-4000-8000-000000000002', sequence=2,
+              contractDigest=digest(canonical(c)), github={**initial['github'], **replay_provenance(c)},
+              bundle={**initial['bundle'], 'reference':'oci://ghcr.io/biziops/identity-gitops-release/demo',
+                      'digest':digest(archive), 'payloadDigest':digest(archive), 'signer':SIGNER},
+              previousApprovedDigest=digest(archive))
+    store = executor.Store(state_dir, 'demo')
+    state = store.state()
+    state.update(appliedDigest=digest(archive), acceptedDigest=digest(archive), healthyDigest=digest(archive),
+                 payloadDigest=digest(archive), bundleReference=op['bundle']['reference'])
+    store.accept(state)
+    runner = Runner(live={'metadata':{}})
+    with pytest.raises(executor.Rejected):
+        executor.Executor(runner=runner, now=lambda: NOW).reconcile(c, op, bundle, state_dir, False)
+    assert not any(argv[:2] == ['kubectl','apply'] for argv, _ in runner.calls)

@@ -23,7 +23,8 @@ def observe(root, contract=None):
             raise ValueError('bundle mismatch')
         _, objects = load_archive(bundle)
         contracts = Path(__file__).resolve().parents[2] / 'contracts'
-        contract = contract or next(v for p in contracts.rglob('*.yaml')
+        paths = list(contracts.rglob('*.yaml')) + list((contracts.parent / 'operations/releases/legacy-contracts').rglob('*.yaml'))
+        contract = contract or next(v for p in paths
                         if isinstance(v := yaml.safe_load(p.read_text()), dict)
                         and v.get('metadata', {}).get('name') == operation['releaseId']
                         and digest(canonical(v)) == operation['contractDigest'])
