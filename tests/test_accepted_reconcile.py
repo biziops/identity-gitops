@@ -43,7 +43,7 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     text=(ROOT/'.github/workflows/identity-access-reconcile.yml').read_text()
     workflow=yaml.safe_load(text)
     triggers=workflow.get('on',workflow.get(True))
-    assert set(triggers['workflow_dispatch']['inputs']) == {'delivery_id'}
+    assert set(triggers['workflow_dispatch']['inputs']) == {'delivery_id', 'release_id'}
     assert set(triggers)=={'workflow_dispatch', 'schedule'}
     assert triggers['schedule']==[{'cron': '17 6 * * *'}]
     assert '--replay-only' in text and 'accepted-bundle' in text

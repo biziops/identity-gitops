@@ -5,6 +5,10 @@ on:
     - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
+      release_id:
+        description: One declared release ID; leave empty for the full accepted cohort
+        required: false
+        type: string
       delivery_id:
         description: Release webhook delivery for accepted-field observation
         required: false
@@ -43,7 +47,8 @@ jobs:
           python operations/releases/refresh_kubeconfig.py --initialize
           echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
       - id: select
-        run: python operations/releases/select_accepted_releases.py --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+        env: {REQUESTED_RELEASE_ID: "${{ inputs.release_id }}"}
+        run: python operations/releases/select_accepted_releases.py --release-id "$REQUESTED_RELEASE_ID" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
       - name: Preserve workflow failure evidence
         if: failure()
         run: |
