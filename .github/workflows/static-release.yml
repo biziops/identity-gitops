@@ -217,7 +217,9 @@ jobs:
             'patch helmreleases.helm.toolkit.fluxcd.io -n flux-identity-system' "get pods/log -n $TARGET_NAMESPACE" \
             "create serviceaccounts/token -n $TARGET_NAMESPACE" 'impersonate users'; do
             read -r -a request <<<"$denied"
-            result="$(kubectl auth can-i "${request[@]}")"
+            denial_status=0
+            result="$(kubectl auth can-i "${request[@]}")" || denial_status=$?
+            test "$denial_status" -eq 1
             echo "denied capability: $denied => $result"
             test "$result" = no
           done
