@@ -289,7 +289,8 @@ class Executor:
         for item in annotated:
             annotations = item.setdefault("metadata", {}).setdefault("annotations", {})
             annotations["delivery.re8ch.com/release-id"] = operation["releaseId"]
-            annotations["delivery.re8ch.com/operation-id"] = operation["operationId"]
+            # Attempt identity belongs in durable state/results, not shared resource fields.
+            annotations.pop("delivery.re8ch.com/operation-id", None)
         return annotated
 
     def with_existing_versions(self, objects: list[dict]) -> list[dict]:

@@ -31,7 +31,10 @@ No Atlantic Identity subscription is declared.
 
 Reviewed changes compile deterministic, signed release artifacts. `publish`
 creates a new artifact; `reconcile` verifies and replays an already accepted
-digest without rebuilding it. Blocked or suspended releases fail closed.
+digest without rebuilding it. Blocked or suspended releases fail closed. The reconcile workflow accepts an
+optional `release_id` restricted to a declared contract, allowing bounded recovery
+verification without replaying unrelated profiles. Attempt IDs stay in durable
+operation receipts; resource audit metadata remains stable.
 
 Generated domain contracts partition the production root by namespace. Runtime
 contracts cannot write RBAC, bind, escalate or impersonate. Adoption requires
