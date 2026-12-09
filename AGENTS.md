@@ -23,3 +23,11 @@
 - Public evidence follows the [shared privacy contract](https://github.com/re8ch/service-backend/blob/main/contracts/public-evidence-privacy/README.md).
   Public surfaces contain sanitized claims and commitments, never raw identity
   mappings, topology, telemetry, exact event timing or commitment nonces.
+
+## Supplier and customer data
+
+Follow [the supplier/data boundary](docs/SUPPLIER-BOUNDARY.md). Product logic and
+tests remain customer-neutral. Existing customer profiles are extraction backlog;
+keep real customer records, identity mappings and credential values out of public
+source and migration fixtures. Customer grants, data custody and acceptance remain
+customer-owned. A migration declaration does not change the active writer.
