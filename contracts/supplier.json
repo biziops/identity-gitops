@@ -1,0 +1,23 @@
+{
+  "apiVersion": "gitops.suppliers/v1alpha1",
+  "kind": "SupplierBoundary",
+  "supplier": "biziops",
+  "sourceRepository": "re8ch/identity-gitops",
+  "interfacePath": "schemas/release-contract.schema.json",
+  "migration": {
+    "state": "planned",
+    "targetRepository": "biziops/identity-gitops"
+  },
+  "consumerProfiles": {
+    "re8ch": "clusters/re8ch"
+  },
+  "configurationCustody": "legacy-customer-profiles-pending-reviewed-extraction",
+  "customerDataOwner": "customer",
+  "publicSourcePolicy": [
+    "product-code",
+    "schemas",
+    "synthetic-fixtures",
+    "reviewed-logical-references"
+  ],
+  "runtimeActivation": "requires-customer-scoped-binding-and-explicit-writer-handoff"
+}
