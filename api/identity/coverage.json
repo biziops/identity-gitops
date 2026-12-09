@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "contracts": [
+    {
+      "file": "identity-users.yaml",
+      "implementationLayer": "Go gateway /v2/users, backed by GoTrue and Identity RPC",
+      "operations": [
+        {
+          "path": "/v2/users",
+          "method": "GET",
+          "operationId": "listUsers"
+        },
+        {
+          "path": "/v2/users",
+          "method": "POST",
+          "operationId": "createUser"
+        },
+        {
+          "path": "/v2/users/{userId}",
+          "method": "GET",
+          "operationId": "getUser"
+        },
+        {
+          "path": "/v2/users/{userId}",
+          "method": "PATCH",
+          "operationId": "updateUser"
+        },
+        {
+          "path": "/v2/users/{userId}",
+          "method": "DELETE",
+          "operationId": "deleteUser"
+        },
+        {
+          "path": "/v2/users/{userId}/confirm-email",
+          "method": "POST",
+          "operationId": "confirmUserEmail"
+        },
+        {
+          "path": "/v2/users/{userId}/set-password",
+          "method": "POST",
+          "operationId": "setUserPassword"
+        }
+      ],
+      "existingVerification": "TestPlatformUsersSchemathesis; disposable identity_users_live_contract.py",
+      "coverageGap": "Production deployment and production lifecycle not attested; successful generated tests do not prove valid positive data for every operation. Independent CRUD and explicit rejection assertions are required; exhaustive positive state-space is not established.",
+      "sourceServers": "Producer fixture URLs are preserved byte-exact; not a production endpoint declaration. Omitted servers resolve relative to the documentation host and are not a deployment promise."
+    },
+    {
+      "file": "identity-organization.yaml",
+      "implementationLayer": "Identity SQL api schema exposed by PostgREST /rpc/*",
+      "operations": [
+        {
+          "path": "/rpc/my_profile",
+          "method": "POST",
+          "operationId": "myProfile"
+        },
+        {
+          "path": "/rpc/update_my_profile",
+          "method": "POST",
+          "operationId": "updateMyProfile"
+        },
+        {
+          "path": "/rpc/set_my_avatar_source",
+          "method": "POST",
+          "operationId": "setMyAvatarSource"
+        },
+        {
+          "path": "/rpc/begin_contact_verification",
+          "method": "POST",
+          "operationId": "beginContactVerification"
+        },
+        {
+          "path": "/rpc/register_current_device",
+          "method": "POST",
+          "operationId": "registerCurrentDevice"
+        },
+        {
+          "path": "/rpc/my_device_sessions",
+          "method": "POST",
+          "operationId": "myDeviceSessions"
+        },
+        {
+          "path": "/rpc/identity_center",
+          "method": "POST",
+          "operationId": "identityCenter"
+        },
+        {
+          "path": "/rpc/organization_directory",
+          "method": "POST",
+          "operationId": "organizationDirectory"
+        },
+        {
+          "path": "/rpc/search_identity_users",
+          "method": "POST",
+          "operationId": "searchIdentityUsers"
+        },
+        {
+          "path": "/rpc/create_organization",
+          "method": "POST",
+          "operationId": "createOrganization"
+        },
+        {
+          "path": "/rpc/create_child_organization",
+          "method": "POST",
+          "operationId": "createChildOrganization"
+        },
+        {
+          "path": "/rpc/rename_organization",
+          "method": "POST",
+          "operationId": "renameOrganization"
+        },
+        {
+          "path": "/rpc/move_organization",
+          "method": "POST",
+          "operationId": "moveOrganization"
+        },
+        {
+          "path": "/rpc/set_organization_member",
+          "method": "POST",
+          "operationId": "setOrganizationMember"
+        },
+        {
+          "path": "/rpc/remove_organization_member",
+          "method": "POST",
+          "operationId": "removeOrganizationMember"
+        },
+        {
+          "path": "/rpc/archive_organization",
+          "method": "POST",
+          "operationId": "archiveOrganization"
+        }
+      ],
+      "existingVerification": "No complete schema-driven organization RPC suite wired in this batch",
+      "coverageGap": "Go v2_organizations tests target a different /v2/organizations facade; they do not validate this RPC specification. Complete real organization RPC schema/lifecycle coverage remains required",
+      "sourceServers": "Producer fixture URLs are preserved byte-exact; not a production endpoint declaration. Omitted servers resolve relative to the documentation host and are not a deployment promise."
+    },
+    {
+      "file": "identity-privacy.yaml",
+      "implementationLayer": "Go gateway /v2/privacy routes backed by Identity RPC",
+      "operations": [
+        {
+          "path": "/v2/privacy/request_account_action",
+          "method": "POST",
+          "operationId": "request_account_action"
+        },
+        {
+          "path": "/v2/privacy/my_account_requests",
+          "method": "POST",
+          "operationId": "my_account_requests"
+        },
+        {
+          "path": "/v2/privacy/cancel_account_request",
+          "method": "POST",
+          "operationId": "cancel_account_request"
+        },
+        {
+          "path": "/v2/privacy/admin_account_requests",
+          "method": "POST",
+          "operationId": "admin_account_requests"
+        },
+        {
+          "path": "/v2/privacy/admin_update_account_request",
+          "method": "POST",
+          "operationId": "admin_update_account_request"
+        },
+        {
+          "path": "/v2/privacy/my_identity_export",
+          "method": "POST",
+          "operationId": "my_identity_export"
+        }
+      ],
+      "existingVerification": "v2_privacy_test.go transport/redirect tests",
+      "coverageGap": "Complete schema-driven privacy lifecycle suite not wired in this batch",
+      "sourceServers": "Producer fixture URLs are preserved byte-exact; not a production endpoint declaration. Omitted servers resolve relative to the documentation host and are not a deployment promise."
+    }
+  ],
+  "acceptance": "Projection and partial contract gates, not all Identity APIs completely verified"
+}

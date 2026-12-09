@@ -61,6 +61,12 @@ spec:
             secretKeyRef:
               key: identity-bindings-json
               name: secretary-runtime
+        - name: SECRETARY_MESSAGE_ID_DOMAIN
+          value: phonaid.com
+        - name: SECRETARY_ALERTMANAGER_RUNTIME_ID
+          value: re8ch-alertmanager
+        - name: SECRETARY_VOICE_RUNTIME_ID
+          value: re8ch-voice-gateway
         - name: SECRETARY_PUBLIC_BASE_URL
           value: https://tools.re8ch.com
         - name: SMTP_HOST
@@ -101,7 +107,7 @@ spec:
               name: secretary-email
         - name: SECRETARY_ACK_TIMEOUT_SECONDS
           value: '900'
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         livenessProbe:
           httpGet:
             path: /healthz
@@ -148,7 +154,7 @@ spec:
           value: pgwrite.pigsty-external.svc.cluster.local
         - name: SECRETARY_DATABASE_PORT_OVERRIDE
           value: '5432'
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         name: migrate
         securityContext:
           allowPrivilegeEscalation: false
@@ -204,7 +210,7 @@ spec:
               name: secretary-email
         - name: SECRETARY_PUBLIC_PROBES_JSON
           value: '[{"name":"harbor","url":"https://registry.re8ch.com/api/v2.0/health","severity":"high","failure_threshold":3},{"name":"stalwart-jmap","url":"https://id.re8ch.com/.well-known/jmap","severity":"high","failure_threshold":3}]'
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         name: watcher
         resources:
           limits:
@@ -261,7 +267,7 @@ spec:
           value: '300'
         - name: DELIVERY_RECONCILE_INTERVAL_SECONDS
           value: '30'
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         name: manager
         resources:
           limits:
@@ -329,7 +335,7 @@ spec:
             secretKeyRef:
               key: neo4j-password
               name: secretary-runtime
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         name: projector
         resources:
           limits:
@@ -360,7 +366,7 @@ spec:
           value: pgwrite.pigsty-external.svc.cluster.local
         - name: SECRETARY_DATABASE_PORT_OVERRIDE
           value: '5432'
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         name: migrate
         securityContext:
           allowPrivilegeEscalation: false
@@ -402,7 +408,7 @@ spec:
               name: secretary-runtime
         - name: SECRETARY_MODEL
           value: gpt-5.6-luna
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         name: runtime
         ports:
         - containerPort: 9080
@@ -441,7 +447,7 @@ spec:
           value: pgwrite.pigsty-external.svc.cluster.local
         - name: SECRETARY_DATABASE_PORT_OVERRIDE
           value: '5432'
-        image: registry.re8ch.com/secretary-system/secretary-system@sha256:7101b40a67eac49a6d4cc0045660dd457d42887c5f6491c788ef136adebfd3fb
+        image: ghcr.io/siren-observer/secretary@sha256:01a4eef2890d8365816652388b5fe7937b20a16c711a87e3af48a067bc664389
         name: migrate
         securityContext:
           allowPrivilegeEscalation: false

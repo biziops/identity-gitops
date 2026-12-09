@@ -35,6 +35,8 @@ on:
 concurrency:
   group: identity-access-static-release-${{ inputs.contract }}
   cancel-in-progress: false
+env:
+  CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   validate:
     if: github.ref == 'refs/heads/main'
@@ -196,12 +198,28 @@ jobs:
           kubectl config --kubeconfig "$kubeconfig" use-context release-executor
           export KUBECONFIG="$kubeconfig"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
-          test "$(kubectl auth can-i patch "configmap/$state_name" -n "$TARGET_NAMESPACE")" = yes
-          for denied in "create configmaps -n $TARGET_NAMESPACE" "get secrets -n $TARGET_NAMESPACE" \
+          required_capabilities=("patch configmap/$state_name -n $TARGET_NAMESPACE")
+          if [[ "$RELEASE_ID" == identity-access-domain-supabase-identity ]]; then
+            required_capabilities+=("create configmaps -n $TARGET_NAMESPACE"
+              "get job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "patch job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "update job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "create jobs.batch -n $TARGET_NAMESPACE")
+          fi
+          for required in "${required_capabilities[@]}"; do
+            read -r -a request <<<"$required"
+            result="$(kubectl auth can-i "${request[@]}")"
+            echo "required capability: $required => $result"
+            test "$result" = yes
+          done
+          for denied in "delete configmaps -n $TARGET_NAMESPACE" "delete jobs.batch -n $TARGET_NAMESPACE" \
+            "get secrets -n $TARGET_NAMESPACE" \
             'patch helmreleases.helm.toolkit.fluxcd.io -n flux-identity-system' "get pods/log -n $TARGET_NAMESPACE" \
             "create serviceaccounts/token -n $TARGET_NAMESPACE" 'impersonate users'; do
             read -r -a request <<<"$denied"
-            test "$(kubectl auth can-i "${request[@]}")" = no
+            result="$(kubectl auth can-i "${request[@]}")"
+            echo "denied capability: $denied => $result"
+            test "$result" = no
           done
           echo "KUBECONFIG=$kubeconfig" >> "$GITHUB_ENV"
       - name: Prove exact contract inventory is accepted by server-side dry-run
@@ -215,8 +233,8 @@ jobs:
           PY
           )
           kubectl kustomize "${fields[0]}" > "$RUNNER_TEMP/rendered.yaml"
-          kubectl apply --server-side --dry-run=server --validate=false --field-manager="${fields[1]}" \
-            -f "$RUNNER_TEMP/rendered.yaml" -o name | tee runtime-dry-run.txt
+          python operations/releases/bounded_dry_run.py --contract "$CONTRACT" \
+            --rendered "$RUNNER_TEMP/rendered.yaml" | tee runtime-dry-run.txt
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with: {name: 'runtime-dry-run-${{ github.run_id }}', path: runtime-dry-run.txt, retention-days: 30, if-no-files-found: error}
       - name: Preserve workflow failure evidence
@@ -288,6 +306,7 @@ jobs:
           RELEASE_ID: '${{ needs.validate.outputs.release-id }}'
           TARGET_NAMESPACE: '${{ needs.validate.outputs.namespace }}'
         run: |
+          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
           root="$RUNNER_TEMP/executor-state"
           install -d "$RUNNER_TEMP/pulled" "$root/state" "$root/results/$RELEASE_ID"
@@ -338,6 +357,8 @@ jobs:
           fi
           cp "$RUNNER_TEMP/result.json" static-release-result.json
           exit "$executor_status"
+          RE8CH_WRITER_BODY
+          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
       - name: Observe runtime health (read-only)
         if: always()
         run: python operations/releases/observe_runtime.py

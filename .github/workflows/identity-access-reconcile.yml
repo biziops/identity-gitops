@@ -14,6 +14,8 @@ permissions:
 concurrency:
   group: identity-access-accepted-reconcile
   cancel-in-progress: false
+env:
+  CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   select:
     if: github.ref == 'refs/heads/main'
@@ -84,12 +86,6 @@ jobs:
           username: '${{ github.actor }}'
           password: '${{ secrets.GITHUB_TOKEN }}'
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
-      - name: Install pinned SOPS
-        run: |
-          curl -fsSL --retry 4 https://github.com/getsops/sops/releases/download/v3.13.1/sops-v3.13.1.linux.amd64 -o "$RUNNER_TEMP/sops"
-          echo "620a9d7e3352ababeca6908cea24a6e8b14ce89a448ddbd3f94f1ef3398f470a  $RUNNER_TEMP/sops" | sha256sum --check
-          chmod +x "$RUNNER_TEMP/sops"
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Acquire exact OIDC identity and prove denials
         env:
           KUBE_API_CA_PEM: '${{ secrets.KUBE_API_CA_PEM }}'
@@ -109,22 +105,39 @@ jobs:
           kubectl config --kubeconfig "$kubeconfig" use-context release-executor
           export KUBECONFIG="$kubeconfig"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
-          test "$(kubectl auth can-i patch "configmap/$state_name" -n "$TARGET_NAMESPACE")" = yes
-          for denied in "create configmaps -n $TARGET_NAMESPACE" "get secrets -n $TARGET_NAMESPACE" \
+          required_capabilities=("patch configmap/$state_name -n $TARGET_NAMESPACE")
+          if [[ "$RELEASE_ID" == identity-access-domain-supabase-identity ]]; then
+            required_capabilities+=("create configmaps -n $TARGET_NAMESPACE"
+              "get job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "patch job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "update job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
+              "create jobs.batch -n $TARGET_NAMESPACE")
+          fi
+          for required in "${required_capabilities[@]}"; do
+            read -r -a request <<<"$required"
+            result="$(kubectl auth can-i "${request[@]}")"
+            echo "required capability: $required => $result"
+            test "$result" = yes
+          done
+          for denied in "delete configmaps -n $TARGET_NAMESPACE" "delete jobs.batch -n $TARGET_NAMESPACE" \
+            "get secrets -n $TARGET_NAMESPACE" \
             'patch kustomizations.kustomize.toolkit.fluxcd.io -n flux-system' "get pods/log -n $TARGET_NAMESPACE" \
             "create serviceaccounts/token -n $TARGET_NAMESPACE" 'impersonate users'; do
-            read -r -a request <<<"$denied"; test "$(kubectl auth can-i "${request[@]}")" = no
+            read -r -a request <<<"$denied"
+            result="$(kubectl auth can-i "${request[@]}")"
+            echo "denied capability: $denied => $result"
+            test "$result" = no
           done
           echo "KUBECONFIG=$kubeconfig" >> "$GITHUB_ENV"
       - id: accepted
         name: Resolve accepted state and reconcile without rebuilding
         env:
-          SOPS_AGE_KEY: '${{ secrets.SOPS_AGE_KEY }}'
           DELIVERY_ID: ${{ inputs.delivery_id }}
           CONTRACT: '${{ matrix.contract }}'
           RELEASE_ID: '${{ matrix.release-id }}'
           TARGET_NAMESPACE: '${{ matrix.namespace }}'
         run: |
+          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
           root="$RUNNER_TEMP/executor-state"; install -d "$RUNNER_TEMP/pulled" "$root/state" "$root/results/$RELEASE_ID"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
@@ -169,6 +182,8 @@ jobs:
           fi
           if (( executor_status != 0 )); then exit "$executor_status"; fi
           jq -e '.outcome == "applied" or .outcome == "healthy" or .outcome == "degraded"' "$RUNNER_TEMP/result.json" >/dev/null
+          RE8CH_WRITER_BODY
+          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
       - name: Observe runtime health (read-only)
         if: always()
         run: python operations/releases/observe_runtime.py

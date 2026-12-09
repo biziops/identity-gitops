@@ -22,9 +22,13 @@ BILLING_MIGRATION_SUPPORT = {
     ('v1', 'ConfigMap', 'supabase-pg-re8ch', 'supabase-billing-dynamic-mcp-catalog-v2'),
     ('batch/v1', 'Job', 'supabase-pg-re8ch', 'supabase-billing-dynamic-mcp-catalog-v2'),
 }
+PG_RE8CH_KONG_AUTHORITY = {
+    ('apps/v1', 'Deployment', 'supabase-pg-re8ch', 'supabase-kong'),
+    ('v1', 'ConfigMap', 'supabase-pg-re8ch', 'supabase-kong-config'),
+}
 
 
-@pytest.mark.parametrize('namespace,count', [('payments', 22), ('supabase-pg-re8ch', 7)])
+@pytest.mark.parametrize('namespace,count', [('payments', 22), ('supabase-pg-re8ch', 9)])
 def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, count):
     transfer = json.loads((ROOT / 'operations/releases/authority-transfers.json').read_text())[namespace]
     original = (ROOT / transfer['sourcePath']).read_bytes()
@@ -36,7 +40,7 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
     target_objects = {identity(obj): obj for obj in target}
     expected = set(source_objects) - (HYPERSWITCH_RETIREMENTS if namespace == 'payments' else set())
     if namespace == 'supabase-pg-re8ch':
-        expected |= BILLING_MIGRATION_SUPPORT
+        expected |= BILLING_MIGRATION_SUPPORT | PG_RE8CH_KONG_AUTHORITY
     assert target_objects.keys() == expected
     read_routes = {'commerce-db-ro': ('/commerce/v1', 'commerce-api'),
                    'payment-postgrest-ro': ('/payment/v1', 'nuclio-payment-registry-api')}

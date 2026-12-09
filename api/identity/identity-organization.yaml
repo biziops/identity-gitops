@@ -1,0 +1,468 @@
+openapi: 3.0.3
+info:
+  title: RE8CH identity organization management
+  version: 1.1.0
+  description: >-
+    Browser-facing PostgREST RPC contract. Organization authority is derived
+    from the single core.organization_members grant table and parent_ref tree.
+    Raw auth, audit, and credential tables are intentionally not exposed.
+servers:
+  - url: http://127.0.0.1:55441
+security:
+  - bearerAuth: []
+paths:
+  /rpc/my_profile:
+    post:
+      operationId: myProfile
+      summary: Read public handle, display name, verified contact and avatar choice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, maxProperties: 0}
+      responses:
+        '200':
+          description: Current profile
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [username, avatarSource, avatarStatus]
+                properties:
+                  username: {type: string}
+                  displayName: {oneOf: [{type: string}, {type: 'null'}]}
+                  contactEmail: {oneOf: [{type: string}, {type: 'null'}]}
+                  avatarSource: {type: string, enum: [generated, google, apple, upload]}
+                  avatarObjectKey: {oneOf: [{type: string}, {type: 'null'}]}
+                  avatarStatus: {type: string, enum: [pending, ready, failed]}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/update_my_profile:
+    post:
+      operationId: updateMyProfile
+      summary: Set unique public handle and display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                p_username: {type: string, pattern: '^[a-z][a-z0-9_]{2,29}$'}
+                p_display_name: {type: string, minLength: 1, maxLength: 80}
+      responses:
+        '200': {description: Updated profile}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/set_my_avatar_source:
+    post:
+      operationId: setMyAvatarSource
+      summary: Select generated, Google or Apple avatar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_source]
+              properties:
+                p_source: {type: string, enum: [generated, google, apple]}
+      responses:
+        '200': {description: Updated profile}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/begin_contact_verification:
+    post:
+      operationId: beginContactVerification
+      summary: Stage a contact email before GoTrue sends a verification code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_email]
+              properties:
+                p_email: {type: string, format: email, maxLength: 254}
+      responses:
+        '200': {description: Staged email}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/register_current_device:
+    post:
+      operationId: registerCurrentDevice
+      summary: Associate the current GoTrue session with this browser installation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_installation_id]
+              properties:
+                p_installation_id: {type: string, format: uuid}
+                p_label: {type: string, minLength: 1, maxLength: 80}
+      responses:
+        '200': {description: Registered device and session}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/my_device_sessions:
+    post:
+      operationId: myDeviceSessions
+      summary: List current and prior sessions with device metadata
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, maxProperties: 0}
+      responses:
+        '200':
+          description: Sessions
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/identity_center:
+    post:
+      operationId: identityCenter
+      summary: Read the current account's organizations and manager scopes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, maxProperties: 0}
+      responses:
+        '200':
+          description: Current identity center
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizations, platformAdmin]
+                properties:
+                  organizations:
+                    type: array
+                    items: {$ref: '#/components/schemas/SelfOrganization'}
+                  platformAdmin: {type: boolean}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/organization_directory:
+    post:
+      operationId: organizationDirectory
+      summary: Read a managed subtree, including organizations and account memberships
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_root_ref]
+              properties:
+                p_root_ref: {$ref: '#/components/schemas/OrgRef'}
+                p_limit: {type: integer, minimum: 1, maximum: 250, default: 100}
+                p_offset: {type: integer, minimum: 0, default: 0}
+            example: {p_root_ref: admin, p_limit: 100, p_offset: 0}
+      responses:
+        '200':
+          description: Managed subtree page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [root, organizations, users]
+                properties:
+                  root: {$ref: '#/components/schemas/RootOrganization'}
+                  organizations:
+                    type: array
+                    items: {$ref: '#/components/schemas/Organization'}
+                  users:
+                    type: array
+                    items: {$ref: '#/components/schemas/DirectoryUser'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/search_identity_users:
+    post:
+      operationId: searchIdentityUsers
+      summary: Find an existing account by email for a managed organization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_tenant_ref, p_query]
+              properties:
+                p_tenant_ref: {$ref: '#/components/schemas/OrgRef'}
+                p_query: {type: string, minLength: 2, maxLength: 120}
+                p_limit: {type: integer, minimum: 1, maximum: 50, default: 20}
+            example: {p_tenant_ref: admin, p_query: member@}
+      responses:
+        '200':
+          description: Matching accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/UserSummary'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/create_organization:
+    post:
+      operationId: createOrganization
+      summary: Create a new enterprise organization under RE8CH Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateOrganizationRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OrganizationMutation'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/create_child_organization:
+    post:
+      operationId: createChildOrganization
+      summary: Create an enterprise child under a managed parent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_parent_ref, p_tenant_ref, p_display_name]
+              properties:
+                p_parent_ref: {$ref: '#/components/schemas/OrgRef'}
+                p_tenant_ref: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$', maxLength: 80}
+                p_display_name: {type: string, minLength: 1, maxLength: 120}
+      responses:
+        '200': {$ref: '#/components/responses/OrganizationMutation'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/rename_organization:
+    post:
+      operationId: renameOrganization
+      summary: Update a managed enterprise or Personal organization name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_tenant_ref, p_display_name]
+              properties:
+                p_tenant_ref: {$ref: '#/components/schemas/OrgRef'}
+                p_display_name: {type: string, minLength: 1, maxLength: 120}
+      responses:
+        '200': {$ref: '#/components/responses/OrganizationMutation'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/move_organization:
+    post:
+      operationId: moveOrganization
+      summary: Reparent an organization with authority over both parent branches
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_tenant_ref, p_parent_ref]
+              properties:
+                p_tenant_ref: {$ref: '#/components/schemas/OrgRef'}
+                p_parent_ref: {type: string, nullable: true, minLength: 1, maxLength: 80}
+      responses:
+        '200': {$ref: '#/components/responses/OrganizationMutation'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/set_organization_member:
+    post:
+      operationId: setOrganizationMember
+      summary: Add, reinstate, or update a direct membership and scoped grants
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_tenant_ref, p_user_id, p_role]
+              properties:
+                p_tenant_ref: {$ref: '#/components/schemas/OrgRef'}
+                p_user_id: {type: string, format: uuid}
+                p_role: {$ref: '#/components/schemas/MemberRole'}
+                p_permissions:
+                  type: array
+                  maxItems: 100
+                  items: {$ref: '#/components/schemas/ScopedPermission'}
+      responses:
+        '200':
+          description: Membership saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenantRef, userId, role, permissions]
+                properties:
+                  tenantRef: {$ref: '#/components/schemas/OrgRef'}
+                  userId: {type: string, format: uuid}
+                  role: {$ref: '#/components/schemas/MemberRole'}
+                  permissions:
+                    type: array
+                    items: {$ref: '#/components/schemas/ScopedPermission'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/remove_organization_member:
+    post:
+      operationId: removeOrganizationMember
+      summary: Suspend a direct membership while preserving audit history
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_tenant_ref, p_user_id]
+              properties:
+                p_tenant_ref: {$ref: '#/components/schemas/OrgRef'}
+                p_user_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Membership suspended
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenantRef, userId, status]
+                properties:
+                  tenantRef: {$ref: '#/components/schemas/OrgRef'}
+                  userId: {type: string, format: uuid}
+                  status: {type: string, enum: [suspended]}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/archive_organization:
+    post:
+      operationId: archiveOrganization
+      summary: Suspend an empty enterprise organization and its direct grants
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_tenant_ref]
+              properties:
+                p_tenant_ref: {$ref: '#/components/schemas/OrgRef'}
+      responses:
+        '200':
+          description: Enterprise organization suspended
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenantRef, status]
+                properties:
+                  tenantRef: {$ref: '#/components/schemas/OrgRef'}
+                  status: {type: string, enum: [suspended]}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Error:
+      description: PostgREST or domain validation error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code: {type: string}
+              message: {type: string}
+              details: {type: string, nullable: true}
+              hint: {type: string, nullable: true}
+    OrganizationMutation:
+      description: Organization updated
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [tenantRef]
+            properties:
+              tenantRef: {$ref: '#/components/schemas/OrgRef'}
+              parentRef: {type: string, nullable: true, minLength: 1, maxLength: 80}
+              displayName: {type: string}
+  schemas:
+    OrgRef: {type: string, minLength: 1, maxLength: 80}
+    MemberRole: {type: string, enum: [owner, admin, member, billing]}
+    ScopedPermission:
+      type: object
+      additionalProperties: false
+      required: [role, scopeType, scopeRef]
+      properties:
+        role: {type: string, enum: [owner, admin, operator, viewer, billing]}
+        scopeType: {type: string, enum: [tenant, project, resource]}
+        scopeRef: {type: string, minLength: 1}
+    SelfOrganization:
+      type: object
+      required: [tenantRef, displayName, kind, role, permissions]
+      properties:
+        tenantRef: {$ref: '#/components/schemas/OrgRef'}
+        displayName: {type: string}
+        kind: {type: string, enum: [system, enterprise, personal]}
+        role: {$ref: '#/components/schemas/MemberRole'}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/ScopedPermission'}
+    RootOrganization:
+      type: object
+      required: [tenantRef, displayName, kind]
+      properties:
+        tenantRef: {$ref: '#/components/schemas/OrgRef'}
+        displayName: {type: string}
+        kind: {type: string, enum: [system, enterprise, personal]}
+    Organization:
+      type: object
+      required: [tenantRef, displayName, kind, parentRef, status, memberCount]
+      properties:
+        tenantRef: {$ref: '#/components/schemas/OrgRef'}
+        displayName: {type: string}
+        kind: {type: string, enum: [enterprise, personal]}
+        parentRef: {type: string, nullable: true, minLength: 1, maxLength: 80}
+        status: {type: string, enum: [active, suspended]}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        ownerId: {type: string, format: uuid, nullable: true}
+        ownerEmail: {type: string, nullable: true}
+        memberCount: {type: integer, minimum: 0}
+    UserSummary:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, nullable: true}
+    DirectoryUser:
+      type: object
+      required: [id, memberships]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        personalOrg: {$ref: '#/components/schemas/OrgRef'}
+        memberships:
+          type: array
+          items:
+            type: object
+            required: [tenantRef, role, kind, status, permissions]
+            properties:
+              tenantRef: {$ref: '#/components/schemas/OrgRef'}
+              role: {$ref: '#/components/schemas/MemberRole'}
+              kind: {type: string, enum: [system, enterprise, personal]}
+              status: {type: string, enum: [active, invited, suspended]}
+              permissions:
+                type: array
+                items: {$ref: '#/components/schemas/ScopedPermission'}
+              createdAt: {type: string, format: date-time}
+              updatedAt: {type: string, format: date-time}
+    CreateOrganizationRequest:
+      type: object
+      additionalProperties: false
+      required: [p_tenant_ref, p_display_name]
+      properties:
+        p_tenant_ref: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$', maxLength: 80}
+        p_display_name: {type: string, minLength: 1, maxLength: 120}

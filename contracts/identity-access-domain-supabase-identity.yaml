@@ -24,6 +24,7 @@ spec:
     fieldManager: re8ch-release/identity-access-domain-supabase-identity
     resources:
     - apps/Deployment
+    - batch/Job
     - core/ConfigMap
     - core/ResourceQuota
     - core/Service
@@ -34,6 +35,11 @@ spec:
     - allow-auth-route-to-supabase-auth
     - identity-avatar-worker
     - re8ch-supabase-auth-db-rw
+    - supabase-agent-directory-v2
+    - supabase-agent-federation-channels-v1
+    - supabase-agent-federation-dispatch-v1
+    - supabase-agent-town-presence-v1
+    - supabase-codex-session-presence-v1
     - supabase-identity
     - supabase-identity-auth
     - supabase-identity-broker-groups-v2
@@ -54,7 +60,8 @@ spec:
     - supabase-identity-studio-http-redirect
     - supabase-identity-studio-public
     - supabase-multi-organization-memberships-v1
-    - supabase-oauth-application-runtime-v1
+    - supabase-oauth-application-runtime-v2
+    - supabase-oauth-client-gitops-cli-v1
     - supabase-oauth-client-tenant-mcp-v1
     - supabase-oauth-client-toolhive-v1
     - supabase-oauth-clients-access-subscription-v1
@@ -75,12 +82,25 @@ spec:
     - apps/Deployment/supabase-identity/supabase-identity-realtime
     - apps/Deployment/supabase-identity/supabase-identity-rest
     - apps/Deployment/supabase-identity/supabase-identity-rest-ro
+    - batch/Job/supabase-identity/supabase-agent-directory-v2
+    - batch/Job/supabase-identity/supabase-agent-federation-channels-v1
+    - batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1
+    - batch/Job/supabase-identity/supabase-agent-town-presence-v1
+    - batch/Job/supabase-identity/supabase-codex-session-presence-v1
+    - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
+    - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
+    - core/ConfigMap/supabase-identity/supabase-agent-directory-v2
+    - core/ConfigMap/supabase-identity/supabase-agent-federation-channels-v1
+    - core/ConfigMap/supabase-identity/supabase-agent-federation-dispatch-v1
+    - core/ConfigMap/supabase-identity/supabase-agent-town-presence-v1
+    - core/ConfigMap/supabase-identity/supabase-codex-session-presence-v1
     - core/ConfigMap/supabase-identity/supabase-identity-broker-groups-v2
     - core/ConfigMap/supabase-identity/supabase-identity-env
     - core/ConfigMap/supabase-identity/supabase-identity-kong-config
     - core/ConfigMap/supabase-identity/supabase-identity-privacy-v1
     - core/ConfigMap/supabase-identity/supabase-multi-organization-memberships-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v1
+    - core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v2
+    - core/ConfigMap/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-client-tenant-mcp-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-client-toolhive-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-clients-access-subscription-v1
@@ -111,7 +131,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:e650ef2704dca7087de76860d8af74a474574372ed48d962805d573d7e7b9988
+    digest: sha256:c955b2c3611b808623db506c3b77b0dbfebef323fefc0de723bbd1fe2ec09523
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

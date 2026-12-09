@@ -17,6 +17,7 @@ from unified_bundle import canonical, digest, compile_bundle, object_identity
 ROOT = Path(__file__).resolve().parents[2]
 DOMAIN = ENVIRONMENT.removeprefix('release-executor-')
 PREFIX = ('observability' if DOMAIN == 'observability-metering' else DOMAIN) + '-domain-'
+ACCESS_POLICY_REVISIONS = {'supabase-identity': 'openoauth-job-v2'}
 PLURALS = {'ServiceAccount':'serviceaccounts','Service':'services','ConfigMap':'configmaps','PersistentVolumeClaim':'persistentvolumeclaims','Deployment':'deployments','StatefulSet':'statefulsets','DaemonSet':'daemonsets','Job':'jobs','CronJob':'cronjobs','HorizontalPodAutoscaler':'horizontalpodautoscalers','PodDisruptionBudget':'poddisruptionbudgets','NetworkPolicy':'networkpolicies','Ingress':'ingresses','EndpointSlice':'endpointslices','HTTPRoute':'httproutes','CiliumNetworkPolicy':'ciliumnetworkpolicies','Role':'roles','RoleBinding':'rolebindings','MCPServer':'mcpservers','ResourceQuota':'resourcequotas'}
 CUSTOM_TYPES = json.loads((ROOT/'operations/releases/resource-types.json').read_text())
 TRANSFERRED = json.loads((ROOT/'operations/releases/transferred-authorities.json').read_text())
@@ -33,7 +34,14 @@ RETIREMENTS = {
     },
 }
 PUBLISHABLE_ONE_SHOT_JOBS = {
+    'batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1',
     'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2',
+    'batch/Job/supabase-identity/supabase-codex-session-presence-v1',
+    'batch/Job/supabase-identity/supabase-agent-town-presence-v1',
+    'batch/Job/supabase-identity/supabase-agent-directory-v2',
+    'batch/Job/supabase-identity/supabase-agent-federation-channels-v1',
+    'batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1',
+    'batch/Job/supabase-identity/supabase-oauth-application-runtime-v2',
 }
 
 def group(item):
@@ -135,7 +143,10 @@ def compile_outputs():
             role_rules.append({'apiGroups':['' if api=='core' else api],'resources':[resource],
                                'resourceNames':sorted(names),'verbs':['delete']})
         access += [{'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':state,'namespace':namespace,'labels':{'delivery.re8ch.com/state':'accepted','delivery.re8ch.com/authority-domain':DOMAIN}}},
-          {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{'name':name,'namespace':namespace},'rules':role_rules},
+          {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{
+              'name':name,'namespace':namespace,
+              **({'annotations':{'delivery.re8ch.com/access-policy-revision':ACCESS_POLICY_REVISIONS[namespace]}}
+                 if namespace in ACCESS_POLICY_REVISIONS else {})},'rules':role_rules},
           {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'RoleBinding','metadata':{'name':name,'namespace':namespace},'roleRef':{'apiGroup':'rbac.authorization.k8s.io','kind':'Role','name':name},'subjects':[{'apiGroup':'rbac.authorization.k8s.io','kind':'Group','name':GROUP}]}]
         releases.append({'name':name,'namespace':namespace,'objects':len(objects),'contract':'contracts/'+name+'.yaml'})
     retired=list(yaml.safe_load_all((ROOT/'operations/releases/retired-authority-access.yaml').read_text()))

@@ -5,8 +5,7 @@
 - Pin images and OCI/Helm artifacts by digest.
 - The production root is `clusters/re8ch`.
 - Do not add product-owned User Hub or application auth-gateway Deployments.
-- Local Flux writers are permanently retired and forbidden. Never create, restore, scale, restart, repair, proxy or grant RBAC to Source, Kustomize, Helm, Notification, image automation, compatibility or domain Flux controllers.
-- Retained Flux CRDs and manifests are historical/migration inputs only. GitHub webhooks/Actions plus the bounded cloud SSA executor are the sole delivery path, including emergency recovery.
+- GitHub Actions and the bounded cloud SSA executor are the sole delivery path.
 
 - Before using RE8CH self-service or platform tools, read [docs/RE8CH-TOOLS.md](docs/RE8CH-TOOLS.md) and discover the current authenticated catalog.
 
@@ -24,6 +23,14 @@
 - Public evidence follows the [shared privacy contract](https://github.com/re8ch/service-backend/blob/main/contracts/public-evidence-privacy/README.md).
   Public surfaces contain sanitized claims and commitments, never raw identity
   mappings, topology, telemetry, exact event timing or commitment nonces.
+
+## Supplier and customer data
+
+Follow [the supplier/data boundary](docs/SUPPLIER-BOUNDARY.md). Product logic and
+tests remain customer-neutral. Existing customer profiles are extraction backlog;
+keep real customer records, identity mappings and credential values out of public
+source and migration fixtures. Customer grants, data custody and acceptance remain
+customer-owned. A migration declaration does not change the active writer.
 
 ## Agent presence (all runtimes)
 

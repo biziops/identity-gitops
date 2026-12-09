@@ -1,4 +1,4 @@
-# RE8CH Identity GitOps
+# biziops Identity GitOps
 
 <!-- gitops-status:start -->
 [![Reconcile](https://github.com/re8ch/identity-gitops/actions/workflows/identity-access-reconcile.yml/badge.svg?branch=main)](https://github.com/re8ch/identity-gitops/actions/workflows/identity-access-reconcile.yml?query=branch%3Amain)
@@ -12,11 +12,18 @@ This repository is the desired-state authority for RE8CH identity platform
 guardrails. User Hub and application authentication runtimes remain
 product-owned.
 
+## Supplier and customer-data boundary
+
+biziops is the intended independent supplier and RE8CH is its declared customer.
+The current repository remains `re8ch/identity-gitops`; its migration to
+`biziops/identity-gitops` and customer-configuration extraction are planned.
+[Supplier declaration](contracts/supplier.json) · [Data and migration contract](docs/SUPPLIER-BOUNDARY.md).
+No Atlantic Identity subscription is declared.
+
 ## Authority
 
 - `clusters/re8ch` is the production root.
 - GitHub Actions and the bounded cloud SSA executor are the only delivery path.
-- Local Flux writers are permanently retired and forbidden, including recovery.
 - Secret payloads, private identity mappings and raw runtime evidence do not
   belong in Git, public Issues, Discussions, Wiki, Pages or Actions artifacts.
 
@@ -49,3 +56,7 @@ Cross-organization references use `owner/repository#number` or full URLs. See
 [`docs/CROSS-ORG-CONTEXT.md`](docs/CROSS-ORG-CONTEXT.md), the
 [sanitized context site](https://re8ch.github.io/identity-gitops/) and
 [`docs/RE8CH-TOOLS.md`](docs/RE8CH-TOOLS.md).
+
+## Identity API and ownership
+
+[API reference](api/identity/index.html) · [Domain ownership](docs/DOMAIN-OWNERSHIP.md) · [Machine-readable inventory](api/ownership.json). These pinned projections are not production migration or runtime attestations.

@@ -21,11 +21,11 @@ spec:
   authorization:
     fieldManager: re8ch-release/identity-access-openoauth-runtime
     resources: [core/ConfigMap]
-    objectNames: [supabase-oauth-application-runtime-v1]
+    objectNames: [supabase-oauth-application-runtime-v2]
     allowClusterScoped: false
-    requireExisting: true
+    requireExisting: false
   inventory:
-    digest: sha256:192fabf1df4e788a2cd11b8e6ada2f7dcc43709437c71a908f5ff66177124c88
+    digest: sha256:4a050bf94e2b8b2fa58fe08e1ba02931aa6d1e99c0b4f682c45955ce1a3de85c
   lifecycle:
     prune: false
     healthTimeoutSeconds: 120
