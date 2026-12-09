@@ -442,7 +442,8 @@ def test_replay_resolves_only_target_bound_healthy_acceptance(tmp_path, fault):
     instance = executor.Executor(runner=Runner(), now=lambda: NOW, sleeper=lambda _: None)
     instance.reconcile(value, operation, bundle_path, tmp_path / "state", verify_signature=False)
     state = executor.Store(tmp_path / "state", "demo").state()
-    state["bundleReference"] = "oci://ghcr.io/re8ch/identity-gitops-release/demo"
+    state["bundleReference"] = "oci://ghcr.io/biziops/identity-gitops-release/demo"
+    value["spec"]["provenance"]["repository"] = "biziops/identity-gitops"
     if fault in {"blocked", "suspended"}:
         state[fault] = True
     elif fault in {"healthyDigest", "inventoryDigest"}:

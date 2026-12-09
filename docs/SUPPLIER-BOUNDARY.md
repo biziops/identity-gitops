@@ -18,10 +18,17 @@ immutable artifact and signer provenance. Customer data leaving RE8CH does not
 belong in public supplier source. No actual customer records, private mappings
 or credentials are to be introduced here as migration fixtures.
 
-biziops is the intended independent Identity supplier. The current source and
-execution repository remains `re8ch/identity-gitops`; migration to
-`biziops/identity-gitops` is planned. No repository, OIDC identity, Environment,
-package namespace, accepted state or credential is changed by this declaration.
+The canonical source and execution repository is `biziops/identity-gitops`.
+Historical `re8ch/identity-gitops` artifacts retain their original reference,
+contract bytes and signer. The accepted-bundle selector permits that provenance
+only through hash-committed legacy contracts and a separately committed successor
+contract. Historical target identity stays exact; accepted state still binds the
+original inventory and artifact digest. New publication uses the biziops namespace and
+signer; replay execution uses the new repository identity in both cases.
+
+Identity and accounting databases, schemas, records, PVCs and credential payloads
+remain in customer custody. Their independent extraction is tracked separately
+in [RE8CH #4545](https://github.com/re8ch/service-backend/issues/4545).
 
 RE8CH is the declared customer. There is no Atlantic Identity subscription.
 Current delivery uses the bounded SSA ReleaseContract interface; no independent

@@ -2,10 +2,11 @@
   "apiVersion": "gitops.suppliers/v1alpha1",
   "kind": "SupplierBoundary",
   "supplier": "biziops",
-  "sourceRepository": "re8ch/identity-gitops",
+  "sourceRepository": "biziops/identity-gitops",
   "interfacePath": "schemas/release-contract.schema.json",
   "migration": {
-    "state": "planned",
+    "state": "handoff",
+    "previousRepository": "re8ch/identity-gitops",
     "targetRepository": "biziops/identity-gitops"
   },
   "consumerProfiles": {

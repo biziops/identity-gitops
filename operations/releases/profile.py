@@ -12,7 +12,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_ROOT = ROOT / "contracts"
-REPOSITORY = "re8ch/identity-gitops"
+REPOSITORY = "biziops/identity-gitops"
+LEGACY_REPOSITORY = "re8ch/identity-gitops"
 WORKFLOW = ".github/workflows/static-release.yml"
 ENVIRONMENT = "release-executor-identity-access"
 AUDIENCE = "https://kube-api.re8ch.com/release-executor-identity-access"
@@ -33,6 +34,8 @@ def validate_contract(path: Path) -> dict[str, str]:
         raise ValueError("contract must be a YAML file under contracts")
     contract = yaml.safe_load(resolved.read_text())
     spec = contract["spec"]
+    if spec["target"].get("cluster") != "re8ch":
+        raise ValueError("identity profile requires the exact RE8CH cluster")
     if spec.get("authorityDomain") != "identity-access":
         raise ValueError("contract authorityDomain must be identity-access")
     if not contract["metadata"]["name"].startswith("identity-access-"):
@@ -67,8 +70,12 @@ def validate_contract(path: Path) -> dict[str, str]:
 
 def replay_provenance(contract: dict) -> dict[str, str] | None:
     spec = contract["spec"]
-    expected = {"repository": REPOSITORY, "workflow": WORKFLOW, "ref": "refs/heads/main",
-                "environment": ENVIRONMENT, "audience": AUDIENCE, "signer": SIGNER}
+    source_repository = spec["provenance"].get("repository")
+    if source_repository not in {REPOSITORY, LEGACY_REPOSITORY}:
+        return None
+    expected = {"repository": source_repository, "workflow": WORKFLOW, "ref": "refs/heads/main",
+                "environment": ENVIRONMENT, "audience": AUDIENCE,
+                "signer": f"https://github.com/{source_repository}/{WORKFLOW}@refs/heads/main"}
     if spec.get("authorityDomain") != "identity-access" or any(spec.get("provenance", {}).get(k) != v for k, v in expected.items()):
         return None
     return {"repository": REPOSITORY, "workflow": REPLAY_WORKFLOW, "ref": "refs/heads/main",

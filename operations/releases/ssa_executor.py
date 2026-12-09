@@ -9,6 +9,7 @@ persists accepted state, and prunes only explicitly authorized stale objects.
 from __future__ import annotations
 
 from profile import replay_provenance, REPLAY_AUDIENCE
+from repository_provenance import reference as artifact_reference
 import argparse
 import contextlib
 import datetime as dt
@@ -237,6 +238,8 @@ class Executor:
         github = operation["github"]
         if os.environ.get("EXECUTOR_AUDIENCE") and os.environ["EXECUTOR_AUDIENCE"] != github["audience"]:
             raise Rejected("operation audience differs from the actual OIDC execution audience")
+        if os.environ.get("EXECUTOR_AUDIENCE") and os.environ.get("GITHUB_REPOSITORY") != github["repository"]:
+            raise Rejected("operation repository differs from the actual execution repository")
         github_fields = ("repository", "workflow", "ref", "environment", "audience")
         publisher = all(github[key] == provenance[key] for key in github_fields)
         replay = replay_provenance(contract)
@@ -249,7 +252,7 @@ class Executor:
                 raise Rejected("replay identity permits only unforced reconcile")
             if not state or state.get("releaseId") != operation["releaseId"] or state.get("acceptedDigest", state.get("healthyDigest")) != state.get("appliedDigest"):
                 raise Rejected("replay identity requires healthy accepted state")
-            expected = f"oci://ghcr.io/re8ch/identity-gitops-release/{operation['releaseId']}"
+            expected = artifact_reference(provenance["repository"], operation["releaseId"])
             if (state["bundleReference"] != expected or operation["bundle"]["reference"] != expected
                     or operation["bundle"]["digest"] != state["appliedDigest"]
                     or operation["bundle"]["payloadDigest"] != state["payloadDigest"]
@@ -576,21 +579,25 @@ class Executor:
                 raise Rejected(f"unknown bundle stages: {sorted(unknown)}")
             stages = [stage for stage in stages if stage["name"] in selected_stages]
         selected_objects = [by_identity[identity] for stage in stages for identity in stage["inventory"]]
-        if contract["spec"]["authorization"].get("requireExisting", False):
+        # Accepted replay never recreates missing resources, including one-shot database Jobs.
+        replay = replay_provenance(contract)
+        require_existing = contract["spec"]["authorization"].get("requireExisting", False) or (
+            replay is not None and all(operation["github"][key] == value for key, value in replay.items()))
+        if require_existing:
             selected_objects = self.with_existing_versions(selected_objects)
             by_identity.update({object_identity(item): item for item in selected_objects})
         if not selected_objects and not finalize:
             raise Rejected("stage selection contains no objects")
         for stage in stages:
             stage_objects = [by_identity[identity] for identity in stage["inventory"]]
-            self.apply(stage_objects, manager, dry_run=True, force_objects=requested_force, require_existing=contract["spec"]["authorization"].get("requireExisting", False))
+            self.apply(stage_objects, manager, dry_run=True, force_objects=requested_force, require_existing=require_existing)
         attempted_inventory, applied_inventory = [], []
         command_timed_out = False
         try:
             for stage in stages:
                 for identity in stage["inventory"]:
                     attempted_inventory.append(identity)
-                    self.apply([by_identity[identity]], manager, dry_run=False, force_objects=requested_force, require_existing=contract["spec"]["authorization"].get("requireExisting", False))
+                    self.apply([by_identity[identity]], manager, dry_run=False, force_objects=requested_force, require_existing=require_existing)
                     applied_inventory.append(identity)
             lifecycle = contract["spec"]["lifecycle"]
             healthy, reason = self.application_health(
