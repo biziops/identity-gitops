@@ -31,3 +31,16 @@ tests remain customer-neutral. Existing customer profiles are extraction backlog
 keep real customer records, identity mappings and credential values out of public
 source and migration fixtures. Customer grants, data custody and acceptance remain
 customer-owned. A migration declaration does not change the active writer.
+
+## Agent presence (all runtimes)
+
+Before editing any shared resource (Issue, pull request, branch, path or
+cluster object), follow the
+[agent presence protocol](https://github.com/re8ch/service-backend/blob/main/contracts/agent-presence/README.md):
+list active `agent-claim` Issues on `re8ch/service-backend`, do not touch
+anything another agent holds, claim what you will touch with a TTL, heartbeat
+before every push or apply, and release with the outcome when done. This holds
+for Claude, ChatGPT/Codex, Cursor, Gemini and in-cluster agents alike. With a
+shell and token use
+`python3 operations/agent-presence/presence.py` from `re8ch/service-backend`;
+with GitHub tools only, use the Issue procedure in the protocol.
