@@ -12,7 +12,9 @@ spec:
     spec:
       backoffLimit: 2
       template:
-        metadata: {}
+        metadata:
+          labels:
+            app.kubernetes.io/name: tenant-invocation-credential-rotator
         spec:
           automountServiceAccountToken: true
           containers:
@@ -49,7 +51,7 @@ spec:
               readOnly: true
               subPath: rotate.py
           dnsPolicy: ClusterFirst
-          restartPolicy: OnFailure
+          restartPolicy: Never
           schedulerName: default-scheduler
           securityContext: {}
           serviceAccount: tenant-invocation-credential-rotator
@@ -218,8 +220,7 @@ spec:
     type: RollingUpdate
   template:
     metadata:
-      annotations:
-        checksum/config: 54d611dba66a735c8321067dfba819f8e817c848380f868297a589fd9223b3e2
+      annotations: {}
       labels:
         app: hyperswitch-control-center
         app.kubernetes.io/instance: hyperswitch
@@ -306,11 +307,7 @@ spec:
     type: RollingUpdate
   template:
     metadata:
-      annotations:
-        checksum/hyperswitch-configs: 8fe691b55183449f0fc66dbaac73e63cb9cb6ac5a3f3d54e916d2f1d495c7244
-        checksum/hyperswitch-secrets: d4b0858437e740bcd69fd967cc9ed0bc0b275b56e4aa2e132672591ee6f9893b
-        checksum/router-config: 3cfb89fa533fb8c37b0a50ba9be272b683962ec63ba6db650d3a75806ca3c957
-        kubectl.kubernetes.io/restartedAt: '2026-09-05T11:47:51Z'
+      annotations: {}
       labels:
         app: hyperswitch-hyperswitch-server
         app.kubernetes.io/instance: hyperswitch
@@ -593,12 +590,14 @@ data:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: biziops-invocation-rotation-verify-v1
+  name: biziops-invocation-rotation-verify-v2
   namespace: supabase-billing
 spec:
   backoffLimit: 0
   template:
-    metadata: {}
+    metadata:
+      labels:
+        app.kubernetes.io/name: tenant-invocation-credential-rotator
     spec:
       automountServiceAccountToken: true
       containers:
@@ -635,7 +634,7 @@ spec:
           readOnly: true
           subPath: rotate.py
       dnsPolicy: ClusterFirst
-      restartPolicy: OnFailure
+      restartPolicy: Never
       schedulerName: default-scheduler
       securityContext: {}
       serviceAccount: tenant-invocation-credential-rotator
@@ -646,3 +645,22 @@ spec:
           defaultMode: 292
           name: tenant-invocation-credential-rotator
         name: script
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: billing-credential-rotator-api
+  namespace: supabase-billing
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tenant-invocation-credential-rotator
+  egress:
+  - toEntities:
+    - kube-apiserver
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+      - port: '6443'
+        protocol: TCP

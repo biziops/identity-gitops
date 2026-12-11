@@ -35,7 +35,8 @@ spec:
     - networking.k8s.io/Ingress
     - networking.k8s.io/NetworkPolicy
     objectNames:
-    - biziops-invocation-rotation-verify-v1
+    - billing-credential-rotator-api
+    - biziops-invocation-rotation-verify-v2
     - supabase-billing
     - supabase-billing-api
     - supabase-billing-auth
@@ -70,7 +71,8 @@ spec:
     - apps/Deployment/supabase-billing/supabase-billing-storage
     - apps/Deployment/supabase-billing/supabase-billing-studio
     - batch/CronJob/supabase-billing/tenant-invocation-credential-rotator
-    - batch/Job/supabase-billing/biziops-invocation-rotation-verify-v1
+    - batch/Job/supabase-billing/biziops-invocation-rotation-verify-v2
+    - cilium.io/CiliumNetworkPolicy/supabase-billing/billing-credential-rotator-api
     - cilium.io/CiliumNetworkPolicy/supabase-billing/supabase-billing-pigsty
     - cilium.io/CiliumNetworkPolicy/supabase-billing/supabase-billing-public-edge
     - core/ConfigMap/supabase-billing/supabase-billing-env
@@ -93,7 +95,7 @@ spec:
     - networking.k8s.io/NetworkPolicy/supabase-billing/supabase-billing-default-deny
     - networking.k8s.io/NetworkPolicy/supabase-billing/supabase-billing-runtime
   inventory:
-    digest: sha256:47da6ba4b2ffdf2a59b2bb9fe248292618c8b084acaaec62d8aa8ccafd7ba094
+    digest: sha256:f6788aba5485af139461e69f485ff0caf2e1f3568314bb072a748e6591da795f
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

@@ -1227,7 +1227,7 @@ rules:
   resources:
   - jobs
   resourceNames:
-  - biziops-invocation-rotation-verify-v1
+  - biziops-invocation-rotation-verify-v2
   verbs:
   - get
   - patch
@@ -1243,6 +1243,7 @@ rules:
   resources:
   - ciliumnetworkpolicies
   resourceNames:
+  - billing-credential-rotator-api
   - supabase-billing-pigsty
   - supabase-billing-public-edge
   verbs:

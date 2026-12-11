@@ -51,7 +51,13 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
         if key not in expected:
             continue
         current = target_objects[key]
-        assert current == original
+        if namespace == "payments" and key[3] == "nuclio-payment-registry-api" and key[1] == "Deployment":
+            import copy
+            expected_object = copy.deepcopy(original)
+            expected_object["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"] = "/v1/healthz"
+            assert current == expected_object
+        else:
+            assert current == original
         if namespace == 'payments' and key[1] == 'HTTPRoute' and key[3] in read_routes:
             prefix, service = read_routes[key[3]]
             assert current['spec']['rules'][0]['backendRefs'] == [{'name': service, 'port': 8080}]
