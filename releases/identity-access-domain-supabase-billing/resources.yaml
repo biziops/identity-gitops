@@ -947,7 +947,9 @@ spec:
     spec:
       backoffLimit: 2
       template:
-        metadata: {}
+        metadata:
+          labels:
+            app.kubernetes.io/name: tenant-invocation-credential-rotator
         spec:
           automountServiceAccountToken: true
           containers:
@@ -984,7 +986,7 @@ spec:
               readOnly: true
               subPath: rotate.py
           dnsPolicy: ClusterFirst
-          restartPolicy: OnFailure
+          restartPolicy: Never
           schedulerName: default-scheduler
           securityContext: {}
           serviceAccount: tenant-invocation-credential-rotator
@@ -1002,12 +1004,14 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: biziops-invocation-rotation-verify-v1
+  name: biziops-invocation-rotation-verify-v2
   namespace: supabase-billing
 spec:
   backoffLimit: 0
   template:
-    metadata: {}
+    metadata:
+      labels:
+        app.kubernetes.io/name: tenant-invocation-credential-rotator
     spec:
       automountServiceAccountToken: true
       containers:
@@ -1044,7 +1048,7 @@ spec:
           readOnly: true
           subPath: rotate.py
       dnsPolicy: ClusterFirst
-      restartPolicy: OnFailure
+      restartPolicy: Never
       schedulerName: default-scheduler
       securityContext: {}
       serviceAccount: tenant-invocation-credential-rotator
@@ -1055,6 +1059,25 @@ spec:
           defaultMode: 292
           name: tenant-invocation-credential-rotator
         name: script
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: billing-credential-rotator-api
+  namespace: supabase-billing
+spec:
+  egress:
+  - toEntities:
+    - kube-apiserver
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+      - port: '6443'
+        protocol: TCP
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tenant-invocation-credential-rotator
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

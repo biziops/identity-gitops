@@ -122,3 +122,13 @@ patches:
     $patch: delete
 
     '
+- target:
+    group: apps
+    version: v1
+    kind: Deployment
+    namespace: payments
+    name: nuclio-payment-registry-api
+  patch: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: nuclio-payment-registry-api,\
+    \ namespace: payments}\nspec:\n  template:\n    spec:\n      containers:\n   \
+    \   - name: payment-registry-api\n        readinessProbe:\n          httpGet:\
+    \ {path: /v1/healthz, port: http}\n"

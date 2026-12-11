@@ -277,8 +277,7 @@ spec:
     type: RollingUpdate
   template:
     metadata:
-      annotations:
-        checksum/config: 54d611dba66a735c8321067dfba819f8e817c848380f868297a589fd9223b3e2
+      annotations: {}
       labels:
         app: hyperswitch-control-center
         app.kubernetes.io/instance: hyperswitch
@@ -365,11 +364,7 @@ spec:
     type: RollingUpdate
   template:
     metadata:
-      annotations:
-        checksum/hyperswitch-configs: 8fe691b55183449f0fc66dbaac73e63cb9cb6ac5a3f3d54e916d2f1d495c7244
-        checksum/hyperswitch-secrets: d4b0858437e740bcd69fd967cc9ed0bc0b275b56e4aa2e132672591ee6f9893b
-        checksum/router-config: 3cfb89fa533fb8c37b0a50ba9be272b683962ec63ba6db650d3a75806ca3c957
-        kubectl.kubernetes.io/restartedAt: '2026-09-05T11:47:51Z'
+      annotations: {}
       labels:
         app: hyperswitch-hyperswitch-server
         app.kubernetes.io/instance: hyperswitch
@@ -664,7 +659,7 @@ spec:
           name: http
         readinessProbe:
           httpGet:
-            path: /v1/readyz
+            path: /v1/healthz
             port: http
           initialDelaySeconds: 5
           periodSeconds: 10

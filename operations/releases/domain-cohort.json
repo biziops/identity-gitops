@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 362,
+  "sourceObjects": 363,
   "releases": [
     {
       "name": "identity-access-domain-ai-operations",
@@ -71,7 +71,7 @@
     {
       "name": "identity-access-domain-supabase-billing",
       "namespace": "supabase-billing",
-      "objects": 33,
+      "objects": 34,
       "contract": "contracts/identity-access-domain-supabase-billing.yaml"
     },
     {
@@ -93,7 +93,7 @@
       "contract": "contracts/identity-access-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 258,
+  "publishableObjects": 259,
   "deferred": [
     {
       "identity": "apps/DaemonSet/egress-fabric/personal-access-udp-host-tuning",
