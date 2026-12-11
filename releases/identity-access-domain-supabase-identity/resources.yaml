@@ -318,6 +318,174 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: supabase-identity-kong
+  namespace: supabase-identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: kong
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        re8ch.com/kong-config-revision: identity-realtime-v1
+      labels:
+        app.kubernetes.io/component: kong
+        app.kubernetes.io/part-of: supabase-identity
+    spec:
+      containers:
+      - command:
+        - /bin/sh
+        - /home/kong/kong-entrypoint.sh
+        env:
+        - name: KONG_DATABASE
+          value: 'off'
+        - name: KONG_DECLARATIVE_CONFIG
+          value: /usr/local/kong/kong.yml
+        - name: KONG_ROUTER_FLAVOR
+          value: expressions
+        - name: KONG_NGINX_WORKER_PROCESSES
+          value: '1'
+        - name: KONG_DNS_ORDER
+          value: LAST,A,CNAME
+        - name: KONG_DNS_NOT_FOUND_TTL
+          value: '1'
+        - name: KONG_PLUGINS
+          value: bundled
+        - name: KONG_NGINX_PROXY_PROXY_BUFFER_SIZE
+          value: 160k
+        - name: KONG_NGINX_PROXY_PROXY_BUFFERS
+          value: 64 160k
+        - name: KONG_PROXY_ACCESS_LOG
+          value: /dev/stdout combined
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              key: ANON_KEY
+              name: supabase-identity-secrets
+        - name: SUPABASE_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: SERVICE_ROLE_KEY
+              name: supabase-identity-secrets
+        envFrom:
+        - secretRef:
+            name: supabase-identity-secrets
+        image: mjhsdd6xkcym4k.xuanyuan.run/kong/kong:3.9.1@sha256:a8fa6117fbbb6f0c59616ead2e5d86729e2179fde4edafb2d345adfa0111c9f1
+        imagePullPolicy: IfNotPresent
+        name: kong
+        ports:
+        - containerPort: 8000
+          name: http
+        resources:
+          limits:
+            cpu: 150m
+            memory: 512Mi
+          requests:
+            cpu: 70m
+            memory: 128Mi
+        volumeMounts:
+        - mountPath: /home/kong/temp.yml
+          name: kong-config
+          readOnly: true
+          subPath: kong.yml
+        - mountPath: /home/kong/kong-entrypoint.sh
+          name: kong-config
+          readOnly: true
+          subPath: kong-entrypoint.sh
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          defaultMode: 365
+          name: supabase-identity-kong-config
+        name: kong-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-identity-meta
+  namespace: supabase-identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: meta
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: meta
+        app.kubernetes.io/part-of: supabase-identity
+    spec:
+      containers:
+      - env:
+        - name: PG_META_PORT
+          value: '8080'
+        - name: PG_META_DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_HOST
+              name: supabase-identity-env
+        - name: PG_META_DB_PORT
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_PORT
+              name: supabase-identity-env
+        - name: PG_META_DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_DB
+              name: supabase-identity-env
+        - name: PG_META_DB_USER
+          value: supabase_admin
+        - name: PG_META_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-identity-secrets
+        - name: CRYPTO_KEY
+          valueFrom:
+            secretKeyRef:
+              key: PG_META_CRYPTO_KEY
+              name: supabase-identity-secrets
+        envFrom:
+        - configMapRef:
+            name: supabase-identity-env
+        - secretRef:
+            name: supabase-identity-secrets
+        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/postgres-meta:v0.96.6@sha256:b9edad6fff2d4fb991ecd57837dbe3f21d2efa0f0ccb186f6ccf0e2d57192fed
+        imagePullPolicy: IfNotPresent
+        name: meta
+        ports:
+        - containerPort: 8080
+          name: http
+        resources:
+          limits:
+            cpu: 100m
+            memory: 256Mi
+          requests:
+            cpu: 40m
+            memory: 96Mi
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: supabase-identity-realtime
   namespace: supabase-identity
 spec:
@@ -569,260 +737,93 @@ spec:
         operator: Equal
         value: pg-re8ch
 ---
-apiVersion: batch/v1
-kind: Job
+apiVersion: apps/v1
+kind: Deployment
 metadata:
-  name: supabase-agent-directory-v2
+  name: supabase-identity-studio
   namespace: supabase-identity
 spec:
-  backoffLimit: 4
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: studio
+  strategy:
+    type: Recreate
   template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: studio
+        app.kubernetes.io/part-of: supabase-identity
     spec:
-      automountServiceAccountToken: false
       containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
+      - env:
+        - name: HOSTNAME
+          value: 0.0.0.0
+        - name: STUDIO_PG_META_URL
+          value: http://supabase-identity-meta:8080
+        - name: SUPABASE_URL
+          value: http://supabase-identity-kong:8000
+        - name: SUPABASE_ANON_KEY
           valueFrom:
             secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
+              key: ANON_KEY
               name: supabase-identity-secrets
-        - name: PGPASSWORD
+        - name: SUPABASE_SERVICE_KEY
           valueFrom:
             secretKeyRef:
-              key: POSTGRES_PASSWORD
+              key: SERVICE_ROLE_KEY
               name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: migrate
+        - name: AUTH_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: JWT_SECRET
+              name: supabase-identity-secrets
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD_URLENCODED
+              name: supabase-identity-secrets
+        - name: DEFAULT_ORGANIZATION_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: STUDIO_DEFAULT_ORGANIZATION
+              name: supabase-identity-env
+        - name: DEFAULT_PROJECT_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: STUDIO_DEFAULT_PROJECT
+              name: supabase-identity-env
+        - name: ENABLED_FEATURES_LOGS_ALL
+          value: 'false'
+        - name: SNIPPETS_MANAGEMENT_FOLDER
+          value: /tmp/snippets
+        - name: EDGE_FUNCTIONS_MANAGEMENT_FOLDER
+          value: /tmp/edge-functions
+        envFrom:
+        - configMapRef:
+            name: supabase-identity-env
+        - secretRef:
+            name: supabase-identity-secrets
+        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/studio:2026.07.07-sha-a6a04f2@sha256:952b673214c0062d0b4d9cfd4cc326acd7c4d29463280c5c16b36041aa8004f8
+        imagePullPolicy: IfNotPresent
+        name: studio
+        ports:
+        - containerPort: 3000
+          name: http
         resources:
           limits:
-            cpu: 250m
-            memory: 128Mi
+            cpu: 200m
+            memory: 768Mi
           requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      restartPolicy: Never
-      volumes:
-      - configMap:
-          name: supabase-agent-directory-v2
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-agent-federation-channels-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 4
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: migrate
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      restartPolicy: Never
-      volumes:
-      - configMap:
-          name: supabase-agent-federation-channels-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-agent-federation-dispatch-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 4
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: migrate
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      restartPolicy: Never
-      volumes:
-      - configMap:
-          name: supabase-agent-federation-dispatch-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-agent-town-presence-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 4
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: migrate
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      restartPolicy: Never
-      volumes:
-      - configMap:
-          name: supabase-agent-town-presence-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-codex-session-presence-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 4
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: migrate
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      restartPolicy: Never
-      volumes:
-      - configMap:
-          name: supabase-codex-session-presence-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
+            cpu: 80m
+            memory: 256Mi
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
 ---
 apiVersion: batch/v1
 kind: Job

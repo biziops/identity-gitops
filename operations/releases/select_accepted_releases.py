@@ -73,7 +73,7 @@ def select(matrix, root=ROOT, runner=subprocess.run, sleeper=time.sleep):
 
 def bounded_matrix(matrix, release_id):
     if not release_id:
-        return matrix
+        raise ValueError("exact release ID is required; service outcomes are independent")
     selected = [entry for entry in matrix if entry['release-id'] == release_id]
     if not selected:
         raise ValueError('release ID must be declared by the supplier profile')

@@ -152,6 +152,274 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: supabase-billing-imgproxy
+  namespace: supabase-billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: imgproxy
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: imgproxy
+        app.kubernetes.io/part-of: supabase-billing
+    spec:
+      containers:
+      - env:
+        - name: IMGPROXY_BIND
+          value: :5001
+        - name: IMGPROXY_LOCAL_FILESYSTEM_ROOT
+          value: /
+        - name: IMGPROXY_USE_ETAG
+          value: 'true'
+        - name: IMGPROXY_MAX_SRC_RESOLUTION
+          value: '16.8'
+        envFrom:
+        - configMapRef:
+            name: supabase-billing-env
+        image: mjhsdd6xkcym4k.xuanyuan.run/darthsim/imgproxy:v3.30.1@sha256:965c3782818766a477a056016e18f88f9a028bf68b39cb2316978945ac2c0492
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          periodSeconds: 30
+          tcpSocket:
+            port: http
+        name: imgproxy
+        ports:
+        - containerPort: 5001
+          name: http
+        readinessProbe:
+          periodSeconds: 10
+          tcpSocket:
+            port: http
+        resources:
+          limits:
+            cpu: 50m
+            memory: 256Mi
+          requests:
+            cpu: 20m
+            memory: 64Mi
+        startupProbe:
+          failureThreshold: 24
+          periodSeconds: 5
+          tcpSocket:
+            port: http
+        volumeMounts:
+        - mountPath: /var/lib/storage
+          name: storage-data
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - name: storage-data
+        persistentVolumeClaim:
+          claimName: supabase-billing-storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-billing-kong
+  namespace: supabase-billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: kong
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: kong
+        app.kubernetes.io/part-of: supabase-billing
+    spec:
+      containers:
+      - command:
+        - /bin/sh
+        - /home/kong/kong-entrypoint.sh
+        env:
+        - name: KONG_DATABASE
+          value: 'off'
+        - name: KONG_DECLARATIVE_CONFIG
+          value: /usr/local/kong/kong.yml
+        - name: KONG_ROUTER_FLAVOR
+          value: expressions
+        - name: KONG_NGINX_WORKER_PROCESSES
+          value: '1'
+        - name: KONG_DNS_ORDER
+          value: LAST,A,CNAME
+        - name: KONG_DNS_NOT_FOUND_TTL
+          value: '1'
+        - name: KONG_PLUGINS
+          value: bundled
+        - name: KONG_NGINX_PROXY_PROXY_BUFFER_SIZE
+          value: 160k
+        - name: KONG_NGINX_PROXY_PROXY_BUFFERS
+          value: 64 160k
+        - name: KONG_PROXY_ACCESS_LOG
+          value: /dev/stdout combined
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              key: ANON_KEY
+              name: supabase-billing-secrets
+        - name: SUPABASE_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: SERVICE_ROLE_KEY
+              name: supabase-billing-secrets
+        envFrom:
+        - secretRef:
+            name: supabase-billing-secrets
+        image: mjhsdd6xkcym4k.xuanyuan.run/kong/kong:3.9.1@sha256:a8fa6117fbbb6f0c59616ead2e5d86729e2179fde4edafb2d345adfa0111c9f1
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          periodSeconds: 30
+          tcpSocket:
+            port: http
+        name: kong
+        ports:
+        - containerPort: 8000
+          name: http
+        readinessProbe:
+          periodSeconds: 10
+          tcpSocket:
+            port: http
+        resources:
+          limits:
+            cpu: 150m
+            memory: 512Mi
+          requests:
+            cpu: 70m
+            memory: 128Mi
+        startupProbe:
+          failureThreshold: 24
+          periodSeconds: 5
+          tcpSocket:
+            port: http
+        volumeMounts:
+        - mountPath: /home/kong/temp.yml
+          name: kong-config
+          readOnly: true
+          subPath: kong.yml
+        - mountPath: /home/kong/kong-entrypoint.sh
+          name: kong-config
+          readOnly: true
+          subPath: kong-entrypoint.sh
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          defaultMode: 365
+          name: supabase-billing-kong-config
+        name: kong-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-billing-meta
+  namespace: supabase-billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: meta
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: meta
+        app.kubernetes.io/part-of: supabase-billing
+    spec:
+      containers:
+      - env:
+        - name: PG_META_PORT
+          value: '8080'
+        - name: PG_META_DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_HOST
+              name: supabase-billing-env
+        - name: PG_META_DB_PORT
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_PORT
+              name: supabase-billing-env
+        - name: PG_META_DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_DB
+              name: supabase-billing-env
+        - name: PG_META_DB_USER
+          value: billing_studio_admin
+        - name: PG_META_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: BILLING_META_DB_PASSWORD
+              name: supabase-billing-secrets
+        - name: CRYPTO_KEY
+          valueFrom:
+            secretKeyRef:
+              key: PG_META_CRYPTO_KEY
+              name: supabase-billing-secrets
+        envFrom:
+        - configMapRef:
+            name: supabase-billing-env
+        - secretRef:
+            name: supabase-billing-secrets
+        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/postgres-meta:v0.96.6@sha256:b9edad6fff2d4fb991ecd57837dbe3f21d2efa0f0ccb186f6ccf0e2d57192fed
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          periodSeconds: 30
+          tcpSocket:
+            port: http
+        name: meta
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          periodSeconds: 10
+          tcpSocket:
+            port: http
+        resources:
+          limits:
+            cpu: 100m
+            memory: 256Mi
+          requests:
+            cpu: 40m
+            memory: 96Mi
+        startupProbe:
+          failureThreshold: 24
+          periodSeconds: 5
+          tcpSocket:
+            port: http
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: supabase-billing-realtime
   namespace: supabase-billing
 spec:
@@ -198,8 +466,8 @@ spec:
         - name: DB_ENC_KEY
           valueFrom:
             secretKeyRef:
-              key: REALTIME_DB_ENC_KEY
-              name: supabase-billing-secrets
+              key: DB_ENC_KEY
+              name: billing-realtime-encryption-v1
         - name: API_JWT_SECRET
           valueFrom:
             secretKeyRef:
@@ -451,6 +719,343 @@ spec:
         operator: Equal
         value: pg-re8ch
 ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-billing-storage
+  namespace: supabase-billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: storage
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: storage
+        app.kubernetes.io/part-of: supabase-billing
+    spec:
+      containers:
+      - env:
+        - name: ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              key: ANON_KEY
+              name: supabase-billing-secrets
+        - name: SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: SERVICE_ROLE_KEY
+              name: supabase-billing-secrets
+        - name: POSTGREST_URL
+          value: http://supabase-billing-rest:3000
+        - name: AUTH_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: JWT_SECRET
+              name: supabase-billing-secrets
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: STORAGE_DATABASE_URL
+              name: supabase-billing-secrets
+        - name: STORAGE_PUBLIC_URL
+          valueFrom:
+            configMapKeyRef:
+              key: SUPABASE_PUBLIC_URL
+              name: supabase-billing-env
+        - name: REQUEST_ALLOW_X_FORWARDED_PATH
+          value: 'true'
+        - name: FILE_SIZE_LIMIT
+          value: '52428800'
+        - name: STORAGE_BACKEND
+          value: file
+        - name: FILE_STORAGE_BACKEND_PATH
+          value: /var/lib/storage
+        - name: ENABLE_IMAGE_TRANSFORMATION
+          value: 'true'
+        - name: IMGPROXY_URL
+          value: http://supabase-billing-imgproxy:5001
+        envFrom:
+        - configMapRef:
+            name: supabase-billing-env
+        - secretRef:
+            name: supabase-billing-secrets
+        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/storage-api:v1.60.4@sha256:6f706c1184d97b081446527bb62a3193d3d47ad0daafcf738fd5c3e5a62aed97
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          periodSeconds: 30
+          tcpSocket:
+            port: http
+        name: storage
+        ports:
+        - containerPort: 5000
+          name: http
+        readinessProbe:
+          periodSeconds: 10
+          tcpSocket:
+            port: http
+        resources:
+          limits:
+            cpu: 150m
+            memory: 512Mi
+          requests:
+            cpu: 70m
+            memory: 128Mi
+        startupProbe:
+          failureThreshold: 24
+          periodSeconds: 5
+          tcpSocket:
+            port: http
+        volumeMounts:
+        - mountPath: /var/lib/storage
+          name: storage-data
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - name: storage-data
+        persistentVolumeClaim:
+          claimName: supabase-billing-storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-billing-studio
+  namespace: supabase-billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: studio
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: studio
+        app.kubernetes.io/part-of: supabase-billing
+    spec:
+      containers:
+      - env:
+        - name: HOSTNAME
+          value: 0.0.0.0
+        - name: STUDIO_PG_META_URL
+          value: http://supabase-billing-meta:8080
+        - name: SUPABASE_URL
+          value: http://supabase-billing-kong:8000
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              key: ANON_KEY
+              name: supabase-billing-secrets
+        - name: SUPABASE_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: SERVICE_ROLE_KEY
+              name: supabase-billing-secrets
+        - name: AUTH_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: JWT_SECRET
+              name: supabase-billing-secrets
+        - name: POSTGRES_USER_READ_WRITE
+          value: billing_studio_admin
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: BILLING_META_DB_PASSWORD
+              name: supabase-billing-secrets
+        - name: PG_META_CRYPTO_KEY
+          valueFrom:
+            secretKeyRef:
+              key: PG_META_CRYPTO_KEY
+              name: supabase-billing-secrets
+        - name: DEFAULT_ORGANIZATION_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: STUDIO_DEFAULT_ORGANIZATION
+              name: supabase-billing-env
+        - name: DEFAULT_PROJECT_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: STUDIO_DEFAULT_PROJECT
+              name: supabase-billing-env
+        - name: ENABLED_FEATURES_LOGS_ALL
+          value: 'false'
+        - name: SNIPPETS_MANAGEMENT_FOLDER
+          value: /tmp/snippets
+        - name: EDGE_FUNCTIONS_MANAGEMENT_FOLDER
+          value: /tmp/edge-functions
+        envFrom:
+        - configMapRef:
+            name: supabase-billing-env
+        - secretRef:
+            name: supabase-billing-secrets
+        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/studio:2026.07.07-sha-a6a04f2@sha256:952b673214c0062d0b4d9cfd4cc326acd7c4d29463280c5c16b36041aa8004f8
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          periodSeconds: 30
+          tcpSocket:
+            port: http
+        name: studio
+        ports:
+        - containerPort: 3000
+          name: http
+        readinessProbe:
+          periodSeconds: 10
+          tcpSocket:
+            port: http
+        resources:
+          limits:
+            cpu: 200m
+            memory: 768Mi
+          requests:
+            cpu: 80m
+            memory: 256Mi
+        startupProbe:
+          failureThreshold: 24
+          periodSeconds: 5
+          tcpSocket:
+            port: http
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tenant-invocation-credential-rotator
+  namespace: supabase-billing
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata: {}
+    spec:
+      backoffLimit: 2
+      template:
+        metadata: {}
+        spec:
+          automountServiceAccountToken: true
+          containers:
+          - command:
+            - python3
+            - /app/rotate.py
+            env:
+            - name: BILLING_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: JWT_SECRET
+                  name: supabase-billing-secrets
+            image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+            imagePullPolicy: IfNotPresent
+            name: rotate
+            resources:
+              limits:
+                cpu: 250m
+                memory: 128Mi
+              requests:
+                cpu: 10m
+                memory: 32Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+              readOnlyRootFilesystem: true
+            terminationMessagePath: /dev/termination-log
+            terminationMessagePolicy: File
+            volumeMounts:
+            - mountPath: /app/rotate.py
+              name: script
+              readOnly: true
+              subPath: rotate.py
+          dnsPolicy: ClusterFirst
+          restartPolicy: OnFailure
+          schedulerName: default-scheduler
+          securityContext: {}
+          serviceAccount: tenant-invocation-credential-rotator
+          serviceAccountName: tenant-invocation-credential-rotator
+          terminationGracePeriodSeconds: 30
+          volumes:
+          - configMap:
+              defaultMode: 292
+              name: tenant-invocation-credential-rotator
+            name: script
+  schedule: 17 */12 * * *
+  successfulJobsHistoryLimit: 2
+  suspend: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: biziops-invocation-rotation-verify-v1
+  namespace: supabase-billing
+spec:
+  backoffLimit: 0
+  template:
+    metadata: {}
+    spec:
+      automountServiceAccountToken: true
+      containers:
+      - command:
+        - python3
+        - /app/rotate.py
+        env:
+        - name: BILLING_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: JWT_SECRET
+              name: supabase-billing-secrets
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+        imagePullPolicy: IfNotPresent
+        name: rotate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /app/rotate.py
+          name: script
+          readOnly: true
+          subPath: rotate.py
+      dnsPolicy: ClusterFirst
+      restartPolicy: OnFailure
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: tenant-invocation-credential-rotator
+      serviceAccountName: tenant-invocation-credential-rotator
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - configMap:
+          defaultMode: 292
+          name: tenant-invocation-credential-rotator
+        name: script
+---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -608,6 +1213,52 @@ data:
 kind: ConfigMap
 metadata:
   name: supabase-billing-kong-config
+  namespace: supabase-billing
+---
+apiVersion: v1
+data:
+  rotate.py: "import base64, hashlib, hmac, json, os, ssl, time, urllib.request, uuid\n\
+    from cryptography.hazmat.primitives import serialization\nfrom cryptography.hazmat.primitives.asymmetric\
+    \ import rsa\n\ndef b64(value): return base64.urlsafe_b64encode(value).rstrip(b\"\
+    =\").decode()\ntoken = open('/var/run/secrets/kubernetes.io/serviceaccount/token').read().strip()\n\
+    context = ssl.create_default_context(cafile='/var/run/secrets/kubernetes.io/serviceaccount/ca.crt')\n\
+    api = 'https://' + os.environ['KUBERNETES_SERVICE_HOST'] + ':' + os.environ.get('KUBERNETES_SERVICE_PORT_HTTPS',\
+    \ '443')\nheaders = {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'}\n\
+    \ndef get(name):\n  request = urllib.request.Request(api + '/api/v1/namespaces/tenant-infrastructure/secrets/'\
+    \ + name, headers=headers)\n  with urllib.request.urlopen(request, context=context,\
+    \ timeout=10) as response: return json.load(response)\ndef patch(name, data, annotations):\n\
+    \  body = json.dumps({'metadata': {'annotations': annotations}, 'data': data}).encode()\n\
+    \  request = urllib.request.Request(api + '/api/v1/namespaces/tenant-infrastructure/secrets/'\
+    \ + name,\n    data=body, method='PATCH', headers={**headers, 'Content-Type':\
+    \ 'application/merge-patch+json'})\n  with urllib.request.urlopen(request, context=context,\
+    \ timeout=10): pass\n\nnow = int(time.time())\nsecret = get('tenant-invocation-signing')\n\
+    ring = None\ntry: ring = json.loads(base64.b64decode(secret.get('data', {}).get('key-ring.json',\
+    \ '')).decode())\nexcept Exception: pass\ncurrent = next((k for k in (ring or\
+    \ {}).get('keys', []) if k.get('kid') == (ring or {}).get('currentKid')), None)\n\
+    rotate = not current or now - int(current.get('createdAt', 0)) >= 23 * 86400\n\
+    if rotate:\n  previous = []\n  if current:\n    private = serialization.load_pem_private_key(current['privateKeyPem'].encode(),\
+    \ password=None)\n    previous.append({'kid': current['kid'], 'createdAt': current['createdAt'],\n\
+    \      'retireAfter': now + 7 * 86400,\n      'publicKeyPem': private.public_key().public_bytes(serialization.Encoding.PEM,\n\
+    \        serialization.PublicFormat.SubjectPublicKeyInfo).decode()})\n  previous\
+    \ += [k for k in (ring or {}).get('keys', []) if k.get('publicKeyPem') and int(k.get('retireAfter',\
+    \ 0)) > now]\n  key = rsa.generate_private_key(public_exponent=65537, key_size=3072)\n\
+    \  kid = time.strftime('inv-%Y%m%d-', time.gmtime(now)) + uuid.uuid4().hex[:12]\n\
+    \  current = {'kid': kid, 'createdAt': now, 'privateKeyPem': key.private_bytes(\n\
+    \    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()}\n\
+    \  ring = {'currentKid': kid, 'keys': [current] + previous[:1]}\n  patch('tenant-invocation-signing',\
+    \ {'key-ring.json': base64.b64encode(json.dumps(ring, separators=(',', ':')).encode()).decode()},\n\
+    \    {'re8ch.com/current-kid': kid, 're8ch.com/rotated-at': str(now), 're8ch.com/rotation-overlap':\
+    \ '7d'})\n\nroot = os.environ['BILLING_JWT_SECRET'].encode()\nheader = b64(b'{\"\
+    alg\":\"HS256\",\"typ\":\"JWT\"}')\npayload = b64(json.dumps({'role': 'billing_commerce_runtime',\
+    \ 'iat': now, 'exp': now + 36 * 3600,\n  'jti': str(uuid.uuid4()), 'iss': 'tenant-invocation-credential-rotator'},\
+    \ separators=(',', ':')).encode())\nsignature = b64(hmac.new(root, (header + '.'\
+    \ + payload).encode(), hashlib.sha256).digest())\npatch('tenant-invocation-authority',\
+    \ {'BINDING_AUTHORITY_TOKEN': base64.b64encode((header + '.' + payload + '.' +\
+    \ signature).encode()).decode()},\n  {'re8ch.com/rotated-at': str(now), 're8ch.com/expires-at':\
+    \ str(now + 36 * 3600), 're8ch.com/role': 'billing_commerce_runtime'})\n"
+kind: ConfigMap
+metadata:
+  name: tenant-invocation-credential-rotator
   namespace: supabase-billing
 ---
 apiVersion: v1

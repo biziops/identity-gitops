@@ -39,6 +39,7 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     monkeypatch.chdir(ROOT)
     matrix=replay_matrix()
     assert {item["release-id"] for item in matrix} == {
+        "identity-access-domain-observability-ai",
         "identity-access-domain-auth", "identity-access-domain-supabase-identity",
         "identity-access-domain-supabase-billing", "identity-access-domain-payments",
         "identity-access-telemetry-service-account",
@@ -48,8 +49,8 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     workflow=yaml.safe_load(text)
     triggers=workflow.get('on',workflow.get(True))
     assert set(triggers['workflow_dispatch']['inputs']) == {'delivery_id', 'release_id'}
-    assert set(triggers)=={'workflow_dispatch', 'schedule'}
-    assert triggers['schedule']==[{'cron': '17 6 * * *'}]
+    assert set(triggers)=={'workflow_dispatch'}
+    assert triggers['workflow_dispatch']['inputs']['release_id']['required'] is True
     assert '--replay-only' in text and 'accepted-bundle' in text
     publisher=yaml.safe_load((ROOT/'.github/workflows/static-release.yml').read_text())
     assert publisher['concurrency']['group']=='identity-access-static-release-${{ inputs.contract }}'

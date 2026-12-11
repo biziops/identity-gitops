@@ -79,14 +79,12 @@ spec:
     forceConflictObjects:
     - apps/Deployment/supabase-identity/identity-avatar-worker
     - apps/Deployment/supabase-identity/supabase-identity-auth
+    - apps/Deployment/supabase-identity/supabase-identity-kong
+    - apps/Deployment/supabase-identity/supabase-identity-meta
     - apps/Deployment/supabase-identity/supabase-identity-realtime
     - apps/Deployment/supabase-identity/supabase-identity-rest
     - apps/Deployment/supabase-identity/supabase-identity-rest-ro
-    - batch/Job/supabase-identity/supabase-agent-directory-v2
-    - batch/Job/supabase-identity/supabase-agent-federation-channels-v1
-    - batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1
-    - batch/Job/supabase-identity/supabase-agent-town-presence-v1
-    - batch/Job/supabase-identity/supabase-codex-session-presence-v1
+    - apps/Deployment/supabase-identity/supabase-identity-studio
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - core/ConfigMap/supabase-identity/supabase-agent-directory-v2
@@ -131,7 +129,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:c955b2c3611b808623db506c3b77b0dbfebef323fefc0de723bbd1fe2ec09523
+    digest: sha256:7a1a0767aa1c6ec40c4befee73a8df97ddff37c618e45c2df8969d627bf62bee
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

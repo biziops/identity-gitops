@@ -18,6 +18,6 @@ def test_attempt_identity_does_not_change_or_claim_resource_metadata():
 def test_scope_uses_only_the_reviewed_matrix():
     matrix = [{'release-id':'synthetic-a','contract':'contracts/a.yaml'},
               {'release-id':'synthetic-b','contract':'contracts/b.yaml'}]
-    assert bounded_matrix(matrix, '') == matrix
+    with pytest.raises(ValueError): bounded_matrix(matrix, '')
     assert bounded_matrix(matrix, 'synthetic-b') == [matrix[1]]
     with pytest.raises(ValueError): bounded_matrix(matrix, '../../unreviewed')

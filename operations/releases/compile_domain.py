@@ -27,6 +27,8 @@ RETIREMENTS = {
         'apps/Deployment/payments/hyperswitch-web',
         'core/ConfigMap/payments/hyperswitch-superposition-schema',
         'core/ConfigMap/payments/hyperswitch-superposition-seed',
+        'apps/Deployment/payments/hyperswitch-superposition',
+        'core/Service/payments/hyperswitch-superposition',
         'core/Service/payments/hyperswitch-web',
         'gateway.networking.k8s.io/HTTPRoute/payments/hyperswitch-control-center-public',
         'gateway.networking.k8s.io/HTTPRoute/payments/hyperswitch-router-public',
@@ -34,13 +36,9 @@ RETIREMENTS = {
     },
 }
 PUBLISHABLE_ONE_SHOT_JOBS = {
+    "batch/Job/supabase-billing/biziops-invocation-rotation-verify-v1",
     'batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1',
     'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2',
-    'batch/Job/supabase-identity/supabase-codex-session-presence-v1',
-    'batch/Job/supabase-identity/supabase-agent-town-presence-v1',
-    'batch/Job/supabase-identity/supabase-agent-directory-v2',
-    'batch/Job/supabase-identity/supabase-agent-federation-channels-v1',
-    'batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1',
     'batch/Job/supabase-identity/supabase-oauth-application-runtime-v2',
 }
 
@@ -111,7 +109,7 @@ def compile_outputs():
             'authorityDomain':DOMAIN,'target':{'cluster':'re8ch','namespace':namespace},
             'source':{'renderer':'kustomize','revision':'github-main-reviewed','repository':REPOSITORY,'path':'releases/'+name},
             'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},
-            'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({group(d)+'/'+d['kind'] for d in objects}|retired_resources),'objectNames':sorted({d['metadata']['name'] for d in objects}|retired_names),'allowClusterScoped':False,'requireExisting':namespace != 'supabase-identity','forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},
+            'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({group(d)+'/'+d['kind'] for d in objects}|retired_resources),'objectNames':sorted({d['metadata']['name'] for d in objects}|retired_names),'allowClusterScoped':False,'requireExisting':namespace not in {'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'},'forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},
             'inventory':{'digest':digest(canonical(inventory))},
             'lifecycle':{'prune':bool(retired),'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':retired}}}
         body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True)
@@ -132,7 +130,7 @@ def compile_outputs():
             # Kubernetes cannot authorize create by resourceName because the
             # object name is not part of the authorization attributes. The
             # signed contract and executor enforce the exact object allowlist.
-            if namespace == 'supabase-identity':
+            if namespace in {'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'}:
                 role_rules.append({'apiGroups':['' if api=='core' else api],
                                    'resources':[resource],'verbs':['create']})
         retired_rules=defaultdict(set)

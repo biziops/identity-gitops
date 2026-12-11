@@ -36,9 +36,9 @@ def test_existing_release_remains_single_writer():
     'supabase-agent-federation-channels-v1',
     'supabase-agent-federation-dispatch-v1',
 ])
-def test_agent_federation_migrations_are_publishable(name):
+def test_agent_federation_migrations_are_not_replayed_by_identity(name):
     item = obj('Job', 'batch/v1', namespace='supabase-identity', name=name)
-    assert compiler.classify(item, set()) is None
+    assert compiler.classify(item, set()) == 'one-shot-job-platform-owned'
 
 def test_long_namespace_names_do_not_collide():
     names=[compiler.release_name('a'*56+suffix) for suffix in ['-first','-other']]

@@ -35,14 +35,15 @@ def test_codex_session_presence_is_in_signed_release_and_exact_executor_scope():
         (ROOT / "releases/identity-access-domain-supabase-identity/resources.yaml").read_text()
     ) if item]
     identities = {(item["kind"], item["metadata"]["name"]) for item in resources}
-    assert {("ConfigMap", NAME), ("Job", NAME)} <= identities
+    assert ("ConfigMap", NAME) in identities
+    assert ("Job", NAME) not in identities
 
     contract = yaml.safe_load(
         (ROOT / "contracts/identity-access-domain-supabase-identity.yaml").read_text()
     )
     authorization = contract["spec"]["authorization"]
     assert NAME in authorization["objectNames"]
-    assert f"batch/Job/supabase-identity/{NAME}" in authorization["forceConflictObjects"]
+    assert f"batch/Job/supabase-identity/{NAME}" not in authorization["forceConflictObjects"]
     assert f"core/ConfigMap/supabase-identity/{NAME}" in authorization["forceConflictObjects"]
 
     documents = list(yaml.safe_load_all(
@@ -53,4 +54,4 @@ def test_codex_session_presence_is_in_signed_release_and_exact_executor_scope():
     for kind in ("jobs", "configmaps"):
         rule = next(item for item in role["rules"]
                     if item["resources"] == [kind] and "resourceNames" in item)
-        assert NAME in rule["resourceNames"]
+        assert (NAME in rule["resourceNames"]) is (kind == "configmaps")

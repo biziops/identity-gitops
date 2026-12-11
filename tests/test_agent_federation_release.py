@@ -40,7 +40,7 @@ def test_federation_migrations_are_ordered_and_bounded():
     )
 
 
-def test_generated_release_contract_contains_federation_jobs():
+def test_identity_does_not_replay_agent_federation_jobs():
     contract = yaml.safe_load(
         (ROOT / "contracts/identity-access-domain-supabase-identity.yaml").read_text()
     )
@@ -51,5 +51,5 @@ def test_generated_release_contract_contains_federation_jobs():
         "supabase-agent-federation-dispatch-v1",
     ):
         assert name in names
-        assert f"batch/Job/supabase-identity/{name}" in inventory
+        assert f"batch/Job/supabase-identity/{name}" not in inventory
         assert f"core/ConfigMap/supabase-identity/{name}" in inventory

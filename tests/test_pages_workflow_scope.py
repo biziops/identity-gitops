@@ -42,6 +42,7 @@ def test_runtime_reconcile_has_no_push_trigger():
     workflow = (ROOT / ".github/workflows/identity-access-reconcile.yml").read_text()
     event_block = workflow.split("permissions:", 1)[0]
 
-    assert "schedule:" in event_block
+    assert "schedule:" not in event_block
+    assert "schedule:" in (ROOT / ".github/workflows/service-reconcile-schedule.yml").read_text()
     assert "workflow_dispatch:" in event_block
     assert "push:" not in event_block
