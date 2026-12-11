@@ -23,6 +23,14 @@ REPLAY_WORKFLOW = ".github/workflows/identity-access-reconcile.yml"
 REPLAY_ENVIRONMENT = "release-reconciler-identity-access"
 REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-identity-access"
 
+ACTIVE_RELEASES = frozenset({
+    "identity-access-domain-auth",
+    "identity-access-domain-supabase-identity",
+    "identity-access-domain-supabase-billing",
+    "identity-access-domain-payments",
+    "identity-access-telemetry-service-account",
+})
+
 
 def sha256(path: Path) -> str:
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
@@ -34,6 +42,8 @@ def validate_contract(path: Path) -> dict[str, str]:
         raise ValueError("contract must be a YAML file under contracts")
     contract = yaml.safe_load(resolved.read_text())
     spec = contract["spec"]
+    if contract["metadata"]["name"] not in ACTIVE_RELEASES:
+        raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
     if spec["target"].get("cluster") != "re8ch":
         raise ValueError("identity profile requires the exact RE8CH cluster")
     if spec.get("authorityDomain") != "identity-access":
@@ -85,6 +95,8 @@ def replay_provenance(contract: dict) -> dict[str, str] | None:
 def replay_matrix() -> list[dict[str, str]]:
     result = []
     for path in sorted(CONTRACT_ROOT.glob("identity-access-*.yaml")):
+        if path.stem not in ACTIVE_RELEASES:
+            continue
         profile = validate_contract(path.relative_to(ROOT))
         result.append({**profile, "contract": str(path.relative_to(ROOT)),
                        "environment": REPLAY_ENVIRONMENT, "audience": REPLAY_AUDIENCE})
