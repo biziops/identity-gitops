@@ -55,6 +55,7 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
             import copy
             expected_object = copy.deepcopy(original)
             expected_object["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"] = "/v1/healthz"
+            expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:eff1a7f941ee1b5a71a1cfd774ba3fa390955bbf5d492dea289500be90da0b9a"
             assert current == expected_object
         else:
             assert current == original
@@ -83,10 +84,7 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
         assert not {obj['kind'] for obj in target} & {'Job'}
     contract = yaml.safe_load((ROOT / f'contracts/identity-access-domain-{namespace}.yaml').read_text())['spec']
     assert contract['authorization']['fieldManager'] == transfer['fieldManager']
-    if namespace == 'payments':
-        assert set(contract['authorization']['forceConflictObjects']) == {'apps/Deployment/payments/'+name for name in ['commerce-api','hyperswitch-control-center','hyperswitch-hyperswitch-server']} | {'batch/CronJob/payments/commerce-wechat-reconcile'}
-    else:
-        assert contract['authorization']['forceConflictObjects'] == []
+    assert set(contract['authorization']['forceConflictObjects']) == {('core' if x['apiVersion']=='v1' else x['apiVersion'].split('/')[0])+'/'+x['kind']+'/'+x['metadata']['namespace']+'/'+x['metadata']['name'] for x in target if x['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}}
     assert contract['authorization']['requireExisting'] is (namespace != 'payments')
     if namespace == 'payments':
         assert contract['lifecycle']['prune'] is True

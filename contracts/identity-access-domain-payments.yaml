@@ -59,9 +59,30 @@ spec:
     requireExisting: false
     forceConflictObjects:
     - apps/Deployment/payments/commerce-api
+    - apps/Deployment/payments/commerce-postgrest-ro
+    - apps/Deployment/payments/commerce-postgrest-rw
     - apps/Deployment/payments/hyperswitch-control-center
     - apps/Deployment/payments/hyperswitch-hyperswitch-server
+    - apps/Deployment/payments/nuclio-payment-registry-api
+    - apps/Deployment/payments/payment-postgrest
+    - apps/Deployment/payments/payment-postgrest-ro
+    - apps/Deployment/payments/re8ch-catalog
     - batch/CronJob/payments/commerce-wechat-reconcile
+    - core/Service/payments/commerce-api
+    - core/Service/payments/commerce-postgrest-ro
+    - core/Service/payments/commerce-postgrest-rw
+    - core/Service/payments/nuclio-payment-registry-api
+    - core/Service/payments/payment-postgrest
+    - core/Service/payments/payment-postgrest-ro
+    - core/Service/payments/re8ch-catalog
+    - gateway.networking.k8s.io/HTTPRoute/payments/commerce-db-ro
+    - gateway.networking.k8s.io/HTTPRoute/payments/commerce-db-rw
+    - gateway.networking.k8s.io/HTTPRoute/payments/commerce-public-api
+    - gateway.networking.k8s.io/HTTPRoute/payments/payment-postgrest-ro
+    - gateway.networking.k8s.io/HTTPRoute/payments/payment-postgrest-rw
+    - gateway.networking.k8s.io/HTTPRoute/payments/re8ch-catalog-public
+    - gateway.networking.k8s.io/HTTPRoute/payments/re8ch-payment-registry-auth-center
+    - gateway.networking.k8s.io/HTTPRoute/payments/re8ch-payment-registry-public
   inventory:
     digest: sha256:be22931ae4e901f1e11c6ff4fa98513e87931dc2bb6a311a1974edb609f3ec69
   lifecycle:

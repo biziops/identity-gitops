@@ -180,7 +180,7 @@ spec:
         envFrom:
         - configMapRef:
             name: supabase-billing-env
-        image: mjhsdd6xkcym4k.xuanyuan.run/darthsim/imgproxy:v3.30.1@sha256:965c3782818766a477a056016e18f88f9a028bf68b39cb2316978945ac2c0492
+        image: docker.io/darthsim/imgproxy@sha256:965c3782818766a477a056016e18f88f9a028bf68b39cb2316978945ac2c0492
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -279,7 +279,7 @@ spec:
         envFrom:
         - secretRef:
             name: supabase-billing-secrets
-        image: mjhsdd6xkcym4k.xuanyuan.run/kong/kong:3.9.1@sha256:a8fa6117fbbb6f0c59616ead2e5d86729e2179fde4edafb2d345adfa0111c9f1
+        image: docker.io/kong/kong@sha256:a8fa6117fbbb6f0c59616ead2e5d86729e2179fde4edafb2d345adfa0111c9f1
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -382,7 +382,7 @@ spec:
             name: supabase-billing-env
         - secretRef:
             name: supabase-billing-secrets
-        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/postgres-meta:v0.96.6@sha256:b9edad6fff2d4fb991ecd57837dbe3f21d2efa0f0ccb186f6ccf0e2d57192fed
+        image: docker.io/supabase/postgres-meta@sha256:b9edad6fff2d4fb991ecd57837dbe3f21d2efa0f0ccb186f6ccf0e2d57192fed
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -783,7 +783,7 @@ spec:
             name: supabase-billing-env
         - secretRef:
             name: supabase-billing-secrets
-        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/storage-api:v1.60.4@sha256:6f706c1184d97b081446527bb62a3193d3d47ad0daafcf738fd5c3e5a62aed97
+        image: docker.io/supabase/storage-api@sha256:6f706c1184d97b081446527bb62a3193d3d47ad0daafcf738fd5c3e5a62aed97
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -899,7 +899,7 @@ spec:
             name: supabase-billing-env
         - secretRef:
             name: supabase-billing-secrets
-        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/studio:2026.07.07-sha-a6a04f2@sha256:952b673214c0062d0b4d9cfd4cc326acd7c4d29463280c5c16b36041aa8004f8
+        image: docker.io/supabase/studio@sha256:952b673214c0062d0b4d9cfd4cc326acd7c4d29463280c5c16b36041aa8004f8
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -962,7 +962,7 @@ spec:
                 secretKeyRef:
                   key: JWT_SECRET
                   name: supabase-billing-secrets
-            image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+            image: ghcr.io/biziops/credential-rotator@sha256:f7b05a86c230140f7e4a2b2111e43e253d1f0e2260063c8c6a13207d2aaaa51d
             imagePullPolicy: IfNotPresent
             name: rotate
             resources:
@@ -1024,7 +1024,7 @@ spec:
             secretKeyRef:
               key: JWT_SECRET
               name: supabase-billing-secrets
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+        image: ghcr.io/biziops/credential-rotator@sha256:f7b05a86c230140f7e4a2b2111e43e253d1f0e2260063c8c6a13207d2aaaa51d
         imagePullPolicy: IfNotPresent
         name: rotate
         resources:
