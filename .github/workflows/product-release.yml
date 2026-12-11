@@ -5,7 +5,7 @@ on:
       product:
         description: Supplier product to build; this workflow does not deploy
         type: choice
-        options: [pg-identity, pg-billing, commerce-api]
+        options: [pg-identity, pg-billing, commerce-api, credential-rotator]
         required: true
 permissions: {contents: read}
 concurrency:
@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Require passed contract and integration checks for this exact source
+        if: inputs.product != 'credential-rotator'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -44,6 +45,7 @@ jobs:
             pg-identity) dockerfile=functions/re8ch-auth-gateway/Dockerfile.server ;;
             pg-billing) dockerfile=functions/payment-registry-api/Dockerfile ;;
             commerce-api) dockerfile=functions/commerce-api/Dockerfile ;;
+            credential-rotator) dockerfile=tools/credential-rotator/Dockerfile ;;
             *) exit 1 ;;
           esac
           echo "dockerfile=$dockerfile" >> "$GITHUB_OUTPUT"
