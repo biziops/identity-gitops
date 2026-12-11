@@ -77,7 +77,10 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
         assert not {obj['kind'] for obj in target} & {'Job'}
     contract = yaml.safe_load((ROOT / f'contracts/identity-access-domain-{namespace}.yaml').read_text())['spec']
     assert contract['authorization']['fieldManager'] == transfer['fieldManager']
-    assert contract['authorization']['forceConflictObjects'] == []
+    if namespace == 'payments':
+        assert set(contract['authorization']['forceConflictObjects']) == {'apps/Deployment/payments/'+name for name in ['commerce-api','hyperswitch-control-center','hyperswitch-hyperswitch-server']} | {'batch/CronJob/payments/commerce-wechat-reconcile'}
+    else:
+        assert contract['authorization']['forceConflictObjects'] == []
     assert contract['authorization']['requireExisting'] is (namespace != 'payments')
     if namespace == 'payments':
         assert contract['lifecycle']['prune'] is True
