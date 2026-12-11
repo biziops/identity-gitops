@@ -38,7 +38,11 @@ def test_replay_requires_exact_healthy_acceptance(tmp_path,monkeypatch,fault,bui
 def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     monkeypatch.chdir(ROOT)
     matrix=replay_matrix()
-    assert len(matrix)==15
+    assert {item["release-id"] for item in matrix} == {
+        "identity-access-domain-auth", "identity-access-domain-supabase-identity",
+        "identity-access-domain-supabase-billing", "identity-access-domain-payments",
+        "identity-access-telemetry-service-account",
+    }
     assert all(p['audience']==REPLAY_AUDIENCE for p in matrix)
     text=(ROOT/'.github/workflows/identity-access-reconcile.yml').read_text()
     workflow=yaml.safe_load(text)

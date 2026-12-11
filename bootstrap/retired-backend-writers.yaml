@@ -1,0 +1,218 @@
+{
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "Role",
+  "metadata": {
+    "name": "auth-gateway-runtime-release",
+    "namespace": "auth",
+    "annotations": {
+      "delivery.re8ch.com/retired-to": "biziops/identity-gitops"
+    }
+  },
+  "rules": [
+    {
+      "apiGroups": [
+        "apps"
+      ],
+      "resourceNames": [
+        "re8ch-auth-gateway",
+        "re8ch-user-center"
+      ],
+      "resources": [
+        "deployments"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "apiGroups": [
+        ""
+      ],
+      "resourceNames": [
+        "ssa-state-auth-gateway-runtime",
+        "ssa-state-user-hub-runtime"
+      ],
+      "resources": [
+        "configmaps"
+      ],
+      "verbs": [
+        "get"
+      ]
+    }
+  ]
+}
+---
+{
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "Role",
+  "metadata": {
+    "name": "main-commerce-billing-payments",
+    "namespace": "payments",
+    "annotations": {
+      "delivery.re8ch.com/retired-to": "biziops/identity-gitops"
+    }
+  },
+  "rules": [
+    {
+      "apiGroups": [
+        "apps"
+      ],
+      "resourceNames": [
+        "commerce-api",
+        "commerce-postgrest-ro",
+        "commerce-postgrest-rw",
+        "nuclio-payment-registry-api",
+        "payment-postgrest",
+        "payment-postgrest-ro",
+        "re8ch-catalog"
+      ],
+      "resources": [
+        "deployments"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "apiGroups": [
+        ""
+      ],
+      "resourceNames": [
+        "ssa-state-main-commerce-billing-payments"
+      ],
+      "resources": [
+        "configmaps"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "apiGroups": [
+        ""
+      ],
+      "resourceNames": [
+        "commerce-api",
+        "commerce-postgrest-ro",
+        "commerce-postgrest-rw",
+        "nuclio-payment-registry-api",
+        "payment-postgrest",
+        "payment-postgrest-ro",
+        "re8ch-catalog"
+      ],
+      "resources": [
+        "services"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "apiGroups": [
+        "gateway.networking.k8s.io"
+      ],
+      "resourceNames": [
+        "commerce-db-ro",
+        "commerce-db-rw",
+        "commerce-public-api",
+        "commerce-user-data-ro",
+        "payment-postgrest-ro",
+        "payment-postgrest-rw",
+        "re8ch-catalog-db-ro",
+        "re8ch-catalog-db-rw",
+        "re8ch-payment-registry-auth-center",
+        "re8ch-payment-registry-public"
+      ],
+      "resources": [
+        "httproutes"
+      ],
+      "verbs": [
+        "get"
+      ]
+    }
+  ]
+}
+---
+{
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "Role",
+  "metadata": {
+    "name": "main-data-storage-supabase-pg-re8ch",
+    "namespace": "supabase-pg-re8ch",
+    "annotations": {
+      "delivery.re8ch.com/retired-to": "biziops/identity-gitops"
+    }
+  },
+  "rules": [
+    {
+      "apiGroups": [
+        "apps"
+      ],
+      "resourceNames": [
+        "supabase-rest"
+      ],
+      "resources": [
+        "deployments"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "apiGroups": [
+        ""
+      ],
+      "resourceNames": [
+        "ssa-state-main-data-storage-supabase-pg-re8ch"
+      ],
+      "resources": [
+        "configmaps"
+      ],
+      "verbs": [
+        "get"
+      ]
+    }
+  ]
+}
+---
+{
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "Role",
+  "metadata": {
+    "name": "main-operations-ui-supabase-pg-re8ch",
+    "namespace": "supabase-pg-re8ch",
+    "annotations": {
+      "delivery.re8ch.com/retired-to": "biziops/identity-gitops"
+    }
+  },
+  "rules": [
+    {
+      "apiGroups": [
+        "batch"
+      ],
+      "resourceNames": [
+        "studio-database-bootstrap-v2"
+      ],
+      "resources": [
+        "jobs"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "apiGroups": [
+        ""
+      ],
+      "resourceNames": [
+        "ssa-state-main-operations-ui-supabase-pg-re8ch"
+      ],
+      "resources": [
+        "configmaps"
+      ],
+      "verbs": [
+        "get"
+      ]
+    }
+  ]
+}
