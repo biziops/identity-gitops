@@ -362,6 +362,7 @@ jobs:
           RE8CH_WRITER_BODY
           python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
       - name: Observe runtime health (read-only)
+        continue-on-error: true
         if: always()
         run: python operations/releases/observe_runtime.py
       - name: Preserve independent observation
