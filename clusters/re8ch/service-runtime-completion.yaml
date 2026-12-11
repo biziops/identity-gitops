@@ -27,7 +27,7 @@ spec:
                 secretKeyRef:
                   key: JWT_SECRET
                   name: supabase-billing-secrets
-            image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+            image: ghcr.io/biziops/credential-rotator@sha256:f7b05a86c230140f7e4a2b2111e43e253d1f0e2260063c8c6a13207d2aaaa51d
             imagePullPolicy: IfNotPresent
             name: rotate
             resources:
@@ -610,7 +610,7 @@ spec:
             secretKeyRef:
               key: JWT_SECRET
               name: supabase-billing-secrets
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+        image: ghcr.io/biziops/credential-rotator@sha256:f7b05a86c230140f7e4a2b2111e43e253d1f0e2260063c8c6a13207d2aaaa51d
         imagePullPolicy: IfNotPresent
         name: rotate
         resources:

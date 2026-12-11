@@ -38,7 +38,16 @@ spec:
     - supabase-rest
     allowClusterScoped: false
     requireExisting: true
-    forceConflictObjects: []
+    forceConflictObjects:
+    - apps/Deployment/supabase-pg-re8ch/supabase-kong
+    - apps/Deployment/supabase-pg-re8ch/supabase-rest
+    - batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2
+    - cilium.io/CiliumNetworkPolicy/supabase-pg-re8ch/supabase-billing-schema-migrator
+    - core/ConfigMap/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2
+    - core/ConfigMap/supabase-pg-re8ch/supabase-billing-org-cluster-bindings-v1
+    - core/ConfigMap/supabase-pg-re8ch/supabase-billing-tool-publication-authority-v1
+    - core/ConfigMap/supabase-pg-re8ch/supabase-kong-config
+    - core/ServiceAccount/supabase-pg-re8ch/supabase-billing-schema-migrator
   inventory:
     digest: sha256:b0ae265e6cda3527db187203df15c020bec3d1ac9d4e76e0aca270d37ba896a0
   lifecycle:

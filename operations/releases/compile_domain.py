@@ -115,8 +115,7 @@ def compile_outputs():
         body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True)
         if namespace in transfers:
             contract['spec']['authorization']['fieldManager']=transfers[namespace]['fieldManager']
-            additions = {(d['kind'], d['metadata']['name']) for d in yaml.safe_load_all((ROOT/'clusters/re8ch/service-runtime-completion.yaml').read_text()) if d and d['metadata']['namespace'] == namespace}
-            contract['spec']['authorization']['forceConflictObjects']=[object_identity(d) for d in objects if (d['kind'], d['metadata']['name']) in additions]
+            contract['spec']['authorization']['forceConflictObjects']=[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]
         compile_bundle(contract,body.encode()) # use the existing validator, never a weaker parallel format
         files[package/'resources.yaml']=body
         files[package/'kustomization.yaml']=yaml.safe_dump({'apiVersion':'kustomize.config.k8s.io/v1beta1','kind':'Kustomization','resources':['resources.yaml']},sort_keys=False)

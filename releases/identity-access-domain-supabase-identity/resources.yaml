@@ -373,7 +373,7 @@ spec:
         envFrom:
         - secretRef:
             name: supabase-identity-secrets
-        image: mjhsdd6xkcym4k.xuanyuan.run/kong/kong:3.9.1@sha256:a8fa6117fbbb6f0c59616ead2e5d86729e2179fde4edafb2d345adfa0111c9f1
+        image: docker.io/kong/kong@sha256:a8fa6117fbbb6f0c59616ead2e5d86729e2179fde4edafb2d345adfa0111c9f1
         imagePullPolicy: IfNotPresent
         name: kong
         ports:
@@ -462,7 +462,7 @@ spec:
             name: supabase-identity-env
         - secretRef:
             name: supabase-identity-secrets
-        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/postgres-meta:v0.96.6@sha256:b9edad6fff2d4fb991ecd57837dbe3f21d2efa0f0ccb186f6ccf0e2d57192fed
+        image: docker.io/supabase/postgres-meta@sha256:b9edad6fff2d4fb991ecd57837dbe3f21d2efa0f0ccb186f6ccf0e2d57192fed
         imagePullPolicy: IfNotPresent
         name: meta
         ports:
@@ -804,7 +804,7 @@ spec:
             name: supabase-identity-env
         - secretRef:
             name: supabase-identity-secrets
-        image: mjhsdd6xkcym4k.xuanyuan.run/supabase/studio:2026.07.07-sha-a6a04f2@sha256:952b673214c0062d0b4d9cfd4cc326acd7c4d29463280c5c16b36041aa8004f8
+        image: docker.io/supabase/studio@sha256:952b673214c0062d0b4d9cfd4cc326acd7c4d29463280c5c16b36041aa8004f8
         imagePullPolicy: IfNotPresent
         name: studio
         ports:
