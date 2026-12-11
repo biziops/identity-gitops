@@ -8,15 +8,15 @@ A badge reports its latest workflow, not whole-domain health. Inspect the run's
 declared scope, accepted digest, SSA result and separate runtime observation.
 <!-- gitops-status:end -->
 
-This repository is the desired-state authority for RE8CH identity platform
-guardrails. User Hub and application authentication runtimes remain
-product-owned.
+This repository owns the biziops PG Identity and PG Billing product source,
+API contracts and service delivery. RE8CH supplies metal/cluster resources and
+consumes the independent IdP; service-backend is not the product publisher.
 
 ## Supplier and customer-data boundary
 
 biziops owns this Identity supplier; RE8CH is its declared customer.
-Repository handoff preserves historical artifact provenance. Customer configuration
-and database extraction remain separate work.
+Source and execution custody are moving here while preserving historical
+artifact provenance, customer identities, sessions and ledger history.
 [Supplier declaration](contracts/supplier.json) · [Data and migration contract](docs/SUPPLIER-BOUNDARY.md).
 No Atlantic Identity subscription is declared.
 

@@ -17,6 +17,11 @@ def test_every_historical_contract_is_immutable_and_uses_new_execution():
     assert len(records['contracts']) == 15
     for release_id, entry in records['contracts'].items():
         current = ROOT / 'contracts' / f'{release_id}.yaml'
+        if release_id == 'identity-access-domain-auth':
+            with pytest.raises(ValueError, match='publish a reviewed release'):
+                p.replay_contract(current, p.reference(p.LEGACY, release_id))
+            assert p.replay_contract(current, p.reference(p.CURRENT, release_id)) == current
+            continue
         selected = p.replay_contract(current, p.reference(p.LEGACY, release_id))
         assert selected == ROOT / entry['path']
         historical = yaml.safe_load(selected.read_text())

@@ -1,0 +1,391 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: re8ch-auth-gateway
+  namespace: auth
+  labels:
+    app.kubernetes.io/name: re8ch-auth-gateway
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/part-of: re8ch-auth
+    saas.re8ch.com/tenant: auth
+    saas.re8ch.com/product: re8ch-auth
+    saas.re8ch.com/layer: prod
+    saas.re8ch.com/function: gateway
+spec:
+  # Temporary single replica while R640 local Cilium traffic between the
+  # 10.68.14 and 10.68.9 PodCIDR shards is repaired. Both HA replicas were on
+  # R640, but the 10.68.14 gateway intermittently timed out reaching GoTrue.
+  replicas: 1
+  minReadySeconds: 5
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: re8ch-auth-gateway
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  template:
+    metadata:
+      annotations:
+        scheduling.re8ch.com/placement-class: service-core-r640
+      labels:
+        app.kubernetes.io/name: re8ch-auth-gateway
+        app.kubernetes.io/component: gateway
+        app.kubernetes.io/part-of: re8ch-auth
+        saas.re8ch.com/tenant: auth
+        saas.re8ch.com/product: re8ch-auth
+        saas.re8ch.com/layer: prod
+        saas.re8ch.com/function: gateway
+    spec:
+      terminationGracePeriodSeconds: 45
+      hostNetwork: false
+      # The auth broker must resolve the identity-egress Service even when the
+      # locality-aware advanced DNS VIP is degraded. The canonical kube-dns
+      # Service has all healthy DNS backends and is stable across node moves.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers: [10.43.0.10]
+        searches: [auth.svc.cluster.local, svc.cluster.local, cluster.local]
+        options: [{name: ndots, value: "5"}]
+      nodeSelector:
+        scheduling.re8ch.com/pool-service-core-r640: "true"
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: anchor
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      imagePullSecrets:
+        - name: harbor-auth-admin
+        - name: ghcr-re8ch
+      containers:
+        - name: gateway
+          image: ghcr.io/re8ch/service-backend-auth-gateway@sha256:77db08e130ccbe9328c9ba2499ba4befe74ee84f30c3a1b8aea9c8626b1b58c6
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: IDENTITY_AUTH_INTERNAL_URL
+              value: http://supabase-identity-auth.supabase-identity.svc.cluster.local:9999
+            - name: PLATFORM_ORG_DEPENDENCIES_URL
+              value: http://tenant-control-controller.tenant-infrastructure.svc/v1/organization-dependencies
+            - name: PORT
+              value: "8080"
+            - name: NODE_ENV
+              value: prod
+            - name: GODEBUG
+              value: netdns=cgo
+            - name: HTTPS_PROXY
+              # External OAuth providers use the managed egress proxy.
+              value: http://mihomos-node-cn-local.egress-fabric.svc.cluster.local:17891
+            - name: HTTP_PROXY
+              value: http://mihomos-node-cn-local.egress-fabric.svc.cluster.local:17891
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,api.re8ch.com"
+            - name: API_BASE_URL
+              value: https://api.re8ch.com/auth
+            - name: PUBLIC_API_BASE_URL
+              value: https://api.re8ch.com/auth
+            - name: IDENTITY_AUTH_URL
+              value: https://db-rw.re8ch.com/auth/v1
+            - name: IDENTITY_USER_URL
+              value: http://supabase-identity-auth.supabase-identity.svc.cluster.local:9999/user
+            - name: IDENTITY_RO_URL
+              value: http://supabase-identity-rest-ro.supabase-identity.svc.cluster.local:3000
+            - name: IDENTITY_RW_URL
+              value: http://supabase-identity-rest.supabase-identity.svc.cluster.local:3000
+            - name: IDENTITY_AVATAR_COS_BUCKET
+              value: re8ch-avatars-1301339749
+            - name: IDENTITY_AVATAR_COS_REGION
+              value: ap-guangzhou
+            - name: IDENTITY_PGRST_JWT_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: IDENTITY_PGRST_JWT_SECRET}
+            - name: IDENTITY_GOTRUE_SERVICE_ROLE_KEY
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: IDENTITY_GOTRUE_SERVICE_ROLE_KEY}
+            - name: IDENTITY_SEND_EMAIL_HOOK_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: IDENTITY_SEND_EMAIL_HOOK_SECRET}
+            - name: IDENTITY_SEND_SMS_HOOK_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: IDENTITY_SEND_SMS_HOOK_SECRET}
+            - name: TENCENT_SECRET_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TENCENT_SECRET_ID}
+            - name: TENCENT_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TENCENT_SECRET_KEY}
+            - name: TENCENT_SMS_SDK_APP_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TENCENT_SMS_SDK_APP_ID}
+            - name: TENCENT_SMS_SIGN_NAME
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TENCENT_SMS_SIGN_NAME}
+            - name: TENCENT_SMS_TEMPLATE_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TENCENT_SMS_TEMPLATE_ID}
+            - name: IDENTITY_AVATAR_COS_SECRET_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: IDENTITY_AVATAR_COS_SECRET_ID}
+            - name: IDENTITY_AVATAR_COS_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: IDENTITY_AVATAR_COS_SECRET_KEY}
+            - name: IDENTITY_V2_RETURN_ORIGINS
+              value: https://auth.re8ch.com,https://re8ch.com,https://api.re8ch.com
+            - name: MGR_RPC_RW_BASE_URL
+              value: http://$(AUTH_POSTGREST_SERVICE_HOST):$(AUTH_POSTGREST_SERVICE_PORT_HTTP)
+            - name: MGR_RPC_RO_BASE_URL
+              value: http://$(AUTH_POSTGREST_SERVICE_HOST):$(AUTH_POSTGREST_SERVICE_PORT_HTTP)
+            - name: AUTH_SERVICE_ROLE
+              value: auth_app_rw
+            - name: AUTH_GATEWAY_COOKIE_NAME
+              value: re8ch_sso
+            - name: AUTH_GATEWAY_STATE_COOKIE_NAME
+              value: re8ch_login_state
+            - name: AUTH_GATEWAY_COOKIE_DOMAIN
+              value: .re8ch.com
+            - name: AUTH_GATEWAY_SESSION_TTL
+              value: 720h
+            - name: AUTH_EMAIL_OTP_EXPOSE_CODE
+              value: "false"
+            - name: AUTH_EMAIL_DELIVERY
+              value: smtp
+            - name: AUTH_PHONE_OTP_EXPOSE_CODE
+              value: "false"
+            - name: AUTH_PHONE_SMS_DELIVERY
+              value: aliyun
+            - name: PHONE_SMS_MOCK
+              value: "false"
+            - name: AUTH_SMTP_HOST
+              value: smtp.feishu.cn
+            - name: AUTH_SMTP_PORT
+              value: "465"
+            - name: AUTH_SMTP_TLS_MODE
+              value: ssl
+            - name: AUTH_SMTP_TIMEOUT
+              value: 4s
+            - name: AUTH_SMTP_USERNAME
+              value: business@re8ch.com
+            - name: AUTH_SMTP_FROM
+              value: business@re8ch.com
+            - name: AUTH_SMTP_FROM_NAME
+              value: RE8CH Business
+            - name: AUTH_GATEWAY_DEFAULT_RETURN_URL
+              value: https://auth.re8ch.com
+            - name: AUTH_ACCOUNT_ORIGINS
+              value: https://re8ch.com,https://api.re8ch.com,https://auth.re8ch.com
+            - name: PGRST_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: PGRST_JWT_SECRET
+            - name: GOOGLE_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: GOOGLE_OIDC_CLIENT_ID
+                  optional: true
+            - name: GOOGLE_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: GOOGLE_OIDC_CLIENT_SECRET
+                  optional: true
+            - name: GITHUB_OAUTH_CLIENT_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: GITHUB_OAUTH_CLIENT_ID, optional: true}
+            - name: GITHUB_OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: GITHUB_OAUTH_CLIENT_SECRET, optional: true}
+            - name: GITHUB_ALLOWED_ORGS
+              value: re8ch
+            - name: WECHAT_WEB_APP_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: WECHAT_WEB_APP_ID}
+            - name: WECHAT_WEB_APP_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: WECHAT_WEB_APP_SECRET}
+            - name: WECHAT_MINI_APP_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: WECHAT_MINI_APP_ID, optional: true}
+            - name: WECHAT_MINI_APP_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: WECHAT_MINI_APP_SECRET, optional: true}
+            - name: ALIPAY_MINI_APP_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: ALIPAY_MINI_APP_ID, optional: true}
+            - name: ALIPAY_MINI_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: ALIPAY_MINI_PRIVATE_KEY, optional: true}
+            - name: DOUYIN_MINI_APP_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: DOUYIN_MINI_APP_ID, optional: true}
+            - name: DOUYIN_MINI_APP_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: DOUYIN_MINI_APP_SECRET, optional: true}
+            - name: TIKTOK_MINIS_CLIENT_KEY
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TIKTOK_MINIS_CLIENT_KEY, optional: true}
+            - name: TIKTOK_MINIS_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TIKTOK_MINIS_CLIENT_SECRET, optional: true}
+            - name: TIKTOK_CLIENT_KEY
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TIKTOK_CLIENT_KEY, optional: true}
+            - name: TIKTOK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: TIKTOK_CLIENT_SECRET, optional: true}
+            - name: META_FACEBOOK_APP_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: META_FACEBOOK_APP_ID, optional: true}
+            - name: META_FACEBOOK_APP_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: META_FACEBOOK_APP_SECRET, optional: true}
+            - name: META_INSTAGRAM_APP_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: META_INSTAGRAM_APP_ID, optional: true}
+            - name: META_INSTAGRAM_APP_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: META_INSTAGRAM_APP_SECRET, optional: true}
+            - name: APPLE_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: APPLE_OIDC_CLIENT_ID, optional: true}
+            - name: APPLE_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: APPLE_OIDC_CLIENT_SECRET, optional: true}
+            - name: AUTH_OIDC_CLIENT_ID
+              value: stalwart-idp
+            - name: AUTH_OIDC_CLOUD_DISK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: cloud-disk-oidc-client-auth, key: client-secret}
+            - name: AUTH_OIDC_PUBLIC_CLIENT_IDS
+              value: re8ch-cloud-platform-tool,re8ch-platform-admin,re8ch-tenant
+            - name: AUTH_OIDC_STALWART_WEBUI_REDIRECT_URIS
+              value: "https://id.re8ch.com/account/oauth/callback,https://id.re8ch.com/admin/oauth/callback,https://stalwart-admin.service.re8ch.com/admin/oauth/callback,https://mail.re8ch.com/ar/auth/callback,https://mail.re8ch.com/ca/auth/callback,https://mail.re8ch.com/cs/auth/callback,https://mail.re8ch.com/da/auth/callback,https://mail.re8ch.com/de/auth/callback,https://mail.re8ch.com/en/auth/callback,https://mail.re8ch.com/es/auth/callback,https://mail.re8ch.com/fa/auth/callback,https://mail.re8ch.com/fr/auth/callback,https://mail.re8ch.com/he/auth/callback,https://mail.re8ch.com/hu/auth/callback,https://mail.re8ch.com/it/auth/callback,https://mail.re8ch.com/ja/auth/callback,https://mail.re8ch.com/ko/auth/callback,https://mail.re8ch.com/lv/auth/callback,https://mail.re8ch.com/mn/auth/callback,https://mail.re8ch.com/nb/auth/callback,https://mail.re8ch.com/nl/auth/callback,https://mail.re8ch.com/pl/auth/callback,https://mail.re8ch.com/pt/auth/callback,https://mail.re8ch.com/ro/auth/callback,https://mail.re8ch.com/ru/auth/callback,https://mail.re8ch.com/sk/auth/callback,https://mail.re8ch.com/tr/auth/callback,https://mail.re8ch.com/uk/auth/callback,https://mail.re8ch.com/zh/auth/callback,https://mail.re8ch.com/zh-TW/auth/callback,https://tools.service.re8ch.com/collaboration/oauth/callback"
+            - name: AUTH_OIDC_ISSUER
+              value: https://auth.re8ch.com
+            - name: AUTH_OIDC_SIGNING_KEY_PEM
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-broker-client, key: AUTH_OIDC_SIGNING_KEY_PEM}
+            - name: AUTH_OIDC_REDIRECT_URI
+              value: https://id.re8ch.com/account/oauth/callback
+            - name: AUTHENTIK_OIDC_ISSUER
+              value: https://auth.re8ch.com/application/o/re8ch-business/
+            - name: AUTHENTIK_OIDC_SCOPES
+              value: openid email profile groups
+            - name: AUTHENTIK_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: AUTHENTIK_OIDC_CLIENT_ID
+                  optional: true
+            - name: AUTHENTIK_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: AUTHENTIK_OIDC_CLIENT_SECRET
+                  optional: true
+            - name: AUTH_GATEWAY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: AUTH_GATEWAY_COOKIE_SECRET
+            - name: AUTH_GATEWAY_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: AUTH_GATEWAY_INTERNAL_TOKEN
+            - name: AUTH_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: AUTH_SMTP_PASSWORD
+            - name: ALIYUN_SMS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: ALIYUN_SMS_ACCESS_KEY_ID
+                  optional: true
+            - name: ALIYUN_SMS_ACCESS_KEY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: ALIYUN_SMS_ACCESS_KEY_SECRET
+                  optional: true
+            - name: ALIYUN_SMS_SIGN_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: ALIYUN_SMS_SIGN_NAME
+                  optional: true
+            - name: ALIYUN_SMS_TEMPLATE_CODE_LOGIN
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: ALIYUN_SMS_TEMPLATE_CODE_LOGIN
+                  optional: true
+            - name: ALIYUN_SMS_TEMPLATE_CODE
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: ALIYUN_SMS_TEMPLATE_CODE
+                  optional: true
+            - name: ALIYUN_SMS_SIGN_NAME_INTL
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: ALIYUN_SMS_SIGN_NAME_INTL, optional: true}
+            - name: ALIYUN_SMS_TEMPLATE_CODE_INTL
+              valueFrom:
+                secretKeyRef: {name: re8ch-auth-gateway-secrets, key: ALIYUN_SMS_TEMPLATE_CODE_INTL, optional: true}
+            - name: ALIYUN_SMS_REGION_ID
+              value: cn-hangzhou
+            - name: ALIYUN_SMS_ENDPOINT
+              value: dysmsapi.aliyuncs.com
+            - name: FOSSBILLING_API_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: FOSSBILLING_API_BASE_URL
+                  optional: true
+            - name: FOSSBILLING_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: re8ch-auth-gateway-secrets
+                  key: FOSSBILLING_API_KEY
+                  optional: true
+            - name: AUTH_OIDC_LITELLM_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: litellm-userhub-oidc-client, key: client-secret}
+            - name: MANAGED_ADMIN_AGENT_SESSION_WORKER
+              value: enabled
+            - name: AGENT_SESSION_CUSTODY_URL
+              value: https://tools.service.re8ch.com/internal/agent-session-custody
+            - name: AGENT_SESSION_CUSTODY_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef: {name: agent-session-custody-client, key: token}
+          readinessProbe:
+            httpGet:
+              path: /auth/healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /auth/healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
