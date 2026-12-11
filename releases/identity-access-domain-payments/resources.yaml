@@ -78,7 +78,7 @@ spec:
         envFrom:
         - secretRef:
             name: commerce-api-secrets
-        image: registry.re8ch.com/hyperswitch/processor-commerce-api@sha256:06ca85b64f84bf5c5621e7dca6e4473ae95a469be727f61a0ea72449143d6f46
+        image: ghcr.io/biziops/commerce-api@sha256:72df4ee6f72ccf72b5ae24fb23516c0f4f925288fdfa1f57ed6068393cb18ba4
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -646,7 +646,7 @@ spec:
         envFrom:
         - secretRef:
             name: payment-registry-secrets
-        image: registry.re8ch.com/hyperswitch/processor-payment-registry-api@sha256:b4d03943c801323150e159750add5c4643e34361b8a8ce8e34a495bf76197d70
+        image: ghcr.io/biziops/pg-billing@sha256:eff1a7f941ee1b5a71a1cfd774ba3fa390955bbf5d492dea289500be90da0b9a
         livenessProbe:
           httpGet:
             path: /v1/healthz

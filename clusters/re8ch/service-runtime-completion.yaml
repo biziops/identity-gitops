@@ -145,7 +145,7 @@ spec:
         envFrom:
         - secretRef:
             name: commerce-api-secrets
-        image: registry.re8ch.com/hyperswitch/processor-commerce-api@sha256:06ca85b64f84bf5c5621e7dca6e4473ae95a469be727f61a0ea72449143d6f46
+        image: ghcr.io/biziops/commerce-api@sha256:72df4ee6f72ccf72b5ae24fb23516c0f4f925288fdfa1f57ed6068393cb18ba4
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
