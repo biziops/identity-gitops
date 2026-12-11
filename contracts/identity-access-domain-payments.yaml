@@ -57,7 +57,11 @@ spec:
     - re8ch-payment-registry-public
     allowClusterScoped: false
     requireExisting: false
-    forceConflictObjects: []
+    forceConflictObjects:
+    - apps/Deployment/payments/commerce-api
+    - apps/Deployment/payments/hyperswitch-control-center
+    - apps/Deployment/payments/hyperswitch-hyperswitch-server
+    - batch/CronJob/payments/commerce-wechat-reconcile
   inventory:
     digest: sha256:be22931ae4e901f1e11c6ff4fa98513e87931dc2bb6a311a1974edb609f3ec69
   lifecycle:
