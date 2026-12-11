@@ -12,10 +12,38 @@ This repository owns the biziops PG Identity and PG Billing product source,
 API contracts and service delivery. RE8CH supplies metal/cluster resources and
 consumes the independent IdP; service-backend is not the product publisher.
 
+## Customer deployments
+
+| Customer | Last verified apply (scope: auth gateway / User Hub) | Current service health | Basic parameters |
+| --- | --- | --- | --- |
+| RE8CH | [![RE8CH scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48875379896) | [![RE8CH health](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-health.json)](customers/README.md) | [Installation and service parameters](customers/customers.json) |
+
+The apply badge records a historical, scoped successful execution, not current
+health, a full Identity/Billing rollout or the latest repository revision.
+Missing fresh health evidence remains **unknown**. There is currently one
+Identity customer. biziops is the supplier organization, not a customer tenant.
+
+## Independent reconciliation and success
+
+- Supplier reconcile runs only in `biziops/identity-gitops`, with its own
+  accepted artifacts, state, executor identity and workflow result. It selects
+  only the five declared Identity/Billing release contracts.
+- RE8CH/backend, Pillars and other suppliers reconcile their own inventories.
+  Their checks, readiness and workflow conclusions do not enter this supplier's
+  success condition; this supplier's conclusion does not define theirs.
+- Reconcile success means authorized replay of the exact accepted artifact and
+  successful SSA. Read-only health observations are separate evidence and never
+  rewrite execution receipts or gate reconciliation. API/consumer acceptance is
+  separately scoped; an apply alone cannot establish it.
+- A shared Kubernetes API and bounded writer fence serialize conflicting writes
+  for safety. They grant no cross-product ownership or health-success dependency.
+- Product build, contract validation, customer delivery and current health are
+  separate signals. There is no aggregate badge claiming all are successful.
+
 ## Supplier and customer-data boundary
 
 biziops owns this Identity supplier; RE8CH is its declared customer.
-Source and execution custody are moving here while preserving historical
+Source and execution custody are owned here while preserving historical
 artifact provenance, customer identities, sessions and ledger history.
 [Supplier declaration](contracts/supplier.json) · [Data and migration contract](docs/SUPPLIER-BOUNDARY.md).
 No Atlantic Identity subscription is declared.

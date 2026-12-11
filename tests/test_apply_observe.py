@@ -44,7 +44,17 @@ def test_observation_never_changes_ssa_outcome_or_state(tmp_path, monkeypatch, h
     observe_runtime.observe(tmp_path, contract=contract)
     result = json.loads((tmp_path/'result.json').read_text())
     assert result['outcome'] == outcome
-    assert result['health']['status'] == (health if outcome == 'applied' else 'unknown')
-    if outcome == 'failed':
-        assert result['health']['reason'] == 'execution evidence'
+    assert result['health'] == {'status': 'unknown', 'reason': 'execution evidence'}
+    assert json.loads((tmp_path/'observation.json').read_text())['health']['status'] == health
     assert not (tmp_path/'state').exists()
+
+
+def test_observation_failure_cannot_gate_delivery():
+    from pathlib import Path
+    import yaml
+    root = Path(__file__).resolve().parents[1]
+    for name, job in [('identity-access-reconcile.yml', 'reconcile'), ('static-release.yml', 'execute')]:
+        workflow = yaml.safe_load((root / '.github/workflows' / name).read_text())
+        observer = next(step for step in workflow['jobs'][job]['steps'] if step.get('run') == 'python operations/releases/observe_runtime.py')
+        assert observer['continue-on-error'] is True
+        assert observer['if'] == 'always()'

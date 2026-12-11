@@ -1,0 +1,28 @@
+{
+  "supplier": "biziops",
+  "repository": "biziops/identity-gitops",
+  "customers": [
+    {
+      "id": "re8ch",
+      "services": [
+        "pg-identity",
+        "pg-billing",
+        "open-oauth"
+      ],
+      "infrastructureProvider": "re8ch",
+      "resourceClass": "metal-machine-cluster",
+      "installationRoot": "clusters/re8ch",
+      "apiContract": "api/identity/source-lock.json",
+      "reconcileWorkflow": "identity-access-reconcile.yml",
+      "lastVerifiedApply": {
+        "scope": [
+          "identity-access-domain-auth"
+        ],
+        "sourceRevision": "5eb7aa7d0653eadf5f6f619b316a756a9b61bc7f",
+        "run": "https://github.com/biziops/identity-gitops/actions/runs/48875379896",
+        "meaning": "historical scoped apply; not current health or full service deployment"
+      },
+      "currentHealth": "unknown"
+    }
+  ]
+}
