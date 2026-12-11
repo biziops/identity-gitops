@@ -71,7 +71,7 @@
     {
       "name": "identity-access-domain-supabase-identity",
       "namespace": "supabase-identity",
-      "objects": 53,
+      "objects": 55,
       "contract": "contracts/identity-access-domain-supabase-identity.yaml"
     },
     {

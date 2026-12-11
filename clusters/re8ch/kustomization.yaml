@@ -6,6 +6,7 @@ resources:
 - user-hub-runtime.yaml
 - agent-town-presence.yaml
 - codex-session-presence.yaml
+- agent-activity-ledger.yaml
 - agent-directory-v2.yaml
 - agent-federation-channels.yaml
 - agent-federation-dispatch.yaml
