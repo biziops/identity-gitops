@@ -36,13 +36,6 @@ def observe(root, contract=None):
         # Never expose command input, decrypted values or raw API error bodies.
         observation['health'] = {'status': 'unknown', 'reason': 'Runtime observation unavailable (' + type(error).__name__ + ')'}
     (root / 'observation.json').write_text(json.dumps(observation, sort_keys=True) + '\n')
-    for path in (root / 'result.json', Path('static-release-result.json')):
-        if path.exists() and path.stat().st_size:
-            result = json.loads(path.read_text())
-            if (result.get('releaseId', result.get('release')) == operation['releaseId']
-                    and result.get('outcome') in {'applied', 'healthy', 'degraded', 'aligned', 'recovered'}):
-                result['health'] = observation['health']
-                path.write_text(json.dumps(result, sort_keys=True) + '\n')
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         with open(summary, 'a') as stream:
