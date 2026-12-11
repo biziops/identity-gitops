@@ -1196,6 +1196,7 @@ rules:
   resources:
   - jobs
   resourceNames:
+  - supabase-agent-activity-ledger-v1
   - supabase-agent-directory-v2
   - supabase-agent-federation-channels-v1
   - supabase-agent-federation-dispatch-v1
@@ -1219,6 +1220,7 @@ rules:
   - configmaps
   resourceNames:
   - ssa-state-identity-access-domain-supabase-identity
+  - supabase-agent-activity-ledger-v1
   - supabase-agent-directory-v2
   - supabase-agent-federation-channels-v1
   - supabase-agent-federation-dispatch-v1

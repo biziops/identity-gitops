@@ -35,6 +35,7 @@ spec:
     - allow-auth-route-to-supabase-auth
     - identity-avatar-worker
     - re8ch-supabase-auth-db-rw
+    - supabase-agent-activity-ledger-v1
     - supabase-agent-directory-v2
     - supabase-agent-federation-channels-v1
     - supabase-agent-federation-dispatch-v1
@@ -82,6 +83,7 @@ spec:
     - apps/Deployment/supabase-identity/supabase-identity-realtime
     - apps/Deployment/supabase-identity/supabase-identity-rest
     - apps/Deployment/supabase-identity/supabase-identity-rest-ro
+    - batch/Job/supabase-identity/supabase-agent-activity-ledger-v1
     - batch/Job/supabase-identity/supabase-agent-directory-v2
     - batch/Job/supabase-identity/supabase-agent-federation-channels-v1
     - batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1
@@ -89,6 +91,7 @@ spec:
     - batch/Job/supabase-identity/supabase-codex-session-presence-v1
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
+    - core/ConfigMap/supabase-identity/supabase-agent-activity-ledger-v1
     - core/ConfigMap/supabase-identity/supabase-agent-directory-v2
     - core/ConfigMap/supabase-identity/supabase-agent-federation-channels-v1
     - core/ConfigMap/supabase-identity/supabase-agent-federation-dispatch-v1
@@ -131,7 +134,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:c955b2c3611b808623db506c3b77b0dbfebef323fefc0de723bbd1fe2ec09523
+    digest: sha256:5672509e85454cf8d0bffa7491f8863a2e54e8b17bc76938abc135b2563b6855
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
