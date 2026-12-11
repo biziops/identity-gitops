@@ -1,13 +1,11 @@
 name: identity-access-reconcile
 run-name: identity-access-reconcile ${{ inputs.delivery_id }}
 on:
-  schedule:
-    - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
       release_id:
-        description: One declared release ID; leave empty for the full accepted cohort
-        required: false
+        description: Exactly one independent service release ID
+        required: true
         type: string
       delivery_id:
         description: Release webhook delivery for accepted-field observation
@@ -16,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: identity-access-accepted-reconcile
+  group: identity-access-accepted-reconcile-${{ inputs.release_id }}
   cancel-in-progress: false
 env:
   CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
