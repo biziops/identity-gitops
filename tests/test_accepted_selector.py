@@ -106,6 +106,7 @@ def test_empty_selector_outputs_skip_flag(tmp_path,monkeypatch):
     import sys
     output=tmp_path/'output';summary=tmp_path/'summary'
     monkeypatch.setattr(selector,'replay_matrix',lambda:[])
+    monkeypatch.setattr(selector,'bounded_matrix',lambda matrix, release: matrix)
     monkeypatch.setattr(sys,'argv',['selector','--github-output',str(output),'--summary',str(summary)])
     selector.main()
     assert 'matrix={"include":[]}\n' in output.read_text()

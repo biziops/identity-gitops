@@ -349,6 +349,103 @@ subjects:
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  name: ssa-state-identity-access-domain-observability-ai
+  namespace: observability-ai
+  labels:
+    delivery.re8ch.com/state: accepted
+    delivery.re8ch.com/authority-domain: identity-access
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: identity-access-domain-observability-ai
+  namespace: observability-ai
+rules:
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  resourceNames:
+  - birfucate-metering
+  - birfucate-metering-discovery
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - birfucate-metering
+  - ssa-state-identity-access-domain-observability-ai
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - serviceaccounts
+  resourceNames:
+  - birfucate-metering
+  - birfucate-metering-discovery
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - serviceaccounts
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - services
+  resourceNames:
+  - birfucate-metering
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - create
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: identity-access-domain-observability-ai
+  namespace: observability-ai
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: identity-access-domain-observability-ai
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: re8ch:release-executor:identity-access
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
   name: ssa-state-identity-access-domain-opensandbox-system
   namespace: opensandbox-system
   labels:
@@ -437,8 +534,11 @@ rules:
   resources:
   - deployments
   resourceNames:
+  - commerce-api
   - commerce-postgrest-ro
   - commerce-postgrest-rw
+  - hyperswitch-control-center
+  - hyperswitch-hyperswitch-server
   - nuclio-payment-registry-api
   - payment-postgrest
   - payment-postgrest-ro
@@ -447,6 +547,28 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  resourceNames:
+  - commerce-wechat-reconcile
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -460,6 +582,12 @@ rules:
 - apiGroups:
   - ''
   resources:
+  - configmaps
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
   - persistentvolumeclaims
   resourceNames:
   - hyperswitch-superposition-local-key
@@ -467,6 +595,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - persistentvolumeclaims
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -483,6 +617,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - create
 - apiGroups:
   - gateway.networking.k8s.io
   resources:
@@ -501,10 +641,17 @@ rules:
   - patch
   - update
 - apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - create
+- apiGroups:
   - apps
   resources:
   - deployments
   resourceNames:
+  - hyperswitch-superposition
   - hyperswitch-web
   verbs:
   - delete
@@ -522,6 +669,7 @@ rules:
   resources:
   - services
   resourceNames:
+  - hyperswitch-superposition
   - hyperswitch-web
   verbs:
   - delete
@@ -1040,13 +1188,56 @@ rules:
   - deployments
   resourceNames:
   - supabase-billing-auth
+  - supabase-billing-imgproxy
+  - supabase-billing-kong
+  - supabase-billing-meta
   - supabase-billing-realtime
   - supabase-billing-rest-ro
   - supabase-billing-rest-rw
+  - supabase-billing-storage
+  - supabase-billing-studio
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  resourceNames:
+  - tenant-invocation-credential-rotator
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  verbs:
+  - create
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  resourceNames:
+  - biziops-invocation-rotation-verify-v1
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
 - apiGroups:
   - cilium.io
   resources:
@@ -1059,6 +1250,12 @@ rules:
   - patch
   - update
 - apiGroups:
+  - cilium.io
+  resources:
+  - ciliumnetworkpolicies
+  verbs:
+  - create
+- apiGroups:
   - ''
   resources:
   - configmaps
@@ -1066,10 +1263,17 @@ rules:
   - ssa-state-identity-access-domain-supabase-billing
   - supabase-billing-env
   - supabase-billing-kong-config
+  - tenant-invocation-credential-rotator
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1083,6 +1287,12 @@ rules:
 - apiGroups:
   - ''
   resources:
+  - persistentvolumeclaims
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
   - resourcequotas
   resourceNames:
   - supabase-billing-quota
@@ -1090,6 +1300,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - resourcequotas
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1110,6 +1326,12 @@ rules:
   - patch
   - update
 - apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - create
+- apiGroups:
   - gateway.networking.k8s.io
   resources:
   - httproutes
@@ -1120,6 +1342,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - create
 - apiGroups:
   - networking.k8s.io
   resources:
@@ -1133,6 +1361,12 @@ rules:
 - apiGroups:
   - networking.k8s.io
   resources:
+  - ingresses
+  verbs:
+  - create
+- apiGroups:
+  - networking.k8s.io
+  resources:
   - networkpolicies
   resourceNames:
   - supabase-billing-default-deny
@@ -1141,6 +1375,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - networkpolicies
+  verbs:
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -1180,9 +1420,12 @@ rules:
   resourceNames:
   - identity-avatar-worker
   - supabase-identity-auth
+  - supabase-identity-kong
+  - supabase-identity-meta
   - supabase-identity-realtime
   - supabase-identity-rest
   - supabase-identity-rest-ro
+  - supabase-identity-studio
   verbs:
   - get
   - patch
@@ -1198,11 +1441,6 @@ rules:
   resources:
   - jobs
   resourceNames:
-  - supabase-agent-directory-v2
-  - supabase-agent-federation-channels-v1
-  - supabase-agent-federation-dispatch-v1
-  - supabase-agent-town-presence-v1
-  - supabase-codex-session-presence-v1
   - supabase-oauth-application-runtime-v2
   - supabase-oauth-client-gitops-cli-v1
   verbs:

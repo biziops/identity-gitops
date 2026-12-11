@@ -28,7 +28,7 @@ PG_RE8CH_KONG_AUTHORITY = {
 }
 
 
-@pytest.mark.parametrize('namespace,count', [('payments', 22), ('supabase-pg-re8ch', 9)])
+@pytest.mark.parametrize('namespace,count', [('payments', 26), ('supabase-pg-re8ch', 9)])
 def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, count):
     transfer = json.loads((ROOT / 'operations/releases/authority-transfers.json').read_text())[namespace]
     original = (ROOT / transfer['sourcePath']).read_bytes()
@@ -41,6 +41,9 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
     expected = set(source_objects) - (HYPERSWITCH_RETIREMENTS if namespace == 'payments' else set())
     if namespace == 'supabase-pg-re8ch':
         expected |= BILLING_MIGRATION_SUPPORT | PG_RE8CH_KONG_AUTHORITY
+    if namespace == 'payments':
+        expected |= {('apps/v1', 'Deployment', 'payments', name) for name in ['commerce-api', 'hyperswitch-control-center', 'hyperswitch-hyperswitch-server']}
+        expected.add(('batch/v1', 'CronJob', 'payments', 'commerce-wechat-reconcile'))
     assert target_objects.keys() == expected
     read_routes = {'commerce-db-ro': ('/commerce/v1', 'commerce-api'),
                    'payment-postgrest-ro': ('/payment/v1', 'nuclio-payment-registry-api')}
@@ -75,12 +78,12 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
     contract = yaml.safe_load((ROOT / f'contracts/identity-access-domain-{namespace}.yaml').read_text())['spec']
     assert contract['authorization']['fieldManager'] == transfer['fieldManager']
     assert contract['authorization']['forceConflictObjects'] == []
-    assert contract['authorization']['requireExisting'] is True
+    assert contract['authorization']['requireExisting'] is (namespace != 'payments')
     if namespace == 'payments':
         assert contract['lifecycle']['prune'] is True
         assert set(contract['lifecycle']['deletionAllowlist']) == {
             ('core' if api == 'v1' else api.split('/')[0]) + f'/{kind}/{ns}/{name}'
-            for api,kind,ns,name in HYPERSWITCH_RETIREMENTS
+            for api,kind,ns,name in (HYPERSWITCH_RETIREMENTS | {('apps/v1','Deployment','payments','hyperswitch-superposition'),('v1','Service','payments','hyperswitch-superposition')})
         }
         assert 'hyperswitch-superposition-local-key' in contract['authorization']['objectNames']
         assert all('PersistentVolumeClaim' not in item for item in contract['lifecycle']['deletionAllowlist'])

@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 349,
+  "sourceObjects": 362,
   "releases": [
     {
       "name": "identity-access-domain-ai-operations",
@@ -21,6 +21,12 @@
       "contract": "contracts/identity-access-domain-egress-fabric.yaml"
     },
     {
+      "name": "identity-access-domain-observability-ai",
+      "namespace": "observability-ai",
+      "objects": 6,
+      "contract": "contracts/identity-access-domain-observability-ai.yaml"
+    },
+    {
       "name": "identity-access-domain-opensandbox-system",
       "namespace": "opensandbox-system",
       "objects": 4,
@@ -29,7 +35,7 @@
     {
       "name": "identity-access-domain-payments",
       "namespace": "payments",
-      "objects": 22,
+      "objects": 26,
       "contract": "contracts/identity-access-domain-payments.yaml"
     },
     {
@@ -65,13 +71,13 @@
     {
       "name": "identity-access-domain-supabase-billing",
       "namespace": "supabase-billing",
-      "objects": 25,
+      "objects": 33,
       "contract": "contracts/identity-access-domain-supabase-billing.yaml"
     },
     {
       "name": "identity-access-domain-supabase-identity",
       "namespace": "supabase-identity",
-      "objects": 53,
+      "objects": 51,
       "contract": "contracts/identity-access-domain-supabase-identity.yaml"
     },
     {
@@ -87,7 +93,7 @@
       "contract": "contracts/identity-access-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 242,
+  "publishableObjects": 258,
   "deferred": [
     {
       "identity": "apps/DaemonSet/egress-fabric/personal-access-udp-host-tuning",
@@ -127,38 +133,6 @@
     },
     {
       "identity": "apps/Deployment/re8ch-secretary/restate",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-billing/supabase-billing-imgproxy",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-billing/supabase-billing-kong",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-billing/supabase-billing-meta",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-billing/supabase-billing-storage",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-billing/supabase-billing-studio",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-identity/supabase-identity-kong",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-identity/supabase-identity-meta",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/supabase-identity/supabase-identity-studio",
       "reason": "image-digest-required"
     },
     {
@@ -235,6 +209,26 @@
     },
     {
       "identity": "batch/Job/re8ch-secretary/secretary-register-v0-3-3",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-agent-directory-v2",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-agent-federation-channels-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-agent-town-presence-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-codex-session-presence-v1",
       "reason": "one-shot-job-platform-owned"
     },
     {

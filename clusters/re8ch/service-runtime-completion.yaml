@@ -1,0 +1,648 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tenant-invocation-credential-rotator
+  namespace: supabase-billing
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata: {}
+    spec:
+      backoffLimit: 2
+      template:
+        metadata: {}
+        spec:
+          automountServiceAccountToken: true
+          containers:
+          - command:
+            - python3
+            - /app/rotate.py
+            env:
+            - name: BILLING_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: JWT_SECRET
+                  name: supabase-billing-secrets
+            image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+            imagePullPolicy: IfNotPresent
+            name: rotate
+            resources:
+              limits:
+                cpu: 250m
+                memory: 128Mi
+              requests:
+                cpu: 10m
+                memory: 32Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+              readOnlyRootFilesystem: true
+            terminationMessagePath: /dev/termination-log
+            terminationMessagePolicy: File
+            volumeMounts:
+            - mountPath: /app/rotate.py
+              name: script
+              readOnly: true
+              subPath: rotate.py
+          dnsPolicy: ClusterFirst
+          restartPolicy: OnFailure
+          schedulerName: default-scheduler
+          securityContext: {}
+          serviceAccount: tenant-invocation-credential-rotator
+          serviceAccountName: tenant-invocation-credential-rotator
+          terminationGracePeriodSeconds: 30
+          volumes:
+          - configMap:
+              defaultMode: 292
+              name: tenant-invocation-credential-rotator
+            name: script
+  schedule: 17 */12 * * *
+  successfulJobsHistoryLimit: 2
+  suspend: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: commerce-api
+  namespace: payments
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: commerce-api
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: commerce-api
+    spec:
+      containers:
+      - env:
+        - name: WX_PAY_MCH_ID
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_MCH_ID
+              name: commerce-ruiqi-merchant-certificate
+        - name: WX_PAY_SERIAL_NO
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_SERIAL_NO
+              name: commerce-ruiqi-merchant-certificate
+        - name: WX_PAY_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_PRIVATE_KEY
+              name: commerce-ruiqi-merchant-certificate
+        - name: WX_PAY_API_V3_KEY
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_API_V3_KEY
+              name: commerce-ruiqi-api-v3
+        - name: WX_PAY_PLATFORM_PUBLIC_KEY
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_PLATFORM_PUBLIC_KEY
+              name: commerce-ruiqi-platform-certificate
+        - name: WX_PAY_PLATFORM_SERIAL_NO
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_PLATFORM_SERIAL_NO
+              name: commerce-ruiqi-platform-certificate
+        - name: WX_PAY_APP_ID
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_APP_ID
+              name: commerce-wechat-app-identities
+        - name: WECHAT_MINI_APP_ID
+          valueFrom:
+            secretKeyRef:
+              key: WECHAT_MINI_APP_ID
+              name: commerce-wechat-app-identities
+        - name: RE8CH_AUTH_BASE_URL
+          value: http://re8ch-auth-gateway.auth.svc.cluster.local:8080/auth
+        - name: COMMERCE_RW_URL
+          value: http://commerce-postgrest-rw.payments.svc.cluster.local:3000
+        - name: COMMERCE_RO_URL
+          value: http://commerce-postgrest-ro.payments.svc.cluster.local:3000
+        - name: WX_PAY_NOTIFY_URL
+          value: https://api.re8ch.com/commerce/v1/webhooks/wechat
+        - name: COMMERCE_CHECKOUT_ENABLED
+          value: 'true'
+        - name: COMMERCE_MINI_CHECKOUT_ENABLED
+          value: 'false'
+        envFrom:
+        - secretRef:
+            name: commerce-api-secrets
+        image: registry.re8ch.com/hyperswitch/processor-commerce-api@sha256:06ca85b64f84bf5c5621e7dca6e4473ae95a469be727f61a0ea72449143d6f46
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /v1/healthz
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: commerce-api
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /v1/readyz
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          limits:
+            cpu: '1'
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      imagePullSecrets:
+      - name: harbor-hyperswitch-admin
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hyperswitch-control-center
+  namespace: payments
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: hyperswitch-control-center
+      app.kubernetes.io/instance: hyperswitch
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        checksum/config: 54d611dba66a735c8321067dfba819f8e817c848380f868297a589fd9223b3e2
+      labels:
+        app: hyperswitch-control-center
+        app.kubernetes.io/instance: hyperswitch
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: v1.38.2
+        helm.sh/chart: hyperswitch-control-center-1.1.0
+    spec:
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: hyperswitch-control-center
+        image: docker.juspay.io/juspaydotin/hyperswitch-control-center:v1.38.2@sha256:8949b9b1ae47f63fbe965a9f26d355bc86834e00d0dda57d474ccaa06530a2f0
+        imagePullPolicy: IfNotPresent
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - /bin/bash
+              - -c
+              - pkill -15 node
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        name: hyperswitch-control-center
+        ports:
+        - containerPort: 9000
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          privileged: false
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: hyperswitch-control-center
+      serviceAccountName: hyperswitch-control-center
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hyperswitch-hyperswitch-server
+  namespace: payments
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: hyperswitch-hyperswitch-server
+      app.kubernetes.io/instance: hyperswitch
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        checksum/hyperswitch-configs: 8fe691b55183449f0fc66dbaac73e63cb9cb6ac5a3f3d54e916d2f1d495c7244
+        checksum/hyperswitch-secrets: d4b0858437e740bcd69fd967cc9ed0bc0b275b56e4aa2e132672591ee6f9893b
+        checksum/router-config: 3cfb89fa533fb8c37b0a50ba9be272b683962ec63ba6db650d3a75806ca3c957
+        kubectl.kubernetes.io/restartedAt: '2026-09-05T11:47:51Z'
+      labels:
+        app: hyperswitch-hyperswitch-server
+        app.kubernetes.io/instance: hyperswitch
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/app-version: v1.126.0
+        helm.sh/chart: hyperswitch-app-1.2.1
+        helm.sh/version: 1.2.1
+        image-version: hyperswitch_v1.126.0
+        managedBy: hyperswitch
+        version: v1o126o0
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - r640
+      containers:
+      - env:
+        - name: BINARY
+          value: router
+        - name: IMAGE_VERSION_VALUE
+          value: hyperswitch_v1.126.0
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: SERVICE_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.labels['app']
+        - name: VERSION_VALUE
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.labels['version']
+        - name: ROUTER__EMAIL__ALLOWED_UNVERIFIED_DAYS
+          value: '1'
+        - name: RUN_ENV
+          value: production
+        - name: ROUTER__ANALYTICS__SQLX__PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: primaryPassword
+              name: hyperswitch-pigsty-credentials
+        - name: ROUTER__MASTER_DATABASE__PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: primaryPassword
+              name: hyperswitch-pigsty-credentials
+        - name: ROUTER__REPLICA_DATABASE__PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: primaryPassword
+              name: hyperswitch-pigsty-credentials
+        - name: ROUTER__ANALYTICS__SQLX__DBNAME
+          valueFrom:
+            configMapKeyRef:
+              key: ROUTER__MASTER_DATABASE__DBNAME
+              name: hyperswitch-hyperswitch-configs
+        - name: ROUTER__ANALYTICS__SQLX__HOST
+          valueFrom:
+            configMapKeyRef:
+              key: ROUTER__MASTER_DATABASE__HOST
+              name: hyperswitch-hyperswitch-configs
+        - name: ROUTER__ANALYTICS__SQLX__PORT
+          valueFrom:
+            configMapKeyRef:
+              key: ROUTER__MASTER_DATABASE__PORT
+              name: hyperswitch-hyperswitch-configs
+        - name: ROUTER__ANALYTICS__SQLX__USERNAME
+          valueFrom:
+            configMapKeyRef:
+              key: ROUTER__MASTER_DATABASE__USERNAME
+              name: hyperswitch-hyperswitch-configs
+        envFrom:
+        - configMapRef:
+            name: hyperswitch-hyperswitch-configs
+        - secretRef:
+            name: hyperswitch-hyperswitch-secrets
+        image: registry.re8ch.com/hyperswitch/hyperswitch-router@sha256:10a106c6a144633613529959a6a2f5edcd54fd5786e1ca3e722e27d87c958eb6
+        imagePullPolicy: IfNotPresent
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - /bin/bash
+              - -c
+              - pkill -15 node
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: hyperswitch-router
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          limits:
+            cpu: '1'
+            memory: 1Gi
+          requests:
+            cpu: 200m
+            memory: 500Mi
+        securityContext:
+          privileged: false
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /local/config/production.toml
+          name: router-config
+          subPath: router.toml
+      dnsPolicy: ClusterFirst
+      imagePullSecrets:
+      - name: harbor-hyperswitch-admin
+      initContainers:
+      - args:
+        - "MAX_ATTEMPTS=60; SLEEP_SECONDS=5; attempt=0; while ! pg_isready -U hyperswitch_migrator\
+          \ -d hyperswitch -h pg-re8ch-primary.pigsty-external.svc.cluster.local -p\
+          \ 5432; do\n\n  if [ $attempt -ge $MAX_ATTEMPTS ]; then\n    echo \"PostgreSQL\
+          \ did not become ready in time\";\n    exit 1;\n  fi;\n  attempt=$((attempt+1));\n\
+          \  echo \"Waiting for PostgreSQL to be ready... Attempt: $attempt\";\n \
+          \ sleep $SLEEP_SECONDS;\ndone; echo \"PostgreSQL is ready.\";\n"
+        command:
+        - /bin/sh
+        - -c
+        image: docker.io/bitnamilegacy/postgresql:16.1.0-debian-11-r18@sha256:06f1f2297f6241a02bd8e8c025b31625254ca66784ac75a4a62e945fa611d045
+        imagePullPolicy: IfNotPresent
+        name: check-postgres
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      - args:
+        - "MAX_ATTEMPTS=60; SLEEP_SECONDS=5; attempt=0; while ! redis-cli -h hyperswitch-redis-master\
+          \ -p 6379 ping; do\n\n  if [ $attempt -ge $MAX_ATTEMPTS ]; then\n    echo\
+          \ \"Redis did not become ready in time\";\n    exit 1;\n  fi;\n  attempt=$((attempt+1));\n\
+          \  echo \"Waiting for Redis to be ready... Attempt: $attempt\";\n  sleep\
+          \ $SLEEP_SECONDS;\ndone; echo \"Redis is ready.\";\n"
+        command:
+        - /bin/sh
+        - -c
+        image: docker.io/bitnamilegacy/redis:7.2.3-debian-11-r2@sha256:cae4e1e12b52166698ba032f919bc21c63fc9250cac060cd6fdcf8f92d86fe8b
+        imagePullPolicy: IfNotPresent
+        name: check-redis
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: hyperswitch-hyperswitch-router-role
+      serviceAccountName: hyperswitch-hyperswitch-router-role
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - configMap:
+          defaultMode: 420
+          name: router-cm-hyperswitch
+        name: router-config
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: commerce-wechat-reconcile
+  namespace: payments
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    metadata: {}
+    spec:
+      activeDeadlineSeconds: 250
+      backoffLimit: 1
+      template:
+        metadata: {}
+        spec:
+          containers:
+          - args:
+            - 'wget -qO- --header="X-Commerce-Reconcile-Token: ${COMMERCE_RECONCILE_TOKEN}"
+              --post-data="" --timeout=240 http://commerce-api.payments.svc.cluster.local:8080/v1/internal/reconcile'
+            command:
+            - sh
+            - -ec
+            env:
+            - name: COMMERCE_RECONCILE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: COMMERCE_RECONCILE_TOKEN
+                  name: commerce-api-secrets
+            image: busybox:1.37.0@sha256:9db7b59979c38555a39def84a31fb98b5296952f9e3afd4f6f11f05b07adfab0
+            imagePullPolicy: IfNotPresent
+            name: reconcile
+            resources:
+              limits:
+                cpu: 100m
+                memory: 64Mi
+              requests:
+                cpu: 5m
+                memory: 16Mi
+            terminationMessagePath: /dev/termination-log
+            terminationMessagePolicy: File
+          dnsPolicy: ClusterFirst
+          nodeSelector:
+            kubernetes.io/hostname: r640
+          restartPolicy: Never
+          schedulerName: default-scheduler
+          securityContext: {}
+          terminationGracePeriodSeconds: 30
+  schedule: '*/5 * * * *'
+  successfulJobsHistoryLimit: 1
+  suspend: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tenant-invocation-credential-rotator
+  namespace: supabase-billing
+data:
+  rotate.py: "import base64, hashlib, hmac, json, os, ssl, time, urllib.request, uuid\n\
+    from cryptography.hazmat.primitives import serialization\nfrom cryptography.hazmat.primitives.asymmetric\
+    \ import rsa\n\ndef b64(value): return base64.urlsafe_b64encode(value).rstrip(b\"\
+    =\").decode()\ntoken = open('/var/run/secrets/kubernetes.io/serviceaccount/token').read().strip()\n\
+    context = ssl.create_default_context(cafile='/var/run/secrets/kubernetes.io/serviceaccount/ca.crt')\n\
+    api = 'https://' + os.environ['KUBERNETES_SERVICE_HOST'] + ':' + os.environ.get('KUBERNETES_SERVICE_PORT_HTTPS',\
+    \ '443')\nheaders = {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'}\n\
+    \ndef get(name):\n  request = urllib.request.Request(api + '/api/v1/namespaces/tenant-infrastructure/secrets/'\
+    \ + name, headers=headers)\n  with urllib.request.urlopen(request, context=context,\
+    \ timeout=10) as response: return json.load(response)\ndef patch(name, data, annotations):\n\
+    \  body = json.dumps({'metadata': {'annotations': annotations}, 'data': data}).encode()\n\
+    \  request = urllib.request.Request(api + '/api/v1/namespaces/tenant-infrastructure/secrets/'\
+    \ + name,\n    data=body, method='PATCH', headers={**headers, 'Content-Type':\
+    \ 'application/merge-patch+json'})\n  with urllib.request.urlopen(request, context=context,\
+    \ timeout=10): pass\n\nnow = int(time.time())\nsecret = get('tenant-invocation-signing')\n\
+    ring = None\ntry: ring = json.loads(base64.b64decode(secret.get('data', {}).get('key-ring.json',\
+    \ '')).decode())\nexcept Exception: pass\ncurrent = next((k for k in (ring or\
+    \ {}).get('keys', []) if k.get('kid') == (ring or {}).get('currentKid')), None)\n\
+    rotate = not current or now - int(current.get('createdAt', 0)) >= 23 * 86400\n\
+    if rotate:\n  previous = []\n  if current:\n    private = serialization.load_pem_private_key(current['privateKeyPem'].encode(),\
+    \ password=None)\n    previous.append({'kid': current['kid'], 'createdAt': current['createdAt'],\n\
+    \      'retireAfter': now + 7 * 86400,\n      'publicKeyPem': private.public_key().public_bytes(serialization.Encoding.PEM,\n\
+    \        serialization.PublicFormat.SubjectPublicKeyInfo).decode()})\n  previous\
+    \ += [k for k in (ring or {}).get('keys', []) if k.get('publicKeyPem') and int(k.get('retireAfter',\
+    \ 0)) > now]\n  key = rsa.generate_private_key(public_exponent=65537, key_size=3072)\n\
+    \  kid = time.strftime('inv-%Y%m%d-', time.gmtime(now)) + uuid.uuid4().hex[:12]\n\
+    \  current = {'kid': kid, 'createdAt': now, 'privateKeyPem': key.private_bytes(\n\
+    \    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()}\n\
+    \  ring = {'currentKid': kid, 'keys': [current] + previous[:1]}\n  patch('tenant-invocation-signing',\
+    \ {'key-ring.json': base64.b64encode(json.dumps(ring, separators=(',', ':')).encode()).decode()},\n\
+    \    {'re8ch.com/current-kid': kid, 're8ch.com/rotated-at': str(now), 're8ch.com/rotation-overlap':\
+    \ '7d'})\n\nroot = os.environ['BILLING_JWT_SECRET'].encode()\nheader = b64(b'{\"\
+    alg\":\"HS256\",\"typ\":\"JWT\"}')\npayload = b64(json.dumps({'role': 'billing_commerce_runtime',\
+    \ 'iat': now, 'exp': now + 36 * 3600,\n  'jti': str(uuid.uuid4()), 'iss': 'tenant-invocation-credential-rotator'},\
+    \ separators=(',', ':')).encode())\nsignature = b64(hmac.new(root, (header + '.'\
+    \ + payload).encode(), hashlib.sha256).digest())\npatch('tenant-invocation-authority',\
+    \ {'BINDING_AUTHORITY_TOKEN': base64.b64encode((header + '.' + payload + '.' +\
+    \ signature).encode()).decode()},\n  {'re8ch.com/rotated-at': str(now), 're8ch.com/expires-at':\
+    \ str(now + 36 * 3600), 're8ch.com/role': 'billing_commerce_runtime'})\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: biziops-invocation-rotation-verify-v1
+  namespace: supabase-billing
+spec:
+  backoffLimit: 0
+  template:
+    metadata: {}
+    spec:
+      automountServiceAccountToken: true
+      containers:
+      - command:
+        - python3
+        - /app/rotate.py
+        env:
+        - name: BILLING_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: JWT_SECRET
+              name: supabase-billing-secrets
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c405d550bbb548e8e4e6985ec6089686e46c14fe41f54eb95d06ca226dae0399
+        imagePullPolicy: IfNotPresent
+        name: rotate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /app/rotate.py
+          name: script
+          readOnly: true
+          subPath: rotate.py
+      dnsPolicy: ClusterFirst
+      restartPolicy: OnFailure
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: tenant-invocation-credential-rotator
+      serviceAccountName: tenant-invocation-credential-rotator
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - configMap:
+          defaultMode: 292
+          name: tenant-invocation-credential-rotator
+        name: script

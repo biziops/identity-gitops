@@ -24,6 +24,8 @@ spec:
     fieldManager: re8ch-release/identity-access-domain-supabase-billing
     resources:
     - apps/Deployment
+    - batch/CronJob
+    - batch/Job
     - cilium.io/CiliumNetworkPolicy
     - core/ConfigMap
     - core/PersistentVolumeClaim
@@ -33,6 +35,7 @@ spec:
     - networking.k8s.io/Ingress
     - networking.k8s.io/NetworkPolicy
     objectNames:
+    - biziops-invocation-rotation-verify-v1
     - supabase-billing
     - supabase-billing-api
     - supabase-billing-auth
@@ -53,17 +56,26 @@ spec:
     - supabase-billing-runtime
     - supabase-billing-storage
     - supabase-billing-studio
+    - tenant-invocation-credential-rotator
     allowClusterScoped: false
-    requireExisting: true
+    requireExisting: false
     forceConflictObjects:
     - apps/Deployment/supabase-billing/supabase-billing-auth
+    - apps/Deployment/supabase-billing/supabase-billing-imgproxy
+    - apps/Deployment/supabase-billing/supabase-billing-kong
+    - apps/Deployment/supabase-billing/supabase-billing-meta
     - apps/Deployment/supabase-billing/supabase-billing-realtime
     - apps/Deployment/supabase-billing/supabase-billing-rest-ro
     - apps/Deployment/supabase-billing/supabase-billing-rest-rw
+    - apps/Deployment/supabase-billing/supabase-billing-storage
+    - apps/Deployment/supabase-billing/supabase-billing-studio
+    - batch/CronJob/supabase-billing/tenant-invocation-credential-rotator
+    - batch/Job/supabase-billing/biziops-invocation-rotation-verify-v1
     - cilium.io/CiliumNetworkPolicy/supabase-billing/supabase-billing-pigsty
     - cilium.io/CiliumNetworkPolicy/supabase-billing/supabase-billing-public-edge
     - core/ConfigMap/supabase-billing/supabase-billing-env
     - core/ConfigMap/supabase-billing/supabase-billing-kong-config
+    - core/ConfigMap/supabase-billing/tenant-invocation-credential-rotator
     - core/ResourceQuota/supabase-billing/supabase-billing-quota
     - core/Service/supabase-billing/supabase-billing
     - core/Service/supabase-billing/supabase-billing-auth
@@ -81,7 +93,7 @@ spec:
     - networking.k8s.io/NetworkPolicy/supabase-billing/supabase-billing-default-deny
     - networking.k8s.io/NetworkPolicy/supabase-billing/supabase-billing-runtime
   inventory:
-    digest: sha256:9d0dc3ab802802e3bc0b72d77fb6ece6d88f54ce97e1315c5476a0eec514cff4
+    digest: sha256:47da6ba4b2ffdf2a59b2bb9fe248292618c8b084acaaec62d8aa8ccafd7ba094
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

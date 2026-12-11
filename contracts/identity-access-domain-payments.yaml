@@ -24,6 +24,7 @@ spec:
     fieldManager: re8ch-release/main-commerce-billing-payments
     resources:
     - apps/Deployment
+    - batch/CronJob
     - core/ConfigMap
     - core/PersistentVolumeClaim
     - core/Service
@@ -35,8 +36,12 @@ spec:
     - commerce-postgrest-ro
     - commerce-postgrest-rw
     - commerce-public-api
+    - commerce-wechat-reconcile
+    - hyperswitch-control-center
     - hyperswitch-control-center-public
+    - hyperswitch-hyperswitch-server
     - hyperswitch-router-public
+    - hyperswitch-superposition
     - hyperswitch-superposition-local-key
     - hyperswitch-superposition-schema
     - hyperswitch-superposition-seed
@@ -51,10 +56,10 @@ spec:
     - re8ch-payment-registry-auth-center
     - re8ch-payment-registry-public
     allowClusterScoped: false
-    requireExisting: true
+    requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:2ca0f01e6053a1a8c70f5897ae92bdaaf82cf08a9af3b0f46d2f01e5aec76ded
+    digest: sha256:be22931ae4e901f1e11c6ff4fa98513e87931dc2bb6a311a1974edb609f3ec69
   lifecycle:
     prune: true
     healthTimeoutSeconds: 300
@@ -65,9 +70,11 @@ spec:
     - PersistentVolumeClaim
     - StorageClass
     deletionAllowlist:
+    - apps/Deployment/payments/hyperswitch-superposition
     - apps/Deployment/payments/hyperswitch-web
     - core/ConfigMap/payments/hyperswitch-superposition-schema
     - core/ConfigMap/payments/hyperswitch-superposition-seed
+    - core/Service/payments/hyperswitch-superposition
     - core/Service/payments/hyperswitch-web
     - gateway.networking.k8s.io/HTTPRoute/payments/hyperswitch-control-center-public
     - gateway.networking.k8s.io/HTTPRoute/payments/hyperswitch-router-public

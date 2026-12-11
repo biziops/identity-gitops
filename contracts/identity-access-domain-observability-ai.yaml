@@ -1,0 +1,53 @@
+apiVersion: delivery.re8ch.com/v1alpha1
+kind: ReleaseContract
+metadata:
+  name: identity-access-domain-observability-ai
+spec:
+  authorityDomain: identity-access
+  target:
+    cluster: re8ch
+    namespace: observability-ai
+  source:
+    renderer: kustomize
+    revision: github-main-reviewed
+    repository: biziops/identity-gitops
+    path: releases/identity-access-domain-observability-ai
+  provenance:
+    repository: biziops/identity-gitops
+    workflow: .github/workflows/static-release.yml
+    ref: refs/heads/main
+    environment: release-executor-identity-access
+    audience: https://kube-api.re8ch.com/release-executor-identity-access
+    signer: https://github.com/biziops/identity-gitops/.github/workflows/static-release.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+  authorization:
+    fieldManager: re8ch-release/identity-access-domain-observability-ai
+    resources:
+    - apps/Deployment
+    - core/ConfigMap
+    - core/Service
+    - core/ServiceAccount
+    objectNames:
+    - birfucate-metering
+    - birfucate-metering-discovery
+    allowClusterScoped: false
+    requireExisting: false
+    forceConflictObjects:
+    - apps/Deployment/observability-ai/birfucate-metering
+    - apps/Deployment/observability-ai/birfucate-metering-discovery
+    - core/ConfigMap/observability-ai/birfucate-metering
+    - core/Service/observability-ai/birfucate-metering
+    - core/ServiceAccount/observability-ai/birfucate-metering
+    - core/ServiceAccount/observability-ai/birfucate-metering-discovery
+  inventory:
+    digest: sha256:489490ee8ac60dd99b75fdce3edf526b606fa0602892ca24e0162f4559c0f5b1
+  lifecycle:
+    prune: false
+    healthTimeoutSeconds: 300
+    protectedKinds:
+    - Namespace
+    - CustomResourceDefinition
+    - PersistentVolume
+    - PersistentVolumeClaim
+    - StorageClass
+    deletionAllowlist: []

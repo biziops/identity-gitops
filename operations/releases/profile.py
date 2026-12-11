@@ -24,6 +24,7 @@ REPLAY_ENVIRONMENT = "release-reconciler-identity-access"
 REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-identity-access"
 
 ACTIVE_RELEASES = frozenset({
+    "identity-access-domain-observability-ai",
     "identity-access-domain-auth",
     "identity-access-domain-supabase-identity",
     "identity-access-domain-supabase-billing",
