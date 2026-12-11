@@ -8,6 +8,7 @@
 - GitHub Actions and the bounded cloud SSA executor are the sole delivery path.
 
 - Before using RE8CH self-service or platform tools, read [docs/RE8CH-TOOLS.md](docs/RE8CH-TOOLS.md) and discover the current authenticated catalog.
+- PG Identity owns authentication, organization and session authority; Catalog owns service publication. Resolve a missing tool through its independent service and Catalog registration/binding. Do not add, publish or restore shared tenant-api/tenant-mcp as a discovery repair. Existing adapters are compatibility custody, not the target service boundary.
 
 ## Shared developer context
 

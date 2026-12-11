@@ -1,17 +1,43 @@
-# RE8CH dynamic tools for GitOps agents
+# RE8CH tools for GitOps agents
 
-This page is the repository entry point for the authenticated RE8CH self-service tool catalog. It describes **how to discover and invoke** tools; it is not a snapshot of available tools or a grant of access. Tool names, schemas, backend health, and authorization can change between sessions and organizations.
+This is navigation guidance, not a grant or a tool inventory. Read `AGENTS.md`
+and discover the schemas in the current authenticated session.
 
-## Before a platform operation
+## Before operating
 
-1. Read this repository's `AGENTS.md` and follow its GitOps ownership and PR rules. Identify the authenticated organization. Re8ch Admin is the infrastructure organization; Re8ch is the application tenant. Membership in one does not imply membership in the other.
-2. Use the `re8ch-tenant` MCP server's `tenant_self_service_capabilities` for ordinary tenant resources and Ready namespaces. For reviewed procedures outside those resource tools, search `dynamic_skill_search` and load the relevant result.
-3. If the session exposes administrator tools, call `platform_tool_catalog` **in the current session**. Inspect `unavailableBackends` and find the exact tool. Do not infer platform access from the static connector tool count or from a previous catalog response.
-4. Call `platform_tool_call` with the selected entry's `backend`, tool `name` as `toolName`, and `arguments` matching that entry's current `inputSchema`. Read the complete result and audit reference. A successful transport response alone does not prove the operation succeeded.
-5. If a tool is absent, its backend is unavailable, or authorization fails, report that exact condition. Do not substitute local kubeconfig, SSH credentials, another organization identity, or an unlisted backend tool.
+1. Use `tenant_organization_context_list` to identify the active organization.
+   Re8ch Admin and Re8ch are separate organizations. Organization selection is
+   account-wide; do not switch it merely to make an operation succeed.
+2. Use `tenant_self_service_capabilities` for tenant resources, Ready namespaces
+   and provider status. Use `dynamic_skill_search` and `dynamic_skill_load` for
+   published procedures; guidance does not grant additional permission.
+3. Use the currently published typed tools and their actual input schemas.
+   Bounded platform reads use `platform_kubernetes_resource_read` or the current
+   `platform_kubectl_exec` argv schema. Database governance starts with
+   `platform_database_governance_inventory` and the reviewed SQL preview/apply
+   protocol. The retired `platform_tool_catalog` / `platform_tool_call` bridge
+   must not be invented when it is absent.
+4. Inspect complete results and audit references. A transport success, Ready Pod
+   or declared tool name is not business acceptance. Static changes still use
+   this repository's reviewed GitOps writer; tool availability does not create
+   an alternative runtime writer.
 
-For example, an authorized administrator may find `native/kubectl.exec` in the live catalog. Its input schema currently uses `argv` (such as `["get", "deployments", "-n", "NAMESPACE"]`), with optional `stdin` and `timeout`; copy the **live** schema before invoking it through `platform_tool_call`. Use bounded, named reads for inspection. A returned tool does not authorize a particular cluster write: apply this repository's ownership, review, and rollout rules to every mutation. For creates and material changes, use the platform plan-before-write workflow where published.
+## Missing tools and publication boundaries
 
-## Keeping this guidance current
+PG Identity authenticates callers and owns identity/organization/session rules.
+PostgreSQL Catalog owns service registration, revisions, audiences and discovery;
+its business ownership is documented in [DOMAIN-OWNERSHIP.md](DOMAIN-OWNERSHIP.md).
+An identity database dependency does not make every consuming service an Identity
+implementation.
 
-The live `platform_tool_catalog` is the update mechanism for tool inventory and schemas. Query it for every new task and again if a selected tool changes or fails; do not pin a generated catalog, counts, or input schemas in Git. When the discovery/call protocol or GitOps ownership rules change, update this page and `AGENTS.md` through a signed pull request. Platform tool registration and authorization remain server-side; editing this file cannot enable a tool.
+Resolve missing discovery to the independent service owner, endpoint, active
+Catalog revision/audience and opaque binding. Do not turn that gap into a shared
+tenant-api/tenant-mcp image rollout or restore a legacy adapter. Existing static
+platform tools retain their reviewed owner and authorization. Report an actual
+missing operation or denied permission without substituting another organization,
+local kubeconfig, SSH credentials or unlisted backend tools.
+
+A canonical migration must prove real-consumer authentication and tool calls,
+permission denial, reconnection, metadata/callback routes and explicit
+writer/accepted-state handoff. Do not replace a REST capabilities endpoint with
+an MCP URL. Editing this guidance cannot enable a tool or complete a migration.
