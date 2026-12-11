@@ -5,14 +5,11 @@
   "sourceRepository": "biziops/identity-gitops",
   "interfacePath": "schemas/release-contract.schema.json",
   "migration": {
-    "state": "handoff",
+    "state": "independent-repository",
     "previousRepository": "re8ch/identity-gitops",
     "targetRepository": "biziops/identity-gitops"
   },
-  "consumerProfiles": {
-    "re8ch": "clusters/re8ch"
-  },
-  "configurationCustody": "legacy-customer-profiles-pending-reviewed-extraction",
+  "configurationCustody": "supplier-service-installation;customer-client-integrations",
   "customerDataOwner": "customer",
   "publicSourcePolicy": [
     "product-code",
@@ -20,5 +17,19 @@
     "synthetic-fixtures",
     "reviewed-logical-references"
   ],
-  "runtimeActivation": "requires-customer-scoped-binding-and-explicit-writer-handoff"
+  "runtimeActivation": "supplier-owned-delivery-with-explicit-infrastructure-binding",
+  "infrastructureConsumption": {
+    "provider": "re8ch",
+    "resourceClass": "metal-machine-cluster",
+    "installationRoot": "clusters/re8ch"
+  },
+  "identityCustomers": [
+    "re8ch"
+  ],
+  "serviceAuthority": [
+    "pg-identity",
+    "pg-billing",
+    "open-oauth"
+  ],
+  "apiContractRef": "api/identity/source-lock.json"
 }

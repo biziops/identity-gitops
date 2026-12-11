@@ -1,42 +1,38 @@
-# biziops supplier and customer-data boundary
+# biziops service and resource boundary
 
-[The supplier declaration](../contracts/supplier.json) records product ownership
-and the existing customer profile references. It creates no installation, runtime
-grant or health evidence. The customer relationship declaration is maintained in
-[RE8CH's consumer registry](https://github.com/re8ch/service-backend/tree/main/contracts/supplier-consumers).
+[The supplier declaration](../contracts/supplier.json) identifies the independent
+PG Identity, PG Billing and Open OAuth service owner. Their source, schemas,
+configuration, API contracts, credentials policy and delivery belong to
+`biziops/identity-gitops`. Re8ch tools authenticate through this IdP; branding,
+existing endpoint names and physical placement do not transfer authority.
 
-The supplier owns generic code, interfaces, package publication, installation
-protocol and product tests. The customer owns its instance configuration, identity
-mappings, business data, credential custody, installation authorization and real
-consumer acceptance. Test data is synthetic. Credentials stay in approved secret
-systems; public source contains only reviewed non-secret references.
+RE8CH supplies metal/cluster resources. `clusters/re8ch` is the supplier's
+installation consuming those resources, not a customer-owned IdP deployment or
+a logical PG Identity tenant called biziops. RE8CH is currently the sole declared
+Identity customer. Atlantic has no Identity subscription. Customer integrations
+consume versioned APIs and do not grant service-backend management or publishing
+rights over the supplier.
 
-Existing customer profiles are historical delivery inputs awaiting reviewed
-extraction, not generic product defaults. Inventory each profile before moving
-it, establish its customer-controlled private destination and preserve required
-immutable artifact and signer provenance. Customer data leaving RE8CH does not
-belong in public supplier source. No actual customer records, private mappings
-or credentials are to be introduced here as migration fixtures.
+The supplier owns product code, generic interfaces, its installation intent and
+product tests. Customers retain their identities, business records and client
+integration rights under the service contract. Protect operational configuration,
+private mappings, user data and credentials in approved runtime/private/secret
+custody. Public source contains no customer data or credential values. Tests use
+synthetic records.
 
-The canonical source and execution repository is `biziops/identity-gitops`.
-Historical `re8ch/identity-gitops` artifacts retain their original reference,
-contract bytes and signer. The accepted-bundle selector permits that provenance
-only through hash-committed legacy contracts and a separately committed successor
-contract. Historical target identity stays exact; accepted state still binds the
-original inventory and artifact digest. New publication uses the biziops namespace and
-signer; replay execution uses the new repository identity in both cases.
+The old repository signer and immutable image references remain valid historical
+provenance. Existing issuer, subject/organization IDs, sessions and ledger history
+are preserved. Reusing an immutable historical artifact does not authorize its
+former repository to publish or mutate the running product.
 
-Identity and accounting databases, schemas, records, PVCs and credential payloads
-remain in customer custody. Their independent extraction is tracked separately
-in [RE8CH #4545](https://github.com/re8ch/service-backend/issues/4545).
+Normal supplier publication/replay is bounded to the owned service contracts.
+Mixed legacy domains are frozen. Retired backend writer roles are audit-only;
+backend product publication and bootstrap regrant paths are rejected. Operator
+break-glass changes do not create a standing customer publisher.
 
-RE8CH is the declared customer. There is no Atlantic Identity subscription.
-Current delivery uses the bounded SSA ReleaseContract interface; no independent
-native installer is claimed. Product-owned User Hub and application auth-gateway
-runtimes retain their own source authority and are not copied into this repository.
-
-Before repository handoff, verify destination App/Environment/package access,
-exact new execution identity and current consumer behavior. Preserve old signed
-artifact provenance as history; changing the repository name is not permission
-to rewrite it. Customer-profile extraction and repository transfer are separate
-migration steps.
+Agent Catalog/runtime business models retain their own product authority even
+when co-located in legacy databases. A schema or database name is not ownership.
+Do not move a mixed database wholesale, duplicate canonical identity, create a
+second Catalog, or erase history to disguise legacy coupling. Real consumer
+checks, access denial, fresh runtime readback and explicit writer handoff are
+required for acceptance.
