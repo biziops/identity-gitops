@@ -70,6 +70,8 @@ rules:
   - deployments
   resourceNames:
   - auth-postgrest
+  - re8ch-auth-gateway
+  - re8ch-user-center
   verbs:
   - get
   - patch

@@ -14,7 +14,8 @@ def load_script(name):
 
 def test_byte_locked_separate_contracts():
     lock = json.loads((ROOT / 'api/identity/source-lock.json').read_text())
-    assert lock['sourceSHA'] == '4a03121c52ffbec1abf2f7160cb106a2b5d56630'
+    assert lock['repository'] == 'biziops/identity-gitops'
+    assert lock['sourceDirectory'] == 'openapi'
     assert set(lock['files']) == {f'identity-{name}.yaml' for name in ('users','organization','privacy')}
     for name, digest in lock['files'].items():
         data = (ROOT / 'api/identity' / name).read_bytes()
@@ -58,78 +59,11 @@ def test_coverage_projects_actual_operations_without_facade_conflation():
     assert 'different /v2/organizations' in organization['coverageGap']
 
 
-def producer_fixture(tmp_path):
-    """Small Git fixture tests the verifier boundary, not producer API behavior."""
-    import subprocess
-    source = tmp_path / 'producer'
-    projection = tmp_path / 'consumer/api/identity'
-    (source / 'openapi').mkdir(parents=True)
-    projection.mkdir(parents=True)
-    for name in ('users', 'organization', 'privacy'):
-        filename = f'identity-{name}.yaml'
-        data = (ROOT / 'api/identity' / filename).read_bytes()
-        (source / 'openapi' / filename).write_bytes(data)
-        (projection / filename).write_bytes(data)
-    def git(*args):
-        return subprocess.check_output(['git', '-C', str(source), *args], text=True).strip()
-    git('init', '-q')
-    git('add', '.')
-    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture')
-    lock = json.loads((ROOT / 'api/identity/source-lock.json').read_text())
-    lock['sourceSHA'] = git('rev-parse', 'HEAD')
-    (projection / 'source-lock.json').write_text(json.dumps(lock))
-    return source, projection, git
-
-
-def test_producer_verifier_accepts_clean_exact_fixture(tmp_path):
-    source, projection, _ = producer_fixture(tmp_path)
-    load_script('verify_producer_projection').verify(source, projection.parents[1])
-
-
-def test_producer_verifier_rejects_projection_and_local_hash_changed_together(tmp_path):
-    source, projection, _ = producer_fixture(tmp_path)
-    path = projection / 'identity-users.yaml'
-    path.write_bytes(path.read_bytes() + b'\n# consumer-invented change\n')
-    lock_path = projection / 'source-lock.json'
-    lock = json.loads(lock_path.read_text())
-    lock['files'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    lock_path.write_text(json.dumps(lock))
-    with pytest.raises(ValueError, match='differs from pinned producer'):
-        load_script('verify_producer_projection').verify(source, projection.parents[1])
-
-
-@pytest.mark.parametrize('change', ['dirty', 'untracked', 'head', 'extra', 'missing'])
-def test_producer_verifier_rejects_untrusted_boundary(tmp_path, change):
-    source, projection, _ = producer_fixture(tmp_path)
-    if change == 'dirty':
-        (source / 'openapi/identity-users.yaml').write_text('changed')
-    elif change == 'untracked':
-        (source / 'untracked').write_text('changed')
-    elif change == 'head':
-        path = projection / 'source-lock.json'
-        lock = json.loads(path.read_text())
-        lock['sourceSHA'] = '0' * 40
-        path.write_text(json.dumps(lock))
-    elif change == 'extra':
-        (projection / 'invented.yaml').write_text('invented')
-    else:
-        (projection / 'identity-users.yaml').unlink()
-    with pytest.raises(ValueError):
-        load_script('verify_producer_projection').verify(source, projection.parents[1])
-
-
-def test_producer_checkouts_use_only_scoped_read_key_without_persistence():
+def test_contract_jobs_use_supplier_source_without_external_credentials():
     workflow = yaml.safe_load((ROOT / '.github/workflows/validate.yml').read_text())
-    count = 0
-    for job_name in ('identity-api-contract', 'identity-api-disposable-integration'):
-        job = workflow['jobs'][job_name]
-        checkouts = [step for step in job['steps'] if step.get('with', {}).get('repository') == 're8ch/cloud-functions']
-        assert len(checkouts) == 1
-        args = checkouts[0]['with']
-        assert args['ssh-key'] == '${{ secrets.IDENTITY_PRODUCER_READ_KEY }}'
-        assert args['persist-credentials'] is False
-        assert args['ref'] == '4a03121c52ffbec1abf2f7160cb106a2b5d56630'
-        assert 'token' not in args
-        count += 1
-    assert count == 2
+    for name in ('identity-api-contract', 'identity-api-disposable-integration'):
+        for step in workflow['jobs'][name]['steps']:
+            assert 'repository' not in step.get('with', {})
+            assert 'ssh-key' not in step.get('with', {})
     assert workflow['permissions'] == {'contents': 'read'}
+    load_script('verify_owned_product').verify()

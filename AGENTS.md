@@ -4,7 +4,9 @@
 - Never commit credentials or decrypted SOPS material.
 - Pin images and OCI/Helm artifacts by digest.
 - The production root is `clusters/re8ch`.
-- Do not add product-owned User Hub or application auth-gateway Deployments.
+- biziops owns PG Identity, PG Billing and the identity gateway source and delivery.
+- RE8CH is a customer and metal/cluster resource supplier, not the IdP owner.
+- service-backend must not build, mutate or publish these product services.
 - GitHub Actions and the bounded cloud SSA executor are the sole delivery path.
 
 - Before using RE8CH self-service or platform tools, read [docs/RE8CH-TOOLS.md](docs/RE8CH-TOOLS.md) and discover the current authenticated catalog.

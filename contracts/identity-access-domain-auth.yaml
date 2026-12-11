@@ -42,6 +42,8 @@ spec:
     requireExisting: true
     forceConflictObjects:
     - apps/Deployment/auth/auth-postgrest
+    - apps/Deployment/auth/re8ch-auth-gateway
+    - apps/Deployment/auth/re8ch-user-center
     - core/Service/auth/auth-postgrest
     - core/Service/auth/re8ch-auth-gateway
     - core/Service/auth/re8ch-user-center
@@ -54,7 +56,7 @@ spec:
     - gateway.networking.k8s.io/HTTPRoute/auth/re8ch-user-center-http-redirect
     - networking.k8s.io/Ingress/auth/re8ch-user-center-origin-dns
   inventory:
-    digest: sha256:0c151436366dff1b25f57a3e186d17cf72f58c090bd5dc6ea4f1aea416cfe85c
+    digest: sha256:421836247fdcc4c53826dad5d858147c42e5367c316eecdadb97e0de8b71a20e
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

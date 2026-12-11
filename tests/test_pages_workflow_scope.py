@@ -28,7 +28,8 @@ def test_validation_runs_once_per_pr_head_with_required_api_jobs():
     events = workflow.split("permissions:", 1)[0]
     assert "pull_request:" in events
     assert "workflow_dispatch:" in events
-    assert "push:" not in events
+    assert "push:" in events
+    assert "branches: [main]" in events
     assert workflow.count("python -m pytest -q") == 1
     assert "needs: [identity-api-contract, identity-api-disposable-integration]" in workflow
     assert "if: ${{ always() }}" in workflow

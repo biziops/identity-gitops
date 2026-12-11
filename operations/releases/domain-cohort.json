@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 347,
+  "sourceObjects": 349,
   "releases": [
     {
       "name": "identity-access-domain-ai-operations",
@@ -11,7 +11,7 @@
     {
       "name": "identity-access-domain-auth",
       "namespace": "auth",
-      "objects": 12,
+      "objects": 14,
       "contract": "contracts/identity-access-domain-auth.yaml"
     },
     {
@@ -87,7 +87,7 @@
       "contract": "contracts/identity-access-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 240,
+  "publishableObjects": 242,
   "deferred": [
     {
       "identity": "apps/DaemonSet/egress-fabric/personal-access-udp-host-tuning",
