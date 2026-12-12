@@ -56,6 +56,7 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
             expected_object = copy.deepcopy(original)
             expected_object["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"] = "/v1/healthz"
             expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:eff1a7f941ee1b5a71a1cfd774ba3fa390955bbf5d492dea289500be90da0b9a"
+            expected_object["spec"]["template"]["spec"]["imagePullSecrets"].append({"name":"ghcr-re8ch"})
             assert current == expected_object
         else:
             assert current == original

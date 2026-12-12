@@ -986,6 +986,8 @@ spec:
               readOnly: true
               subPath: rotate.py
           dnsPolicy: ClusterFirst
+          imagePullSecrets:
+          - name: biziops-ghcr-pull
           restartPolicy: Never
           schedulerName: default-scheduler
           securityContext: {}
@@ -1048,6 +1050,8 @@ spec:
           readOnly: true
           subPath: rotate.py
       dnsPolicy: ClusterFirst
+      imagePullSecrets:
+      - name: biziops-ghcr-pull
       restartPolicy: Never
       schedulerName: default-scheduler
       securityContext: {}

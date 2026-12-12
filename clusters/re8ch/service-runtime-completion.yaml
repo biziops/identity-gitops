@@ -62,6 +62,8 @@ spec:
               defaultMode: 292
               name: tenant-invocation-credential-rotator
             name: script
+          imagePullSecrets:
+          - name: biziops-ghcr-pull
   schedule: 17 */12 * * *
   successfulJobsHistoryLimit: 2
   suspend: false
@@ -189,6 +191,7 @@ spec:
       dnsPolicy: ClusterFirst
       imagePullSecrets:
       - name: harbor-hyperswitch-admin
+      - name: ghcr-re8ch
       nodeSelector:
         kubernetes.io/hostname: r640
       restartPolicy: Always
@@ -645,6 +648,8 @@ spec:
           defaultMode: 292
           name: tenant-invocation-credential-rotator
         name: script
+      imagePullSecrets:
+      - name: biziops-ghcr-pull
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
