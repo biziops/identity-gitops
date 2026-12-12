@@ -1,3 +1,6 @@
 [submodule "product/account-books"]
 	path = product/account-books
 	url = https://github.com/biziops/account-books.git
+[submodule "tools/hotcheck"]
+	path = tools/hotcheck
+	url = https://github.com/biziops/hotcheck.git
