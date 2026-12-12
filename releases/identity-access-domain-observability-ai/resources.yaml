@@ -20,7 +20,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 9237ab67a581cf3ba95d9f52f9f0510ede25483dc94c6b1d1089d72c56d396ed
+        checksum/collector: e1e3f785584d2ddb11295b158319236c773f41dda393e23cdf1b0c6dac770637
         checksum/config: 94b3f8d7247f8ac50c3c1565482071acfffc30b6db41407f1fff4d0100b35195
       labels:
         app.kubernetes.io/instance: birfucate-metering
@@ -512,7 +512,8 @@ data:
     \n\ndef deliver_resource_observations(config: dict[str, Any], outbox: Outbox,\
     \ headers: dict[str,str]) -> None:\n    sink = config.get(\"resourceQuotaSink\"\
     ) or {}\n    if not sink.get(\"enabled\"):\n        return\n    for key,event\
-    \ in outbox.pending(kind=\"resource-quota-observation\"):\n        request=urllib.request.Request(sink[\"\
+    \ in outbox.pending(limit=max(1,min(5000,int(sink.get(\"batchSize\",1000)))),kind=\"\
+    resource-quota-observation\"):\n        request=urllib.request.Request(sink[\"\
     url\"],data=json.dumps(event[\"body\"]).encode(),headers=headers,method=\"POST\"\
     )\n        try:\n            with urllib.request.urlopen(request,timeout=int(sink.get(\"\
     timeoutSeconds\",10))) as response:\n                if not 200 <= response.status\

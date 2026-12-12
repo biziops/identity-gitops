@@ -396,7 +396,7 @@ def deliver_resource_observations(config: dict[str, Any], outbox: Outbox, header
     sink = config.get("resourceQuotaSink") or {}
     if not sink.get("enabled"):
         return
-    for key,event in outbox.pending(kind="resource-quota-observation"):
+    for key,event in outbox.pending(limit=max(1,min(5000,int(sink.get("batchSize",1000)))),kind="resource-quota-observation"):
         request=urllib.request.Request(sink["url"],data=json.dumps(event["body"]).encode(),headers=headers,method="POST")
         try:
             with urllib.request.urlopen(request,timeout=int(sink.get("timeoutSeconds",10))) as response:
