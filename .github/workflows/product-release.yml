@@ -25,13 +25,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           REVISION: ${{ github.sha }}
+          PRODUCT: ${{ inputs.product }}
         run: |
           set -euo pipefail
           gh api "repos/$REPOSITORY/commits/$REVISION/check-runs" --paginate --slurp > "$RUNNER_TEMP/checks.json"
           python3 - "$RUNNER_TEMP/checks.json" <<'PY'
-          import json,sys
+          import json,sys,os
           checks=[c for page in json.load(open(sys.argv[1])) for c in page['check_runs']]
-          for name in ('identity-api-contract','identity-api-disposable-integration','render'):
+          required = ('billing-api-contract','accounting-model') if os.environ['PRODUCT'] in ('pg-billing','commerce-api') else ('identity-api-contract','identity-api-disposable-integration','render')
+          for name in required:
               matches=[x for x in checks if x['name']==name]
               if not matches or matches[0]['conclusion'] != 'success':
                   raise SystemExit('required source check unavailable or unsuccessful: '+name)
