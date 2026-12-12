@@ -206,14 +206,14 @@ class Fixture:
             # Genesis is fixture setup, not a provider payment acceptance claim.
             sql="""begin isolation level serializable;
               insert into billing.accounts(owner_kind,owner_ref,unit) values('system','issuance',:'unit') on conflict do nothing;
-              select billing.omni_post('purchase','fixture-genesis:'||:'wallet',
+              select billing.gnc_post('purchase','fixture-genesis:'||:'wallet',
                (select id from billing.accounts where owner_kind='system' and owner_ref='issuance' and unit=:'unit'),:'wallet'::uuid,:'amount'::bigint);
               commit;"""
             self.sql(sql,{'wallet':wallet,'unit':unit,'amount':amount})
             return {'fixture_genesis':True,'external_cash':False}
         if action == 'stats':
             sql="""select json_build_object('units',(select count(*) from billing.credit_units),
-              'measurements',(select count(*) from bifurcate_metering.measurements),'transfers',(select count(*) from billing.omni_transfer_refs),
+              'measurements',(select count(*) from bifurcate_metering.measurements),'transfers',(select count(*) from billing.gnc_transfer_refs),
               'open_quotas',(select count(*) from bifurcate_metering.quotas where state='active'))"""
             return json.loads(self.sql(sql))
         raise ValueError('unsupported fixture command')

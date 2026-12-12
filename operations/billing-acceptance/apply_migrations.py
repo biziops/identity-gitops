@@ -11,10 +11,10 @@ import subprocess
 
 
 def apply(database, paths):
-    if database!='re8ch_billing' and not re.fullmatch(r'biziops_accept_222_[a-zA-Z0-9_]+',database):
+    if database!='re8ch_billing' and not re.fullmatch(r'biziops_(?:accept|migrate)_222_[a-zA-Z0-9_]+',database):
         raise ValueError('database is outside the explicit Billing migration boundary')
     for path in paths:
-        if path.name not in ('076_billing_internal_credit_units.sql','077_bifurcate_models_measurements.sql','078_billing_replica_read_snapshots.sql','079_billing_exact_credit_rationals.sql','080_billing_pool_treasury.sql'):
+        if path.name not in ('076_billing_internal_credit_units.sql','077_bifurcate_models_measurements.sql','078_billing_replica_read_snapshots.sql','079_billing_exact_credit_rationals.sql','080_billing_pool_treasury.sql','081_billing_gnucash_schema.sql','082_billing_gnucash_cutover.sql'):
             raise ValueError('migration outside the reviewed #222 set')
         raw=path.read_bytes();digest=hashlib.sha256(raw).hexdigest()
         sql=raw.decode()
@@ -35,7 +35,7 @@ revoke all on billing.schema_revisions from public;
         # The transaction repeats the guard under the same advisory lock. A
         # concurrent identical attempt exits rather than executing DDL twice.
         guard="do $$ begin if exists(select 1 from billing.schema_revisions where name='"+path.name+"') then raise exception 'migration already applied; read back before retry';end if;end $$;\n"
-        payload=header+guard+sql+"\ninsert into billing.schema_revisions(name,sha256) values('"+path.name+"','"+digest+"');commit;"
+        payload=header+guard+"select set_config('biziops.migration_sha','"+digest+"',true);\n"+sql+"\ninsert into billing.schema_revisions(name,sha256) values('"+path.name+"','"+digest+"');commit;"
         result=subprocess.run(['sudo','-u','postgres','psql','-X','-v','ON_ERROR_STOP=1','-d',database],input=payload,text=True,capture_output=True)
         if result.returncode:raise RuntimeError(result.stderr[-1500:])
         print(path.name+' '+digest+' applied',flush=True)

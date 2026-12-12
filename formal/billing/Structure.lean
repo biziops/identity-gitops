@@ -334,3 +334,46 @@ theorem revenue_legs_bounded (split : RevenueSplit) :
   omega
 
 end Biziops.Billing
+
+/-! Native GnuCash storage uses signed split quantities; API Credit balances use
+    the inverse sign. A common positive denominator is retained without rounding. -/
+namespace Biziops.Billing.GnuCash
+
+structure NativePair where
+  debitNumerator : Int
+  creditNumerator : Int
+  denominator : Nat
+
+def encode (amount : Int) (scale : Nat) : NativePair :=
+  ⟨amount, -amount, scale⟩
+
+def Balanced (pair : NativePair) : Prop :=
+  0 < pair.denominator ∧ pair.debitNumerator + pair.creditNumerator = 0
+
+theorem native_pair_balanced (amount : Int) (scale : Nat) (positive : 0 < scale) :
+    Balanced (encode amount scale) := by
+  constructor
+  · exact positive
+  · change amount + -amount = 0
+    omega
+
+def creditBalance (nativeQuantity : Int) : Int := -nativeQuantity
+
+theorem migration_balance_round_trip (balance : Int) :
+    creditBalance (-balance) = balance := by
+  simp [creditBalance]
+
+theorem native_debit_preserves_api_effect (quantity amount : Int) :
+    creditBalance (quantity + amount) = creditBalance quantity - amount := by
+  simp only [creditBalance]
+  omega
+
+theorem native_credit_preserves_api_effect (quantity amount : Int) :
+    creditBalance (quantity - amount) = creditBalance quantity + amount := by
+  simp only [creditBalance]
+  omega
+
+theorem migrated_transfer_conserved (debit credit amount : Int) :
+    (debit - amount) + (credit + amount) = debit + credit := by omega
+
+end Biziops.Billing.GnuCash

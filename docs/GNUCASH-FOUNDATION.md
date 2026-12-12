@@ -86,12 +86,26 @@ not claim a continuously running ingestion or an automated installer.
 
 ## Production transition acceptance
 
-Use one writer per native GnuCash book. Route concurrent API requests through
-that book's serialized engine writer, with durable idempotency and recovery.
-The desktop must not write concurrently with it. REST reads use an authorized,
-consistent read model; GnuCash book locks alone do not implement tenant isolation.
-A book is an accounting entity, not necessarily a whole platform or each user.
-Do not mix one supplier's private counterparties with another customer's book.
+The selected online writer is a Serializable PostgreSQL native-book adapter.
+It writes GnuCash transactions/splits and existing Bifurcate quota/idempotency
+state in one database transaction, under a single book advisory fence. The
+GnuCash application engine does not execute each API request. A separate engine
+writer with a second connection cannot share that existing SQL transaction;
+introducing an eventual queue would change synchronous financial guarantees.
+The native format is now intended as canonical storage, not a mirrored ledger.
+
+The application engine independently opens consistent private snapshots and
+checks every balance; desktop concurrent production writes are not admitted.
+REST reads remain authorized domain RPCs over that canonical native storage.
+Unpriced legacy Credit denominations retain their original quantities; the
+synthetic USD prices in the specimen are never imported as real valuations.
+Source transfer IDs survive in native slots and the immutable source index;
+native internal GUID ordering is a storage concern, not a changed API ID.
+
+A book is an accounting entity, not automatically each login. Customer wallet
+permissions remain enforced by Identity/organization grants and bounded RPCs;
+ordinary customers receive no raw shared-book database credentials. The current
+supplier settlement book must not be shared as another customer's full book.
 
 Before cutover, prove GnuCash save atomicity/crash recovery, idempotency after
 restart, concurrent quota safety, native PG round trips, source-linked history,
