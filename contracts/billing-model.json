@@ -1,0 +1,464 @@
+{
+  "version": 1,
+  "owner": "biziops",
+  "repository": "biziops/identity-gitops",
+  "normativeContract": "contracts/billing-model.md",
+  "compiler": "leanprover/lean4:v4.19.0",
+  "modelSources": {
+    "formal/billing/Structure.lean": "02b1010a078e59e10f4db03b1d7e7753c4e3b8ffae13cbc32be750440d750feb"
+  },
+  "structuralSourcePatterns": [
+    "functions/payment-registry-api/billing_credits.go"
+  ],
+  "structuralSources": {
+    "sql/048_billing_credit_settlement.sql": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301",
+    "sql/049_billing_credit_api.sql": "6d0d0f7561ee725a247ee252a83fd1e38de97d8684f57ca5920d62f2991ff204",
+    "sql/050_billing_legacy_import.sql": "ae896bee402e8436a02ec4633ce7ce69afc08cd3ae64ca204539425bc7afdf9c",
+    "sql/051_billing_legacy_identity_metadata.sql": "0ff33c9a7fe1b50f3b465db8b513718f885ac1cbfc6d700ef29a33168947dfab",
+    "sql/052_billing_commerce_runtime.sql": "b8f9cf7ce8d8c0d4abeac5b78518babe58d54cb9a05553c0318710913f1e5825",
+    "sql/053_billing_commerce_pgrst_login.sql": "38a309a49dc9a0108f9edf542eaf378981eb46295555d6db324d7d0829a96b2b",
+    "sql/054_billing_commerce_anon_login.sql": "c56357a0f1891c762dd5e8ea578fc2b8810c5427e2ee844668a60c04ac7c18ec",
+    "sql/055_billing_marketplace_omni_ledger.sql": "d0cacf80c3a6d5f1027e88714498d3282e0b01d51c0844e79d1921881e69a12c",
+    "sql/056_billing_commerce_anon_role.sql": "24b105dac20bc96e6a1efb1f58eb4f54649d5247c8a26f18d592903e8e719d8f",
+    "sql/056_billing_marketplace_owner_grants.sql": "8e93e63027f26a57ea45525e1487d247799c12f7cd7e3681039c456cae8d3a6a",
+    "sql/057_billing_service_quote_idempotency.sql": "a624e83a8bab6fc2ade36ce34ac3f88197782c99923c361831b15a307fed84af",
+    "sql/059_billing_catalog_marketplace.sql": "65bcac3f979e4e3af2bd51f1536bf67f8bb5c2c4980a470a43d1c2e6c3fe4396",
+    "sql/060_billing_catalog_wechat_checkout.sql": "1b4fa5f40283086d992647045d713a80862efc4caa46a43874ec7e7d6498a2b2",
+    "sql/061_billing_postgrest_runtime_grant.sql": "06cf4e75b5b7735569a228717dd352812de9ea06d8b349c242090a65755d3e13",
+    "sql/062_billing_history_definer_grant.sql": "9771f960e9a4bd0353195b90a2d326b0abd298e30b754aadef593ab7ca9d1990",
+    "sql/064_billing_native_wechat_topup.sql": "abb7e9be4cbc7d0443a70b5f422ff6cb190953423b4df70769ef23568a0211de",
+    "sql/065_billing_native_wechat_qr_url.sql": "0687adc4be4e3d0cd8adb7c65a01cd4fc5ad76ffe66da81fc5a695c268dbe013",
+    "sql/066_billing_ledger_service.sql": "b9cd40ddedbe8e2aa866a904ea8eb82acd3001f09dce51196002613da8b66105",
+    "sql/069_billing_runtime_owner_grants.sql": "6f08eaa7dadaa4334cf5df52a9698a16696e43029126900e7b6e0753d5c0af0c",
+    "sql/075_billing_ledger_owner_access.sql": "d1e7d8c8e085a208aa88ea4a6efede506335b60bccb47af08313c6cffce5dd70",
+    "functions/payment-registry-api/billing_credits.go": "419df1836d6195ee4f5f0be07669bac8340c9133abd621239b8bf6fb002cbaa2"
+  },
+  "invariants": [
+    {
+      "id": "ledger-and-account-shape",
+      "modelDeclarations": [
+        "Ledger",
+        "Owner",
+        "AccountKind",
+        "WellFormedAccount",
+        "Admissible",
+        "accepted_same_unit"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "same-ledger/unit rejection",
+        "unique account and ledger identities",
+        "wallet/system ownership mapping",
+        "PostgreSQL bigint overflow rejection"
+      ]
+    },
+    {
+      "id": "open-account-positive-posting",
+      "modelDeclarations": [
+        "Admissible",
+        "closed_debit_rejected",
+        "closed_credit_rejected",
+        "admitted_entry_positive"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "extension account-closure denial",
+        "zero/negative amount rejection",
+        "distinct counterparties"
+      ]
+    },
+    {
+      "id": "balanced-no-overdraft",
+      "modelDeclarations": [
+        "applyPosting",
+        "balanced",
+        "nonissuance_debit_nonnegative"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "actual OmniLedger debited/credited conservation",
+        "nonissuance overdraft rollback",
+        "issuance-only debit policy"
+      ]
+    },
+    {
+      "id": "serial-execution",
+      "modelDeclarations": [
+        "AuthorityContext",
+        "nonserial_execution_rejected"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "nonserializable RPC rejection",
+        "concurrent duplicate and competing-debit transaction retries"
+      ]
+    },
+    {
+      "id": "business-scoped-cross-owner-authority",
+      "modelDeclarations": [
+        "BusinessEdge",
+        "Authorized",
+        "explicit_business_edge_authorizes"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/059_billing_catalog_marketplace.sql",
+        "functions/payment-registry-api/billing_credits.go"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "real wallet-role denial",
+        "customer/provider exact counterparty and business binding",
+        "wrong service/provider denial",
+        "valid cross-owner provider settlement"
+      ]
+    },
+    {
+      "id": "immutable-idempotent-journal",
+      "modelDeclarations": [
+        "JournalEntry",
+        "entryOf",
+        "commit",
+        "fresh_append_preserves_history",
+        "replay_preserves_history",
+        "conflicting_replay_preserves_history"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/057_billing_service_quote_idempotency.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "exact replay returns original transfer",
+        "conflicting replay has no effect",
+        "concurrent duplicate linearization",
+        "direct journal mutation denied to application roles"
+      ]
+    },
+    {
+      "id": "purchase-linked-bounded-refund",
+      "modelDeclarations": [
+        "Purchase",
+        "Refund",
+        "AdmissibleRefund",
+        "refund_cumulative_bound",
+        "foreign_purchase_refund_rejected"
+      ],
+      "implementationSources": [
+        "sql/048_billing_credit_settlement.sql",
+        "sql/064_billing_native_wechat_topup.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "provider signature and original payment binding",
+        "partial refund cumulative money/Credits bounds",
+        "cumulative floor rounding and full-refund closure",
+        "foreign wallet/payment rejection",
+        "refund reversal append without journal deletion"
+      ]
+    },
+    {
+      "id": "provider-platform-revenue-conservation",
+      "modelDeclarations": [
+        "RevenueSplit",
+        "allocateRevenue",
+        "computed_revenue_split_conserved",
+        "revenue_legs_bounded"
+      ],
+      "implementationSources": [
+        "sql/059_billing_catalog_marketplace.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "effective fee/rate/price snapshot binding",
+        "basis-point floor and 0..10000 bounds",
+        "positive-only posting legs",
+        "allocation sum equals charge",
+        "repeat settlement yields no extra allocations"
+      ]
+    }
+  ],
+  "scope": "Logical structure/admission and sequential journal algebra; not a proof of deployed SQL, network/provider behavior, IAM, concurrency or finite-width arithmetic.",
+  "sqlInventory": {
+    "sql/008_registry_image_oidc_identity.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/014_re8ch_auth_identity_context.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/021_re8ch_payment_registry.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/024_re8ch_auth_identity_org_projection.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/025_supabase_identity_core.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_identity_unified_org_authority.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_supabase_identity_account_reads.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_supabase_identity_account_reads_finalize.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_supabase_identity_sessions_auth_owner.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/027_supabase_identity_session_activity.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/027_supabase_identity_session_activity_finalize.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/027_supabase_identity_session_activity_prepare.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_identity_admin_directory_hierarchy.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_supabase_identity_current_session.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_supabase_identity_current_session_finalize.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_supabase_identity_current_session_prepare.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/029_identity_org_tree_management.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/030_identity_personal_roots.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/031_identity_profile_devices.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/032_identity_devices_rpc.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/033_identity_directory_profile.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/034_identity_avatar_source.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/035_identity_email_hook_authority.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/036_identity_avatar_upload.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/037_identity_avatar_jobs.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/038_identity_passkey_session_fallback.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/039_identity_child_org_inherited_management.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/040_identity_broker_groups.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/041_identity_platform_links.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/042_identity_credits_ledger.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/045_identity_credits_spend_visibility.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/046_identity_platform_sessions.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/046_identity_platform_sessions_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/047_identity_platform_organizations.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/048_billing_credit_settlement.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/048_identity_platform_users.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/048_identity_platform_users_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/049_billing_credit_api.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/049_identity_privacy_requests.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/050_billing_legacy_import.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/050_identity_cimd_audience.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/051_billing_legacy_identity_metadata.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/051_identity_active_organization.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/052_billing_commerce_runtime.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/053_billing_commerce_pgrst_login.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/054_billing_commerce_anon_login.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/055_billing_marketplace_omni_ledger.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/056_billing_commerce_anon_role.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/056_billing_marketplace_owner_grants.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/057_billing_service_quote_idempotency.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/059_billing_catalog_marketplace.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/060_billing_catalog_wechat_checkout.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/061_billing_postgrest_runtime_grant.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/062_billing_history_definer_grant.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/064_billing_native_wechat_topup.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/065_billing_native_wechat_qr_url.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/066_billing_ledger_service.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/066_identity_service_catalog.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/069_billing_runtime_owner_grants.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/070_identity_agent_session_bootstrap.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/070_identity_agent_session_bootstrap_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/071_identity_agent_one_time_session.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/071_identity_agent_one_time_session_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/072_identity_agent_session_renew.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/073_identity_managed_admin_agent_authorization.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/074_identity_managed_admin_agent_network_leases.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/075_billing_ledger_owner_access.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    }
+  }
+}
