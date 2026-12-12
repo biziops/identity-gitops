@@ -51,7 +51,8 @@ def test_resource_quota_is_exact_fact_without_invented_tenant_or_charge(tmp_path
 def test_disabled_legacy_sink_cannot_starve_physical_observations(tmp_path,monkeypatch):
     box=metering.Outbox(tmp_path/'outbox.db')
     for index in range(150):box.put({'eventId':'legacy-'+str(index),'quantity':1})
-    box.put({'eventId':'physical','kind':'resource-quota-observation','body':{'capacity':'1','used':'2'}})
+    for index in range(299):
+        box.put({'eventId':'physical-'+str(index),'kind':'resource-quota-observation','body':{'capacity':'1','used':'2'}})
     token=tmp_path/'token';token.write_text('fixture-collector-token');monkeypatch.setattr(metering,'USAGE_TOKEN_PATH',token)
     seen=[]
     class Response:
@@ -62,7 +63,7 @@ def test_disabled_legacy_sink_cannot_starve_physical_observations(tmp_path,monke
         seen.append(request.full_url);return Response()
     monkeypatch.setattr(metering.urllib.request,'urlopen',send)
     metering.deliver({'usageSink':{'enabled':False},'resourceQuotaSink':{'enabled':True,'url':'https://example.invalid/observations'}},box)
-    assert seen==['https://example.invalid/observations']
+    assert seen==['https://example.invalid/observations']*299
     assert box.pending(kind='resource-quota-observation')==[]
     assert len(box.pending(limit=1000,kind='usage'))==150
 
