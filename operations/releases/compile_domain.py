@@ -139,7 +139,7 @@ def compile_outputs():
             retired_rules[(api,PLURALS.get(kind) or CUSTOM_TYPES[api+'/'+kind])].add(object_name)
         for (api,resource),names in sorted(retired_rules.items()):
             role_rules.append({'apiGroups':['' if api=='core' else api],'resources':[resource],
-                               'resourceNames':sorted(names),'verbs':['delete']})
+                               'resourceNames':sorted(names),'verbs':['get','delete']})
         access += [{'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':state,'namespace':namespace,'labels':{'delivery.re8ch.com/state':'accepted','delivery.re8ch.com/authority-domain':DOMAIN}}},
           {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{
               'name':name,'namespace':namespace,
