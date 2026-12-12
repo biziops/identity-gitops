@@ -54,6 +54,13 @@ def run(profile):
         assert api('no-charge-balance','GET','/v1/credit-ledger/wallets/'+wallet['id'])['balance']=='0'
         assert api('unrelated-resource-observations-hidden','GET','/v1/bifurcate/resource-quotas')['items']==[]
         api('user-cannot-claim-platform-observation','POST','/v1/internal/bifurcate/resource-observations',{},401)
+        pool=api('native-owned-credit-pool','POST','/v1/credit-ledger/funds-pools',{'owner_account':wallet['id'],'name':'native-pool-'+token},201)
+        pp='/v1/credit-ledger/funds-pools/'+pool['id']
+        assert api('native-pool-read','GET',pp)['balanced']
+        assert api('native-pool-reconciliation','GET',pp+'/reconciliation')['balanced']
+        api('unfunded-pool-deposit-denied','POST',pp+'/deposits',{'wallet':wallet['id'],'amount':'1'},409,token+'deposit')
+        api('unfunded-pool-withdrawal-denied','POST',pp+'/withdrawals',{'wallet':wallet['id'],'amount':'1'},409,token+'withdraw')
+        assert api('unfunded-pool-remains-empty','GET',pp)['accounts']==[]
         api('direct-cash-topup-disabled','POST','/v1/credits/topups',
             {'wallet_id':wallet['id'],'amount_minor':1,'currency':'CNY','connector':'wechatpay'},410,token+'cash')
         return {'schema':'biziops.published-native-smoke/v1','cases':cases,'passed':len(cases),
