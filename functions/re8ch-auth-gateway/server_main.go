@@ -55,10 +55,8 @@ func (e *httpEvent) GetFieldInt(string) (int, error)   { return 0, nil }
 func (e *httpEvent) GetFields() map[string]interface{} { return map[string]interface{}{} }
 func (e *httpEvent) GetTimestamp() time.Time           { return time.Now() }
 func (e *httpEvent) GetPath() string {
-	if e.req.URL.RawQuery == "" {
-		return e.req.URL.Path
-	}
-	return e.req.URL.Path + "?" + e.req.URL.RawQuery
+	// Keep escaped delimiters inside the path until routing separates the query.
+	return e.req.URL.RequestURI()
 }
 func (e *httpEvent) GetURL() string {
 	scheme := e.req.Header.Get("X-Forwarded-Proto")

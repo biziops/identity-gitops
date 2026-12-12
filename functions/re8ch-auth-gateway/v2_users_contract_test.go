@@ -47,3 +47,16 @@ func TestPlatformUsersSchemathesis(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUserIDPathKeepsEscapedQuestionMark(t *testing.T) {
+	userFixture(t)
+	req := httptest.NewRequest(http.MethodDelete, "/v2/users/%3Finvalid?mode=probe", nil)
+	req.Header.Set("Authorization", "Bearer caller")
+	event := &httpEvent{req: req}
+	if got := route(event); got.StatusCode != http.StatusBadRequest {
+		t.Fatalf("invalid user id returned %d, want 400", got.StatusCode)
+	}
+	if requestURL(event).RawQuery != "mode=probe" {
+		t.Fatal("path data leaked into query")
+	}
+}
