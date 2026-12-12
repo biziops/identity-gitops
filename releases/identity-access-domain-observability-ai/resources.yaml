@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/instance: birfucate-metering
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: birfucate-metering
-    app.kubernetes.io/version: 0.4.0
+    app.kubernetes.io/version: 0.4.1
   name: birfucate-metering
   namespace: observability-ai
 spec:
@@ -20,13 +20,13 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 756ea39f779c6f251b4e71b4a03c840f5cda22d060b65fb0b2d8cb2d338c0976
+        checksum/collector: 54f9981a4751b6eab8939771fbeb769caa29acf6561a11d2dd479ef115a32915
         checksum/config: 2a9776d6c3f24ca9690c84c2e2c9a29196155d6da92a66311b82b226ba022521
       labels:
         app.kubernetes.io/instance: birfucate-metering
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: birfucate-metering
-        app.kubernetes.io/version: 0.4.0
+        app.kubernetes.io/version: 0.4.1
     spec:
       affinity: {}
       automountServiceAccountToken: false
@@ -607,8 +607,12 @@ data:
     \  outbox.prune(int(config.get(\"outbox\", {}).get(\"retentionDays\", 30)))\n\
     \        except Exception as exc:\n            READY = False\n            print(json.dumps({\"\
     level\": \"error\", \"event\": \"collection_failed\", \"error\": str(exc)}), flush=True)\n\
-    \        time.sleep(interval)\n\n\ndef main() -> None:\n    config, outbox = load_config(),\
-    \ Outbox(OUTBOX_PATH)\n    threading.Thread(target=loop, args=(config, outbox),\
+    \        time.sleep(interval)\n\n\ndef main() -> None:\n    import argparse\n\
+    \    parser = argparse.ArgumentParser(description=\"Collect Prometheus usage with\
+    \ a durable outbox.\")\n    parser.add_argument(\"--config\", type=Path, default=CONFIG_PATH)\n\
+    \    parser.add_argument(\"--outbox\", type=Path, default=OUTBOX_PATH)\n    args\
+    \ = parser.parse_args()\n    config, outbox = json.loads(args.config.read_text()),\
+    \ Outbox(args.outbox)\n    threading.Thread(target=loop, args=(config, outbox),\
     \ daemon=True).start()\n    ThreadingHTTPServer((\"0.0.0.0\", 9791), Handler).serve_forever()\n\
     \n\nif __name__ == \"__main__\":\n    main()\n"
   config.json: "{\n  \"browserAPI\": {\n    \"enabled\": false,\n    \"lookbackSeconds\"\

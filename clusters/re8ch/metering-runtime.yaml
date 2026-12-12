@@ -6,7 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: birfucate-metering
     app.kubernetes.io/instance: birfucate-metering
-    app.kubernetes.io/version: 0.4.0
+    app.kubernetes.io/version: 0.4.1
     app.kubernetes.io/managed-by: Helm
   namespace: observability-ai
 spec:
@@ -20,12 +20,12 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 756ea39f779c6f251b4e71b4a03c840f5cda22d060b65fb0b2d8cb2d338c0976
+        checksum/collector: 54f9981a4751b6eab8939771fbeb769caa29acf6561a11d2dd479ef115a32915
         checksum/config: 2a9776d6c3f24ca9690c84c2e2c9a29196155d6da92a66311b82b226ba022521
       labels:
         app.kubernetes.io/name: birfucate-metering
         app.kubernetes.io/instance: birfucate-metering
-        app.kubernetes.io/version: 0.4.0
+        app.kubernetes.io/version: 0.4.1
         app.kubernetes.io/managed-by: Helm
     spec:
       serviceAccountName: birfucate-metering
@@ -1124,7 +1124,12 @@ data:
 
 
     def main() -> None:
-        config, outbox = load_config(), Outbox(OUTBOX_PATH)
+        import argparse
+        parser = argparse.ArgumentParser(description="Collect Prometheus usage with a durable outbox.")
+        parser.add_argument("--config", type=Path, default=CONFIG_PATH)
+        parser.add_argument("--outbox", type=Path, default=OUTBOX_PATH)
+        args = parser.parse_args()
+        config, outbox = json.loads(args.config.read_text()), Outbox(args.outbox)
         threading.Thread(target=loop, args=(config, outbox), daemon=True).start()
         ThreadingHTTPServer(("0.0.0.0", 9791), Handler).serve_forever()
 

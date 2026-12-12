@@ -1,11 +1,16 @@
-import importlib.util
+import hashlib
+import json
+import types
 from pathlib import Path
 import pytest
 import yaml
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('supplier_metering', ROOT / 'tools/metering/collector.py')
-metering = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(metering)
+lock = json.loads((ROOT / "tools/metering/collector.lock.json").read_text())
+resources = yaml.safe_load_all((ROOT / "clusters/re8ch/metering-runtime.yaml").read_text())
+source = next(d for d in resources if d["kind"] == "ConfigMap")["data"]["collector.py"]
+assert hashlib.sha256(source.encode()).hexdigest() == lock["module_sha256"]
+metering = types.ModuleType("supplier_metering")
+exec(compile(source,lock["wheel"],"exec"),metering.__dict__)
 
 
 def test_usage_replay_is_idempotent_and_conflicts_preserve_original(tmp_path):
@@ -23,8 +28,12 @@ def test_usage_replay_is_idempotent_and_conflicts_preserve_original(tmp_path):
 def test_runtime_uses_owned_source_and_retained_persistent_storage():
     items = list(yaml.safe_load_all((ROOT / 'clusters/re8ch/metering-runtime.yaml').read_text()))
     cm = next(d for d in items if d['kind'] == 'ConfigMap')
-    assert cm['data']['collector.py'] == (ROOT / 'tools/metering/collector.py').read_text()
+    assert lock["repository"] == "biziops/bifurcate"
+    assert not (ROOT / "tools/metering/collector.py").exists()
     deployment = next(d for d in items if d['kind'] == 'Deployment' and d['metadata']['name'] == 'birfucate-metering')
+    meta = deployment["spec"]["template"]["metadata"]
+    assert meta["annotations"]["checksum/collector"] == lock["module_sha256"]
+    assert meta["labels"]["app.kubernetes.io/version"] == lock["version"]
     state = next(v for v in deployment['spec']['template']['spec']['volumes'] if v['name'] == 'state')
     assert 'emptyDir' not in state
     assert state['persistentVolumeClaim']['claimName'] == 'biziops-metering-state-v1'
