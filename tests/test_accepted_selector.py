@@ -125,3 +125,17 @@ def test_domain_outage_is_bounded_by_four_exact_reads(tmp_path):
     matrix=[{'release-id':f'demo-{i}','namespace':'demo','contract':'unused'} for i in range(8)]
     selected,skipped,invalid=selector.select(matrix,tmp_path,runner,sleeper=lambda _:None)
     assert maximum==4 and not selected and not invalid and len(skipped)==8
+
+
+@pytest.mark.parametrize('reason', ['no-accepted-state', 'blocked-or-suspended', 'not-healthy-accepted'])
+def test_target_without_usable_acceptance_is_not_reported_as_success(tmp_path, monkeypatch, reason):
+    import sys
+    output = tmp_path / 'output'
+    summary = tmp_path / 'summary'
+    monkeypatch.setattr(selector, 'replay_matrix', lambda: [{'release-id': 'synthetic'}])
+    monkeypatch.setattr(selector, 'select', lambda matrix: ([], [('synthetic', reason)], []))
+    monkeypatch.setattr(sys, 'argv', ['selector', '--release-id', 'synthetic',
+        '--github-output', str(output), '--summary', str(summary)])
+    selector.main()
+    assert 'has-accepted=false' in output.read_text()
+    assert 'invalid=1' in output.read_text()

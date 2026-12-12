@@ -115,7 +115,7 @@ def compile_outputs():
         body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True)
         if namespace in transfers:
             contract['spec']['authorization']['fieldManager']=transfers[namespace]['fieldManager']
-            contract['spec']['authorization']['forceConflictObjects']=[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]
+            contract['spec']['authorization']['forceConflictObjects']=[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}] if namespace == 'payments' else []
         compile_bundle(contract,body.encode()) # use the existing validator, never a weaker parallel format
         files[package/'resources.yaml']=body
         files[package/'kustomization.yaml']=yaml.safe_dump({'apiVersion':'kustomize.config.k8s.io/v1beta1','kind':'Kustomization','resources':['resources.yaml']},sort_keys=False)
@@ -139,7 +139,7 @@ def compile_outputs():
             retired_rules[(api,PLURALS.get(kind) or CUSTOM_TYPES[api+'/'+kind])].add(object_name)
         for (api,resource),names in sorted(retired_rules.items()):
             role_rules.append({'apiGroups':['' if api=='core' else api],'resources':[resource],
-                               'resourceNames':sorted(names),'verbs':['delete']})
+                               'resourceNames':sorted(names),'verbs':['get','delete']})
         access += [{'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':state,'namespace':namespace,'labels':{'delivery.re8ch.com/state':'accepted','delivery.re8ch.com/authority-domain':DOMAIN}}},
           {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{
               'name':name,'namespace':namespace,

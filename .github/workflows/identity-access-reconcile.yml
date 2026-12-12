@@ -162,6 +162,7 @@ jobs:
           cosign verify --certificate-identity "$artifact_signer" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
           flux pull artifact "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
+          python operations/releases/retire_legacy_runtime.py --contract "$CONTRACT"
           python operations/releases/operation_materialize.py request --replay-only --contract "$CONTRACT" --metadata "$RUNNER_TEMP/pulled/bundle-metadata.json" \
             --state-dir "$root" --reference "$OCI_REFERENCE" --digest "$OCI_DIGEST" --output "$RUNNER_TEMP/operation.json"
           if [[ -n "$DELIVERY_ID" ]]; then

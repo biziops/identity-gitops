@@ -85,7 +85,10 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
         assert not {obj['kind'] for obj in target} & {'Job'}
     contract = yaml.safe_load((ROOT / f'contracts/identity-access-domain-{namespace}.yaml').read_text())['spec']
     assert contract['authorization']['fieldManager'] == transfer['fieldManager']
-    assert set(contract['authorization']['forceConflictObjects']) == {('core' if x['apiVersion']=='v1' else x['apiVersion'].split('/')[0])+'/'+x['kind']+'/'+x['metadata']['namespace']+'/'+x['metadata']['name'] for x in target if x['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}}
+    if namespace == 'payments':
+        assert set(contract['authorization']['forceConflictObjects']) == {('core' if x['apiVersion']=='v1' else x['apiVersion'].split('/')[0])+'/'+x['kind']+'/'+x['metadata']['namespace']+'/'+x['metadata']['name'] for x in target if x['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}}
+    else:
+        assert contract['authorization']['forceConflictObjects'] == []
     assert contract['authorization']['requireExisting'] is (namespace != 'payments')
     if namespace == 'payments':
         assert contract['lifecycle']['prune'] is True

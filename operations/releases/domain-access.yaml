@@ -654,6 +654,7 @@ rules:
   - hyperswitch-superposition
   - hyperswitch-web
   verbs:
+  - get
   - delete
 - apiGroups:
   - ''
@@ -663,6 +664,7 @@ rules:
   - hyperswitch-superposition-schema
   - hyperswitch-superposition-seed
   verbs:
+  - get
   - delete
 - apiGroups:
   - ''
@@ -672,6 +674,7 @@ rules:
   - hyperswitch-superposition
   - hyperswitch-web
   verbs:
+  - get
   - delete
 - apiGroups:
   - gateway.networking.k8s.io
@@ -682,6 +685,7 @@ rules:
   - hyperswitch-router-public
   - hyperswitch-web-public
   verbs:
+  - get
   - delete
 ---
 apiVersion: rbac.authorization.k8s.io/v1
