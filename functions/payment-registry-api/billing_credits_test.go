@@ -24,7 +24,7 @@ func TestBillingCreditsOrganizationAuthorization(t *testing.T) {
 	}
 }
 
-func TestBillingTopupUsesTargetDatabase(t *testing.T) {
+func TestDirectCashTopupCannotBypassFundsPool(t *testing.T) {
 	t.Setenv("BILLING_CREDITS_ENABLED", "true")
 	t.Setenv("WX_PAY_MCH_ID", "merchant-test")
 	t.Setenv("WX_PAY_APP_ID", "app-test")
@@ -69,10 +69,10 @@ func TestBillingTopupUsesTargetDatabase(t *testing.T) {
 	req.Header.Set("Idempotency-Key", "billing-test-idempotency")
 	w := httptest.NewRecorder()
 	registryHTTPHandler(w, req)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "weixin://wxpay/bizpayurl/test") {
+	if w.Code != http.StatusGone || !strings.Contains(w.Body.String(), "cash_exchange_requires_funds_pool") {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
-	if strings.Join(calls, ",") != "/v2/me,/rpc/billing_wallet_get,/rpc/billing_topup_prepare,/rpc/billing_native_topup_start" {
+	if strings.Join(calls, ",") != "/v2/me,/rpc/billing_wallet_get" {
 		t.Fatalf("unexpected calls: %v", calls)
 	}
 }

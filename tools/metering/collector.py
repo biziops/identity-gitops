@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import hashlib
+from decimal import Decimal, InvalidOperation, localcontext
+from datetime import datetime, timezone
 import json
 import math
 import os
@@ -188,6 +190,7 @@ def collect_node_cost_allocation(
     node_label = str(allocation.get("nodeLabel", "node"))
     tenant_label = str(allocation.get("tenantLabel", "tenant"))
     currency_label = str(allocation.get("currencyLabel", "currency"))
+    collect_resource_quotas(config, outbox)
     interval = max(1, end - start)
     costs = labeled_vector(
         prometheus_query(query_base_url, allocation["hourlyCostQuery"], timeout),
@@ -247,6 +250,49 @@ def collect_node_cost_allocation(
                  "cost_basis": "contracted-node-cost"},
                 max(0.0, pool_cost - allocated_cost),
             )
+
+
+def collect_resource_quotas(config: dict[str, Any], outbox: Outbox) -> None:
+    sink = config.get("resourceQuotaSink") or {}
+    if not sink.get("enabled"):
+        return
+    prom = config["prometheus"]
+    samples = prometheus_query(prom.get("queryBaseURL") or prom["baseURL"],
+        sink.get("query", "kube_resourcequota"), int(prom["timeoutSeconds"]))
+    snapshots: dict[tuple[str, ...], dict[str, Any]] = {}
+    for sample in samples:
+        labels = sample.get("metric") or {}
+        key = tuple(str(labels.get(k) or "") for k in ("namespace", "resourcequota", "resource"))
+        if not all(key) or labels.get("type") not in ("hard", "used"):
+            continue
+        try:
+            with localcontext() as context:
+                context.prec = 40
+                raw = Decimal(str(sample["value"][1]))
+                if not raw.is_finite() or raw < 0 or raw >= Decimal("1e21") or raw != raw.quantize(Decimal("0.000000001")):
+                    raise ValueError("unrepresentable ResourceQuota quantity")
+        except (KeyError, IndexError, InvalidOperation) as error:
+            raise ValueError("invalid ResourceQuota sample") from error
+        item = snapshots.setdefault(key, {})
+        value = format(raw, "f")
+        # Duplicate conflicting series must not silently choose an authority.
+        if labels["type"] in item and item[labels["type"]] != value:
+            raise ValueError("conflicting ResourceQuota series")
+        item[labels["type"]] = value
+        item["timestamp"] = int(Decimal(str(sample["value"][0])))
+    for (namespace, name, resource), values in snapshots.items():
+        if "hard" not in values or "used" not in values:
+            raise ValueError("incomplete ResourceQuota observation")
+        unit = "core" if resource.endswith("cpu") else "byte" if any(k in resource for k in ("memory", "storage")) else "count"
+        body = {"resource": "/namespaces/"+namespace+"/resourcequotas/"+name,
+            "meter": resource, "unit": unit, "capacity": values["hard"], "used": values["used"],
+            "observed": datetime.fromtimestamp(values["timestamp"],timezone.utc).isoformat()}
+        tenant = (sink.get("namespaceTenants") or {}).get(namespace)
+        if tenant:
+            body["tenant"] = tenant
+        digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(",", ":")).encode()).hexdigest()
+        body.update(event_id="resource-quota:"+digest,evidence=digest)
+        outbox.put({"eventId":body["event_id"],"kind":"resource-quota-observation","body":body})
 
 
 def collect_once(config: dict[str, Any], outbox: Outbox, start: int, end: int) -> None:
@@ -342,7 +388,7 @@ def collect_once(config: dict[str, Any], outbox: Outbox, start: int, end: int) -
 
 def deliver(config: dict[str, Any], outbox: Outbox) -> None:
     sink = config.get("usageSink") or {}
-    if not sink.get("enabled"):
+    if not sink.get("enabled") and not (config.get("resourceQuotaSink") or {}).get("enabled"):
         return
     headers = {"Content-Type": "application/json"}
     token = USAGE_TOKEN_PATH.read_text().strip()
@@ -350,6 +396,21 @@ def deliver(config: dict[str, Any], outbox: Outbox) -> None:
         raise RuntimeError("usage service account token is empty")
     headers["Authorization"] = "Bearer " + token
     for key, event in outbox.pending():
+        if event.get("kind") == "resource-quota-observation":
+            quota_sink = config.get("resourceQuotaSink") or {}
+            if not quota_sink.get("enabled"):
+                continue
+            request = urllib.request.Request(quota_sink["url"],data=json.dumps(event["body"]).encode(),headers=headers,method="POST")
+            try:
+                with urllib.request.urlopen(request,timeout=int(quota_sink.get("timeoutSeconds",10))) as response:
+                    if not 200 <= response.status < 300:
+                        break
+                outbox.delivered(key)
+            except urllib.error.URLError:
+                break
+            continue
+        if not sink.get("enabled"):
+            continue
         if event.get("pricingApplied"):
             raise RuntimeError("priced events cannot be delivered to the raw usage ledger")
         headers["Idempotency-Key"] = key

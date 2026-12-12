@@ -73,6 +73,12 @@ func route(event nuclio.Event) nuclio.Response {
 		result.Headers["Allow"] = allow
 		return result
 	}
+	if path == "/v1/internal/bifurcate/resource-observations" {
+		return nativeResourceObservation(event, method, origin)
+	}
+	if strings.HasPrefix(path, "/v1/bifurcate/") || strings.HasPrefix(path, "/v1/credit-ledger/") {
+		return nativeLedgerRoute(event, method, path, origin)
+	}
 	if method == "GET" && path == "/v1/openapi.yaml" {
 		return paymentOpenAPIResponse(origin)
 	}
@@ -129,7 +135,7 @@ func route(event nuclio.Event) nuclio.Response {
 	}
 	switch {
 	case method == "POST" && path == "/v1/payments":
-		return createPayment(event, id, selectedTenant)
+		return response(410, map[string]any{"error": "cash_exchange_requires_funds_pool"}, origin)
 	case method == "GET" && path == "/v1/payments":
 		return listPayments(event, id, selectedTenant)
 	case method == "GET" && strings.HasPrefix(path, "/v1/payments/"):

@@ -868,6 +868,222 @@
         "authorization"
       ],
       "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditWalletEnsure",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditWalletRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditWalletReconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolCreate",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolDeposit",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditExchangeQuote",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditExchangeExecute",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateModelRegister",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateModelRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaCreate",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaClose",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaReconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateMeasurementRecord",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateMeasurementSettle",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateMeasurementRefund",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateResourceQuotas",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateResourceObserve",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [

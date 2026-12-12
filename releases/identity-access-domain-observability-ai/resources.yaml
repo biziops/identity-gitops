@@ -20,8 +20,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 423d779a447903b7e5df93bed8399810c30605864c3e2d8f483a0414b12131ae
-        checksum/config: ce4834e9fe3eeec18f9b34e0f7e67a85d1e2ec58952d154b665fc5e684f1918a
+        checksum/collector: a8baa6f4fdc0a015ed4d3d989323b8f35b65ee47329ac0cd392507ce4385c52e
+        checksum/config: 94b3f8d7247f8ac50c3c1565482071acfffc30b6db41407f1fff4d0100b35195
       labels:
         app.kubernetes.io/instance: birfucate-metering
         app.kubernetes.io/managed-by: Helm
@@ -76,6 +76,9 @@ spec:
           name: state
         - mountPath: /tmp
           name: tmp
+        - mountPath: /var/run/secrets/re8ch-usage
+          name: observation-token
+          readOnly: true
       dnsConfig:
         nameservers:
         - 10.43.0.53
@@ -109,6 +112,14 @@ spec:
           claimName: biziops-metering-state-v1
       - emptyDir: {}
         name: tmp
+      - name: observation-token
+        projected:
+          defaultMode: 292
+          sources:
+          - serviceAccountToken:
+              audience: re8ch-usage
+              expirationSeconds: 3600
+              path: token
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -204,9 +215,10 @@ apiVersion: v1
 data:
   collector.py: "#!/usr/bin/env python3\n\"\"\"Prometheus-backed Occupancy and Bifurcation\
     \ usage collector.\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\n\
-    import json\nimport math\nimport os\nimport sqlite3\nimport threading\nimport\
-    \ time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\nfrom\
-    \ http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib\
+    from decimal import Decimal, InvalidOperation, localcontext\nfrom datetime import\
+    \ datetime, timezone\nimport json\nimport math\nimport os\nimport sqlite3\nimport\
+    \ threading\nimport time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib\
     \ import Path\nfrom typing import Any\n\nCONFIG_PATH = Path(os.getenv(\"BIRFUCATE_CONFIG\"\
     , \"/etc/birfucate/config.json\"))\nOUTBOX_PATH = Path(os.getenv(\"BIRFUCATE_OUTBOX\"\
     , \"/var/lib/birfucate/outbox.db\"))\nUSAGE_TOKEN_PATH = Path(os.getenv(\"BIRFUCATE_USAGE_TOKEN_PATH\"\
@@ -309,35 +321,35 @@ data:
     ]\n    timeout = int(prom[\"timeoutSeconds\"])\n    node_label = str(allocation.get(\"\
     nodeLabel\", \"node\"))\n    tenant_label = str(allocation.get(\"tenantLabel\"\
     , \"tenant\"))\n    currency_label = str(allocation.get(\"currencyLabel\", \"\
-    currency\"))\n    interval = max(1, end - start)\n    costs = labeled_vector(\n\
-    \        prometheus_query(query_base_url, allocation[\"hourlyCostQuery\"], timeout),\n\
-    \        [node_label, currency_label],\n    )\n    weights = labeled_vector(\n\
-    \        prometheus_query(query_base_url, allocation[\"weightQuery\"], timeout),\n\
-    \        [node_label, \"resource\"],\n    )\n    for resource in allocation.get(\"\
-    resources\", []):\n        resource_name = str(resource[\"name\"])\n        capacities\
-    \ = labeled_vector(\n            prometheus_query(query_base_url, resource[\"\
-    capacityQuery\"], timeout), [node_label]\n        )\n        usages = labeled_vector(\n\
-    \            prometheus_query(query_base_url, resource[\"usageQuery\"], timeout),\
-    \ [node_label, tenant_label]\n        )\n        for (node, currency), hourly_cost\
-    \ in costs.items():\n            capacity = capacities.get((node,), 0.0)\n   \
-    \         weight = weights.get((node, resource_name), 0.0)\n            if hourly_cost\
-    \ <= 0 or capacity <= 0 or weight <= 0:\n                continue\n          \
-    \  node_usages = {tenant: value for (usage_node, tenant), value in usages.items()\
-    \ if usage_node == node}\n            total_usage = sum(node_usages.values())\n\
-    \            # Capacity is the normal denominator. If telemetry briefly exceeds\n\
-    \            # allocatable capacity, normalize by observed total to ensure the\n\
-    \            # cost pool is never over-allocated.\n            denominator = max(capacity,\
-    \ total_usage)\n            pool_cost = hourly_cost * interval / 3600.0 * weight\n\
-    \            allocated_cost = 0.0\n            for tenant, usage in node_usages.items():\n\
-    \                cost = pool_cost * usage / denominator\n                allocated_cost\
-    \ += cost\n                labels = {\n                    \"tenant\": tenant,\
-    \ \"resource_ref\": node, \"domain\": \"compute\",\n                    \"resource_type\"\
-    : f\"node-{resource_name}-cost\", \"purpose\": \"actual-node-cost\",\n       \
-    \             \"meter\": f\"node-{resource_name}-cost-allocation\", \"unit\":\
-    \ resource[\"unit\"],\n                    \"currency\": currency, \"priced\"\
-    : \"true\", \"cost_basis\": \"contracted-node-cost\",\n                }\n   \
-    \             add_metric(\"birfucate_metered_cost_total\", labels, cost)\n   \
-    \             tenant_resources.add((tenant, node, f\"node-{resource_name}-cost\"\
+    currency\"))\n    collect_resource_quotas(config, outbox)\n    interval = max(1,\
+    \ end - start)\n    costs = labeled_vector(\n        prometheus_query(query_base_url,\
+    \ allocation[\"hourlyCostQuery\"], timeout),\n        [node_label, currency_label],\n\
+    \    )\n    weights = labeled_vector(\n        prometheus_query(query_base_url,\
+    \ allocation[\"weightQuery\"], timeout),\n        [node_label, \"resource\"],\n\
+    \    )\n    for resource in allocation.get(\"resources\", []):\n        resource_name\
+    \ = str(resource[\"name\"])\n        capacities = labeled_vector(\n          \
+    \  prometheus_query(query_base_url, resource[\"capacityQuery\"], timeout), [node_label]\n\
+    \        )\n        usages = labeled_vector(\n            prometheus_query(query_base_url,\
+    \ resource[\"usageQuery\"], timeout), [node_label, tenant_label]\n        )\n\
+    \        for (node, currency), hourly_cost in costs.items():\n            capacity\
+    \ = capacities.get((node,), 0.0)\n            weight = weights.get((node, resource_name),\
+    \ 0.0)\n            if hourly_cost <= 0 or capacity <= 0 or weight <= 0:\n   \
+    \             continue\n            node_usages = {tenant: value for (usage_node,\
+    \ tenant), value in usages.items() if usage_node == node}\n            total_usage\
+    \ = sum(node_usages.values())\n            # Capacity is the normal denominator.\
+    \ If telemetry briefly exceeds\n            # allocatable capacity, normalize\
+    \ by observed total to ensure the\n            # cost pool is never over-allocated.\n\
+    \            denominator = max(capacity, total_usage)\n            pool_cost =\
+    \ hourly_cost * interval / 3600.0 * weight\n            allocated_cost = 0.0\n\
+    \            for tenant, usage in node_usages.items():\n                cost =\
+    \ pool_cost * usage / denominator\n                allocated_cost += cost\n  \
+    \              labels = {\n                    \"tenant\": tenant, \"resource_ref\"\
+    : node, \"domain\": \"compute\",\n                    \"resource_type\": f\"node-{resource_name}-cost\"\
+    , \"purpose\": \"actual-node-cost\",\n                    \"meter\": f\"node-{resource_name}-cost-allocation\"\
+    , \"unit\": resource[\"unit\"],\n                    \"currency\": currency, \"\
+    priced\": \"true\", \"cost_basis\": \"contracted-node-cost\",\n              \
+    \  }\n                add_metric(\"birfucate_metered_cost_total\", labels, cost)\n\
+    \                tenant_resources.add((tenant, node, f\"node-{resource_name}-cost\"\
     ))\n                tenant_costs[(tenant, currency)] = tenant_costs.get((tenant,\
     \ currency), 0.0) + cost\n                event = usage_event(\n             \
     \       tenant, node, \"compute\", f\"cost.node-{resource_name}\", usage * interval,\n\
@@ -352,29 +364,63 @@ data:
     \                \"birfucate_unallocated_cost_total\",\n                {\"node\"\
     : node, \"resource\": resource_name, \"currency\": currency,\n               \
     \  \"cost_basis\": \"contracted-node-cost\"},\n                max(0.0, pool_cost\
-    \ - allocated_cost),\n            )\n\n\ndef collect_once(config: dict[str, Any],\
-    \ outbox: Outbox, start: int, end: int) -> None:\n    interval = max(1, end -\
-    \ start)\n    allowed_tenants = set((config.get(\"usageSink\") or {}).get(\"allowedTenants\"\
-    ) or [])\n    def queue(event: dict[str, Any]) -> None:\n        if not allowed_tenants\
-    \ or event[\"tenantRef\"] in allowed_tenants:\n            outbox.put(event)\n\
-    \    prom = config[\"prometheus\"]\n    query_base_url = prom.get(\"queryBaseURL\"\
-    ) or prom[\"baseURL\"]\n    tenant_label = config[\"tenantLabels\"][\"tenant\"\
-    ]\n    resource_label = config[\"tenantLabels\"][\"resource\"]\n    tenant_resources:\
-    \ set[tuple[str, str, str]] = set()\n    tenant_costs: dict[tuple[str, str], float]\
-    \ = {}\n    set_metric(\"birfucate_dependency_up\", {\"dependency\": \"prometheus\"\
-    }, 1)\n    opencost = config.get(\"opencost\") or {}\n    if opencost.get(\"enabled\"\
-    ):\n        request = urllib.request.Request(opencost[\"baseURL\"].rstrip(\"/\"\
-    ) + opencost[\"allocationPath\"], headers={\"Accept\": \"application/json\"})\n\
-    \        try:\n            with urllib.request.urlopen(request, timeout=int(prom[\"\
-    timeoutSeconds\"])) as response:\n                set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"opencost\"}, 1 if response.status == 200 else 0)\n      \
-    \  except urllib.error.URLError:\n            set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"opencost\"}, 0)\n    try:\n        collect_node_cost_allocation(config,\
-    \ start, end, queue, tenant_resources, tenant_costs)\n        set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"node-cost-allocation\"}, 1)\n    except (KeyError, OSError,\
-    \ RuntimeError, urllib.error.URLError):\n        # Cost enrichment must not suppress\
-    \ raw occupancy and bifurcation facts\n        # while its upstream metrics are\
-    \ rolling out or temporarily unavailable.\n        set_metric(\"birfucate_dependency_up\"\
+    \ - allocated_cost),\n            )\n\n\ndef collect_resource_quotas(config: dict[str,\
+    \ Any], outbox: Outbox) -> None:\n    sink = config.get(\"resourceQuotaSink\"\
+    ) or {}\n    if not sink.get(\"enabled\"):\n        return\n    prom = config[\"\
+    prometheus\"]\n    samples = prometheus_query(prom.get(\"queryBaseURL\") or prom[\"\
+    baseURL\"],\n        sink.get(\"query\", \"kube_resourcequota\"), int(prom[\"\
+    timeoutSeconds\"]))\n    snapshots: dict[tuple[str, ...], dict[str, Any]] = {}\n\
+    \    for sample in samples:\n        labels = sample.get(\"metric\") or {}\n \
+    \       key = tuple(str(labels.get(k) or \"\") for k in (\"namespace\", \"resourcequota\"\
+    , \"resource\"))\n        if not all(key) or labels.get(\"type\") not in (\"hard\"\
+    , \"used\"):\n            continue\n        try:\n            with localcontext()\
+    \ as context:\n                context.prec = 40\n                raw = Decimal(str(sample[\"\
+    value\"][1]))\n                if not raw.is_finite() or raw < 0 or raw >= Decimal(\"\
+    1e21\") or raw != raw.quantize(Decimal(\"0.000000001\")):\n                  \
+    \  raise ValueError(\"unrepresentable ResourceQuota quantity\")\n        except\
+    \ (KeyError, IndexError, InvalidOperation) as error:\n            raise ValueError(\"\
+    invalid ResourceQuota sample\") from error\n        item = snapshots.setdefault(key,\
+    \ {})\n        value = format(raw, \"f\")\n        # Duplicate conflicting series\
+    \ must not silently choose an authority.\n        if labels[\"type\"] in item\
+    \ and item[labels[\"type\"]] != value:\n            raise ValueError(\"conflicting\
+    \ ResourceQuota series\")\n        item[labels[\"type\"]] = value\n        item[\"\
+    timestamp\"] = int(Decimal(str(sample[\"value\"][0])))\n    for (namespace, name,\
+    \ resource), values in snapshots.items():\n        if \"hard\" not in values or\
+    \ \"used\" not in values:\n            raise ValueError(\"incomplete ResourceQuota\
+    \ observation\")\n        unit = \"core\" if resource.endswith(\"cpu\") else \"\
+    byte\" if any(k in resource for k in (\"memory\", \"storage\")) else \"count\"\
+    \n        body = {\"resource\": \"/namespaces/\"+namespace+\"/resourcequotas/\"\
+    +name,\n            \"meter\": resource, \"unit\": unit, \"capacity\": values[\"\
+    hard\"], \"used\": values[\"used\"],\n            \"observed\": datetime.fromtimestamp(values[\"\
+    timestamp\"],timezone.utc).isoformat()}\n        tenant = (sink.get(\"namespaceTenants\"\
+    ) or {}).get(namespace)\n        if tenant:\n            body[\"tenant\"] = tenant\n\
+    \        digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(\"\
+    ,\", \":\")).encode()).hexdigest()\n        body.update(event_id=\"resource-quota:\"\
+    +digest,evidence=digest)\n        outbox.put({\"eventId\":body[\"event_id\"],\"\
+    kind\":\"resource-quota-observation\",\"body\":body})\n\n\ndef collect_once(config:\
+    \ dict[str, Any], outbox: Outbox, start: int, end: int) -> None:\n    interval\
+    \ = max(1, end - start)\n    allowed_tenants = set((config.get(\"usageSink\")\
+    \ or {}).get(\"allowedTenants\") or [])\n    def queue(event: dict[str, Any])\
+    \ -> None:\n        if not allowed_tenants or event[\"tenantRef\"] in allowed_tenants:\n\
+    \            outbox.put(event)\n    prom = config[\"prometheus\"]\n    query_base_url\
+    \ = prom.get(\"queryBaseURL\") or prom[\"baseURL\"]\n    tenant_label = config[\"\
+    tenantLabels\"][\"tenant\"]\n    resource_label = config[\"tenantLabels\"][\"\
+    resource\"]\n    tenant_resources: set[tuple[str, str, str]] = set()\n    tenant_costs:\
+    \ dict[tuple[str, str], float] = {}\n    set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"prometheus\"}, 1)\n    opencost = config.get(\"opencost\"\
+    ) or {}\n    if opencost.get(\"enabled\"):\n        request = urllib.request.Request(opencost[\"\
+    baseURL\"].rstrip(\"/\") + opencost[\"allocationPath\"], headers={\"Accept\":\
+    \ \"application/json\"})\n        try:\n            with urllib.request.urlopen(request,\
+    \ timeout=int(prom[\"timeoutSeconds\"])) as response:\n                set_metric(\"\
+    birfucate_dependency_up\", {\"dependency\": \"opencost\"}, 1 if response.status\
+    \ == 200 else 0)\n        except urllib.error.URLError:\n            set_metric(\"\
+    birfucate_dependency_up\", {\"dependency\": \"opencost\"}, 0)\n    try:\n    \
+    \    collect_node_cost_allocation(config, start, end, queue, tenant_resources,\
+    \ tenant_costs)\n        set_metric(\"birfucate_dependency_up\", {\"dependency\"\
+    : \"node-cost-allocation\"}, 1)\n    except (KeyError, OSError, RuntimeError,\
+    \ urllib.error.URLError):\n        # Cost enrichment must not suppress raw occupancy\
+    \ and bifurcation facts\n        # while its upstream metrics are rolling out\
+    \ or temporarily unavailable.\n        set_metric(\"birfucate_dependency_up\"\
     , {\"dependency\": \"node-cost-allocation\"}, 0)\n    for meter in config[\"meters\"\
     ].get(\"occupancy\", []):\n        values = vector(prometheus_query(query_base_url,\
     \ meter[\"query\"], int(prom[\"timeoutSeconds\"])), meter.get(\"tenantLabel\"\
@@ -453,34 +499,45 @@ data:
     \ count)\n    for (tenant, currency), cost in tenant_costs.items():\n        add_metric(\"\
     birfucate_tenant_cost_total\", {\"tenant\": tenant, \"currency\": currency}, cost)\n\
     \n\ndef deliver(config: dict[str, Any], outbox: Outbox) -> None:\n    sink = config.get(\"\
-    usageSink\") or {}\n    if not sink.get(\"enabled\"):\n        return\n    headers\
-    \ = {\"Content-Type\": \"application/json\"}\n    token = USAGE_TOKEN_PATH.read_text().strip()\n\
-    \    if not token:\n        raise RuntimeError(\"usage service account token is\
-    \ empty\")\n    headers[\"Authorization\"] = \"Bearer \" + token\n    for key,\
-    \ event in outbox.pending():\n        if event.get(\"pricingApplied\"):\n    \
-    \        raise RuntimeError(\"priced events cannot be delivered to the raw usage\
-    \ ledger\")\n        headers[\"Idempotency-Key\"] = key\n        request = urllib.request.Request(sink[\"\
-    url\"], data=json.dumps(event).encode(), headers=headers, method=\"POST\")\n \
-    \       try:\n            with urllib.request.urlopen(request, timeout=int(sink.get(\"\
-    timeoutSeconds\", 10))) as response:\n                if not 200 <= response.status\
-    \ < 300:\n                    break\n            billing = config.get(\"billingSink\"\
-    ) or {}\n            if billing.get(\"enabled\"):\n                mapping = next((item\
-    \ for item in billing.get(\"mappings\", [])\n                    if item[\"serviceClass\"\
-    ] == event[\"serviceClass\"] and item[\"meter\"] == event[\"meter\"]), None)\n\
-    \                if mapping is None:\n                    raise RuntimeError(\"\
-    Catalog billing mapping missing for UsageEvent\")\n                rated = {\"\
-    event\": event, \"service_ref\": mapping[\"serviceRef\"], \"meter_code\": mapping[\"\
-    meterCode\"]}\n                billing_request = urllib.request.Request(billing[\"\
-    url\"], data=json.dumps(rated).encode(), headers=headers, method=\"POST\")\n \
-    \               with urllib.request.urlopen(billing_request, timeout=int(billing.get(\"\
-    timeoutSeconds\", 10))) as response:\n                    if not 200 <= response.status\
-    \ < 300:\n                        break\n            outbox.delivered(key)\n \
-    \       except urllib.error.URLError:\n            break\n\n\ndef render_metrics(timestamp_ms:\
-    \ int | None = None) -> bytes:\n    suffix = f\" {timestamp_ms}\" if timestamp_ms\
-    \ is not None else \"\"\n    lines = [\"# HELP birfucate_up Whether the last collection\
-    \ completed.\", \"# TYPE birfucate_up gauge\", f\"birfucate_up {1 if READY else\
-    \ 0}{suffix}\", \"# HELP birfucate_last_success_unixtime Last successful collection\
-    \ time.\", \"# TYPE birfucate_last_success_unixtime gauge\", f\"birfucate_last_success_unixtime\
+    usageSink\") or {}\n    if not sink.get(\"enabled\") and not (config.get(\"resourceQuotaSink\"\
+    ) or {}).get(\"enabled\"):\n        return\n    headers = {\"Content-Type\": \"\
+    application/json\"}\n    token = USAGE_TOKEN_PATH.read_text().strip()\n    if\
+    \ not token:\n        raise RuntimeError(\"usage service account token is empty\"\
+    )\n    headers[\"Authorization\"] = \"Bearer \" + token\n    for key, event in\
+    \ outbox.pending():\n        if event.get(\"kind\") == \"resource-quota-observation\"\
+    :\n            quota_sink = config.get(\"resourceQuotaSink\") or {}\n        \
+    \    if not quota_sink.get(\"enabled\"):\n                continue\n         \
+    \   request = urllib.request.Request(quota_sink[\"url\"],data=json.dumps(event[\"\
+    body\"]).encode(),headers=headers,method=\"POST\")\n            try:\n       \
+    \         with urllib.request.urlopen(request,timeout=int(quota_sink.get(\"timeoutSeconds\"\
+    ,10))) as response:\n                    if not 200 <= response.status < 300:\n\
+    \                        break\n                outbox.delivered(key)\n      \
+    \      except urllib.error.URLError:\n                break\n            continue\n\
+    \        if not sink.get(\"enabled\"):\n            continue\n        if event.get(\"\
+    pricingApplied\"):\n            raise RuntimeError(\"priced events cannot be delivered\
+    \ to the raw usage ledger\")\n        headers[\"Idempotency-Key\"] = key\n   \
+    \     request = urllib.request.Request(sink[\"url\"], data=json.dumps(event).encode(),\
+    \ headers=headers, method=\"POST\")\n        try:\n            with urllib.request.urlopen(request,\
+    \ timeout=int(sink.get(\"timeoutSeconds\", 10))) as response:\n              \
+    \  if not 200 <= response.status < 300:\n                    break\n         \
+    \   billing = config.get(\"billingSink\") or {}\n            if billing.get(\"\
+    enabled\"):\n                mapping = next((item for item in billing.get(\"mappings\"\
+    , [])\n                    if item[\"serviceClass\"] == event[\"serviceClass\"\
+    ] and item[\"meter\"] == event[\"meter\"]), None)\n                if mapping\
+    \ is None:\n                    raise RuntimeError(\"Catalog billing mapping missing\
+    \ for UsageEvent\")\n                rated = {\"event\": event, \"service_ref\"\
+    : mapping[\"serviceRef\"], \"meter_code\": mapping[\"meterCode\"]}\n         \
+    \       billing_request = urllib.request.Request(billing[\"url\"], data=json.dumps(rated).encode(),\
+    \ headers=headers, method=\"POST\")\n                with urllib.request.urlopen(billing_request,\
+    \ timeout=int(billing.get(\"timeoutSeconds\", 10))) as response:\n           \
+    \         if not 200 <= response.status < 300:\n                        break\n\
+    \            outbox.delivered(key)\n        except urllib.error.URLError:\n  \
+    \          break\n\n\ndef render_metrics(timestamp_ms: int | None = None) -> bytes:\n\
+    \    suffix = f\" {timestamp_ms}\" if timestamp_ms is not None else \"\"\n   \
+    \ lines = [\"# HELP birfucate_up Whether the last collection completed.\", \"\
+    # TYPE birfucate_up gauge\", f\"birfucate_up {1 if READY else 0}{suffix}\", \"\
+    # HELP birfucate_last_success_unixtime Last successful collection time.\", \"\
+    # TYPE birfucate_last_success_unixtime gauge\", f\"birfucate_last_success_unixtime\
     \ {LAST_SUCCESS}{suffix}\"]\n    with LOCK:\n        items = sorted(METRICS.items())\n\
     \    for (name, labels), value in items:\n        encoded = \",\".join(f'{key}=\"\
     {str(val).replace(chr(92), chr(92)+chr(92)).replace(chr(34), chr(92)+chr(34))}\"\
@@ -775,7 +832,10 @@ data:
     ,\n    \"timeoutSeconds\": 15,\n    \"writePath\": \"/api/v1/import/prometheus\"\
     \n  },\n  \"tenantLabels\": {\n    \"resource\": \"resource_ref\",\n    \"tenant\"\
     : \"tenant\"\n  },\n  \"usageSink\": {\n    \"allowedTenants\": [\n      \"re8ch\"\
-    \n    ],\n    \"enabled\": false\n  }\n}\n"
+    \n    ],\n    \"enabled\": false\n  },\n  \"resourceQuotaSink\": {\n    \"enabled\"\
+    : true,\n    \"url\": \"http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/resource-observations\"\
+    ,\n    \"query\": \"kube_resourcequota\",\n    \"timeoutSeconds\": 10,\n    \"\
+    namespaceTenants\": {}\n  }\n}\n"
   controller.py: "#!/usr/bin/env python3\n\"\"\"Materialize one ServiceShard and BifurcationPath\
     \ per Kubernetes workload.\"\"\"\n\nimport hashlib\nimport json\nimport os\nimport\
     \ ssl\nimport time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\

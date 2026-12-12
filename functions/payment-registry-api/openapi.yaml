@@ -52,6 +52,8 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
     post:
+      deprecated: true
+      description: Retired direct cash exchange; cash custody and exchange require an explicit funds pool.
       operationId: createPayment
       description: Starts a real provider-backed payment. Never include this operation in production conformance mutation allowlists.
       parameters:
@@ -72,6 +74,7 @@ paths:
                 connector: {type: string, enum: [wechatpay, alipay, stripe, paypal]}
                 payment_scene: {type: string, description: PayPal accepts software_service_fee with a server-approved USD tier.}
       responses:
+        '410': {description: cash_exchange_requires_funds_pool}
         '201': {description: Created, content: {application/json: {schema: {type: object}}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
