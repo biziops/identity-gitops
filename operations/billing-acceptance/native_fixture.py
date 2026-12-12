@@ -213,8 +213,8 @@ class Fixture:
             return {'fixture_genesis':True,'external_cash':False}
         if action == 'stats':
             sql="""select json_build_object('units',(select count(*) from billing.credit_units),
-              'measurements',(select count(*) from bifurcate.measurements),'transfers',(select count(*) from billing.omni_transfer_refs),
-              'open_quotas',(select count(*) from bifurcate.quotas where state='active'))"""
+              'measurements',(select count(*) from bifurcate_metering.measurements),'transfers',(select count(*) from billing.omni_transfer_refs),
+              'open_quotas',(select count(*) from bifurcate_metering.quotas where state='active'))"""
             return json.loads(self.sql(sql))
         raise ValueError('unsupported fixture command')
 
