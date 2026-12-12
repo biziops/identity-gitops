@@ -44,7 +44,9 @@
     "sql/079_billing_exact_credit_rationals.sql": "2d504819a116b0d11644322f6ae10a1e38878fa5b970e184254ed9998d78ea46",
     "sql/080_billing_pool_treasury.sql": "6122c143130953233825a09871e16d69d12f1e8c63a747ee59819508e960ed79",
     "sql/081_billing_gnucash_schema.sql": "11ef2d469e480c177e68115fa485d9b3decf6af6ccdf9161011b5410bbddcde7",
-    "sql/082_billing_gnucash_cutover.sql": "f84189f736844619eee0d63f1ff82e6522bd8d6ee3f27e605520b4b9cddd295b"
+    "sql/082_billing_gnucash_cutover.sql": "f84189f736844619eee0d63f1ff82e6522bd8d6ee3f27e605520b4b9cddd295b",
+    "sql/083_billing_identity_wallet_projection.sql": "ac97325fb2e435bf2df592c9db9de26b0f28a8681dbb2d5454b1823e7981ca7f",
+    "sql/084_identity_native_wallet_projection.sql": "c3f2709c555d4530035c18b2b13ffd9fe914f0b267023a3573643e949ee36874"
   },
   "invariants": [
     {
@@ -572,6 +574,14 @@
     "sql/082_billing_gnucash_cutover.sql": {
       "scope": "billing-structural",
       "reason": "Native GnuCash canonical storage, source-preserving migration and retired writer fence"
+    },
+    "sql/083_billing_identity_wallet_projection.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only native wallet projection; PG Identity retains caller/active-organization authorization"
+    },
+    "sql/084_identity_native_wallet_projection.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only native wallet projection; PG Identity retains caller/active-organization authorization"
     }
   }
 }
