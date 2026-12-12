@@ -116,6 +116,18 @@ class Scenarios:
             assert rec['balanced'] and rec['missing_transfers']=='0'
         self.api('cross-unit-quota-denied','consumer','POST','/v1/bifurcate/quotas',
             {**quota_body,'wallet':wallets['consumer_b']},'wrong-unit',400)
+        pool_path='/v1/credit-ledger/funds-pools/'+pool
+        assert self.api('owner-pool-reconciliation','provider','GET',pool_path+'/reconciliation')['balanced']
+        self.api('foreign-pool-denied','foreign','GET',pool_path,status=403)
+        self.api('foreign-beneficiary-denied','provider','POST',pool_path+'/withdrawals',{'wallet':wallets['consumer_b'],'amount':'1'},'foreign-withdraw',403)
+        for key,amount in [('provider','101'),('provider_b','4849')]:
+            payload={'wallet':wallets[key],'amount':amount}
+            receipt=self.api('return-owned-liquidity-'+key,'provider','POST',pool_path+'/withdrawals',payload,'withdraw-'+key,201)
+            assert self.api('withdrawal-replay-'+key,'provider','POST',pool_path+'/withdrawals',payload,'withdraw-'+key,201)==receipt
+        self.api('withdrawal-conflict','provider','POST',pool_path+'/withdrawals',{'wallet':wallets['provider'],'amount':'100'},'withdraw-provider',409)
+        self.api('empty-pool-cannot-overdraw','provider','POST',pool_path+'/withdrawals',{'wallet':wallets['provider'],'amount':'1'},'withdraw-empty',409)
+        treasury=self.api('released-pool-reconciles','provider','GET',pool_path)
+        assert treasury['balanced'] and all(a['balance_atoms']=='0' for a in treasury['accounts'])
         # Exact signed-bigint boundary: a valid incoming settlement must never
         # commit a balance that the public API cannot subsequently represent.
         unit='ACCEPT_BOUND_'+self.run.upper()
@@ -135,13 +147,58 @@ class Scenarios:
         assert self.api('overflow-preserves-escrow','provider','GET',qpath)['escrow_balance']=='1'
         assert self.api('overflow-reconciles','provider','GET',qpath+'/reconciliation')['balanced']
         assert self.api('bigint-output-exact','consumer','GET','/v1/credit-ledger/wallets/'+bound['consumer'])['balance']=='9223372036854775807'
+        self.exact_rationals()
         return {'schema':'biziops.native-credit-acceptance/v1','cases':self.results,'passed':len(self.results),
             'real_native_idp':True,'ordinary_accounts':3,'real_omniledger':True,'isolated_database':True,
             'external_cash_transacted':False,'official_provider_sandbox':'not-tested'}
 
+    def exact_rationals(self):
+        now=datetime.now(timezone.utc);start=(now-timedelta(minutes=1)).isoformat();end=(now+timedelta(hours=1)).isoformat()
+        maximum=9223372036854775807
+        def wallets(name,consumer_amount,provider_amount):
+            unit='ACCEPT_'+name+'_'+self.run.upper()
+            assert self.command({'action':'register_unit','unit':unit})['http']==200
+            result={'unit':unit}
+            for actor,amount in [('consumer',consumer_amount),('provider',provider_amount)]:
+                result[actor]=self.api(name+'-wallet-'+actor,actor,'POST','/v1/credit-ledger/wallets',{'owner_kind':'personal','unit':unit},status=201)['id']
+                if amount:self.command({'action':'genesis','wallet':result[actor],'unit':unit,'amount':str(amount)})
+            return result
+        def measure(name,w,price,bundle,quantity,budget):
+            model=self.api(name+'-model','provider','POST','/v1/bifurcate/models',{'owner_account':w['provider'],'name':name+self.run,'revision':'1','meter':'exact.'+name,'measurement_unit':'unit','bundle_quantity':bundle,'price_atoms':str(price),'public':True},status=201)
+            q=self.api(name+'-reserve','consumer','POST','/v1/bifurcate/quotas',{'model':model['id'],'wallet':w['consumer'],'resource_ref':'exact:'+self.run,'capacity':quantity,'starts':start,'ends':end,'allow_provider':True,'budget_atoms':str(budget)},name+'-quota',201)
+            m=self.api(name+'-measurement','consumer','POST','/v1/bifurcate/measurements',{'quota':q['id'],'event_id':self.run+name,'quantity':quantity,'start':start,'end':(now-timedelta(seconds=1)).isoformat(),'evidence_sha256':'d'*64},status=201)
+            return q,m
+        w=wallets('CEIL',10,0);q,m=measure('ceil',w,1,'100000000000000000000','200000000000000000001',3)
+        assert m['charge_atoms']=='3',('rational ceil must not undercharge',m['charge_atoms'])
+        mp='/v1/bifurcate/measurements/'+m['id'];self.api('rational-ceil-settle','provider','POST',mp+'/settle')
+        self.api('rational-ceil-refund','provider','POST',mp+'/refunds',{'amount':'3'},'ceil-refund',201)
+        self.api('rational-ceil-close','consumer','POST','/v1/bifurcate/quotas/'+q['id']+'/close')
+        w=wallets('FEE',maximum,0);q,m=measure('fee',w,maximum,'1','1',maximum)
+        fee=maximum//10
+        assert m['platform_atoms']==str(fee) and m['provider_atoms']==str(maximum-fee),m
+        mp='/v1/bifurcate/measurements/'+m['id'];self.api('large-fee-settlement','provider','POST',mp+'/settle')
+        partial=self.api('large-original-split-refund','provider','POST',mp+'/refunds',{'amount':str(maximum-1)},'fee-partial',201)
+        assert partial['platform_atoms']==str(fee-1),partial
+        final=self.api('last-refund-atom','provider','POST',mp+'/refunds',{'amount':'1'},'fee-final',201)
+        assert final['platform_atoms']=='1',final
+        self.api('large-fee-close','consumer','POST','/v1/bifurcate/quotas/'+q['id']+'/close')
+        assert self.api('large-refund-balance-exact','consumer','GET','/v1/credit-ledger/wallets/'+w['consumer'])['balance']==str(maximum)
+        assert self.api('large-refund-reconciles','consumer','GET','/v1/credit-ledger/wallets/'+w['consumer']+'/reconciliation')['balanced']
+        a=wallets('FXA',maximum,0);b=wallets('FXB',0,maximum)
+        pool=self.api('large-fx-pool','provider','POST','/v1/credit-ledger/funds-pools',{'owner_account':b['provider'],'name':'exact-fx-'+self.run},status=201)['id']
+        self.api('large-fx-liquidity','provider','POST','/v1/credit-ledger/funds-pools/'+pool+'/deposits',{'wallet':b['provider'],'amount':str(maximum)},'large-deposit',201)
+        quote=self.api('large-fx-quote','provider','POST','/v1/credit-ledger/exchange-quotes',{'pool':pool,'from':a['unit'],'to':b['unit'],'numerator':'1','denominator':'2','expires':end},status=201)['id']
+        x=self.api('large-fx-floor-exact','consumer','POST','/v1/credit-ledger/exchanges',{'quote':quote,'from_account':a['consumer'],'to_account':b['consumer'],'amount':str(maximum)},'large-fx',201)
+        assert x['amount_out']==str(maximum//2),('rational floor must not overpay',x['amount_out'])
+        assert self.api('large-fx-balance-exact','consumer','GET','/v1/credit-ledger/wallets/'+b['consumer'])['balance']==str(maximum//2)
+        assert self.api('large-fx-reconciles','consumer','GET','/v1/credit-ledger/wallets/'+b['consumer']+'/reconciliation')['balanced']
+
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
-    args=p.parse_args();report=Scenarios(args.root).execute()
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--exact-rationals-only',action='store_true')
+    args=p.parse_args();suite=Scenarios(args.root)
+    if args.exact_rationals_only:
+        suite.exact_rationals();report={'cases':suite.results,'passed':len(suite.results),'exact_rationals':True,'external_cash':False}
+    else:report=suite.execute()
     args.output.write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps({k:v for k,v in report.items() if k!='cases'}))

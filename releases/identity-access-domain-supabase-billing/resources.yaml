@@ -554,7 +554,7 @@ spec:
   template:
     metadata:
       annotations:
-        biziops.dev/billing-schema-revision: billing-078
+        biziops.dev/billing-schema-revision: billing-080
       labels:
         app.kubernetes.io/component: rest-ro
         app.kubernetes.io/part-of: supabase-billing
@@ -647,7 +647,7 @@ spec:
   template:
     metadata:
       annotations:
-        biziops.dev/billing-schema-revision: billing-078
+        biziops.dev/billing-schema-revision: billing-080
       labels:
         app.kubernetes.io/component: rest
         app.kubernetes.io/part-of: supabase-billing

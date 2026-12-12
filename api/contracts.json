@@ -593,10 +593,25 @@
           "method": "POST",
           "path": "/v1/internal/bifurcate/resource-observations",
           "operationId": "bifurcateResourceObserve"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/credit-ledger/funds-pools/{id}",
+          "operationId": "fundsPoolRead"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/credit-ledger/funds-pools/{id}/reconciliation",
+          "operationId": "fundsPoolReconcile"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/credit-ledger/funds-pools/{id}/withdrawals",
+          "operationId": "fundsPoolWithdraw"
         }
       ],
-      "sha256": "e1497388fa4f84f09b71ee41cf35fa21fe657e45b321a239a9527e57940b56fb",
-      "projectionSha256": "e1497388fa4f84f09b71ee41cf35fa21fe657e45b321a239a9527e57940b56fb"
+      "sha256": "ba8f344bd75ce57e7671ed39aef3253853ee66e4f7bf6807f57a86a62af4c253",
+      "projectionSha256": "ba8f344bd75ce57e7671ed39aef3253853ee66e4f7bf6807f57a86a62af4c253"
     }
   ]
 }

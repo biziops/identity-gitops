@@ -14,7 +14,7 @@ def apply(database, paths):
     if database!='re8ch_billing' and not re.fullmatch(r'biziops_accept_222_[a-zA-Z0-9_]+',database):
         raise ValueError('database is outside the explicit Billing migration boundary')
     for path in paths:
-        if path.name not in ('076_billing_internal_credit_units.sql','077_bifurcate_models_measurements.sql','078_billing_replica_read_snapshots.sql'):
+        if path.name not in ('076_billing_internal_credit_units.sql','077_bifurcate_models_measurements.sql','078_billing_replica_read_snapshots.sql','079_billing_exact_credit_rationals.sql','080_billing_pool_treasury.sql'):
             raise ValueError('migration outside the reviewed #222 set')
         raw=path.read_bytes();digest=hashlib.sha256(raw).hexdigest()
         sql=raw.decode()
