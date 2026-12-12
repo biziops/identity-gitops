@@ -45,6 +45,37 @@ def fingerprint(config):
     return digest(sql(config, "select pg_get_functiondef(to_regprocedure('" + TARGET + "'));"))
 
 
+def context(config):
+    # Include policy, privileges, table shape, and the actual function definitions.
+    return sql(config, """
+        select pg_get_functiondef('api.my_preferences(text,uuid,text,text)'::regprocedure);
+        select pg_get_functiondef(p.oid),p.proacl,p.proowner from pg_proc p where
+          p.oid in ('api.current_user_id()'::regprocedure, 'biziops_prefs.active_subject()'::regprocedure)
+          order by p.oid;
+        select proacl,proowner from pg_proc where oid='api.my_preferences(text,uuid,text,text)'::regprocedure;
+        select relacl,relrowsecurity,relforcerowsecurity,relowner from pg_class
+          where oid='biziops_prefs.entries'::regclass;
+        select * from pg_policies where schemaname='biziops_prefs' order by policyname;
+        select attname,atttypid,attnotnull,attacl from pg_attribute
+          where attrelid='biziops_prefs.entries'::regclass order by attnum;
+        select pg_get_constraintdef(oid) from pg_constraint
+          where conrelid='biziops_prefs.entries'::regclass order by oid;
+        select pg_get_triggerdef(oid),tgenabled from pg_trigger
+          where tgrelid='biziops_prefs.entries'::regclass order by oid;
+        select rolname,rolsuper,rolbypassrls,rolinherit from pg_roles
+          where rolname in ('authenticated','biziops_preferences_owner','anon') order by rolname;
+        select roleid,member,inherit_option,set_option from pg_auth_members order by roleid,member;
+    """)
+
+
+def verify(config, payload, state, force=False, drill=False):
+    before = context(config)
+    evidence = check(config, payload['choices'], before,
+                     state.get('evidence', {}).get('receipt'), force, drill)
+    require(before == context(config), 'runtime changed during verification')
+    return evidence
+
+
 def install(config, payload):
     if payload is None:
         sql(config, "begin; drop function if exists " + TARGET + "; notify pgrst,'reload schema'; commit;")
@@ -63,7 +94,7 @@ def rollback(config, state):
     install(config, old)
     require(fingerprint(config) == state['fingerprint'], 'restore mismatch')
     if old:
-        check(config, old['choices'])
+        state['evidence'] = verify(config, old, state, force=True)
     state['rejected'] = state.pop('pending')
     state['outcome'] = 'restored'
     save(state)
@@ -100,19 +131,20 @@ def tick(config, state):
     save(state)
     try:
         install(config,payload)
-        check(config,payload['choices'])
-        require(grant() == permission and permission['expires'] > time.time(), 'revoked')
+
         # Customer-only one-shot fault injection after live CRUD, never controlled by a release.
         fault = STATE/'reject-once'
-        if fault.exists() and fault.read_text().strip() == str(payload['serial']):
+        drill = fault.exists() and fault.read_text().strip() == str(payload['serial'])
+        if drill:
             fault.unlink()
-            raise RuntimeError('customer rollback drill after successful live check')
+        evidence = verify(config, payload, state, drill=drill)
+        require(grant() == permission and permission['expires'] > time.time(), 'revoked')
         new_hash = fingerprint(config)
         require(new_hash != digest(b''), 'missing function')
     except BaseException:
         rollback(config,state)
         raise
-    state.update(accepted=state.pop('pending'), accepted_head=head, fingerprint=new_hash,
+    state.update(evidence=evidence, accepted=state.pop('pending'), accepted_head=head, fingerprint=new_hash,
                  outcome='accepted', previous=state['accepted'])
     save(state)
     print('accepted after production CRUD and isolation checks', flush=True)
@@ -127,8 +159,11 @@ if __name__ == '__main__':
         state = json.loads(path.read_text()) if path.exists() else dict(
             serial=0, accepted=None, fingerprint=digest(b''))
         if sys.argv[1:] == ['hot']:
+            permission = grant()
+            require(permission['enabled'] and permission['expires'] > time.time(), 'disabled grant')
             require('pending' not in state and fingerprint(config) == state['fingerprint'], 'drift')
-            check(config,state['accepted']['choices'])
+            state['evidence'] = verify(config, state['accepted'], state, force=True)
+            save(state)
             print('live CRUD, isolation, cleanup passed')
         else:
             tick(config,state)

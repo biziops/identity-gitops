@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 
 def generate():
     subprocess.run(["lean", "-DwarningAsError=true", "Delegation.lean"], cwd=HERE, check=True)
+    subprocess.run(["lean", "-DwarningAsError=true", "Preferences.lean"], cwd=HERE, check=True)
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["lean", "-DwarningAsError=true", "-o", f"{tmp}/Accounting.olean",
                         "Accounting.lean"], cwd=HERE.parent / "api", check=True)

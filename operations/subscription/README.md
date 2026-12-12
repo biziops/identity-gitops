@@ -34,3 +34,32 @@ A pending activation is restored on restart. A failed check restores the
 previous definition and rechecks it. No preference data is dropped on rollback.
 An operator may put one candidate serial in the private reject-once file for
 a controlled post-check rollback drill. The feed cannot request this.
+
+## Hotcheck migration
+
+Initialize the pinned engine with `git submodule update --init tools/hotcheck`,
+then run `make -C tools/hotcheck linux`. Stage its hotcheck binary with
+hotcheck/preferences.arazzo.yaml, api/preferences/openapi.yaml and
+formal/assurance/Preferences.lean alongside the operator files. The Go binary
+and workflow stay customer-pinned. The feed cannot replace any of them.
+The local grant must explicitly allow theme.high-contrast before publishing
+with --contrast. The previous catalog remains valid for rollback.
+
+The operator opens two real accounts and reads capabilities live. It sends
+only ordinary sessions to the executor over stdin. The executor compiles
+the workflow against the installed OpenAPI document, runs required CRUD and
+compensation, then waits for the operator to confirm logout, refresh denial
+and account deletion. Only an accepted release gets the new receipt in its
+atomic state. A failed release discards candidate evidence and a forced
+baseline check issues fresh evidence for the restored release. The hot command
+also forces a full run. Keep the automatically generated evidence.key private
+in the customer state directory. Key loss invalidates earlier evidence.
+
+Reuse is limited to 30 minutes and this particular catalog projection. Hash
+the exact SQL definition except for the single recognized choices declaration.
+Bind enabled keys globally and setting lists per key. The profile, grant,
+local operator, model, policy snapshot, public endpoint, engine and contracts
+are also inputs. The model covers key membership and list visibility. Any
+future template that combines values across keys must invalidate the projection
+and be reviewed before enabling reuse. The catalog preflight never uses a
+cached result. Replay of an unchanged signed feed does not schedule a probe.
