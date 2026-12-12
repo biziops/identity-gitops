@@ -15,7 +15,11 @@ def test_source_binding(monkeypatch):
     monkeypatch.setenv('GITHUB_REPOSITORY','biziops/identity-gitops')
     def probe(main, tagged, validated):
         answers = iter([main, tagged, validated])
-        monkeypatch.setattr(version, 'gh', lambda *args: next(answers))
+        def api(*args):
+            if '/commits/' in args[1]:
+                assert args[1].endswith(('/refs/heads/main', '/refs/tags/' + tag))
+            return next(answers)
+        monkeypatch.setattr(version, 'gh', api)
         version.check(tag, 'abc', path)
     probe('abc','abc','success')
     for args in [('old','abc','success'), ('abc','old','success'), ('abc','abc','failure')]:
