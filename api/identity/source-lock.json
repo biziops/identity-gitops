@@ -2,8 +2,8 @@
   "repository": "biziops/identity-gitops",
   "sourceDirectory": "openapi",
   "files": {
-    "identity-organization.yaml": "99e055f14d3d8daef32b19201cf0fee6750b599aabb9dde13fe81c56b9deb7b6",
-    "identity-privacy.yaml": "cbce199f6703bc9adb2db6cd4f7aecdec71cfd59c43f1e22738914191e3f30d2",
+    "identity-organization.yaml": "31e6d0412d223a1b44acaaeb0366b5ffde8b7b09dd245b6c9579e54800088a0f",
+    "identity-privacy.yaml": "5fadfe867d399b415274d4ec4f80021512ad98c0302513e9ee40743cc9540d1b",
     "identity-users.yaml": "e88d667e337eff7001058b8f7235449db538a49ef956775e1e2c5195cf423b1f"
   },
   "mode": "byte-exact projections of supplier-owned openapi source",

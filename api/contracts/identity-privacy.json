@@ -1,0 +1,862 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "RE8CH identity privacy requests",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.re8ch.com/auth"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/v2/privacy/request_account_action": {
+      "post": {
+        "operationId": "request_account_action",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_request_type": {
+                    "type": "string",
+                    "enum": [
+                      "export",
+                      "delete"
+                    ]
+                  }
+                },
+                "required": [
+                  "p_request_type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "type",
+                    "status",
+                    "createdAt",
+                    "updatedAt",
+                    "version",
+                    "note",
+                    "history"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "type": {
+                      "enum": [
+                        "export",
+                        "delete"
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "in_progress",
+                        "completed",
+                        "rejected",
+                        "cancelled"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "links": {
+              "cancel": {
+                "operationId": "cancel_account_request",
+                "requestBody": {
+                  "p_request_id": "$response.body#/id",
+                  "p_version": "$response.body#/version"
+                }
+              },
+              "start": {
+                "operationId": "admin_update_account_request",
+                "requestBody": {
+                  "p_request_id": "$response.body#/id",
+                  "p_version": "$response.body#/version",
+                  "p_status": "in_progress",
+                  "p_note": "Contract processing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rejected request"
+          },
+          "401": {
+            "description": "Rejected request"
+          },
+          "403": {
+            "description": "Rejected request"
+          },
+          "404": {
+            "description": "Rejected request"
+          },
+          "405": {
+            "description": "Rejected request"
+          },
+          "406": {
+            "description": "Rejected request"
+          },
+          "409": {
+            "description": "Rejected request"
+          },
+          "415": {
+            "description": "Rejected request"
+          }
+        }
+      }
+    },
+    "/v2/privacy/my_account_requests": {
+      "post": {
+        "operationId": "my_account_requests",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "type",
+                      "status",
+                      "createdAt",
+                      "updatedAt",
+                      "version",
+                      "note",
+                      "history"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "type": {
+                        "enum": [
+                          "export",
+                          "delete"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "in_progress",
+                          "completed",
+                          "rejected",
+                          "cancelled"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "note": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "history": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rejected request"
+          },
+          "401": {
+            "description": "Rejected request"
+          },
+          "403": {
+            "description": "Rejected request"
+          },
+          "404": {
+            "description": "Rejected request"
+          },
+          "405": {
+            "description": "Rejected request"
+          },
+          "406": {
+            "description": "Rejected request"
+          },
+          "409": {
+            "description": "Rejected request"
+          },
+          "415": {
+            "description": "Rejected request"
+          }
+        }
+      }
+    },
+    "/v2/privacy/cancel_account_request": {
+      "post": {
+        "operationId": "cancel_account_request",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_request_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "p_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "p_request_id",
+                  "p_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "type",
+                    "status",
+                    "createdAt",
+                    "updatedAt",
+                    "version",
+                    "note",
+                    "history"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "type": {
+                      "enum": [
+                        "export",
+                        "delete"
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "in_progress",
+                        "completed",
+                        "rejected",
+                        "cancelled"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rejected request"
+          },
+          "401": {
+            "description": "Rejected request"
+          },
+          "403": {
+            "description": "Rejected request"
+          },
+          "404": {
+            "description": "Rejected request"
+          },
+          "405": {
+            "description": "Rejected request"
+          },
+          "406": {
+            "description": "Rejected request"
+          },
+          "409": {
+            "description": "Rejected request"
+          },
+          "415": {
+            "description": "Rejected request"
+          }
+        }
+      }
+    },
+    "/v2/privacy/admin_account_requests": {
+      "post": {
+        "operationId": "admin_account_requests",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "type",
+                      "status",
+                      "createdAt",
+                      "updatedAt",
+                      "version",
+                      "note",
+                      "history"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "type": {
+                        "enum": [
+                          "export",
+                          "delete"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "in_progress",
+                          "completed",
+                          "rejected",
+                          "cancelled"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "note": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "history": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rejected request"
+          },
+          "401": {
+            "description": "Rejected request"
+          },
+          "403": {
+            "description": "Rejected request"
+          },
+          "404": {
+            "description": "Rejected request"
+          },
+          "405": {
+            "description": "Rejected request"
+          },
+          "406": {
+            "description": "Rejected request"
+          },
+          "409": {
+            "description": "Rejected request"
+          },
+          "415": {
+            "description": "Rejected request"
+          }
+        }
+      }
+    },
+    "/v2/privacy/admin_update_account_request": {
+      "post": {
+        "operationId": "admin_update_account_request",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_request_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "p_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "p_status": {
+                    "type": "string",
+                    "enum": [
+                      "in_progress",
+                      "completed",
+                      "rejected"
+                    ]
+                  },
+                  "p_note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "allOf": [
+                      {
+                        "pattern": "[^ ]"
+                      },
+                      {
+                        "pattern": "^[^\\u0000]*$"
+                      }
+                    ]
+                  },
+                  "p_evidence_ref": {
+                    "type": "string",
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "allOf": [
+                      {
+                        "pattern": "[^ ]"
+                      },
+                      {
+                        "pattern": "^[^\\u0000]*$"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "p_request_id",
+                  "p_version",
+                  "p_status",
+                  "p_note"
+                ],
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "properties": {
+                      "p_status": {
+                        "enum": [
+                          "in_progress",
+                          "rejected"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "required": [
+                      "p_evidence_ref"
+                    ],
+                    "properties": {
+                      "p_status": {
+                        "enum": [
+                          "completed"
+                        ]
+                      },
+                      "p_evidence_ref": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "allOf": [
+                          {
+                            "pattern": "[^ ]"
+                          },
+                          {
+                            "pattern": "^[^\\u0000]*$"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "type",
+                    "status",
+                    "createdAt",
+                    "updatedAt",
+                    "version",
+                    "note",
+                    "history"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "type": {
+                      "enum": [
+                        "export",
+                        "delete"
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "in_progress",
+                        "completed",
+                        "rejected",
+                        "cancelled"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "links": {
+              "complete": {
+                "operationId": "admin_update_account_request",
+                "requestBody": {
+                  "p_request_id": "$response.body#/id",
+                  "p_version": "$response.body#/version",
+                  "p_status": "completed",
+                  "p_note": "Contract fulfilled",
+                  "p_evidence_ref": "contract/fulfilled"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rejected request"
+          },
+          "401": {
+            "description": "Rejected request"
+          },
+          "403": {
+            "description": "Rejected request"
+          },
+          "404": {
+            "description": "Rejected request"
+          },
+          "405": {
+            "description": "Rejected request"
+          },
+          "406": {
+            "description": "Rejected request"
+          },
+          "409": {
+            "description": "Rejected request"
+          },
+          "415": {
+            "description": "Rejected request"
+          }
+        }
+      }
+    },
+    "/v2/privacy/my_identity_export": {
+      "post": {
+        "operationId": "my_identity_export",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schemaVersion",
+                    "userId",
+                    "scope",
+                    "excludes",
+                    "profile",
+                    "memberships",
+                    "devices",
+                    "requests"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "integer",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "identity-only"
+                      ]
+                    },
+                    "excludes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "profile": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "memberships": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "type",
+                          "status",
+                          "createdAt",
+                          "updatedAt",
+                          "version",
+                          "note",
+                          "history"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "enum": [
+                              "export",
+                              "delete"
+                            ]
+                          },
+                          "status": {
+                            "enum": [
+                              "pending",
+                              "in_progress",
+                              "completed",
+                              "rejected",
+                              "cancelled"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "note": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "history": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rejected request"
+          },
+          "401": {
+            "description": "Rejected request"
+          },
+          "403": {
+            "description": "Rejected request"
+          },
+          "404": {
+            "description": "Rejected request"
+          },
+          "405": {
+            "description": "Rejected request"
+          },
+          "406": {
+            "description": "Rejected request"
+          },
+          "409": {
+            "description": "Rejected request"
+          },
+          "415": {
+            "description": "Rejected request"
+          }
+        }
+      }
+    }
+  }
+}

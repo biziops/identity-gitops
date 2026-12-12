@@ -1970,6 +1970,24 @@ spec:
     - name: supabase-identity-auth
       port: 9999
     filters:
+    - cors:
+        allowHeaders:
+        - Authorization
+        - Content-Type
+        - apikey
+        allowMethods:
+        - GET
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+        allowOrigins:
+        - https://biziops.github.io
+        exposeHeaders:
+        - X-Request-Id
+        maxAge: 600
+      type: CORS
     - type: URLRewrite
       urlRewrite:
         path:

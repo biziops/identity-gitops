@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.re8ch.com https://db-rw.re8ch.com https://tools.service.re8ch.com; frame-src 'none'; object-src 'none'; base-uri 'none'">
+<title>biziops native API reference</title><link rel="icon" href="data:,"></head><body>
+<header><h1>biziops native APIs</h1><p>Select an API and use its request panel. Enter your own session credentials; authentication is not persisted. Requests go directly to the selected customer endpoint. Identity, Billing and the customer integration have independent acceptance.</p>
+<p><a href="contracts.json">Contract inventory</a> · <a href="https://github.com/biziops/identity-gitops/blob/main/contracts/api-conformance.md">Capability and accounting standard</a> · <a href="identity/">Original producer projections</a></p></header>
+<div id="app"></div><script src="./identity/docs/scalar-1.87.0.js"></script><script>
+fetch('./contracts.json').then(response => {if (!response.ok) throw new Error('Contract inventory unavailable'); return response.json()}).then(inventory => {
+Scalar.createApiReference('#app', {sources:inventory.contracts.map(contract => ({title:contract.id,slug:contract.id,url:'./contracts/'+contract.id+'.json'})),withDefaultFonts:false,telemetry:false,agent:{disabled:true},persistAuth:false,persistSelectedClient:false,showDeveloperTools:'never',hideClientButton:false});
+}).catch(() => {document.getElementById('app').textContent='Contract inventory could not be loaded.'});
+</script></body></html>
