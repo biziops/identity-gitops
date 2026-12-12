@@ -4,7 +4,7 @@
   "quantityScale": 1000000000,
   "implementationRefinement": "required-separately",
   "modelSources": {
-    "formal/bifurcate/Measurements.lean": "c7e539f163f5eeed11fa28750103bc5737d81ef46e9620448bfc8ef391944c9a"
+    "formal/bifurcate/Measurements.lean": "bec6a5c0b0dccb1fdeb46af53a239bd90655353c2705758ca9a1ec67e48e46ed"
   },
   "invariants": [
     {
@@ -97,6 +97,41 @@
         "exchange_never_overdraws",
         "quotedExchange",
         "quote_uses_explicit_floor"
+      ]
+    },
+    {
+      "id": "exact-pricing-and-refund-arithmetic",
+      "declarations": [
+        "ceilRatio",
+        "measurementPrice",
+        "platformFee",
+        "partialRefundDelta",
+        "pricedCharge",
+        "priced_charge_computes_exact_fee",
+        "partial_refund_keeps_cumulative_floor"
+      ]
+    },
+    {
+      "id": "owner-bound-pool-withdrawal",
+      "declarations": [
+        "WalletOwner",
+        "TreasuryRole",
+        "TreasuryContext",
+        "treasuryCanManage",
+        "OwnedBalance",
+        "WithdrawalState",
+        "WithdrawAdmissible",
+        "withdraw",
+        "withdrawal_conserved",
+        "withdrawal_preserves_validity",
+        "withdrawal_foreign_owner_rejected",
+        "withdrawal_foreign_unit_rejected",
+        "billing_membership_is_not_treasury",
+        "insufficient_pool_rejected",
+        "requestWithdrawal",
+        "withdrawal_request_preserves_validity",
+        "withdrawal_preserves_owner_and_unit",
+        "withdrawal_balances_nonnegative"
       ]
     }
   ],

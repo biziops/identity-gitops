@@ -115,3 +115,52 @@ service authority; it must never be trusted caller JSON. Actual implementations,
 concurrent/idempotent native requests, resource observations, database roles,
 per-unit reconciliation and provider/pool boundaries require independent scoped
 execution receipts. `implementationRefinement` stays `required-separately`.
+
+## Exact arithmetic at large integer boundaries
+
+`measurementPrice` is the single normative per-Measurement price calculation;
+`pricedCharge` uses it and `platformFee` directly. Its ceil is mathematical
+negative-floor (`-((-numerator) / denominator)`), using exact Lean integer division.
+The admissible domain is nonnegative price/quantity and a strictly positive bundle.
+The existing `quotedExchange` remains the exchange operation. `partialRefundDelta`
+computes the difference from the cumulative floor, so successive partial refunds
+carry the remainder rather than rounding each leg independently.
+
+Kernel-reduced vectors exercise those operations themselves, without a second
+floating or decimal test oracle:
+
+| Operation | Inputs | Exact result |
+| --- | --- | --- |
+| Measurement ceil / constructed Charge | `(200000000000000000001 × 1) / 100000000000000000000` | `3` atoms |
+| Existing quoted exchange floor | `9223372036854775807 × 1 / 2` | `4611686018427387903` atoms |
+| Platform fee floor | `9223372036854775807 × 1000 / 10000` | `922337203685477580` atoms |
+| First partial allocation refund | Gross `9223372036854775807`, allocation `922337203685477580`, refund `9223372036854775806` | `922337203685477579` atoms |
+| Final partial allocation refund | Same gross/allocation, previous gross refund `9223372036854775806`, next refund `1`, previous allocation returned `922337203685477579` | `1` atom |
+
+A database `numeric` division that rounds before `ceil` or `floor` does not refine
+these definitions, even if ordinary small values pass. The SQL implementation may
+use exact quotient/remainder arithmetic, but must preserve these mathematical
+results and native API idempotency. Finite PostgreSQL `bigint` output bounds remain
+an explicit implementation admission requirement; Lean `Int` itself is unbounded.
+
+## Owner-bound Credit pool withdrawals
+
+A withdrawal is an internal Credit transfer from a pool to a wallet. It reuses the
+existing `creditPoolLeg` algebra, rather than implementing another posting oracle.
+`WithdrawAdmissible` requires valid nonnegative initial balances, distinct accounts,
+a positive liquid amount, the same exact Credit unit, and **equal destination and
+pool owners**. Equality includes the owner constructor and reference: an organization
+pool cannot withdraw to an administrator's personal wallet.
+
+`treasuryCanManage` accepts the verified personal owner or the organization's
+`owner`/`admin` membership. A `billing` membership is not treasury authority.
+`requestWithdrawal` is the executable gated operation: denied requests retain the
+original state; admitted requests preserve valid balances, owner/unit binding and
+pool-plus-wallet total. The proof and concrete cases cover organization-to-personal
+rejection, billing-only rejection, insufficient liquidity without mutation, and
+an authorized 40-atom withdrawal producing pool 60 and wallet 40.
+
+The native implementation must derive `TreasuryContext` from the real IdP and
+validate wallet/pool ownership independently of caller fields. Read-only pool and
+reconciliation visibility may use broader organization read permission; that does
+not imply withdrawal authority. This operation never converts or pays external cash.
