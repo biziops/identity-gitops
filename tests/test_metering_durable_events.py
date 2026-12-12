@@ -46,3 +46,34 @@ def test_resource_quota_is_exact_fact_without_invented_tenant_or_charge(tmp_path
     samples.pop()
     with pytest.raises(ValueError,match='incomplete'):
         metering.collect_resource_quotas(config,box)
+
+
+def test_disabled_legacy_sink_cannot_starve_physical_observations(tmp_path,monkeypatch):
+    box=metering.Outbox(tmp_path/'outbox.db')
+    for index in range(150):box.put({'eventId':'legacy-'+str(index),'quantity':1})
+    box.put({'eventId':'physical','kind':'resource-quota-observation','body':{'capacity':'1','used':'2'}})
+    token=tmp_path/'token';token.write_text('fixture-collector-token');monkeypatch.setattr(metering,'USAGE_TOKEN_PATH',token)
+    seen=[]
+    class Response:
+        status=201
+        def __enter__(self):return self
+        def __exit__(self,*args):return False
+    def send(request,**kwargs):
+        seen.append(request.full_url);return Response()
+    monkeypatch.setattr(metering.urllib.request,'urlopen',send)
+    metering.deliver({'usageSink':{'enabled':False},'resourceQuotaSink':{'enabled':True,'url':'https://example.invalid/observations'}},box)
+    assert seen==['https://example.invalid/observations']
+    assert box.pending(kind='resource-quota-observation')==[]
+    assert len(box.pending(limit=1000,kind='usage'))==150
+
+
+def test_existing_physical_outbox_records_keep_their_delivery_channel(tmp_path):
+    import sqlite3,json
+    path=tmp_path/'old.db'
+    event={'eventId':'retained-fact','kind':'resource-quota-observation','body':{'capacity':'1','used':'2'}}
+    with sqlite3.connect(path) as db:
+        db.execute('CREATE TABLE events(event_id TEXT PRIMARY KEY,event_json TEXT NOT NULL,created_at INTEGER NOT NULL,delivered_at INTEGER)')
+        db.execute('INSERT INTO events VALUES(?,?,1,NULL)',(event['eventId'],json.dumps(event)))
+    box=metering.Outbox(path)
+    assert box.pending(kind='resource-quota-observation')==[(event['eventId'],event)]
+    assert box.pending(kind='usage')==[]

@@ -147,7 +147,7 @@ spec:
         envFrom:
         - secretRef:
             name: commerce-api-secrets
-        image: ghcr.io/biziops/commerce-api@sha256:72df4ee6f72ccf72b5ae24fb23516c0f4f925288fdfa1f57ed6068393cb18ba4
+        image: ghcr.io/biziops/commerce-api@sha256:2256852b8d9a1b6591f2197b8a9b42ec60491825284a64ad91eed36343709d00
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
