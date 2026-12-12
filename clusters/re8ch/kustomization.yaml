@@ -131,4 +131,5 @@ patches:
   patch: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: nuclio-payment-registry-api\n\
     \  namespace: payments\nspec:\n  template:\n    spec:\n      containers:\n   \
     \   - name: payment-registry-api\n        readinessProbe:\n          httpGet:\n\
-    \            path: /v1/healthz\n            port: http\n        image: ghcr.io/biziops/pg-billing@sha256:eff1a7f941ee1b5a71a1cfd774ba3fa390955bbf5d492dea289500be90da0b9a\n"
+    \            path: /v1/healthz\n            port: http\n        image: ghcr.io/biziops/pg-billing@sha256:eff1a7f941ee1b5a71a1cfd774ba3fa390955bbf5d492dea289500be90da0b9a\n\
+    \      imagePullSecrets:\n      - name: ghcr-re8ch\n"

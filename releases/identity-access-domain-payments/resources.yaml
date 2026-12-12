@@ -122,6 +122,7 @@ spec:
       dnsPolicy: ClusterFirst
       imagePullSecrets:
       - name: harbor-hyperswitch-admin
+      - name: ghcr-re8ch
       nodeSelector:
         kubernetes.io/hostname: r640
       restartPolicy: Always
@@ -676,6 +677,7 @@ spec:
             drop:
             - ALL
       imagePullSecrets:
+      - name: ghcr-re8ch
       - name: harbor-hyperswitch-admin
       nodeSelector:
         kubernetes.io/hostname: r640
