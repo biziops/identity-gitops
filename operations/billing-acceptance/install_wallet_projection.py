@@ -42,6 +42,9 @@ def install(paths, evidence):
         if installed:
             if installed!=digest:raise ValueError('applied projection source changed')
             raise ValueError('projection already installed; read back instead of rotating its credential')
+    # HBA recognizes this existing authentication group. Membership conveys
+    # neither inherited privileges nor SET ROLE capability.
+    pg('re8ch_billing',"grant dbrole_readonly to biziops_identity_billing_reader with inherit false,set false;")
     password=secrets.token_hex(32)
     pg('re8ch_billing',"grant connect on database re8ch_billing to biziops_identity_billing_reader;alter role biziops_identity_billing_reader login password '"+password+"' connection limit 16;alter role biziops_identity_billing_reader in database re8ch_billing set default_transaction_read_only=on;alter role biziops_identity_billing_reader in database re8ch_billing set statement_timeout='5s';")
     witness="""create table if not exists core.biziops_projection_revisions(name text primary key,sha256 text not null,applied_at timestamptz not null default now());
