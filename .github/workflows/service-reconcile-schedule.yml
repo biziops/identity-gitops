@@ -1,4 +1,4 @@
-name: Schedule independent service reconciles
+name: Schedule read-only service observations
 on:
   schedule:
     - cron: '17 6 * * *'
@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   dispatch:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
@@ -20,7 +21,7 @@ jobs:
           - identity-access-domain-payments
           - identity-access-domain-observability-ai
     steps:
-      - name: Dispatch one independent execution; do not await or aggregate service outcomes
+      - name: Dispatch one independent observation; do not await or aggregate service outcomes
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}

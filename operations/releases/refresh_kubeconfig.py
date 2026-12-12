@@ -39,9 +39,12 @@ def initialize() -> None:
     ca = os.environ['KUBE_API_CA_PEM']
     if not ca.strip():
         raise Rejected('missing Kubernetes API CA')
+    server = os.environ['KUBE_API_SERVER']
+    if not server.startswith('https://'):
+        raise Rejected('HTTPS Kubernetes endpoint required')
     config = {'apiVersion':'v1','kind':'Config',
               'clusters':[{'name':'re8ch-main','cluster':{
-                  'server':'https://kube-api.service.re8ch.com',
+                  'server':server,
                   'certificate-authority-data':base64.b64encode(ca.encode()).decode()}}],
               'users':[{'name':'release-executor','user':{}}],
               'contexts':[{'name':'release-executor','context':{'cluster':'re8ch-main','user':'release-executor'}}],

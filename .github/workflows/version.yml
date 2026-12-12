@@ -1,0 +1,32 @@
+name: Install stable service version
+on:
+  push:
+    tags: ['auth-v*', 'supabase-identity-v*', 'supabase-billing-v*', 'payments-v*', 'observability-ai-v*']
+  release:
+    types: [published]
+permissions: {contents: write, actions: write}
+concurrency:
+  group: version-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: github.repository == 'biziops/identity-gitops' && !github.event.deleted && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: main, persist-credentials: false}
+      - run: python3 operations/releases/version.py
+        env:
+          VERSION_TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error

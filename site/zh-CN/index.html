@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>biziops Identity GitOps | 身份、计量与计费接口</title>
+<meta name="description" content="浏览 PG Identity 和 PG Billing 的接口，通过 Bifurcate 将用量关联到 Credits 结算，查看各服务独立的客户部署记录。">
+<link rel="canonical" href="https://biziops.github.io/identity-gitops/zh-CN/">
+<link rel="alternate" hreflang="en" href="https://biziops.github.io/identity-gitops/">
+<link rel="alternate" hreflang="zh-CN" href="https://biziops.github.io/identity-gitops/zh-CN/">
+<link rel="alternate" hreflang="x-default" href="https://biziops.github.io/identity-gitops/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="biziops Identity GitOps | 身份、计量与计费接口">
+<meta property="og:description" content="浏览 PG Identity 和 PG Billing 的接口，通过 Bifurcate 将用量关联到 Credits 结算，查看各服务独立的客户部署记录。">
+<meta property="og:url" content="https://biziops.github.io/identity-gitops/zh-CN/">
+<meta property="og:locale" content="zh_CN">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "biziops Identity GitOps", "description": "浏览 PG Identity 和 PG Billing 的接口，通过 Bifurcate 将用量关联到 Credits 结算，查看各服务独立的客户部署记录。", "codeRepository": "https://github.com/biziops/identity-gitops", "url": "https://biziops.github.io/identity-gitops/zh-CN/", "inLanguage": "zh-CN", "publisher": {"@type": "Organization", "name": "biziops", "url": "https://github.com/biziops"}, "subjectOf": {"@type": "APIReference", "name": "biziops native APIs", "url": "https://biziops.github.io/identity-gitops/api/"}}</script>
+</head>
+<body>
+<header><a class="brand" href="../zh-CN/">biziops</a>
+<nav><a href="https://github.com/biziops/identity-gitops/releases">版本</a><a href="https://github.com/biziops/identity-gitops/wiki">项目文档</a>
+<a href="https://github.com/biziops/identity-gitops/discussions">讨论区</a><a href="../" lang="en">English</a></nav></header>
+<main>
+<section class="hero">
+<div><div class="label">BIZIOPS / IDENTITY GITOPS</div>
+<h1>从登录到结算</h1>
+<p>为用户授权，计量实际用量，再用 Credits 结算。通过原生接口体验完整流程。</p>
+<div class="links"><a href="../api/">运行接口 ↗</a><a href="https://github.com/biziops/identity-gitops">查看 GitHub 仓库</a></div></div>
+<svg viewBox="0 0 350 240" aria-hidden="true" fill="none">
+<defs><pattern id="dot" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#478574"/></pattern></defs>
+<rect width="350" height="240" fill="url(#dot)"/>
+<path d="M18 120H64C125 120 119 45 178 45H332 M64 120H332 M64 120C125 120 119 195 178 195H332" stroke="#b6edc4" stroke-width="2"/>
+<g fill="#cffc7a"><circle cx="64" cy="120" r="10"/><rect x="164" y="32" width="26" height="26" rx="6"/><path d="M177 104l16 16-16 16-16-16z"/><circle cx="177" cy="195" r="14"/></g>
+<g fill="#e6ffe1" font-family="monospace" font-size="13"><text x="210" y="34">IDENTITY</text><text x="210" y="109">BIFURCATE</text><text x="210" y="184">BILLING</text></g>
+</svg></section>
+<small>接口控制台会向所选客户的服务发送真实请求。请仅使用自己的授权账号。</small>
+<div class="modules">
+<article><h2><span>01</span>PG Identity</h2><p>登录、刷新会话和撤销访问。组织成员身份决定可用权限。</p><a href="../api/identity/">Scalar ↗</a> · <a href="../api/contracts/identity-session.json" aria-label="PG Identity OpenAPI">OpenAPI JSON ↗</a></article>
+<article><h2><span>02</span>Bifurcate</h2><p>按模型配额计量。幂等键和内容都相同的重复请求只计量一次。</p><a href="../api/contracts/bifurcate-credit-ledger.json" aria-label="Bifurcate OpenAPI">OpenAPI JSON ↗</a></article>
+<article><h2><span>03</span>PG Billing</h2><p>预留 Credits、结算扣款、退款并核对账簿。货币兑换通过资金池处理。</p><a href="../api/contracts/bifurcate-credit-ledger.json" aria-label="PG Billing OpenAPI">OpenAPI JSON ↗</a></article>
+</div>
+<section>
+<div class="row"><h2>客户部署</h2><div class="badges"><a href="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-identity.yml"><img alt="Identity 契约测试" src="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-identity.yml/badge.svg?branch=main"></a><a href="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-billing.yml"><img alt="Billing 契约测试" src="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-billing.yml/badge.svg?branch=main"></a></div></div>
+<table><thead><tr><th>客户</th><th>Identity</th><th>Billing</th><th>Bifurcate</th></tr></thead>
+<tbody><tr><th scope="row"><a href="https://re8ch.com/">RE8CH</a></th><td><a href="https://github.com/biziops/identity-gitops/actions/runs/48908387281">OAuth</a> · <a href="https://github.com/biziops/identity-gitops/actions/runs/49017738941">Studio</a></td><td><a href="https://github.com/biziops/identity-gitops/actions/runs/49017497480">Billing</a> · <a href="https://github.com/biziops/identity-gitops/actions/runs/48977982009">支付</a></td><td><a href="https://github.com/biziops/identity-gitops/actions/runs/48974242629">用量</a></td></tr></tbody></table>
+<small>徽章展示主分支契约测试，表格链接到各自的部署记录。当前健康状态需单独巡检。</small>
+<a href="https://github.com/biziops/identity-gitops/blob/main/customers/customers.json">客户部署快照</a> · <a href="https://github.com/biziops/identity-gitops/blob/main/operations/live/README.md">线上验收</a>
+</section></main>
+<footer><a href="../api/contracts.json">接口清单</a><a href="../api/ownership.json">职责清单</a><a href="../llms.txt">llms.txt</a><a href="https://github.com/biziops/identity-gitops/issues">问题跟踪</a></footer>
+</body>
+</html>

@@ -106,7 +106,7 @@ def test_release_gates_prove_openoauth_job_access_and_high_risk_denials():
             "update job/supabase-oauth-application-runtime-v2",
             "create jobs.batch",
         ):
-            assert required in source
+            assert (required in source) == (workflow == "static-release.yml")
         for denied in (
             "delete jobs.batch", "get secrets", "get pods --subresource=log",
             "create serviceaccounts --subresource=token", "impersonate users",

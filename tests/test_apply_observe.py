@@ -53,8 +53,7 @@ def test_observation_failure_cannot_gate_delivery():
     from pathlib import Path
     import yaml
     root = Path(__file__).resolve().parents[1]
-    for name, job in [('identity-access-reconcile.yml', 'reconcile'), ('static-release.yml', 'execute')]:
-        workflow = yaml.safe_load((root / '.github/workflows' / name).read_text())
-        observer = next(step for step in workflow['jobs'][job]['steps'] if step.get('run') == 'python operations/releases/observe_runtime.py')
-        assert observer['continue-on-error'] is True
-        assert observer['if'] == 'always()'
+    workflow = yaml.safe_load((root / '.github/workflows/static-release.yml').read_text())
+    observer = next(step for step in workflow['jobs']['execute']['steps'] if step.get('run') == 'python operations/releases/observe_runtime.py')
+    assert observer['continue-on-error'] is True
+    assert observer['if'] == 'always()'
