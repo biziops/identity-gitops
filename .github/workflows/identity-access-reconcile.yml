@@ -1,5 +1,5 @@
 name: identity-access-reconcile
-run-name: identity-access-reconcile ${{ inputs.delivery_id }}
+run-name: Observe ${{ inputs.release_id }} ${{ inputs.delivery_id }}
 on:
   workflow_dispatch:
     inputs:
@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       delivery_id:
-        description: Release webhook delivery for accepted-field observation
+        description: Optional correlation ID (observation only)
         required: false
         type: string
 permissions:
@@ -16,8 +16,6 @@ permissions:
 concurrency:
   group: identity-access-accepted-reconcile-${{ inputs.release_id }}
   cancel-in-progress: false
-env:
-  CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   select:
     if: github.ref == 'refs/heads/main'
@@ -26,6 +24,7 @@ jobs:
     environment: release-reconciler-identity-access
     permissions: {contents: read, id-token: write}
     env:
+      KUBE_API_SERVER: ${{ vars.KUBE_API_SERVER }}
       EXECUTOR_AUDIENCE: https://kube-api.re8ch.com/release-reconciler-identity-access
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
@@ -65,16 +64,12 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
-    concurrency:
-      group: identity-access-runtime-write-${{ matrix.release-id }}
-      queue: max
-      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: ${{ matrix.environment }}
     permissions: {contents: read, id-token: write, packages: read}
     env:
-      # The executor refreshes OIDC tokens during SSA, after the login step.
+      KUBE_API_SERVER: ${{ vars.KUBE_API_SERVER }}
       EXECUTOR_AUDIENCE: '${{ matrix.audience }}'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -96,32 +91,11 @@ jobs:
           TARGET_NAMESPACE: '${{ matrix.namespace }}'
         run: |
           set -euo pipefail
-          curl -fsS --get -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --data-urlencode "audience=$EXECUTOR_AUDIENCE" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL" > "$RUNNER_TEMP/oidc.json"
-          token="$(jq -r .value "$RUNNER_TEMP/oidc.json")"; echo "::add-mask::$token"
-          kubeconfig="$RUNNER_TEMP/executor.kubeconfig"
-          printf '%s' "$KUBE_API_CA_PEM" > "$RUNNER_TEMP/re8ch-ca.crt"
-          kubectl config --kubeconfig "$kubeconfig" set-cluster re8ch-main --server=https://kube-api.service.re8ch.com \
-            --certificate-authority="$RUNNER_TEMP/re8ch-ca.crt" --embed-certs=true
-          kubectl config --kubeconfig "$kubeconfig" set-credentials release-executor --token="$token"
-          kubectl config --kubeconfig "$kubeconfig" set-context release-executor --cluster=re8ch-main --user=release-executor
-          kubectl config --kubeconfig "$kubeconfig" use-context release-executor
-          export KUBECONFIG="$kubeconfig"
+          export KUBECONFIG="$RUNNER_TEMP/observer.kubeconfig"
+          python operations/releases/refresh_kubeconfig.py --initialize
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
-          required_capabilities=("patch configmap/$state_name -n $TARGET_NAMESPACE")
-          if [[ "$RELEASE_ID" == identity-access-domain-supabase-identity ]]; then
-            required_capabilities+=("create configmaps -n $TARGET_NAMESPACE"
-              "get job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
-              "patch job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
-              "update job/supabase-oauth-application-runtime-v2 -n $TARGET_NAMESPACE"
-              "create jobs.batch -n $TARGET_NAMESPACE")
-          fi
-          for required in "${required_capabilities[@]}"; do
-            read -r -a request <<<"$required"
-            result="$(kubectl auth can-i "${request[@]}")"
-            echo "required capability: $required => $result"
-            test "$result" = yes
-          done
+          result="$(kubectl auth can-i get "configmap/$state_name" -n "$TARGET_NAMESPACE")"
+          test "$result" = yes
           for denied in "delete configmaps -n $TARGET_NAMESPACE" "delete jobs.batch -n $TARGET_NAMESPACE" \
             "get secrets -n $TARGET_NAMESPACE" \
             'patch kustomizations.kustomize.toolkit.fluxcd.io -n flux-system' "get pods --subresource=log -n $TARGET_NAMESPACE" \
@@ -133,80 +107,41 @@ jobs:
             echo "denied capability: $denied => $result"
             test "$result" = no
           done
-          echo "KUBECONFIG=$kubeconfig" >> "$GITHUB_ENV"
+          echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
       - id: accepted
-        name: Resolve accepted state and reconcile without rebuilding
+        name: Verify accepted bundle and observe runtime (GET only)
         env:
-          DELIVERY_ID: ${{ inputs.delivery_id }}
           CONTRACT: '${{ matrix.contract }}'
           RELEASE_ID: '${{ matrix.release-id }}'
           TARGET_NAMESPACE: '${{ matrix.namespace }}'
         run: |
-          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
           root="$RUNNER_TEMP/executor-state"; install -d "$RUNNER_TEMP/pulled" "$root/state" "$root/results/$RELEASE_ID"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
           kubectl get configmap "$state_name" -n "$TARGET_NAMESPACE" --ignore-not-found -o json > "$RUNNER_TEMP/state-cm.json"
-          if [[ ! -s "$RUNNER_TEMP/state-cm.json" ]] || ! jq -e '.data["accepted-state.json"] // empty' "$RUNNER_TEMP/state-cm.json" >/dev/null; then
-            echo "No accepted artifact for $RELEASE_ID; initial publication requires the protected publish workflow." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           python operations/releases/operation_materialize.py hydrate --configmap "$RUNNER_TEMP/state-cm.json" --state-dir "$root" --release-id "$RELEASE_ID"
           python operations/releases/operation_materialize.py accepted-bundle --configmap "$RUNNER_TEMP/state-cm.json" \
               --contract "$CONTRACT" --provenance > "$RUNNER_TEMP/accepted-bundle.json"
           OCI_REFERENCE="$(jq -r .reference "$RUNNER_TEMP/accepted-bundle.json")"
           OCI_DIGEST="$(jq -r .digest "$RUNNER_TEMP/accepted-bundle.json")"
-          export CONTRACT="$(jq -r .contract "$RUNNER_TEMP/accepted-bundle.json")"
+          CONTRACT="$(jq -r .contract "$RUNNER_TEMP/accepted-bundle.json")"
+          export CONTRACT
           artifact_signer="$(jq -r .signer "$RUNNER_TEMP/accepted-bundle.json")"
           immutable="${OCI_REFERENCE#oci://}@${OCI_DIGEST}"
           cosign verify --certificate-identity "$artifact_signer" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
           flux pull artifact "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
-          python operations/releases/retire_legacy_runtime.py --contract "$CONTRACT"
           python operations/releases/operation_materialize.py request --replay-only --contract "$CONTRACT" --metadata "$RUNNER_TEMP/pulled/bundle-metadata.json" \
             --state-dir "$root" --reference "$OCI_REFERENCE" --digest "$OCI_DIGEST" --output "$RUNNER_TEMP/operation.json"
-          if [[ -n "$DELIVERY_ID" ]]; then
-            receipt_status=0
-            python operations/releases/receipt_reconcile.py > "$RUNNER_TEMP/result.json" || receipt_status=$?
-            if [[ -s "$RUNNER_TEMP/executor-result.json" ]]; then
-              python operations/releases/operation_materialize.py state-patch --configmap "$RUNNER_TEMP/state-cm.json" \
-                --state-dir "$root" --release-id "$RELEASE_ID" --result "$RUNNER_TEMP/executor-result.json" --output "$RUNNER_TEMP/state-patch.json"
-              if [[ -s "$RUNNER_TEMP/state-patch.json" ]]; then
-                python operations/releases/refresh_kubeconfig.py
-                kubectl patch configmap "$state_name" -n "$TARGET_NAMESPACE" --type merge --patch-file "$RUNNER_TEMP/state-patch.json"
-              fi
-            fi
-            exit "$receipt_status"
-          fi
-          executor_status=0
-          python operations/releases/ssa_executor.py --apply-only --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
-            --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json" || executor_status=$?
-          python operations/releases/operation_materialize.py state-patch --configmap "$RUNNER_TEMP/state-cm.json" \
-            --state-dir "$root" --release-id "$RELEASE_ID" --result "$RUNNER_TEMP/result.json" --output "$RUNNER_TEMP/state-patch.json"
-          if [[ -s "$RUNNER_TEMP/state-patch.json" ]]; then
-            # Refresh the outer kubectl identity after potentially long health checks.
-            python operations/releases/refresh_kubeconfig.py
-            kubectl patch configmap "$state_name" -n "$TARGET_NAMESPACE" --type merge --patch-file "$RUNNER_TEMP/state-patch.json"
-          fi
-          if (( executor_status != 0 )); then exit "$executor_status"; fi
-          jq -e '.outcome == "applied" or .outcome == "healthy" or .outcome == "degraded"' "$RUNNER_TEMP/result.json" >/dev/null
-          RE8CH_WRITER_BODY
-          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
-      - name: Observe runtime health (read-only)
-        continue-on-error: true
-        if: always()
-        run: python operations/releases/observe_runtime.py
+          python operations/releases/receipt_reconcile.py
       - name: Preserve independent observation
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: runtime-observation-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_id }}
+          name: runtime-observation-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/observation.json
           retention-days: 30
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with: {name: 'identity-access-reconcile-${{ matrix.release-id }}-${{ github.run_id }}', path: '${{ runner.temp }}/result.json', retention-days: 30, if-no-files-found: warn}
       - name: Preserve workflow failure evidence
         if: failure()
         run: |

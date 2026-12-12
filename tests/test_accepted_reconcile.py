@@ -54,7 +54,7 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     publisher=yaml.safe_load((ROOT/'.github/workflows/static-release.yml').read_text())
     assert publisher['concurrency']['group']=='identity-access-static-release-${{ inputs.contract }}'
     assert publisher['jobs']['execute']['concurrency']=={'group':'identity-access-runtime-write-${{ needs.validate.outputs.release-id }}','queue':'max','cancel-in-progress':False}
-    assert workflow['jobs']['reconcile']['concurrency']=={'group':'identity-access-runtime-write-${{ matrix.release-id }}','queue':'max','cancel-in-progress':False}
+    assert workflow['concurrency']=={'group':'identity-access-accepted-reconcile-${{ inputs.release_id }}','cancel-in-progress':False}
     assert 'packages: write' not in text
     assert 'flux push' not in text and 'cosign sign' not in text and 'compile_' not in text
 

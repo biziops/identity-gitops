@@ -16,7 +16,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    permissions: {contents: read, checks: read, packages: write, id-token: write}
+    permissions: {contents: read, checks: read, packages: write, id-token: write, attestations: write}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Require passed contract and integration checks for this exact source
@@ -68,6 +68,11 @@ jobs:
           tags: ghcr.io/biziops/${{ inputs.product }}:${{ github.sha }}
           provenance: mode=max
           sbom: true
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-name: ghcr.io/biziops/${{ inputs.product }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
       - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
       - name: Sign and verify supplier artifact
         env:
