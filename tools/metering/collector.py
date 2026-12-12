@@ -196,7 +196,6 @@ def collect_node_cost_allocation(
     node_label = str(allocation.get("nodeLabel", "node"))
     tenant_label = str(allocation.get("tenantLabel", "tenant"))
     currency_label = str(allocation.get("currencyLabel", "currency"))
-    collect_resource_quotas(config, outbox)
     interval = max(1, end - start)
     costs = labeled_vector(
         prometheus_query(query_base_url, allocation["hourlyCostQuery"], timeout),
@@ -302,6 +301,7 @@ def collect_resource_quotas(config: dict[str, Any], outbox: Outbox) -> None:
 
 
 def collect_once(config: dict[str, Any], outbox: Outbox, start: int, end: int) -> None:
+    collect_resource_quotas(config, outbox)
     interval = max(1, end - start)
     allowed_tenants = set((config.get("usageSink") or {}).get("allowedTenants") or [])
     def queue(event: dict[str, Any]) -> None:

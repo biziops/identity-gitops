@@ -11,7 +11,7 @@ The operator supplies approved IdP binding references and non-secret endpoint
 intent in a private profile, builds the reviewed server once, and extracts the
 locked existing PostgREST artifact. No production business rows may be copied.
 `apply_migrations.py` uses the authorized host's local PostgreSQL peer operator;
-SQL and source digests commit atomically. It accepts only the reviewed 076/077
+SQL and source digests commit atomically. It accepts only the reviewed 076/077/078
 migration set and the explicit Billing/disposable database boundary. Reapplying
 an unchanged digest is a no-op; a changed applied source is rejected.
 

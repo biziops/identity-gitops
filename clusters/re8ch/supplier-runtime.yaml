@@ -2101,6 +2101,8 @@ spec:
       labels:
         app.kubernetes.io/component: rest-ro
         app.kubernetes.io/part-of: supabase-billing
+      annotations:
+        biziops.dev/billing-schema-revision: 078
     spec:
       containers:
       - env:
@@ -2192,6 +2194,8 @@ spec:
       labels:
         app.kubernetes.io/component: rest
         app.kubernetes.io/part-of: supabase-billing
+      annotations:
+        biziops.dev/billing-schema-revision: 078
     spec:
       containers:
       - env:

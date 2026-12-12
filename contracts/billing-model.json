@@ -39,7 +39,8 @@
     "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
     "functions/payment-registry-api/bifurcate_api.go": "d30085a7ea117559ba712b6f5397b448f473e9475783fd7db8df616ee11df706",
     "functions/payment-registry-api/main.go": "fd6ca130de482297a483367ce161aa04e38914da4da6871170ed8425e7c688cb",
-    "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572"
+    "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572",
+    "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f"
   },
   "invariants": [
     {
@@ -510,6 +511,10 @@
     "sql/077_bifurcate_models_measurements.sql": {
       "scope": "billing-structural",
       "reason": "Named Credit ledgers, funds-pool exchanges, quota escrow, Measurements and original-charge refunds"
+    },
+    "sql/078_billing_replica_read_snapshots.sql": {
+      "scope": "billing-structural",
+      "reason": "Serializable mutations retain their guarantees; read-only hot-standby RPCs use consistent supported snapshots."
     }
   }
 }

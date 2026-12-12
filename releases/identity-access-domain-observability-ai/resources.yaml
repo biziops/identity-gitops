@@ -20,7 +20,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 62a24e5d75333f8c3f8538f546800ca53907a82a1c83cf14ebdb3bb981f4a62c
+        checksum/collector: 9237ab67a581cf3ba95d9f52f9f0510ede25483dc94c6b1d1089d72c56d396ed
         checksum/config: 94b3f8d7247f8ac50c3c1565482071acfffc30b6db41407f1fff4d0100b35195
       labels:
         app.kubernetes.io/instance: birfucate-metering
@@ -332,35 +332,35 @@ data:
     ]\n    timeout = int(prom[\"timeoutSeconds\"])\n    node_label = str(allocation.get(\"\
     nodeLabel\", \"node\"))\n    tenant_label = str(allocation.get(\"tenantLabel\"\
     , \"tenant\"))\n    currency_label = str(allocation.get(\"currencyLabel\", \"\
-    currency\"))\n    collect_resource_quotas(config, outbox)\n    interval = max(1,\
-    \ end - start)\n    costs = labeled_vector(\n        prometheus_query(query_base_url,\
-    \ allocation[\"hourlyCostQuery\"], timeout),\n        [node_label, currency_label],\n\
-    \    )\n    weights = labeled_vector(\n        prometheus_query(query_base_url,\
-    \ allocation[\"weightQuery\"], timeout),\n        [node_label, \"resource\"],\n\
-    \    )\n    for resource in allocation.get(\"resources\", []):\n        resource_name\
-    \ = str(resource[\"name\"])\n        capacities = labeled_vector(\n          \
-    \  prometheus_query(query_base_url, resource[\"capacityQuery\"], timeout), [node_label]\n\
-    \        )\n        usages = labeled_vector(\n            prometheus_query(query_base_url,\
-    \ resource[\"usageQuery\"], timeout), [node_label, tenant_label]\n        )\n\
-    \        for (node, currency), hourly_cost in costs.items():\n            capacity\
-    \ = capacities.get((node,), 0.0)\n            weight = weights.get((node, resource_name),\
-    \ 0.0)\n            if hourly_cost <= 0 or capacity <= 0 or weight <= 0:\n   \
-    \             continue\n            node_usages = {tenant: value for (usage_node,\
-    \ tenant), value in usages.items() if usage_node == node}\n            total_usage\
-    \ = sum(node_usages.values())\n            # Capacity is the normal denominator.\
-    \ If telemetry briefly exceeds\n            # allocatable capacity, normalize\
-    \ by observed total to ensure the\n            # cost pool is never over-allocated.\n\
-    \            denominator = max(capacity, total_usage)\n            pool_cost =\
-    \ hourly_cost * interval / 3600.0 * weight\n            allocated_cost = 0.0\n\
-    \            for tenant, usage in node_usages.items():\n                cost =\
-    \ pool_cost * usage / denominator\n                allocated_cost += cost\n  \
-    \              labels = {\n                    \"tenant\": tenant, \"resource_ref\"\
-    : node, \"domain\": \"compute\",\n                    \"resource_type\": f\"node-{resource_name}-cost\"\
-    , \"purpose\": \"actual-node-cost\",\n                    \"meter\": f\"node-{resource_name}-cost-allocation\"\
-    , \"unit\": resource[\"unit\"],\n                    \"currency\": currency, \"\
-    priced\": \"true\", \"cost_basis\": \"contracted-node-cost\",\n              \
-    \  }\n                add_metric(\"birfucate_metered_cost_total\", labels, cost)\n\
-    \                tenant_resources.add((tenant, node, f\"node-{resource_name}-cost\"\
+    currency\"))\n    interval = max(1, end - start)\n    costs = labeled_vector(\n\
+    \        prometheus_query(query_base_url, allocation[\"hourlyCostQuery\"], timeout),\n\
+    \        [node_label, currency_label],\n    )\n    weights = labeled_vector(\n\
+    \        prometheus_query(query_base_url, allocation[\"weightQuery\"], timeout),\n\
+    \        [node_label, \"resource\"],\n    )\n    for resource in allocation.get(\"\
+    resources\", []):\n        resource_name = str(resource[\"name\"])\n        capacities\
+    \ = labeled_vector(\n            prometheus_query(query_base_url, resource[\"\
+    capacityQuery\"], timeout), [node_label]\n        )\n        usages = labeled_vector(\n\
+    \            prometheus_query(query_base_url, resource[\"usageQuery\"], timeout),\
+    \ [node_label, tenant_label]\n        )\n        for (node, currency), hourly_cost\
+    \ in costs.items():\n            capacity = capacities.get((node,), 0.0)\n   \
+    \         weight = weights.get((node, resource_name), 0.0)\n            if hourly_cost\
+    \ <= 0 or capacity <= 0 or weight <= 0:\n                continue\n          \
+    \  node_usages = {tenant: value for (usage_node, tenant), value in usages.items()\
+    \ if usage_node == node}\n            total_usage = sum(node_usages.values())\n\
+    \            # Capacity is the normal denominator. If telemetry briefly exceeds\n\
+    \            # allocatable capacity, normalize by observed total to ensure the\n\
+    \            # cost pool is never over-allocated.\n            denominator = max(capacity,\
+    \ total_usage)\n            pool_cost = hourly_cost * interval / 3600.0 * weight\n\
+    \            allocated_cost = 0.0\n            for tenant, usage in node_usages.items():\n\
+    \                cost = pool_cost * usage / denominator\n                allocated_cost\
+    \ += cost\n                labels = {\n                    \"tenant\": tenant,\
+    \ \"resource_ref\": node, \"domain\": \"compute\",\n                    \"resource_type\"\
+    : f\"node-{resource_name}-cost\", \"purpose\": \"actual-node-cost\",\n       \
+    \             \"meter\": f\"node-{resource_name}-cost-allocation\", \"unit\":\
+    \ resource[\"unit\"],\n                    \"currency\": currency, \"priced\"\
+    : \"true\", \"cost_basis\": \"contracted-node-cost\",\n                }\n   \
+    \             add_metric(\"birfucate_metered_cost_total\", labels, cost)\n   \
+    \             tenant_resources.add((tenant, node, f\"node-{resource_name}-cost\"\
     ))\n                tenant_costs[(tenant, currency)] = tenant_costs.get((tenant,\
     \ currency), 0.0) + cost\n                event = usage_event(\n             \
     \       tenant, node, \"compute\", f\"cost.node-{resource_name}\", usage * interval,\n\
@@ -409,10 +409,10 @@ data:
     ,\", \":\")).encode()).hexdigest()\n        body.update(event_id=\"resource-quota:\"\
     +digest,evidence=digest)\n        outbox.put({\"eventId\":body[\"event_id\"],\"\
     kind\":\"resource-quota-observation\",\"body\":body})\n\n\ndef collect_once(config:\
-    \ dict[str, Any], outbox: Outbox, start: int, end: int) -> None:\n    interval\
-    \ = max(1, end - start)\n    allowed_tenants = set((config.get(\"usageSink\")\
-    \ or {}).get(\"allowedTenants\") or [])\n    def queue(event: dict[str, Any])\
-    \ -> None:\n        if not allowed_tenants or event[\"tenantRef\"] in allowed_tenants:\n\
+    \ dict[str, Any], outbox: Outbox, start: int, end: int) -> None:\n    collect_resource_quotas(config,\
+    \ outbox)\n    interval = max(1, end - start)\n    allowed_tenants = set((config.get(\"\
+    usageSink\") or {}).get(\"allowedTenants\") or [])\n    def queue(event: dict[str,\
+    \ Any]) -> None:\n        if not allowed_tenants or event[\"tenantRef\"] in allowed_tenants:\n\
     \            outbox.put(event)\n    prom = config[\"prometheus\"]\n    query_base_url\
     \ = prom.get(\"queryBaseURL\") or prom[\"baseURL\"]\n    tenant_label = config[\"\
     tenantLabels\"][\"tenant\"]\n    resource_label = config[\"tenantLabels\"][\"\

@@ -553,6 +553,8 @@ spec:
     type: Recreate
   template:
     metadata:
+      annotations:
+        biziops.dev/billing-schema-revision: 78
       labels:
         app.kubernetes.io/component: rest-ro
         app.kubernetes.io/part-of: supabase-billing
@@ -644,6 +646,8 @@ spec:
     type: Recreate
   template:
     metadata:
+      annotations:
+        biziops.dev/billing-schema-revision: 78
       labels:
         app.kubernetes.io/component: rest
         app.kubernetes.io/part-of: supabase-billing

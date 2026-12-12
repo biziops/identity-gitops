@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime,timedelta,timezone
 import json
+import os
 from pathlib import Path
 import uuid
 from native_fixture import Identity,request
@@ -10,6 +11,7 @@ from native_fixture import Identity,request
 def run(profile):
     identity=Identity(profile)
     cases=[]
+    responses=[]
     base=profile.get('billing_api_url','https://api.re8ch.com/payment').rstrip('/')
     if not base.startswith('https://'):raise ValueError('customer API must use verified HTTPS')
     def api(name,method,path,body=None,status=200,key=None,authenticated=True):
@@ -18,6 +20,7 @@ def run(profile):
         code,value=request(method,base+path,body,headers)
         assert code==status,(name,code,value.get('error') if isinstance(value,dict) else None)
         cases.append({'case':name,'http':code,'passed':True})
+        responses.append({'method':method,'path':path,'status':code,'body':value})
         return value
     try:
         identity.start()
@@ -54,7 +57,7 @@ def run(profile):
         api('direct-cash-topup-disabled','POST','/v1/credits/topups',
             {'wallet_id':wallet['id'],'amount_minor':1,'currency':'CNY','connector':'wechatpay'},410,token+'cash')
         return {'schema':'biziops.published-native-smoke/v1','cases':cases,'passed':len(cases),
-            'ordinary_native_identity':True,'endpoint':'customer-public-https','credit_charge_atoms':'0','external_cash':False}
+            'responses':responses,'identity_cleanup_verified':True,'ordinary_native_identity':True,'endpoint':'customer-public-https','credit_charge_atoms':'0','external_cash':False}
     finally:
         cleanup=identity.cleanup()
         if not all(cleanup.values()):raise RuntimeError('native test identity cleanup failed')
@@ -62,5 +65,6 @@ def run(profile):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--profile',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
-    args=p.parse_args();report=run(json.loads(args.profile.read_text()));args.output.write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps({k:v for k,v in report.items() if k!='cases'}))
+    args=p.parse_args();report=run(json.loads(args.profile.read_text()));
+    with os.fdopen(os.open(args.output,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as output:output.write(json.dumps(report,indent=2)+'\n')
+    print(json.dumps({k:v for k,v in report.items() if k not in ('cases','responses')}))

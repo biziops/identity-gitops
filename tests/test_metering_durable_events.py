@@ -77,3 +77,14 @@ def test_existing_physical_outbox_records_keep_their_delivery_channel(tmp_path):
     box=metering.Outbox(path)
     assert box.pending(kind='resource-quota-observation')==[(event['eventId'],event)]
     assert box.pending(kind='usage')==[]
+
+
+def test_main_collection_cycle_queues_physical_facts_with_node_allocation_enabled(tmp_path,monkeypatch):
+    samples=[{'metric':{'namespace':'native','resourcequota':'quota','resource':'pods','type':kind},
+              'value':[1700000000,value]} for kind,value in [('hard','2'),('used','1')]]
+    monkeypatch.setattr(metering,'prometheus_query',lambda base,query,timeout:samples if query=='kube_resourcequota' else [])
+    config={'resourceQuotaSink':{'enabled':True},'prometheus':{'baseURL':'https://example.invalid','timeoutSeconds':1},
+        'tenantLabels':{'tenant':'tenant','resource':'resource'},'meters':{},
+        'nodeCostAllocation':{'enabled':True,'hourlyCostQuery':'cost','weightQuery':'weights','resources':[]}}
+    box=metering.Outbox(tmp_path/'outbox.db');metering.collect_once(config,box,1700000000,1700000060)
+    assert len(box.pending(kind='resource-quota-observation'))==1
