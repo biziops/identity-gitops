@@ -1,11 +1,14 @@
 # biziops Identity GitOps
 
 <!-- gitops-status:start -->
-[![Reconcile](https://github.com/biziops/identity-gitops/actions/workflows/identity-access-reconcile.yml/badge.svg?branch=main)](https://github.com/biziops/identity-gitops/actions/workflows/identity-access-reconcile.yml?query=branch%3Amain)
-[![Contract validation](https://github.com/biziops/identity-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/biziops/identity-gitops/actions/workflows/validate.yml?query=branch%3Amain)
+[![Identity](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fidentity.json)](customers/customers.json)
+[![Billing](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fbilling.json)](customers/customers.json)
 
-A badge reports its latest workflow, not whole-domain health. Inspect the run's
-declared scope, accepted digest, SSA result and separate runtime observation.
+Two products, each with independently scoped deployment receipts. Bifurcate
+connects Identity and Billing; it is an integration component with its own
+reconcile and acceptance, not a third product badge. [Reconcile runs](https://github.com/biziops/identity-gitops/actions/workflows/identity-access-reconcile.yml)
+and [contract checks](https://github.com/biziops/identity-gitops/actions/workflows/validate.yml)
+remain separate evidence.
 <!-- gitops-status:end -->
 
 This repository owns the biziops PG Identity and PG Billing product source,
@@ -14,19 +17,14 @@ consumes the independent IdP; service-backend is not the product publisher.
 
 ## Customer deployments
 
-| Customer / service | Scoped delivery | Runtime observation |
-| --- | --- | --- |
-| RE8CH / PG Identity / OAuth gateway | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-auth-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908387281) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-auth-health.json)](customers/customers.json) |
-| RE8CH / Identity database APIs / Studio | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-data-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48904056348) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-data-health.json)](customers/customers.json) |
-| RE8CH / PG Billing | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-billing-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908393371) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-billing-health.json)](customers/customers.json) |
-| RE8CH / Native payments | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-payments-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908368725) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-payments-health.json)](customers/customers.json) |
-| RE8CH / Usage metering | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-metering-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908380686) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-metering-health.json)](customers/customers.json) |
+| Customer | Identity deployment | Billing deployment | Bifurcate deployment |
+| --- | --- | --- | --- |
+| RE8CH | [Gateway / OAuth](https://github.com/biziops/identity-gitops/actions/runs/48908387281) · [database APIs / Studio](https://github.com/biziops/identity-gitops/actions/runs/48908374773) | [Billing](https://github.com/biziops/identity-gitops/actions/runs/48908393371) · [native payments](https://github.com/biziops/identity-gitops/actions/runs/48908368725) | [Usage / integration runtime](https://github.com/biziops/identity-gitops/actions/runs/48908380686) |
 
-Each row records its own successful execution and a 2026-12-12 runtime snapshot.
-These badges are static receipts, not live monitoring or an aggregate verdict.
-[Installation and API parameters](customers/customers.json). RE8CH is the only
-Identity customer; biziops is the supplier organization. Pricing and automatic
-charging are disabled; raw usage persistence is not settlement acceptance.
+Each cell keeps its own execution receipts and dated runtime observations in
+[installation parameters](customers/customers.json). RE8CH is one customer
+installation. These are snapshots, not live monitoring or an aggregate verdict.
+Pricing and automatic charging are disabled.
 
 ## Independent reconciliation and success
 
