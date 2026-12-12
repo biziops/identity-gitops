@@ -125,7 +125,13 @@ class Outbox:
         self.path = path
         with self.connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
-            db.execute("CREATE TABLE IF NOT EXISTS events(event_id TEXT PRIMARY KEY,event_json TEXT NOT NULL,created_at INTEGER NOT NULL,delivered_at INTEGER)")
+            db.execute("CREATE TABLE IF NOT EXISTS events(event_id TEXT PRIMARY KEY,event_json TEXT NOT NULL,created_at INTEGER NOT NULL,delivered_at INTEGER,kind TEXT NOT NULL DEFAULT 'usage')")
+            if "kind" not in {row[1] for row in db.execute("PRAGMA table_info(events)")}:
+                db.execute("ALTER TABLE events ADD COLUMN kind TEXT NOT NULL DEFAULT 'usage'")
+                for key,raw in db.execute("SELECT event_id,event_json FROM events"):
+                    if json.loads(raw).get("kind")=="resource-quota-observation":
+                        db.execute("UPDATE events SET kind=? WHERE event_id=?",("resource-quota-observation",key))
+            db.execute("CREATE INDEX IF NOT EXISTS events_delivery_kind ON events(kind,delivered_at,created_at)")
 
     def connect(self):
         return sqlite3.connect(self.path)
@@ -135,11 +141,11 @@ class Outbox:
             existing = db.execute("SELECT event_json FROM events WHERE event_id=?", (event["eventId"],)).fetchone()
             if existing and json.loads(existing[0]) != event:
                 raise ValueError("usage event idempotency conflict")
-            db.execute("INSERT OR IGNORE INTO events VALUES(?,?,?,NULL)", (event["eventId"], json.dumps(event, sort_keys=True), int(time.time())))
+            db.execute("INSERT OR IGNORE INTO events(event_id,event_json,created_at,delivered_at,kind) VALUES(?,?,?,NULL,?)", (event["eventId"], json.dumps(event, sort_keys=True), int(time.time()),event.get("kind","usage")))
 
-    def pending(self, limit: int = 100) -> list[tuple[str, dict[str, Any]]]:
+    def pending(self, limit: int = 100, kind: str | None = None) -> list[tuple[str, dict[str, Any]]]:
         with self.connect() as db:
-            rows = db.execute("SELECT event_id,event_json FROM events WHERE delivered_at IS NULL ORDER BY created_at LIMIT ?", (limit,)).fetchall()
+            rows = db.execute("SELECT event_id,event_json FROM events WHERE delivered_at IS NULL AND (? IS NULL OR kind=?) ORDER BY created_at,event_id LIMIT ?", (kind,kind,limit)).fetchall()
         return [(row[0], json.loads(row[1])) for row in rows]
 
     def delivered(self, event_id_value: str) -> None:
@@ -386,6 +392,24 @@ def collect_once(config: dict[str, Any], outbox: Outbox, start: int, end: int) -
         add_metric("birfucate_tenant_cost_total", {"tenant": tenant, "currency": currency}, cost)
 
 
+def deliver_resource_observations(config: dict[str, Any], outbox: Outbox, headers: dict[str,str]) -> None:
+    sink = config.get("resourceQuotaSink") or {}
+    if not sink.get("enabled"):
+        return
+    for key,event in outbox.pending(kind="resource-quota-observation"):
+        request=urllib.request.Request(sink["url"],data=json.dumps(event["body"]).encode(),headers=headers,method="POST")
+        try:
+            with urllib.request.urlopen(request,timeout=int(sink.get("timeoutSeconds",10))) as response:
+                if not 200 <= response.status < 300:
+                    set_metric("birfucate_dependency_up",{"dependency":"resource-quota-sink"},0)
+                    return
+            outbox.delivered(key)
+            set_metric("birfucate_dependency_up",{"dependency":"resource-quota-sink"},1)
+        except urllib.error.URLError:
+            set_metric("birfucate_dependency_up",{"dependency":"resource-quota-sink"},0)
+            return
+
+
 def deliver(config: dict[str, Any], outbox: Outbox) -> None:
     sink = config.get("usageSink") or {}
     if not sink.get("enabled") and not (config.get("resourceQuotaSink") or {}).get("enabled"):
@@ -395,22 +419,10 @@ def deliver(config: dict[str, Any], outbox: Outbox) -> None:
     if not token:
         raise RuntimeError("usage service account token is empty")
     headers["Authorization"] = "Bearer " + token
-    for key, event in outbox.pending():
-        if event.get("kind") == "resource-quota-observation":
-            quota_sink = config.get("resourceQuotaSink") or {}
-            if not quota_sink.get("enabled"):
-                continue
-            request = urllib.request.Request(quota_sink["url"],data=json.dumps(event["body"]).encode(),headers=headers,method="POST")
-            try:
-                with urllib.request.urlopen(request,timeout=int(quota_sink.get("timeoutSeconds",10))) as response:
-                    if not 200 <= response.status < 300:
-                        break
-                outbox.delivered(key)
-            except urllib.error.URLError:
-                break
-            continue
-        if not sink.get("enabled"):
-            continue
+    deliver_resource_observations(config,outbox,headers)
+    if not sink.get("enabled"):
+        return
+    for key, event in outbox.pending(kind="usage"):
         if event.get("pricingApplied"):
             raise RuntimeError("priced events cannot be delivered to the raw usage ledger")
         headers["Idempotency-Key"] = key

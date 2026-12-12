@@ -78,7 +78,7 @@ spec:
         envFrom:
         - secretRef:
             name: commerce-api-secrets
-        image: ghcr.io/biziops/commerce-api@sha256:72df4ee6f72ccf72b5ae24fb23516c0f4f925288fdfa1f57ed6068393cb18ba4
+        image: ghcr.io/biziops/commerce-api@sha256:2256852b8d9a1b6591f2197b8a9b42ec60491825284a64ad91eed36343709d00
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -356,7 +356,7 @@ spec:
         envFrom:
         - secretRef:
             name: payment-registry-secrets
-        image: ghcr.io/biziops/pg-billing@sha256:eff1a7f941ee1b5a71a1cfd774ba3fa390955bbf5d492dea289500be90da0b9a
+        image: ghcr.io/biziops/pg-billing@sha256:8efa3ed82cd181848c4d9b957a156b7bd38de406cea414e93145d7320b0e5d00
         livenessProbe:
           httpGet:
             path: /v1/healthz

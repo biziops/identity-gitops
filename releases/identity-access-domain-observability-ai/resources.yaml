@@ -20,7 +20,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: a8baa6f4fdc0a015ed4d3d989323b8f35b65ee47329ac0cd392507ce4385c52e
+        checksum/collector: 62a24e5d75333f8c3f8538f546800ca53907a82a1c83cf14ebdb3bb981f4a62c
         checksum/config: 94b3f8d7247f8ac50c3c1565482071acfffc30b6db41407f1fff4d0100b35195
       labels:
         app.kubernetes.io/instance: birfucate-metering
@@ -274,21 +274,32 @@ data:
     \ exist_ok=True)\n        self.path = path\n        with self.connect() as db:\n\
     \            db.execute(\"PRAGMA journal_mode=WAL\")\n            db.execute(\"\
     CREATE TABLE IF NOT EXISTS events(event_id TEXT PRIMARY KEY,event_json TEXT NOT\
-    \ NULL,created_at INTEGER NOT NULL,delivered_at INTEGER)\")\n\n    def connect(self):\n\
-    \        return sqlite3.connect(self.path)\n\n    def put(self, event: dict[str,\
-    \ Any]) -> None:\n        with self.connect() as db:\n            existing = db.execute(\"\
-    SELECT event_json FROM events WHERE event_id=?\", (event[\"eventId\"],)).fetchone()\n\
-    \            if existing and json.loads(existing[0]) != event:\n             \
-    \   raise ValueError(\"usage event idempotency conflict\")\n            db.execute(\"\
-    INSERT OR IGNORE INTO events VALUES(?,?,?,NULL)\", (event[\"eventId\"], json.dumps(event,\
-    \ sort_keys=True), int(time.time())))\n\n    def pending(self, limit: int = 100)\
-    \ -> list[tuple[str, dict[str, Any]]]:\n        with self.connect() as db:\n \
-    \           rows = db.execute(\"SELECT event_id,event_json FROM events WHERE delivered_at\
-    \ IS NULL ORDER BY created_at LIMIT ?\", (limit,)).fetchall()\n        return\
-    \ [(row[0], json.loads(row[1])) for row in rows]\n\n    def delivered(self, event_id_value:\
-    \ str) -> None:\n        with self.connect() as db:\n            db.execute(\"\
-    UPDATE events SET delivered_at=? WHERE event_id=?\", (int(time.time()), event_id_value))\n\
-    \n    def prune(self, retention_days: int) -> None:\n        cutoff = int(time.time())\
+    \ NULL,created_at INTEGER NOT NULL,delivered_at INTEGER,kind TEXT NOT NULL DEFAULT\
+    \ 'usage')\")\n            if \"kind\" not in {row[1] for row in db.execute(\"\
+    PRAGMA table_info(events)\")}:\n                db.execute(\"ALTER TABLE events\
+    \ ADD COLUMN kind TEXT NOT NULL DEFAULT 'usage'\")\n                for key,raw\
+    \ in db.execute(\"SELECT event_id,event_json FROM events\"):\n               \
+    \     if json.loads(raw).get(\"kind\")==\"resource-quota-observation\":\n    \
+    \                    db.execute(\"UPDATE events SET kind=? WHERE event_id=?\"\
+    ,(\"resource-quota-observation\",key))\n            db.execute(\"CREATE INDEX\
+    \ IF NOT EXISTS events_delivery_kind ON events(kind,delivered_at,created_at)\"\
+    )\n\n    def connect(self):\n        return sqlite3.connect(self.path)\n\n   \
+    \ def put(self, event: dict[str, Any]) -> None:\n        with self.connect() as\
+    \ db:\n            existing = db.execute(\"SELECT event_json FROM events WHERE\
+    \ event_id=?\", (event[\"eventId\"],)).fetchone()\n            if existing and\
+    \ json.loads(existing[0]) != event:\n                raise ValueError(\"usage\
+    \ event idempotency conflict\")\n            db.execute(\"INSERT OR IGNORE INTO\
+    \ events(event_id,event_json,created_at,delivered_at,kind) VALUES(?,?,?,NULL,?)\"\
+    , (event[\"eventId\"], json.dumps(event, sort_keys=True), int(time.time()),event.get(\"\
+    kind\",\"usage\")))\n\n    def pending(self, limit: int = 100, kind: str | None\
+    \ = None) -> list[tuple[str, dict[str, Any]]]:\n        with self.connect() as\
+    \ db:\n            rows = db.execute(\"SELECT event_id,event_json FROM events\
+    \ WHERE delivered_at IS NULL AND (? IS NULL OR kind=?) ORDER BY created_at,event_id\
+    \ LIMIT ?\", (kind,kind,limit)).fetchall()\n        return [(row[0], json.loads(row[1]))\
+    \ for row in rows]\n\n    def delivered(self, event_id_value: str) -> None:\n\
+    \        with self.connect() as db:\n            db.execute(\"UPDATE events SET\
+    \ delivered_at=? WHERE event_id=?\", (int(time.time()), event_id_value))\n\n \
+    \   def prune(self, retention_days: int) -> None:\n        cutoff = int(time.time())\
     \ - retention_days * 86400\n        with self.connect() as db:\n            db.execute(\"\
     DELETE FROM events WHERE delivered_at IS NOT NULL AND delivered_at < ?\", (cutoff,))\n\
     \n\ndef price(config: dict[str, Any], meter: dict[str, Any], quantity: float)\
@@ -498,46 +509,49 @@ data:
     birfucate_tenant_resource_count\", {\"tenant\": tenant, \"resource_type\": resource_type},\
     \ count)\n    for (tenant, currency), cost in tenant_costs.items():\n        add_metric(\"\
     birfucate_tenant_cost_total\", {\"tenant\": tenant, \"currency\": currency}, cost)\n\
-    \n\ndef deliver(config: dict[str, Any], outbox: Outbox) -> None:\n    sink = config.get(\"\
-    usageSink\") or {}\n    if not sink.get(\"enabled\") and not (config.get(\"resourceQuotaSink\"\
+    \n\ndef deliver_resource_observations(config: dict[str, Any], outbox: Outbox,\
+    \ headers: dict[str,str]) -> None:\n    sink = config.get(\"resourceQuotaSink\"\
+    ) or {}\n    if not sink.get(\"enabled\"):\n        return\n    for key,event\
+    \ in outbox.pending(kind=\"resource-quota-observation\"):\n        request=urllib.request.Request(sink[\"\
+    url\"],data=json.dumps(event[\"body\"]).encode(),headers=headers,method=\"POST\"\
+    )\n        try:\n            with urllib.request.urlopen(request,timeout=int(sink.get(\"\
+    timeoutSeconds\",10))) as response:\n                if not 200 <= response.status\
+    \ < 300:\n                    set_metric(\"birfucate_dependency_up\",{\"dependency\"\
+    :\"resource-quota-sink\"},0)\n                    return\n            outbox.delivered(key)\n\
+    \            set_metric(\"birfucate_dependency_up\",{\"dependency\":\"resource-quota-sink\"\
+    },1)\n        except urllib.error.URLError:\n            set_metric(\"birfucate_dependency_up\"\
+    ,{\"dependency\":\"resource-quota-sink\"},0)\n            return\n\n\ndef deliver(config:\
+    \ dict[str, Any], outbox: Outbox) -> None:\n    sink = config.get(\"usageSink\"\
+    ) or {}\n    if not sink.get(\"enabled\") and not (config.get(\"resourceQuotaSink\"\
     ) or {}).get(\"enabled\"):\n        return\n    headers = {\"Content-Type\": \"\
     application/json\"}\n    token = USAGE_TOKEN_PATH.read_text().strip()\n    if\
     \ not token:\n        raise RuntimeError(\"usage service account token is empty\"\
-    )\n    headers[\"Authorization\"] = \"Bearer \" + token\n    for key, event in\
-    \ outbox.pending():\n        if event.get(\"kind\") == \"resource-quota-observation\"\
-    :\n            quota_sink = config.get(\"resourceQuotaSink\") or {}\n        \
-    \    if not quota_sink.get(\"enabled\"):\n                continue\n         \
-    \   request = urllib.request.Request(quota_sink[\"url\"],data=json.dumps(event[\"\
-    body\"]).encode(),headers=headers,method=\"POST\")\n            try:\n       \
-    \         with urllib.request.urlopen(request,timeout=int(quota_sink.get(\"timeoutSeconds\"\
-    ,10))) as response:\n                    if not 200 <= response.status < 300:\n\
-    \                        break\n                outbox.delivered(key)\n      \
-    \      except urllib.error.URLError:\n                break\n            continue\n\
-    \        if not sink.get(\"enabled\"):\n            continue\n        if event.get(\"\
-    pricingApplied\"):\n            raise RuntimeError(\"priced events cannot be delivered\
-    \ to the raw usage ledger\")\n        headers[\"Idempotency-Key\"] = key\n   \
-    \     request = urllib.request.Request(sink[\"url\"], data=json.dumps(event).encode(),\
-    \ headers=headers, method=\"POST\")\n        try:\n            with urllib.request.urlopen(request,\
-    \ timeout=int(sink.get(\"timeoutSeconds\", 10))) as response:\n              \
-    \  if not 200 <= response.status < 300:\n                    break\n         \
-    \   billing = config.get(\"billingSink\") or {}\n            if billing.get(\"\
-    enabled\"):\n                mapping = next((item for item in billing.get(\"mappings\"\
-    , [])\n                    if item[\"serviceClass\"] == event[\"serviceClass\"\
-    ] and item[\"meter\"] == event[\"meter\"]), None)\n                if mapping\
-    \ is None:\n                    raise RuntimeError(\"Catalog billing mapping missing\
-    \ for UsageEvent\")\n                rated = {\"event\": event, \"service_ref\"\
-    : mapping[\"serviceRef\"], \"meter_code\": mapping[\"meterCode\"]}\n         \
-    \       billing_request = urllib.request.Request(billing[\"url\"], data=json.dumps(rated).encode(),\
-    \ headers=headers, method=\"POST\")\n                with urllib.request.urlopen(billing_request,\
-    \ timeout=int(billing.get(\"timeoutSeconds\", 10))) as response:\n           \
-    \         if not 200 <= response.status < 300:\n                        break\n\
-    \            outbox.delivered(key)\n        except urllib.error.URLError:\n  \
-    \          break\n\n\ndef render_metrics(timestamp_ms: int | None = None) -> bytes:\n\
-    \    suffix = f\" {timestamp_ms}\" if timestamp_ms is not None else \"\"\n   \
-    \ lines = [\"# HELP birfucate_up Whether the last collection completed.\", \"\
-    # TYPE birfucate_up gauge\", f\"birfucate_up {1 if READY else 0}{suffix}\", \"\
-    # HELP birfucate_last_success_unixtime Last successful collection time.\", \"\
-    # TYPE birfucate_last_success_unixtime gauge\", f\"birfucate_last_success_unixtime\
+    )\n    headers[\"Authorization\"] = \"Bearer \" + token\n    deliver_resource_observations(config,outbox,headers)\n\
+    \    if not sink.get(\"enabled\"):\n        return\n    for key, event in outbox.pending(kind=\"\
+    usage\"):\n        if event.get(\"pricingApplied\"):\n            raise RuntimeError(\"\
+    priced events cannot be delivered to the raw usage ledger\")\n        headers[\"\
+    Idempotency-Key\"] = key\n        request = urllib.request.Request(sink[\"url\"\
+    ], data=json.dumps(event).encode(), headers=headers, method=\"POST\")\n      \
+    \  try:\n            with urllib.request.urlopen(request, timeout=int(sink.get(\"\
+    timeoutSeconds\", 10))) as response:\n                if not 200 <= response.status\
+    \ < 300:\n                    break\n            billing = config.get(\"billingSink\"\
+    ) or {}\n            if billing.get(\"enabled\"):\n                mapping = next((item\
+    \ for item in billing.get(\"mappings\", [])\n                    if item[\"serviceClass\"\
+    ] == event[\"serviceClass\"] and item[\"meter\"] == event[\"meter\"]), None)\n\
+    \                if mapping is None:\n                    raise RuntimeError(\"\
+    Catalog billing mapping missing for UsageEvent\")\n                rated = {\"\
+    event\": event, \"service_ref\": mapping[\"serviceRef\"], \"meter_code\": mapping[\"\
+    meterCode\"]}\n                billing_request = urllib.request.Request(billing[\"\
+    url\"], data=json.dumps(rated).encode(), headers=headers, method=\"POST\")\n \
+    \               with urllib.request.urlopen(billing_request, timeout=int(billing.get(\"\
+    timeoutSeconds\", 10))) as response:\n                    if not 200 <= response.status\
+    \ < 300:\n                        break\n            outbox.delivered(key)\n \
+    \       except urllib.error.URLError:\n            break\n\n\ndef render_metrics(timestamp_ms:\
+    \ int | None = None) -> bytes:\n    suffix = f\" {timestamp_ms}\" if timestamp_ms\
+    \ is not None else \"\"\n    lines = [\"# HELP birfucate_up Whether the last collection\
+    \ completed.\", \"# TYPE birfucate_up gauge\", f\"birfucate_up {1 if READY else\
+    \ 0}{suffix}\", \"# HELP birfucate_last_success_unixtime Last successful collection\
+    \ time.\", \"# TYPE birfucate_last_success_unixtime gauge\", f\"birfucate_last_success_unixtime\
     \ {LAST_SUCCESS}{suffix}\"]\n    with LOCK:\n        items = sorted(METRICS.items())\n\
     \    for (name, labels), value in items:\n        encoded = \",\".join(f'{key}=\"\
     {str(val).replace(chr(92), chr(92)+chr(92)).replace(chr(34), chr(92)+chr(34))}\"\
