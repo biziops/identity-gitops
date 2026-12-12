@@ -87,6 +87,10 @@ def main():
     parser.add_argument('--summary',type=Path,required=True)
     args=parser.parse_args()
     selected,skipped,invalid=select(bounded_matrix(replay_matrix(), args.release_id))
+    if args.release_id and not selected:
+        # A targeted reconcile without usable acceptance is not a green no-op.
+        invalid += skipped
+        skipped = []
     with args.github_output.open('a') as output:
         output.write('matrix='+json.dumps({'include':selected},separators=(',',':'))+'\n')
         output.write('has-accepted='+('true' if selected else 'false')+'\n')
