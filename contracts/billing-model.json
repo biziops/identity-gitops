@@ -5,7 +5,7 @@
   "normativeContract": "contracts/billing-model.md",
   "compiler": "leanprover/lean4:v4.19.0",
   "modelSources": {
-    "formal/billing/Structure.lean": "7ce2a40ffad0a97eb7515d4e14fe2a655bb4b799d1566339c9a7a4b4fcb77baa"
+    "formal/billing/Structure.lean": "a276d94c03c81b61d8eae7dd7c198eb80f0370eec2dd822031b6a98342ce52b6"
   },
   "structuralSourcePatterns": [
     "functions/payment-registry-api/billing_credits.go"

@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "compiler": "leanprover/lean4:v4.19.0",
+  "quantityScale": 1000000000,
+  "implementationRefinement": "required-separately",
+  "modelSources": {
+    "formal/bifurcate/Measurements.lean": "c7e539f163f5eeed11fa28750103bc5737d81ef46e9620448bfc8ef391944c9a"
+  },
+  "invariants": [
+    {
+      "id": "quota-closure",
+      "declarations": [
+        "Admissible",
+        "record",
+        "consumption_preserves_validity",
+        "accepted_record_preserves_validity",
+        "capacity_conserved"
+      ]
+    },
+    {
+      "id": "authority-and-provenance",
+      "declarations": [
+        "Authorized",
+        "EvidenceAllowed",
+        "unauthorized_record_no_effect",
+        "untrusted_physical_claim_rejected"
+      ]
+    },
+    {
+      "id": "closed-expired-overage",
+      "declarations": [
+        "revoked_rejects_new_admission",
+        "expired_rejects_new_admission",
+        "over_capacity_rejected"
+      ]
+    },
+    {
+      "id": "exact-binding",
+      "declarations": [
+        "Binding",
+        "wrong_measurement_unit_rejected"
+      ]
+    },
+    {
+      "id": "measurement-idempotency",
+      "declarations": [
+        "replay_no_effect",
+        "conflict_no_effect"
+      ]
+    },
+    {
+      "id": "credit-budget",
+      "declarations": [
+        "Budget",
+        "ValidBudget",
+        "ChargeAdmissible",
+        "settlement_preserves_budget",
+        "rated_settlement_preserves_budget",
+        "settlement_split_conserved",
+        "different_credit_unit_rejected"
+      ]
+    },
+    {
+      "id": "release-unused-only",
+      "declarations": [
+        "close_preserves_budget",
+        "close_releases_only_unspent"
+      ]
+    },
+    {
+      "id": "refund-original-and-immutable",
+      "declarations": [
+        "RefundAdmissible",
+        "refund_preserves_validity",
+        "foreign_refund_rejected",
+        "refund_preserves_original_charge",
+        "refund_does_not_restore_physical_quota"
+      ]
+    },
+    {
+      "id": "financial-idempotency",
+      "declarations": [
+        "once",
+        "financial_replay_no_effect",
+        "financial_conflict_no_effect"
+      ]
+    },
+    {
+      "id": "cash-pool-and-exchange",
+      "declarations": [
+        "CreditUnit",
+        "PoolCash",
+        "ValidExchange",
+        "ExchangeBound",
+        "source_pool_leg_conserved",
+        "target_pool_leg_conserved",
+        "exchange_never_overdraws",
+        "quotedExchange",
+        "quote_uses_explicit_floor"
+      ]
+    }
+  ],
+  "implementationBinding": "Native API/SQL source is being implemented independently under issue222; add reviewed binding/evidence when stable. No source digest or implementation completion is invented here."
+}
