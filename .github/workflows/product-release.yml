@@ -33,9 +33,10 @@ jobs:
           import json,sys,os
           checks=[c for page in json.load(open(sys.argv[1])) for c in page['check_runs']]
           required = ('billing-api-contract','accounting-model') if os.environ['PRODUCT'] in ('pg-billing','commerce-api') else ('identity-api-contract','identity-api-disposable-integration','render')
-          for name in required:
+          required += ('contracts', 'accounting-model', 'render')
+          for name in set(required):
               matches=[x for x in checks if x['name']==name]
-              if not matches or matches[0]['conclusion'] != 'success':
+              if not matches or matches[0]['conclusion'] != 'success' or not matches[0].get('started_at'):
                   raise SystemExit('required source check unavailable or unsuccessful: '+name)
           PY
       - name: Select supplier-owned product source

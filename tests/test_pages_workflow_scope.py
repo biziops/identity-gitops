@@ -31,9 +31,10 @@ def test_validation_runs_once_per_pr_head_with_required_api_jobs():
     assert "push:" in events
     assert "branches: [main]" in events
     assert workflow.count("python -m pytest -q") == 1
-    assert "needs: [identity-api-contract, identity-api-disposable-integration]" in workflow
-    assert "if: ${{ always() }}" in workflow
-    assert 'test "$CONTRACT_RESULT" = success && test "$INTEGRATION_RESULT" = success' in workflow
+    assert "if: github.event_name != 'pull_request'" in workflow
+    assert workflow.count("needs.integrity.outputs.identity == 'true'") == 2
+    assert "needs.integrity.outputs.billing == 'true'" in workflow
+    assert not (ROOT / ".github/workflows/api-conformance.yml").exists()
     assert "schemathesis==4.29.1" in workflow
     assert "assert_contract_execution.py" in workflow
 
