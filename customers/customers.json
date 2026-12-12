@@ -48,45 +48,45 @@
           "receipts": [
             {
               "service": "billing",
-              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908393371",
+              "sourceRevision": "b53c4cdafad6c5f393fab8bca5f8588cf5619be5",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48977986469",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
-                "date": "2026-12-12",
-                "status": "healthy snapshot",
-                "meaning": "read-only observation, not continuous monitoring"
+                "status": "not published",
+                "meaning": "fresh runtime evidence is private; public health claims require the privacy delay"
               }
             },
             {
               "service": "payments",
-              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908368725",
+              "sourceRevision": "b53c4cdafad6c5f393fab8bca5f8588cf5619be5",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48977982009",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
-                "date": "2026-12-12",
-                "status": "healthy snapshot",
-                "meaning": "read-only observation, not continuous monitoring"
+                "status": "not published",
+                "meaning": "fresh runtime evidence is private; public health claims require the privacy delay"
               }
             }
-          ]
+          ],
+          "accountingModel": "OmniLedger double entry; separate internal Credit units",
+          "cashExchangeBoundary": "funds pool only; direct cash checkout disabled"
         },
         "bifurcate": {
           "role": "identity-billing-integration-and-usage",
           "receipts": [
             {
               "service": "metering",
-              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908380686",
+              "sourceRevision": "2ebbc1f63196d2f2b4023455c4b794683ef52e70",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48974242629",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
-                "date": "2026-12-12",
-                "status": "healthy snapshot",
-                "meaning": "read-only observation, not continuous monitoring"
+                "status": "not published",
+                "meaning": "fresh runtime evidence is private; public health claims require the privacy delay"
               }
             }
           ],
-          "pricingEnabled": false,
-          "automaticChargingEnabled": false
+          "automaticChargingEnabled": false,
+          "pricingMode": "explicit immutable model revision in a named internal Credit unit",
+          "chargingAuthorization": "explicit quota and Credit budget; observations alone never post accounting"
         }
       }
     }

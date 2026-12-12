@@ -1117,6 +1117,16 @@
         "reconciliation"
       ],
       "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:retiredDirectCashTopup",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [

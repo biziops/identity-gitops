@@ -608,10 +608,15 @@
           "method": "POST",
           "path": "/v1/credit-ledger/funds-pools/{id}/withdrawals",
           "operationId": "fundsPoolWithdraw"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/credits/topups",
+          "operationId": "retiredDirectCashTopup"
         }
       ],
-      "sha256": "ba8f344bd75ce57e7671ed39aef3253853ee66e4f7bf6807f57a86a62af4c253",
-      "projectionSha256": "ba8f344bd75ce57e7671ed39aef3253853ee66e4f7bf6807f57a86a62af4c253"
+      "sha256": "021f8c7b095ba83f6b76c9cd16cf36c7f7ebe83c558ea4b3417440f364e07703",
+      "projectionSha256": "021f8c7b095ba83f6b76c9cd16cf36c7f7ebe83c558ea4b3417440f364e07703"
     }
   ]
 }
