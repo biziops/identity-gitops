@@ -33,6 +33,10 @@ def run(profile):
         assert wallet['id'] in [w['id'] for w in inventory['wallets']]
         assert call('GET', wallet_url+'/reconciliation')['balanced'] is True
         checks['userhub_native_wallet_and_reconciliation'] = True
+        projected=call('POST','https://db-ro.re8ch.com/identity/rest/v1/rpc/credits_wallets',{})
+        assert any(w['id']==wallet['id'] and w['balance']=='0' and w['unit']=='CREDITS' for w in projected['wallets'])
+        assert all(w['ownerKind']=='personal' and w['ownerRef']==identity.user for w in projected['wallets'])
+        checks['identity_wallet_projection_matches_native_and_isolates_user'] = True
         quotas = call('GET', api+'/v1/bifurcate/resource-quotas')
         assert quotas['items'] == []
         checks['bifurcate_quota_isolation'] = True
