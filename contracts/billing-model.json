@@ -5,10 +5,13 @@
   "normativeContract": "contracts/billing-model.md",
   "compiler": "leanprover/lean4:v4.19.0",
   "modelSources": {
-    "formal/billing/Structure.lean": "7ce2a40ffad0a97eb7515d4e14fe2a655bb4b799d1566339c9a7a4b4fcb77baa"
+    "formal/billing/Structure.lean": "a276d94c03c81b61d8eae7dd7c198eb80f0370eec2dd822031b6a98342ce52b6"
   },
   "structuralSourcePatterns": [
-    "functions/payment-registry-api/billing_credits.go"
+    "functions/payment-registry-api/billing_credits.go",
+    "functions/payment-registry-api/bifurcate_api.go",
+    "functions/payment-registry-api/main.go",
+    "functions/commerce-api/main.go"
   ],
   "structuralSources": {
     "sql/048_billing_credit_settlement.sql": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301",
@@ -31,7 +34,12 @@
     "sql/066_billing_ledger_service.sql": "b9cd40ddedbe8e2aa866a904ea8eb82acd3001f09dce51196002613da8b66105",
     "sql/069_billing_runtime_owner_grants.sql": "6f08eaa7dadaa4334cf5df52a9698a16696e43029126900e7b6e0753d5c0af0c",
     "sql/075_billing_ledger_owner_access.sql": "d1e7d8c8e085a208aa88ea4a6efede506335b60bccb47af08313c6cffce5dd70",
-    "functions/payment-registry-api/billing_credits.go": "419df1836d6195ee4f5f0be07669bac8340c9133abd621239b8bf6fb002cbaa2"
+    "functions/payment-registry-api/billing_credits.go": "6616c8fda373025ade157fd0cde52b04660cc17a89d60364a766edcfa55ba1d1",
+    "sql/076_billing_internal_credit_units.sql": "12d5be1968a6b2e84087574bf53f50281ace276d1274ab41166dd54e863c5f88",
+    "sql/077_bifurcate_models_measurements.sql": "c1116444169f726fb7647777b6d9687af52bef513ddb8b6d63f856549575cc5d",
+    "functions/payment-registry-api/bifurcate_api.go": "d30085a7ea117559ba712b6f5397b448f473e9475783fd7db8df616ee11df706",
+    "functions/payment-registry-api/main.go": "fd6ca130de482297a483367ce161aa04e38914da4da6871170ed8425e7c688cb",
+    "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572"
   },
   "invariants": [
     {
@@ -49,7 +57,10 @@
         "admitted_results_remain_open"
       ],
       "implementationSources": [
-        "sql/055_billing_marketplace_omni_ledger.sql"
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -69,7 +80,10 @@
         "admitted_entry_positive"
       ],
       "implementationSources": [
-        "sql/055_billing_marketplace_omni_ledger.sql"
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -90,7 +104,10 @@
         "negative_credit_input_rejected"
       ],
       "implementationSources": [
-        "sql/055_billing_marketplace_omni_ledger.sql"
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -108,7 +125,10 @@
         "nonserial_execution_rejected"
       ],
       "implementationSources": [
-        "sql/055_billing_marketplace_omni_ledger.sql"
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -126,7 +146,10 @@
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql",
         "sql/059_billing_catalog_marketplace.sql",
-        "functions/payment-registry-api/billing_credits.go"
+        "functions/payment-registry-api/billing_credits.go",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -148,7 +171,10 @@
       ],
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql",
-        "sql/057_billing_service_quote_idempotency.sql"
+        "sql/057_billing_service_quote_idempotency.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -169,7 +195,10 @@
       ],
       "implementationSources": [
         "sql/048_billing_credit_settlement.sql",
-        "sql/064_billing_native_wechat_topup.sql"
+        "sql/064_billing_native_wechat_topup.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -189,7 +218,10 @@
         "revenue_legs_bounded"
       ],
       "implementationSources": [
-        "sql/059_billing_catalog_marketplace.sql"
+        "sql/059_billing_catalog_marketplace.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -470,6 +502,14 @@
     "sql/075_billing_ledger_owner_access.sql": {
       "scope": "billing-structural",
       "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/076_billing_internal_credit_units.sql": {
+      "scope": "billing-structural",
+      "reason": "Named Credit ledgers, funds-pool exchanges, quota escrow, Measurements and original-charge refunds"
+    },
+    "sql/077_bifurcate_models_measurements.sql": {
+      "scope": "billing-structural",
+      "reason": "Named Credit ledgers, funds-pool exchanges, quota escrow, Measurements and original-charge refunds"
     }
   }
 }

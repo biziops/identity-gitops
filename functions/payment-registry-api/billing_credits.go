@@ -460,17 +460,7 @@ func billingCreditsCreateTopup(event nuclio.Event, id identity, actor, origin st
 	if !billingCanUse(wallet, actor, id, true) {
 		return response(403, map[string]any{"error": "wallet_access_denied"}, origin)
 	}
-	order, err := billingWriteRPC("billing_topup_prepare", map[string]any{
-		"p_tenant_id": tenantID, "p_account": in.WalletID, "p_payer_subject": id.Subject,
-		"p_amount_minor": in.AmountMinor, "p_currency": in.Currency, "p_idempotency_key": idem})
-	if err != nil {
-		return registryError(origin)
-	}
-	orderID := text(order["orderId"])
-	if orderID == "" {
-		return registryError(origin)
-	}
-	return nativeWechatTopup(orderID, origin)
+	return response(410, map[string]any{"error": "cash_exchange_requires_funds_pool"}, origin)
 }
 
 func billingCreditsEnabled() bool { return os.Getenv("BILLING_CREDITS_ENABLED") == "true" }

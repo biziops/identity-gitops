@@ -139,8 +139,9 @@
         }
       },
       "post": {
-        "operationId": "createPayment",
+        "deprecated": true,
         "description": "Starts a real provider-backed payment. Never include this operation in production conformance mutation allowlists.",
+        "operationId": "createPayment",
         "parameters": [
           {
             "$ref": "#/components/parameters/Tenant"
@@ -195,6 +196,9 @@
           }
         },
         "responses": {
+          "410": {
+            "description": "cash_exchange_requires_funds_pool"
+          },
           "201": {
             "description": "Created",
             "content": {

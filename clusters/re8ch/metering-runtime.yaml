@@ -20,8 +20,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 423d779a447903b7e5df93bed8399810c30605864c3e2d8f483a0414b12131ae
-        checksum/config: ce4834e9fe3eeec18f9b34e0f7e67a85d1e2ec58952d154b665fc5e684f1918a
+        checksum/collector: a8baa6f4fdc0a015ed4d3d989323b8f35b65ee47329ac0cd392507ce4385c52e
+        checksum/config: 94b3f8d7247f8ac50c3c1565482071acfffc30b6db41407f1fff4d0100b35195
       labels:
         app.kubernetes.io/name: birfucate-metering
         app.kubernetes.io/instance: birfucate-metering
@@ -95,6 +95,9 @@ spec:
           mountPath: /var/lib/birfucate
         - name: tmp
           mountPath: /tmp
+        - name: observation-token
+          mountPath: /var/run/secrets/re8ch-usage
+          readOnly: true
       volumes:
       - name: config
         configMap:
@@ -105,6 +108,14 @@ spec:
           claimName: biziops-metering-state-v1
       - name: tmp
         emptyDir: {}
+      - name: observation-token
+        projected:
+          defaultMode: 292
+          sources:
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 3600
+              audience: re8ch-usage
       nodeSelector:
         kubernetes.io/hostname: r640
       tolerations: []
@@ -211,580 +222,894 @@ metadata:
     app.kubernetes.io/managed-by: Helm
   namespace: observability-ai
 data:
-  config.json: "{\n  \"browserAPI\": {\n    \"enabled\": false,\n    \"lookbackSeconds\"\
-    : 600\n  },\n  \"collectionIntervalSeconds\": 60,\n  \"lookbackSeconds\": 300,\n\
-    \  \"meters\": {\n    \"bifurcation\": [\n      {\n        \"billingUnitSize\"\
-    : 1000000,\n        \"countQuery\": \"sum by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\\\
-    \"\\\"}[5m]) + rate(ceph_pool_wr{tenant!=\\\"\\\"}[5m]))\",\n        \"domain\"\
-    : \"ceph\",\n        \"fanoutQuery\": \"count by (tenant, resource_ref) (ceph_client_metadata{tenant!=\\\
-    \"\\\"})\",\n        \"intensityQuery\": \"sum by (tenant, resource_ref) (rate(ceph_pool_rd_bytes{tenant!=\\\
-    \"\\\"}[5m]) + rate(ceph_pool_wr_bytes{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
-    \ by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\\\"\\\"}[5m]) + rate(ceph_pool_wr{tenant!=\\\
-    \"\\\"}[5m])), 0.000001)\",\n        \"intensityUnit\": \"byte-per-operation\"\
-    ,\n        \"name\": \"ceph-client-io\",\n        \"occurrenceUnit\": \"operation\"\
-    ,\n        \"pricePerBillingUnit\": 0.01,\n        \"purpose\": \"data-access\"\
-    ,\n        \"referenceIntensity\": 4096,\n        \"resourceType\": \"storage-io\"\
-    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
-    : \"sum by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\\\
-    \"\\\"}[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\\\"\\\"}[5m]))\",\n\
-    \        \"domain\": \"pigsty\",\n        \"fanoutQuery\": \"count by (tenant,\
-    \ resource_ref) (pg_stat_activity_count{tenant!=\\\"\\\",state=\\\"active\\\"\
-    })\",\n        \"intensityQuery\": \"sum by (tenant, resource_ref) (rate(pg_stat_database_tup_fetched{tenant!=\\\
-    \"\\\"}[5m]) + rate(pg_stat_database_tup_inserted{tenant!=\\\"\\\"}[5m]) + rate(pg_stat_database_tup_updated{tenant!=\\\
-    \"\\\"}[5m]) + rate(pg_stat_database_tup_deleted{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
-    \ by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\\\"\\\"\
-    }[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\\\"\\\"}[5m])), 0.000001)\"\
-    ,\n        \"intensityUnit\": \"tuple-per-transaction\",\n        \"name\": \"\
-    pigsty-transactions\",\n        \"occurrenceUnit\": \"transaction\",\n       \
-    \ \"pricePerBillingUnit\": 0.02,\n        \"purpose\": \"transactional-workload\"\
-    ,\n        \"referenceIntensity\": 1,\n        \"resourceType\": \"database-transaction\"\
-    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
-    : \"sum by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\\\
-    \"\\\"}[5m]))\",\n        \"domain\": \"networks\",\n        \"fanoutQuery\":\
-    \ \"count by (tenant, resource_ref) (hubble_flows_processed_total{tenant!=\\\"\
-    \\\",destination!=\\\"\\\"})\",\n        \"intensityQuery\": \"sum by (tenant,\
-    \ resource_ref) (rate(hubble_flow_bytes_total{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
-    \ by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\\\"\\\"\
-    }[5m])), 0.000001)\",\n        \"intensityUnit\": \"byte-per-flow\",\n       \
-    \ \"name\": \"hubble-network-flows\",\n        \"occurrenceUnit\": \"flow\",\n\
-    \        \"pricePerBillingUnit\": 0.005,\n        \"purpose\": \"service-connectivity\"\
-    ,\n        \"referenceIntensity\": 1500,\n        \"resourceType\": \"network-flow\"\
-    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
-    : \"sum by (tenant, resource_ref) (rate(hyperglass_route_change_total{tenant!=\\\
-    \"\\\"}[5m]))\",\n        \"domain\": \"networks\",\n        \"fanoutQuery\":\
-    \ \"count by (tenant, resource_ref) (hyperglass_route_path_info{tenant!=\\\"\\\
-    \"})\",\n        \"intensityQuery\": \"avg by (tenant, resource_ref) (hyperglass_route_path_count{tenant!=\\\
-    \"\\\"})\",\n        \"intensityUnit\": \"path-per-change\",\n        \"name\"\
-    : \"hyperglass-route-branches\",\n        \"occurrenceUnit\": \"route-change\"\
-    ,\n        \"pricePerBillingUnit\": 0.005,\n        \"purpose\": \"public-routing\"\
-    ,\n        \"referenceIntensity\": 1,\n        \"resourceType\": \"route-branch\"\
-    \n      }\n    ],\n    \"occupancy\": [\n      {\n        \"domain\": \"compute\"\
-    ,\n        \"name\": \"tenant-namespace-cpu-request\",\n        \"purpose\": \"\
-    workload-runtime\",\n        \"query\": \"label_replace((sum by (exported_namespace)\
-    \ (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
-    \"cpu\\\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
-    \"true\\\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant)\
-    \ max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
-    \"\\\"})), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
-    \")\",\n        \"resourceLabel\": \"namespace\",\n        \"resourceType\": \"\
-    namespace-cpu\",\n        \"serviceClass\": \"compute.workload.v1\",\n       \
-    \ \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\",\n        \"unit\": \"core-second\"\
-    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"domain\": \"\
-    compute\",\n        \"name\": \"tenant-namespace-memory-request\",\n        \"\
-    purpose\": \"workload-runtime\",\n        \"query\": \"label_replace((sum by (exported_namespace)\
-    \ (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
-    \"memory\\\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
-    \"true\\\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant)\
-    \ max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
-    \"\\\"})), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
-    \") / 1073741824\",\n        \"resourceLabel\": \"namespace\",\n        \"resourceType\"\
-    : \"namespace-memory\",\n        \"serviceClass\": \"compute.workload.v1\",\n\
-    \        \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\",\n        \"unit\"\
-    : \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n     \
-    \   \"billingUnitSize\": 3600,\n        \"domain\": \"sandbox\",\n        \"name\"\
-    : \"sandbox-cpu-request\",\n        \"pricePerBillingUnit\": 0.08,\n        \"\
-    purpose\": \"agent-execution\",\n        \"query\": \"sum by (label_re8ch_com_tenant,\
-    \ label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\\\
-    \"cpu\\\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)\
-    \ kube_pod_labels{label_opensandbox_re8ch_com_workload=\\\"true\\\",label_re8ch_com_tenant!=\\\
-    \"\\\"})\",\n        \"resourceLabel\": \"label_birfucate_re8ch_com_resource\"\
-    ,\n        \"resourceType\": \"sandbox-cpu\",\n        \"serviceClass\": \"sandbox.runtime.v1\"\
-    ,\n        \"tenantLabel\": \"label_re8ch_com_tenant\",\n        \"unit\": \"\
-    core-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"\
-    billingUnitSize\": 3600,\n        \"domain\": \"sandbox\",\n        \"name\":\
-    \ \"sandbox-memory-request\",\n        \"pricePerBillingUnit\": 0.03,\n      \
-    \  \"purpose\": \"agent-execution\",\n        \"query\": \"sum by (label_re8ch_com_tenant,\
-    \ label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\\\
-    \"memory\\\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)\
-    \ kube_pod_labels{label_opensandbox_re8ch_com_workload=\\\"true\\\",label_re8ch_com_tenant!=\\\
-    \"\\\"}) / 1073741824\",\n        \"resourceLabel\": \"label_birfucate_re8ch_com_resource\"\
-    ,\n        \"resourceType\": \"sandbox-memory\",\n        \"serviceClass\": \"\
-    sandbox.runtime.v1\",\n        \"tenantLabel\": \"label_re8ch_com_tenant\",\n\
-    \        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n\
-    \      {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"compute\"\
-    ,\n        \"name\": \"tenant-claim-cpu-request\",\n        \"pricePerBillingUnit\"\
-    : 0.2,\n        \"purpose\": \"workload-runtime\",\n        \"query\": \"sum by\
-    \ (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,\
-    \ exported_container) (kube_pod_container_resource_requests{resource=\\\"cpu\\\
-    \"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)\
-    \ max by (exported_namespace, exported_pod, label_tenant, label_resource_ref)\
-    \ (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"true\\\"}))\",\n    \
-    \    \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\": \"\
-    cpu\",\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\": \"core-second\"\
-    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"billingUnitSize\"\
-    : 3600,\n        \"domain\": \"compute\",\n        \"name\": \"tenant-claim-memory-request\"\
-    ,\n        \"pricePerBillingUnit\": 0.03,\n        \"purpose\": \"workload-runtime\"\
-    ,\n        \"query\": \"sum by (label_tenant, label_resource_ref) (max by (exported_namespace,\
-    \ exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
-    \"memory\\\"}) * on (exported_namespace, exported_pod) group_left(label_tenant,\
-    \ label_resource_ref) max by (exported_namespace, exported_pod, label_tenant,\
-    \ label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"\
-    true\\\"})) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\"\
-    ,\n        \"resourceType\": \"memory\",\n        \"tenantLabel\": \"label_tenant\"\
-    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
-    \ },\n      {\n        \"domain\": \"compute\",\n        \"name\": \"tenant-workload-cpu-used\"\
-    ,\n        \"purpose\": \"workload-runtime\",\n        \"query\": \"sum by (label_tenant,\
-    \ label_resource_ref) (rate(container_cpu_usage_seconds_total{container!=\\\"\\\
-    \",image!=\\\"\\\"}[5m]) * on (namespace, pod) group_left(label_tenant, label_resource_ref)\
-    \ label_replace(label_replace(max by (exported_namespace, exported_pod, label_tenant,\
-    \ label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"\
-    true\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
-    \"), \\\"pod\\\", \\\"$1\\\", \\\"exported_pod\\\", \\\"(.+)\\\"))\",\n      \
-    \  \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\": \"cpu-used\"\
-    ,\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\": \"core-second\"\
-    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"domain\": \"\
-    compute\",\n        \"name\": \"tenant-workload-memory-used\",\n        \"purpose\"\
-    : \"workload-runtime\",\n        \"query\": \"sum by (label_tenant, label_resource_ref)\
-    \ (container_memory_working_set_bytes{container!=\\\"\\\",image!=\\\"\\\"} * on\
-    \ (namespace, pod) group_left(label_tenant, label_resource_ref) label_replace(label_replace(max\
-    \ by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
-    \"true\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"\
-    (.+)\\\"), \\\"pod\\\", \\\"$1\\\", \\\"exported_pod\\\", \\\"(.+)\\\")) / 1073741824\"\
-    ,\n        \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\"\
-    : \"memory-used\",\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\"\
-    : \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n     \
-    \   \"billingUnitSize\": 3600,\n        \"domain\": \"compute\",\n        \"name\"\
-    : \"tenant-claim-ephemeral-storage-request\",\n        \"pricePerBillingUnit\"\
-    : 0.005,\n        \"purpose\": \"workload-scratch\",\n        \"query\": \"sum\
-    \ by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,\
-    \ exported_container) (kube_pod_container_resource_requests{resource=\\\"ephemeral_storage\\\
-    \"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)\
-    \ max by (exported_namespace, exported_pod, label_tenant, label_resource_ref)\
-    \ (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"true\\\"})) / 1073741824\"\
-    ,\n        \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\"\
-    : \"ephemeral-storage\",\n        \"tenantLabel\": \"label_tenant\",\n       \
-    \ \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n    \
-    \  {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"ceph\",\n    \
-    \    \"name\": \"ceph-volume-capacity\",\n        \"pricePerBillingUnit\": 0.002,\n\
-    \        \"purpose\": \"persistent-data\",\n        \"query\": \"sum by (label_tenant,\
-    \ label_resource_ref) ((kube_persistentvolumeclaim_resource_requests_storage_bytes\
-    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
-    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
-    \"}) * on (namespace, persistentvolumeclaim) group_left() (kube_persistentvolumeclaim_status_phase{phase=\\\
-    \"Bound\\\"} == 1)) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\"\
-    ,\n        \"resourceType\": \"block-storage\",\n        \"tenantLabel\": \"label_tenant\"\
-    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
-    \ },\n      {\n        \"domain\": \"ceph\",\n        \"name\": \"ceph-volume-requested\"\
-    ,\n        \"purpose\": \"requested-capacity\",\n        \"query\": \"sum by (label_tenant,\
-    \ label_resource_ref) (kube_persistentvolumeclaim_resource_requests_storage_bytes\
-    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
-    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
-    \"}) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\",\n   \
-    \     \"resourceType\": \"storage-request\",\n        \"tenantLabel\": \"label_tenant\"\
-    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
-    \ },\n      {\n        \"domain\": \"ceph\",\n        \"name\": \"ceph-volume-used\"\
-    ,\n        \"purpose\": \"occupied-capacity\",\n        \"query\": \"sum by (label_tenant,\
-    \ label_resource_ref) (max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)\
-    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
-    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
-    \"}) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\",\n   \
-    \     \"resourceType\": \"storage-used\",\n        \"tenantLabel\": \"label_tenant\"\
-    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
-    \ },\n      {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"pigsty\"\
-    ,\n        \"name\": \"pigsty-database-storage\",\n        \"pricePerBillingUnit\"\
-    : 0.003,\n        \"purpose\": \"transactional-data\",\n        \"query\": \"\
-    sum by (tenant, resource_ref) (pg_database_size_bytes{tenant!=\\\"\\\"}) / 1073741824\"\
-    ,\n        \"resourceType\": \"database-storage\",\n        \"unit\": \"GiB-second\"\
-    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"billingUnitSize\"\
-    : 3600,\n        \"domain\": \"networks\",\n        \"name\": \"network-public-ip\"\
-    ,\n        \"pricePerBillingUnit\": 0.01,\n        \"purpose\": \"public-ingress\"\
-    ,\n        \"query\": \"sum by (tenant, resource_ref) (public_edge_service_info{tenant!=\\\
-    \"\\\"})\",\n        \"resourceType\": \"public-ip\",\n        \"unit\": \"IP-second\"\
-    ,\n        \"valueKind\": \"gauge\"\n      }\n    ],\n    \"usage\": [\n     \
-    \ {\n        \"costFromQuantity\": true,\n        \"currency\": \"USD\",\n   \
-    \     \"domain\": \"ai-gateway\",\n        \"name\": \"ai-gateway-provider-spend\"\
-    ,\n        \"purpose\": \"model-inference\",\n        \"query\": \"sum by (team_alias,\
-    \ requested_model) (rate(litellm_spend_metric_total{team_alias!=\\\"\\\"}[5m]))\"\
-    ,\n        \"resourceLabel\": \"requested_model\",\n        \"resourceType\":\
-    \ \"model-spend\",\n        \"serviceClass\": \"ai.model-gateway.v1\",\n     \
-    \   \"tenantLabel\": \"team_alias\",\n        \"unit\": \"USD\",\n        \"valueKind\"\
-    : \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\",\n        \"\
-    name\": \"ai-gateway-input-tokens\",\n        \"purpose\": \"model-inference\"\
-    ,\n        \"query\": \"sum by (team_alias, requested_model) (rate(litellm_input_tokens_metric_total{team_alias!=\\\
-    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"requested_model\",\n        \"\
-    resourceType\": \"model-token\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
-    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"token\",\n  \
-    \      \"valueKind\": \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\"\
-    ,\n        \"name\": \"ai-gateway-output-tokens\",\n        \"purpose\": \"model-inference\"\
-    ,\n        \"query\": \"sum by (team_alias, requested_model) (rate(litellm_output_tokens_metric_total{team_alias!=\\\
-    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"requested_model\",\n        \"\
-    resourceType\": \"model-token\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
-    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"token\",\n  \
-    \      \"valueKind\": \"rate\"\n      },\n      {\n        \"costFromQuantity\"\
-    : true,\n        \"currency\": \"USD\",\n        \"domain\": \"ai-gateway\",\n\
-    \        \"name\": \"ai-gateway-tool-spend\",\n        \"purpose\": \"tenant-tool-call\"\
-    ,\n        \"query\": \"sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_call_spend_metric_total{team_alias!=\\\
-    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"mcp_server_name\",\n        \"\
-    resourceType\": \"tool-spend\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
-    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"USD\",\n    \
-    \    \"valueKind\": \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\"\
-    ,\n        \"name\": \"ai-gateway-tool-calls\",\n        \"purpose\": \"tenant-tool-call\"\
-    ,\n        \"query\": \"sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_calls_total{team_alias!=\\\
-    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"mcp_server_name\",\n        \"\
-    resourceType\": \"tool-call\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
-    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"call\",\n   \
-    \     \"valueKind\": \"rate\"\n      }\n    ]\n  },\n  \"nodeCostAllocation\"\
-    : {\n    \"currencyLabel\": \"currency\",\n    \"enabled\": true,\n    \"hourlyCostQuery\"\
-    : \"re8ch_node_hourly_cost{status=\\\"confirmed\\\"}\",\n    \"nodeLabel\": \"\
-    node\",\n    \"resources\": [\n      {\n        \"capacityQuery\": \"max by (node)\
-    \ (kube_node_status_allocatable{resource=\\\"cpu\\\",unit=\\\"core\\\"})\",\n\
-    \        \"name\": \"cpu\",\n        \"unit\": \"core-second\",\n        \"usageQuery\"\
-    : \"sum by (node, label_tenancy_re8ch_com_tenant) (rate(container_cpu_usage_seconds_total{container!=\\\
-    \"\\\",image!=\\\"\\\"}[5m]) * on (namespace) group_left(label_tenancy_re8ch_com_tenant)\
-    \ label_replace(max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
-    \"\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
-    \"))\"\n      },\n      {\n        \"capacityQuery\": \"max by (node) (kube_node_status_allocatable{resource=\\\
-    \"memory\\\",unit=\\\"byte\\\"}) / 1073741824\",\n        \"name\": \"ram\",\n\
-    \        \"unit\": \"GiB-second\",\n        \"usageQuery\": \"sum by (node, label_tenancy_re8ch_com_tenant)\
-    \ (container_memory_working_set_bytes{container!=\\\"\\\",image!=\\\"\\\"} * on\
-    \ (namespace) group_left(label_tenancy_re8ch_com_tenant) label_replace(max by\
-    \ (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
-    \"\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
-    \")) / 1073741824\"\n      }\n    ],\n    \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\"\
-    ,\n    \"weightQuery\": \"re8ch_node_cost_allocation_weight{status=\\\"confirmed\\\
-    \"}\"\n  },\n  \"opencost\": {\n    \"allocationPath\": \"/allocation/compute?window=1h&aggregate=namespace\"\
-    ,\n    \"baseURL\": \"http://opencost.opencost.svc.cluster.local:9003\",\n   \
-    \ \"enabled\": true\n  },\n  \"outbox\": {\n    \"enabled\": true,\n    \"retentionDays\"\
-    : 30,\n    \"size\": \"1Gi\",\n    \"storageClassName\": \"rbd-r640\"\n  },\n\
-    \  \"pricing\": {\n    \"currency\": \"CNY\",\n    \"enabled\": false,\n    \"\
-    rateCardRef\": \"re8ch-showback-2026-09\"\n  },\n  \"prometheus\": {\n    \"baseURL\"\
-    : \"http://vmsingle-opencost.observability-system.svc.cluster.local:8428\",\n\
-    \    \"queryBaseURL\": \"http://vmselect-re8ch-metrics.observability-system.svc.cluster.local:8481/select/0/prometheus\"\
-    ,\n    \"timeoutSeconds\": 15,\n    \"writePath\": \"/api/v1/import/prometheus\"\
-    \n  },\n  \"tenantLabels\": {\n    \"resource\": \"resource_ref\",\n    \"tenant\"\
-    : \"tenant\"\n  },\n  \"usageSink\": {\n    \"allowedTenants\": [\n      \"re8ch\"\
-    \n    ],\n    \"enabled\": false\n  }\n}\n"
-  collector.py: "#!/usr/bin/env python3\n\"\"\"Prometheus-backed Occupancy and Bifurcation\
-    \ usage collector.\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\n\
-    import json\nimport math\nimport os\nimport sqlite3\nimport threading\nimport\
-    \ time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\nfrom\
-    \ http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib\
-    \ import Path\nfrom typing import Any\n\nCONFIG_PATH = Path(os.getenv(\"BIRFUCATE_CONFIG\"\
-    , \"/etc/birfucate/config.json\"))\nOUTBOX_PATH = Path(os.getenv(\"BIRFUCATE_OUTBOX\"\
-    , \"/var/lib/birfucate/outbox.db\"))\nUSAGE_TOKEN_PATH = Path(os.getenv(\"BIRFUCATE_USAGE_TOKEN_PATH\"\
-    , \"/var/run/secrets/re8ch-usage/token\"))\nLOCK = threading.Lock()\nMETRICS:\
-    \ dict[tuple[str, tuple[tuple[str, str], ...]], float] = {}\nREADY = False\nLAST_SUCCESS\
-    \ = 0.0\nBROWSER_METRICS = frozenset({\n    \"birfucate_occupancy_current\",\n\
-    \    \"birfucate_occupancy_units_total\",\n    \"birfucate_usage_total\",\n  \
-    \  \"birfucate_bifurcation_occurrences_total\",\n    \"birfucate_bifurcation_intensity\"\
-    ,\n    \"birfucate_bifurcation_fanout\",\n    \"birfucate_bifurcation_score_total\"\
-    ,\n    \"birfucate_metered_cost_total\",\n    \"birfucate_tenant_cost_total\"\
-    ,\n    \"birfucate_unallocated_cost_total\",\n    \"birfucate_tenant_resource_count\"\
-    ,\n})\n\n\ndef load_config() -> dict[str, Any]:\n    return json.loads(CONFIG_PATH.read_text())\n\
-    \n\ndef prometheus_query(base_url: str, query: str, timeout: int) -> list[dict[str,\
-    \ Any]]:\n    url = base_url.rstrip(\"/\") + \"/api/v1/query?\" + urllib.parse.urlencode({\"\
-    query\": query})\n    request = urllib.request.Request(url, headers={\"Accept\"\
-    : \"application/json\"})\n    with urllib.request.urlopen(request, timeout=timeout)\
-    \ as response:\n        payload = json.load(response)\n    if payload.get(\"status\"\
-    ) != \"success\":\n        raise RuntimeError(\"Prometheus query failed\")\n \
-    \   return payload.get(\"data\", {}).get(\"result\", [])\n\n\ndef browser_query(config:\
-    \ dict[str, Any], metric: str) -> dict[str, Any]:\n    browser = config.get(\"\
-    browserAPI\") or {}\n    if not browser.get(\"enabled\"):\n        raise PermissionError(\"\
-    browser_api_disabled\")\n    if metric not in BROWSER_METRICS:\n        raise\
-    \ ValueError(\"metric_not_allowed\")\n    lookback = max(60, min(3600, int(browser.get(\"\
-    lookbackSeconds\", 600))))\n    prom = config[\"prometheus\"]\n    result = prometheus_query(\n\
-    \        prom[\"baseURL\"], f\"last_over_time({metric}[{lookback}s])\", int(prom[\"\
-    timeoutSeconds\"])\n    )\n    return {\"status\": \"success\", \"data\": {\"\
-    resultType\": \"vector\", \"result\": result}}\n\n\ndef vector(items: list[dict[str,\
-    \ Any]], tenant_label: str, resource_label: str) -> dict[tuple[str, str], float]:\n\
-    \    result: dict[tuple[str, str], float] = {}\n    for item in items:\n     \
-    \   labels = item.get(\"metric\") or {}\n        tenant, resource = str(labels.get(tenant_label)\
-    \ or \"\"), str(labels.get(resource_label) or \"\")\n        if not tenant or\
-    \ not resource:\n            continue\n        try:\n            value = float((item.get(\"\
-    value\") or [0, 0])[1])\n        except (TypeError, ValueError, IndexError):\n\
-    \            continue\n        if math.isfinite(value) and value >= 0:\n     \
-    \       result[(tenant, resource)] = value\n    return result\n\n\ndef labeled_vector(items:\
-    \ list[dict[str, Any]], labels: list[str]) -> dict[tuple[str, ...], float]:\n\
-    \    \"\"\"Return finite non-negative samples keyed by required Prometheus labels.\"\
-    \"\"\n    result: dict[tuple[str, ...], float] = {}\n    for item in items:\n\
-    \        metric = item.get(\"metric\") or {}\n        key = tuple(str(metric.get(label)\
-    \ or \"\") for label in labels)\n        if any(not value for value in key):\n\
-    \            continue\n        try:\n            value = float((item.get(\"value\"\
-    ) or [0, 0])[1])\n        except (TypeError, ValueError, IndexError):\n      \
-    \      continue\n        if math.isfinite(value) and value >= 0:\n           \
-    \ result[key] = value\n    return result\n\n\ndef set_metric(name: str, labels:\
-    \ dict[str, str], value: float) -> None:\n    key = (name, tuple(sorted((str(k),\
-    \ str(v)) for k, v in labels.items())))\n    with LOCK:\n        METRICS[key]\
-    \ = float(value)\n\n\ndef add_metric(name: str, labels: dict[str, str], value:\
-    \ float) -> None:\n    key = (name, tuple(sorted((str(k), str(v)) for k, v in\
-    \ labels.items())))\n    with LOCK:\n        METRICS[key] = METRICS.get(key, 0.0)\
-    \ + float(value)\n\n\ndef event_id(parts: list[Any]) -> str:\n    raw = json.dumps(parts,\
-    \ sort_keys=True, separators=(\",\", \":\")).encode()\n    return \"ue_\" + hashlib.sha256(raw).hexdigest()[:32]\n\
-    \n\nclass Outbox:\n    def __init__(self, path: Path):\n        path.parent.mkdir(parents=True,\
-    \ exist_ok=True)\n        self.path = path\n        with self.connect() as db:\n\
-    \            db.execute(\"PRAGMA journal_mode=WAL\")\n            db.execute(\"\
-    CREATE TABLE IF NOT EXISTS events(event_id TEXT PRIMARY KEY,event_json TEXT NOT\
-    \ NULL,created_at INTEGER NOT NULL,delivered_at INTEGER)\")\n\n    def connect(self):\n\
-    \        return sqlite3.connect(self.path)\n\n    def put(self, event: dict[str,\
-    \ Any]) -> None:\n        with self.connect() as db:\n            existing = db.execute(\"\
-    SELECT event_json FROM events WHERE event_id=?\", (event[\"eventId\"],)).fetchone()\n\
-    \            if existing and json.loads(existing[0]) != event:\n             \
-    \   raise ValueError(\"usage event idempotency conflict\")\n            db.execute(\"\
-    INSERT OR IGNORE INTO events VALUES(?,?,?,NULL)\", (event[\"eventId\"], json.dumps(event,\
-    \ sort_keys=True), int(time.time())))\n\n    def pending(self, limit: int = 100)\
-    \ -> list[tuple[str, dict[str, Any]]]:\n        with self.connect() as db:\n \
-    \           rows = db.execute(\"SELECT event_id,event_json FROM events WHERE delivered_at\
-    \ IS NULL ORDER BY created_at LIMIT ?\", (limit,)).fetchall()\n        return\
-    \ [(row[0], json.loads(row[1])) for row in rows]\n\n    def delivered(self, event_id_value:\
-    \ str) -> None:\n        with self.connect() as db:\n            db.execute(\"\
-    UPDATE events SET delivered_at=? WHERE event_id=?\", (int(time.time()), event_id_value))\n\
-    \n    def prune(self, retention_days: int) -> None:\n        cutoff = int(time.time())\
-    \ - retention_days * 86400\n        with self.connect() as db:\n            db.execute(\"\
-    DELETE FROM events WHERE delivered_at IS NOT NULL AND delivered_at < ?\", (cutoff,))\n\
-    \n\ndef price(config: dict[str, Any], meter: dict[str, Any], quantity: float)\
-    \ -> tuple[float, bool, str]:\n    pricing = config.get(\"pricing\") or {}\n \
-    \   rate = meter.get(\"pricePerBillingUnit\")\n    unit_size = float(meter.get(\"\
-    billingUnitSize\", 1))\n    applied = bool(pricing.get(\"enabled\")) and rate\
-    \ is not None and unit_size > 0\n    return (quantity / unit_size * float(rate)\
-    \ if applied else 0.0, applied, str(pricing.get(\"currency\", \"CNY\")))\n\n\n\
-    def usage_event(tenant: str, resource: str, domain: str, meter: str, quantity:\
-    \ float, unit: str, start: int, end: int, dimensions: dict[str, Any], cost: float\
-    \ = 0, priced: bool = False, currency: str = \"CNY\", service_class: str | None\
-    \ = None) -> dict[str, Any]:\n    stable = [tenant, resource, domain, meter, start,\
-    \ end]\n    iso = lambda value: time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(value))\n\
-    \    event = {\n        \"eventId\": event_id(stable), \"tenantRef\": tenant,\
-    \ \"resourceRef\": resource,\n        \"serviceClass\": service_class or {\"compute\"\
-    : \"compute.workload.v1\", \"ceph\": \"storage.volume.v1\", \"pigsty\": \"database.postgresql.shared.v1\"\
-    , \"networks\": \"network.tenant.v1\"}[domain],\n        \"meter\": meter, \"\
-    quantity\": quantity, \"unit\": unit, \"periodStart\": iso(start), \"periodEnd\"\
-    : iso(end),\n        \"regionRef\": \"meter-source\", \"sourceOperationId\": \"\
-    birfucate:\" + event_id(stable)[3:], \"observedAt\": iso(end),\n        \"schemaVersion\"\
-    : \"usage.re8ch.com/v1\", \"dimensions\": dimensions,\n        \"pricingApplied\"\
-    : priced, \"accountingPosted\": False,\n    }\n    if priced:\n        event.update({\"\
-    cost\": cost, \"currency\": currency})\n    return event\n\n\ndef collect_node_cost_allocation(\n\
-    \    config: dict[str, Any], start: int, end: int, queue: Any,\n    tenant_resources:\
-    \ set[tuple[str, str, str]], tenant_costs: dict[tuple[str, str], float],\n) ->\
-    \ None:\n    \"\"\"Allocate contracted node cost from observed CPU/RAM capacity\
-    \ shares.\"\"\"\n    allocation = config.get(\"nodeCostAllocation\") or {}\n \
-    \   if not allocation.get(\"enabled\"):\n        return\n    prom = config[\"\
-    prometheus\"]\n    query_base_url = prom.get(\"queryBaseURL\") or prom[\"baseURL\"\
-    ]\n    timeout = int(prom[\"timeoutSeconds\"])\n    node_label = str(allocation.get(\"\
-    nodeLabel\", \"node\"))\n    tenant_label = str(allocation.get(\"tenantLabel\"\
-    , \"tenant\"))\n    currency_label = str(allocation.get(\"currencyLabel\", \"\
-    currency\"))\n    interval = max(1, end - start)\n    costs = labeled_vector(\n\
-    \        prometheus_query(query_base_url, allocation[\"hourlyCostQuery\"], timeout),\n\
-    \        [node_label, currency_label],\n    )\n    weights = labeled_vector(\n\
-    \        prometheus_query(query_base_url, allocation[\"weightQuery\"], timeout),\n\
-    \        [node_label, \"resource\"],\n    )\n    for resource in allocation.get(\"\
-    resources\", []):\n        resource_name = str(resource[\"name\"])\n        capacities\
-    \ = labeled_vector(\n            prometheus_query(query_base_url, resource[\"\
-    capacityQuery\"], timeout), [node_label]\n        )\n        usages = labeled_vector(\n\
-    \            prometheus_query(query_base_url, resource[\"usageQuery\"], timeout),\
-    \ [node_label, tenant_label]\n        )\n        for (node, currency), hourly_cost\
-    \ in costs.items():\n            capacity = capacities.get((node,), 0.0)\n   \
-    \         weight = weights.get((node, resource_name), 0.0)\n            if hourly_cost\
-    \ <= 0 or capacity <= 0 or weight <= 0:\n                continue\n          \
-    \  node_usages = {tenant: value for (usage_node, tenant), value in usages.items()\
-    \ if usage_node == node}\n            total_usage = sum(node_usages.values())\n\
-    \            # Capacity is the normal denominator. If telemetry briefly exceeds\n\
-    \            # allocatable capacity, normalize by observed total to ensure the\n\
-    \            # cost pool is never over-allocated.\n            denominator = max(capacity,\
-    \ total_usage)\n            pool_cost = hourly_cost * interval / 3600.0 * weight\n\
-    \            allocated_cost = 0.0\n            for tenant, usage in node_usages.items():\n\
-    \                cost = pool_cost * usage / denominator\n                allocated_cost\
-    \ += cost\n                labels = {\n                    \"tenant\": tenant,\
-    \ \"resource_ref\": node, \"domain\": \"compute\",\n                    \"resource_type\"\
-    : f\"node-{resource_name}-cost\", \"purpose\": \"actual-node-cost\",\n       \
-    \             \"meter\": f\"node-{resource_name}-cost-allocation\", \"unit\":\
-    \ resource[\"unit\"],\n                    \"currency\": currency, \"priced\"\
-    : \"true\", \"cost_basis\": \"contracted-node-cost\",\n                }\n   \
-    \             add_metric(\"birfucate_metered_cost_total\", labels, cost)\n   \
-    \             tenant_resources.add((tenant, node, f\"node-{resource_name}-cost\"\
-    ))\n                tenant_costs[(tenant, currency)] = tenant_costs.get((tenant,\
-    \ currency), 0.0) + cost\n                event = usage_event(\n             \
-    \       tenant, node, \"compute\", f\"cost.node-{resource_name}\", usage * interval,\n\
-    \                    resource[\"unit\"], start, end,\n                    {\"\
-    observed\": usage, \"capacity\": capacity, \"share\": usage / denominator,\n \
-    \                    \"allocationWeight\": weight, \"costBasis\": \"contracted-node-cost\"\
-    ,\n                     \"nodeHourlyCost\": hourly_cost, \"resourceType\": f\"\
-    node-{resource_name}-cost\",\n                     \"purpose\": \"actual-node-cost\"\
-    },\n                    service_class=\"compute.workload.v1\",\n             \
-    \   )\n                event.update({\"cost\": cost, \"currency\": currency, \"\
-    costAllocated\": True})\n                queue(event)\n            add_metric(\n\
-    \                \"birfucate_unallocated_cost_total\",\n                {\"node\"\
-    : node, \"resource\": resource_name, \"currency\": currency,\n               \
-    \  \"cost_basis\": \"contracted-node-cost\"},\n                max(0.0, pool_cost\
-    \ - allocated_cost),\n            )\n\n\ndef collect_once(config: dict[str, Any],\
-    \ outbox: Outbox, start: int, end: int) -> None:\n    interval = max(1, end -\
-    \ start)\n    allowed_tenants = set((config.get(\"usageSink\") or {}).get(\"allowedTenants\"\
-    ) or [])\n    def queue(event: dict[str, Any]) -> None:\n        if not allowed_tenants\
-    \ or event[\"tenantRef\"] in allowed_tenants:\n            outbox.put(event)\n\
-    \    prom = config[\"prometheus\"]\n    query_base_url = prom.get(\"queryBaseURL\"\
-    ) or prom[\"baseURL\"]\n    tenant_label = config[\"tenantLabels\"][\"tenant\"\
-    ]\n    resource_label = config[\"tenantLabels\"][\"resource\"]\n    tenant_resources:\
-    \ set[tuple[str, str, str]] = set()\n    tenant_costs: dict[tuple[str, str], float]\
-    \ = {}\n    set_metric(\"birfucate_dependency_up\", {\"dependency\": \"prometheus\"\
-    }, 1)\n    opencost = config.get(\"opencost\") or {}\n    if opencost.get(\"enabled\"\
-    ):\n        request = urllib.request.Request(opencost[\"baseURL\"].rstrip(\"/\"\
-    ) + opencost[\"allocationPath\"], headers={\"Accept\": \"application/json\"})\n\
-    \        try:\n            with urllib.request.urlopen(request, timeout=int(prom[\"\
-    timeoutSeconds\"])) as response:\n                set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"opencost\"}, 1 if response.status == 200 else 0)\n      \
-    \  except urllib.error.URLError:\n            set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"opencost\"}, 0)\n    try:\n        collect_node_cost_allocation(config,\
-    \ start, end, queue, tenant_resources, tenant_costs)\n        set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"node-cost-allocation\"}, 1)\n    except (KeyError, OSError,\
-    \ RuntimeError, urllib.error.URLError):\n        # Cost enrichment must not suppress\
-    \ raw occupancy and bifurcation facts\n        # while its upstream metrics are\
-    \ rolling out or temporarily unavailable.\n        set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"node-cost-allocation\"}, 0)\n    for meter in config[\"meters\"\
-    ].get(\"occupancy\", []):\n        values = vector(prometheus_query(query_base_url,\
-    \ meter[\"query\"], int(prom[\"timeoutSeconds\"])), meter.get(\"tenantLabel\"\
-    , tenant_label), meter.get(\"resourceLabel\", resource_label))\n        for (tenant,\
-    \ resource), gauge in values.items():\n            quantity = gauge * interval\n\
-    \            resource_type = str(meter.get(\"resourceType\", meter[\"domain\"\
-    ]))\n            purpose = str(meter.get(\"purpose\", meter[\"name\"]))\n    \
-    \        cost, priced, currency = price(config, meter, quantity)\n           \
-    \ labels = {\"tenant\": tenant, \"resource_ref\": resource, \"domain\": meter[\"\
-    domain\"], \"resource_type\": resource_type, \"purpose\": purpose, \"meter\":\
-    \ meter[\"name\"], \"unit\": meter[\"unit\"]}\n            set_metric(\"birfucate_occupancy_current\"\
-    , labels, gauge)\n            add_metric(\"birfucate_occupancy_units_total\",\
-    \ labels, quantity)\n            add_metric(\"birfucate_metered_cost_total\",\
-    \ {**labels, \"currency\": currency, \"priced\": str(priced).lower()}, cost)\n\
-    \            tenant_resources.add((tenant, resource, resource_type))\n       \
-    \     tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency),\
-    \ 0) + cost\n            queue(usage_event(tenant, resource, meter[\"domain\"\
-    ], \"occupancy.\" + meter[\"name\"], quantity, meter[\"unit\"], start, end, {\"\
-    gauge\": gauge, \"durationSeconds\": interval, \"resourceType\": resource_type,\
-    \ \"purpose\": purpose}, cost, priced, currency, meter.get(\"serviceClass\")))\n\
-    \    for meter in config[\"meters\"].get(\"usage\", []):\n        values = vector(prometheus_query(query_base_url,\
-    \ meter[\"query\"], int(prom[\"timeoutSeconds\"])), meter.get(\"tenantLabel\"\
-    , tenant_label), meter.get(\"resourceLabel\", resource_label))\n        for (tenant,\
-    \ resource), observed in values.items():\n            quantity = observed * interval\
-    \ if meter.get(\"valueKind\") == \"rate\" else observed\n            resource_type\
-    \ = str(meter.get(\"resourceType\", meter[\"domain\"]))\n            purpose =\
-    \ str(meter.get(\"purpose\", meter[\"name\"]))\n            if meter.get(\"costFromQuantity\"\
-    ):\n                priced = bool((config.get(\"pricing\") or {}).get(\"enabled\"\
-    ))\n                cost, currency = (quantity if priced else 0.0), str(meter.get(\"\
-    currency\", \"USD\"))\n            else:\n                cost, priced, currency\
-    \ = price(config, meter, quantity)\n            labels = {\"tenant\": tenant,\
-    \ \"resource_ref\": resource, \"domain\": meter[\"domain\"], \"resource_type\"\
-    : resource_type, \"purpose\": purpose, \"meter\": meter[\"name\"], \"unit\": meter[\"\
-    unit\"]}\n            add_metric(\"birfucate_usage_total\", labels, quantity)\n\
-    \            add_metric(\"birfucate_metered_cost_total\", {**labels, \"currency\"\
-    : currency, \"priced\": str(priced).lower()}, cost)\n            tenant_resources.add((tenant,\
-    \ resource, resource_type))\n            tenant_costs[(tenant, currency)] = tenant_costs.get((tenant,\
-    \ currency), 0) + cost\n            queue(usage_event(tenant, resource, meter[\"\
-    domain\"], \"usage.\" + meter[\"name\"], quantity, meter[\"unit\"], start, end,\
-    \ {\"resourceType\": resource_type, \"purpose\": purpose}, cost, priced, currency,\
-    \ meter.get(\"serviceClass\")))\n    for meter in config[\"meters\"].get(\"bifurcation\"\
-    , []):\n        counts = vector(prometheus_query(query_base_url, meter[\"countQuery\"\
-    ], int(prom[\"timeoutSeconds\"])), tenant_label, resource_label)\n        intensities\
-    \ = vector(prometheus_query(query_base_url, meter[\"intensityQuery\"], int(prom[\"\
-    timeoutSeconds\"])), tenant_label, resource_label)\n        fanouts = vector(prometheus_query(query_base_url,\
-    \ meter[\"fanoutQuery\"], int(prom[\"timeoutSeconds\"])), tenant_label, resource_label)\n\
-    \        for (tenant, resource), rate in counts.items():\n            occurrences\
-    \ = rate * interval\n            intensity = intensities.get((tenant, resource),\
-    \ 0.0)\n            fanout = max(1.0, fanouts.get((tenant, resource), 1.0))\n\
-    \            reference = max(float(meter.get(\"referenceIntensity\", 1)), 0.000001)\n\
-    \            strength = math.log2(1.0 + intensity / reference)\n            score\
-    \ = occurrences * strength * fanout\n            resource_type = str(meter.get(\"\
-    resourceType\", meter[\"domain\"]))\n            purpose = str(meter.get(\"purpose\"\
-    , meter[\"name\"]))\n            cost, priced, currency = price(config, meter,\
-    \ score)\n            labels = {\"tenant\": tenant, \"resource_ref\": resource,\
-    \ \"domain\": meter[\"domain\"], \"resource_type\": resource_type, \"purpose\"\
-    : purpose, \"meter\": meter[\"name\"]}\n            add_metric(\"birfucate_bifurcation_occurrences_total\"\
-    , {**labels, \"unit\": meter[\"occurrenceUnit\"]}, occurrences)\n            set_metric(\"\
-    birfucate_bifurcation_intensity\", {**labels, \"unit\": meter[\"intensityUnit\"\
-    ]}, intensity)\n            set_metric(\"birfucate_bifurcation_fanout\", labels,\
-    \ fanout)\n            add_metric(\"birfucate_bifurcation_score_total\", labels,\
-    \ score)\n            add_metric(\"birfucate_metered_cost_total\", {**labels,\
-    \ \"unit\": \"bifurcation-point\", \"currency\": currency, \"priced\": str(priced).lower()},\
-    \ cost)\n            tenant_resources.add((tenant, resource, resource_type))\n\
-    \            tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency),\
-    \ 0) + cost\n            queue(usage_event(tenant, resource, meter[\"domain\"\
-    ], \"bifurcation.\" + meter[\"name\"], score, \"bifurcation-point\", start, end,\
-    \ {\"occurrences\": occurrences, \"occurrenceUnit\": meter[\"occurrenceUnit\"\
-    ], \"intensity\": intensity, \"intensityUnit\": meter[\"intensityUnit\"], \"referenceIntensity\"\
-    : reference, \"fanout\": fanout, \"strength\": strength, \"resourceType\": resource_type,\
-    \ \"purpose\": purpose}, cost, priced, currency))\n    counts: dict[tuple[str,\
-    \ str], int] = {}\n    for tenant, _resource, resource_type in tenant_resources:\n\
-    \        counts[(tenant, resource_type)] = counts.get((tenant, resource_type),\
-    \ 0) + 1\n    for (tenant, resource_type), count in counts.items():\n        set_metric(\"\
-    birfucate_tenant_resource_count\", {\"tenant\": tenant, \"resource_type\": resource_type},\
-    \ count)\n    for (tenant, currency), cost in tenant_costs.items():\n        add_metric(\"\
-    birfucate_tenant_cost_total\", {\"tenant\": tenant, \"currency\": currency}, cost)\n\
-    \n\ndef deliver(config: dict[str, Any], outbox: Outbox) -> None:\n    sink = config.get(\"\
-    usageSink\") or {}\n    if not sink.get(\"enabled\"):\n        return\n    headers\
-    \ = {\"Content-Type\": \"application/json\"}\n    token = USAGE_TOKEN_PATH.read_text().strip()\n\
-    \    if not token:\n        raise RuntimeError(\"usage service account token is\
-    \ empty\")\n    headers[\"Authorization\"] = \"Bearer \" + token\n    for key,\
-    \ event in outbox.pending():\n        if event.get(\"pricingApplied\"):\n    \
-    \        raise RuntimeError(\"priced events cannot be delivered to the raw usage\
-    \ ledger\")\n        headers[\"Idempotency-Key\"] = key\n        request = urllib.request.Request(sink[\"\
-    url\"], data=json.dumps(event).encode(), headers=headers, method=\"POST\")\n \
-    \       try:\n            with urllib.request.urlopen(request, timeout=int(sink.get(\"\
-    timeoutSeconds\", 10))) as response:\n                if not 200 <= response.status\
-    \ < 300:\n                    break\n            billing = config.get(\"billingSink\"\
-    ) or {}\n            if billing.get(\"enabled\"):\n                mapping = next((item\
-    \ for item in billing.get(\"mappings\", [])\n                    if item[\"serviceClass\"\
-    ] == event[\"serviceClass\"] and item[\"meter\"] == event[\"meter\"]), None)\n\
-    \                if mapping is None:\n                    raise RuntimeError(\"\
-    Catalog billing mapping missing for UsageEvent\")\n                rated = {\"\
-    event\": event, \"service_ref\": mapping[\"serviceRef\"], \"meter_code\": mapping[\"\
-    meterCode\"]}\n                billing_request = urllib.request.Request(billing[\"\
-    url\"], data=json.dumps(rated).encode(), headers=headers, method=\"POST\")\n \
-    \               with urllib.request.urlopen(billing_request, timeout=int(billing.get(\"\
-    timeoutSeconds\", 10))) as response:\n                    if not 200 <= response.status\
-    \ < 300:\n                        break\n            outbox.delivered(key)\n \
-    \       except urllib.error.URLError:\n            break\n\n\ndef render_metrics(timestamp_ms:\
-    \ int | None = None) -> bytes:\n    suffix = f\" {timestamp_ms}\" if timestamp_ms\
-    \ is not None else \"\"\n    lines = [\"# HELP birfucate_up Whether the last collection\
-    \ completed.\", \"# TYPE birfucate_up gauge\", f\"birfucate_up {1 if READY else\
-    \ 0}{suffix}\", \"# HELP birfucate_last_success_unixtime Last successful collection\
-    \ time.\", \"# TYPE birfucate_last_success_unixtime gauge\", f\"birfucate_last_success_unixtime\
-    \ {LAST_SUCCESS}{suffix}\"]\n    with LOCK:\n        items = sorted(METRICS.items())\n\
-    \    for (name, labels), value in items:\n        encoded = \",\".join(f'{key}=\"\
-    {str(val).replace(chr(92), chr(92)+chr(92)).replace(chr(34), chr(92)+chr(34))}\"\
-    ' for key, val in labels)\n        lines.append(f\"{name}{{{encoded}}} {value}{suffix}\"\
-    )\n    return (\"\\n\".join(lines) + \"\\n\").encode()\n\n\ndef publish_metrics(config:\
-    \ dict[str, Any]) -> None:\n    prom = config[\"prometheus\"]\n    path = str(prom.get(\"\
-    writePath\") or \"\").strip()\n    if not path:\n        return\n    request =\
-    \ urllib.request.Request(prom[\"baseURL\"].rstrip(\"/\") + path, data=render_metrics(int(time.time()\
-    \ * 1000)), headers={\"Content-Type\": \"text/plain\"}, method=\"POST\")\n   \
-    \ with urllib.request.urlopen(request, timeout=int(prom[\"timeoutSeconds\"]))\
-    \ as response:\n        if not 200 <= response.status < 300:\n            raise\
-    \ RuntimeError(\"VictoriaMetrics import failed\")\n\n\nclass Handler(BaseHTTPRequestHandler):\n\
-    \    def do_GET(self) -> None:\n        parsed = urllib.parse.urlsplit(self.path)\n\
-    \        if parsed.path == \"/metrics\":\n            body, status, content_type\
-    \ = render_metrics(), 200, \"text/plain; version=0.0.4\"\n        elif parsed.path\
-    \ == \"/healthz\":\n            body, status, content_type = b'{\"status\":\"\
-    ok\"}', 200, \"application/json\"\n        elif parsed.path == \"/readyz\":\n\
-    \            body, status, content_type = (b'{\"status\":\"ready\"}', 200, \"\
-    application/json\") if READY else (b'{\"status\":\"not-ready\"}', 503, \"application/json\"\
-    )\n        elif parsed.path == \"/api/v1/browser/query\":\n            params\
-    \ = urllib.parse.parse_qs(parsed.query)\n            metric = (params.get(\"metric\"\
-    ) or [\"\"])[0]\n            try:\n                body = json.dumps(browser_query(load_config(),\
-    \ metric), separators=(\",\", \":\")).encode()\n                status, content_type\
-    \ = 200, \"application/json\"\n            except PermissionError as exc:\n  \
-    \              body, status, content_type = json.dumps({\"status\": \"error\"\
-    , \"error\": str(exc)}).encode(), 404, \"application/json\"\n            except\
-    \ ValueError as exc:\n                body, status, content_type = json.dumps({\"\
-    status\": \"error\", \"error\": str(exc)}).encode(), 400, \"application/json\"\
-    \n            except (OSError, RuntimeError, urllib.error.URLError) as exc:\n\
-    \                body, status, content_type = json.dumps({\"status\": \"error\"\
-    , \"error\": str(exc)}).encode(), 502, \"application/json\"\n        else:\n \
-    \           body, status, content_type = b'{\"error\":\"not_found\"}', 404, \"\
-    application/json\"\n        self.send_response(status); self.send_header(\"Content-Type\"\
-    , content_type); self.send_header(\"Content-Length\", str(len(body))); self.end_headers();\
-    \ self.wfile.write(body)\n\n    def log_message(self, fmt: str, *args: Any) ->\
-    \ None:\n        return\n\n\ndef loop(config: dict[str, Any], outbox: Outbox)\
-    \ -> None:\n    global READY, LAST_SUCCESS\n    interval = max(10, int(config.get(\"\
-    collectionIntervalSeconds\", 60)))\n    end = int(time.time())\n    while True:\n\
-    \        start, end = end, int(time.time())\n        if end <= start:\n      \
-    \      start = end - interval\n        try:\n            collect_once(config,\
-    \ outbox, start, end)\n            with outbox.connect() as db:\n            \
-    \    pending = db.execute(\"SELECT count(*) FROM events WHERE delivered_at IS\
-    \ NULL\").fetchone()[0]\n            set_metric(\"birfucate_outbox_pending_events\"\
-    , {}, pending)\n            READY, LAST_SUCCESS = True, time.time()\n        \
-    \    publish_metrics(config)\n            deliver(config, outbox)\n          \
-    \  outbox.prune(int(config.get(\"outbox\", {}).get(\"retentionDays\", 30)))\n\
-    \        except Exception as exc:\n            READY = False\n            print(json.dumps({\"\
-    level\": \"error\", \"event\": \"collection_failed\", \"error\": str(exc)}), flush=True)\n\
-    \        time.sleep(interval)\n\n\ndef main() -> None:\n    config, outbox = load_config(),\
-    \ Outbox(OUTBOX_PATH)\n    threading.Thread(target=loop, args=(config, outbox),\
-    \ daemon=True).start()\n    ThreadingHTTPServer((\"0.0.0.0\", 9791), Handler).serve_forever()\n\
-    \n\nif __name__ == \"__main__\":\n    main()\n"
+  config.json: |
+    {
+      "browserAPI": {
+        "enabled": false,
+        "lookbackSeconds": 600
+      },
+      "collectionIntervalSeconds": 60,
+      "lookbackSeconds": 300,
+      "meters": {
+        "bifurcation": [
+          {
+            "billingUnitSize": 1000000,
+            "countQuery": "sum by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\"\"}[5m]) + rate(ceph_pool_wr{tenant!=\"\"}[5m]))",
+            "domain": "ceph",
+            "fanoutQuery": "count by (tenant, resource_ref) (ceph_client_metadata{tenant!=\"\"})",
+            "intensityQuery": "sum by (tenant, resource_ref) (rate(ceph_pool_rd_bytes{tenant!=\"\"}[5m]) + rate(ceph_pool_wr_bytes{tenant!=\"\"}[5m])) / clamp_min(sum by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\"\"}[5m]) + rate(ceph_pool_wr{tenant!=\"\"}[5m])), 0.000001)",
+            "intensityUnit": "byte-per-operation",
+            "name": "ceph-client-io",
+            "occurrenceUnit": "operation",
+            "pricePerBillingUnit": 0.01,
+            "purpose": "data-access",
+            "referenceIntensity": 4096,
+            "resourceType": "storage-io"
+          },
+          {
+            "billingUnitSize": 1000000,
+            "countQuery": "sum by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\"\"}[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\"\"}[5m]))",
+            "domain": "pigsty",
+            "fanoutQuery": "count by (tenant, resource_ref) (pg_stat_activity_count{tenant!=\"\",state=\"active\"})",
+            "intensityQuery": "sum by (tenant, resource_ref) (rate(pg_stat_database_tup_fetched{tenant!=\"\"}[5m]) + rate(pg_stat_database_tup_inserted{tenant!=\"\"}[5m]) + rate(pg_stat_database_tup_updated{tenant!=\"\"}[5m]) + rate(pg_stat_database_tup_deleted{tenant!=\"\"}[5m])) / clamp_min(sum by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\"\"}[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\"\"}[5m])), 0.000001)",
+            "intensityUnit": "tuple-per-transaction",
+            "name": "pigsty-transactions",
+            "occurrenceUnit": "transaction",
+            "pricePerBillingUnit": 0.02,
+            "purpose": "transactional-workload",
+            "referenceIntensity": 1,
+            "resourceType": "database-transaction"
+          },
+          {
+            "billingUnitSize": 1000000,
+            "countQuery": "sum by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\"\"}[5m]))",
+            "domain": "networks",
+            "fanoutQuery": "count by (tenant, resource_ref) (hubble_flows_processed_total{tenant!=\"\",destination!=\"\"})",
+            "intensityQuery": "sum by (tenant, resource_ref) (rate(hubble_flow_bytes_total{tenant!=\"\"}[5m])) / clamp_min(sum by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\"\"}[5m])), 0.000001)",
+            "intensityUnit": "byte-per-flow",
+            "name": "hubble-network-flows",
+            "occurrenceUnit": "flow",
+            "pricePerBillingUnit": 0.005,
+            "purpose": "service-connectivity",
+            "referenceIntensity": 1500,
+            "resourceType": "network-flow"
+          },
+          {
+            "billingUnitSize": 1000000,
+            "countQuery": "sum by (tenant, resource_ref) (rate(hyperglass_route_change_total{tenant!=\"\"}[5m]))",
+            "domain": "networks",
+            "fanoutQuery": "count by (tenant, resource_ref) (hyperglass_route_path_info{tenant!=\"\"})",
+            "intensityQuery": "avg by (tenant, resource_ref) (hyperglass_route_path_count{tenant!=\"\"})",
+            "intensityUnit": "path-per-change",
+            "name": "hyperglass-route-branches",
+            "occurrenceUnit": "route-change",
+            "pricePerBillingUnit": 0.005,
+            "purpose": "public-routing",
+            "referenceIntensity": 1,
+            "resourceType": "route-branch"
+          }
+        ],
+        "occupancy": [
+          {
+            "domain": "compute",
+            "name": "tenant-namespace-cpu-request",
+            "purpose": "workload-runtime",
+            "query": "label_replace((sum by (exported_namespace) (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\"cpu\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant) max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"})), \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\")",
+            "resourceLabel": "namespace",
+            "resourceType": "namespace-cpu",
+            "serviceClass": "compute.workload.v1",
+            "tenantLabel": "label_tenancy_re8ch_com_tenant",
+            "unit": "core-second",
+            "valueKind": "gauge"
+          },
+          {
+            "domain": "compute",
+            "name": "tenant-namespace-memory-request",
+            "purpose": "workload-runtime",
+            "query": "label_replace((sum by (exported_namespace) (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\"memory\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant) max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"})), \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\") / 1073741824",
+            "resourceLabel": "namespace",
+            "resourceType": "namespace-memory",
+            "serviceClass": "compute.workload.v1",
+            "tenantLabel": "label_tenancy_re8ch_com_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "sandbox",
+            "name": "sandbox-cpu-request",
+            "pricePerBillingUnit": 0.08,
+            "purpose": "agent-execution",
+            "query": "sum by (label_re8ch_com_tenant, label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\"cpu\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource) kube_pod_labels{label_opensandbox_re8ch_com_workload=\"true\",label_re8ch_com_tenant!=\"\"})",
+            "resourceLabel": "label_birfucate_re8ch_com_resource",
+            "resourceType": "sandbox-cpu",
+            "serviceClass": "sandbox.runtime.v1",
+            "tenantLabel": "label_re8ch_com_tenant",
+            "unit": "core-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "sandbox",
+            "name": "sandbox-memory-request",
+            "pricePerBillingUnit": 0.03,
+            "purpose": "agent-execution",
+            "query": "sum by (label_re8ch_com_tenant, label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource) kube_pod_labels{label_opensandbox_re8ch_com_workload=\"true\",label_re8ch_com_tenant!=\"\"}) / 1073741824",
+            "resourceLabel": "label_birfucate_re8ch_com_resource",
+            "resourceType": "sandbox-memory",
+            "serviceClass": "sandbox.runtime.v1",
+            "tenantLabel": "label_re8ch_com_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "compute",
+            "name": "tenant-claim-cpu-request",
+            "pricePerBillingUnit": 0.2,
+            "purpose": "workload-runtime",
+            "query": "sum by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\"cpu\"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref) max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}))",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "cpu",
+            "tenantLabel": "label_tenant",
+            "unit": "core-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "compute",
+            "name": "tenant-claim-memory-request",
+            "pricePerBillingUnit": 0.03,
+            "purpose": "workload-runtime",
+            "query": "sum by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref) max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"})) / 1073741824",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "memory",
+            "tenantLabel": "label_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "domain": "compute",
+            "name": "tenant-workload-cpu-used",
+            "purpose": "workload-runtime",
+            "query": "sum by (label_tenant, label_resource_ref) (rate(container_cpu_usage_seconds_total{container!=\"\",image!=\"\"}[5m]) * on (namespace, pod) group_left(label_tenant, label_resource_ref) label_replace(label_replace(max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}), \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"), \"pod\", \"$1\", \"exported_pod\", \"(.+)\"))",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "cpu-used",
+            "tenantLabel": "label_tenant",
+            "unit": "core-second",
+            "valueKind": "gauge"
+          },
+          {
+            "domain": "compute",
+            "name": "tenant-workload-memory-used",
+            "purpose": "workload-runtime",
+            "query": "sum by (label_tenant, label_resource_ref) (container_memory_working_set_bytes{container!=\"\",image!=\"\"} * on (namespace, pod) group_left(label_tenant, label_resource_ref) label_replace(label_replace(max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}), \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"), \"pod\", \"$1\", \"exported_pod\", \"(.+)\")) / 1073741824",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "memory-used",
+            "tenantLabel": "label_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "compute",
+            "name": "tenant-claim-ephemeral-storage-request",
+            "pricePerBillingUnit": 0.005,
+            "purpose": "workload-scratch",
+            "query": "sum by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\"ephemeral_storage\"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref) max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"})) / 1073741824",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "ephemeral-storage",
+            "tenantLabel": "label_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "ceph",
+            "name": "ceph-volume-capacity",
+            "pricePerBillingUnit": 0.002,
+            "purpose": "persistent-data",
+            "query": "sum by (label_tenant, label_resource_ref) ((kube_persistentvolumeclaim_resource_requests_storage_bytes * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref) kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\"true\"}) * on (namespace, persistentvolumeclaim) group_left() (kube_persistentvolumeclaim_status_phase{phase=\"Bound\"} == 1)) / 1073741824",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "block-storage",
+            "tenantLabel": "label_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "domain": "ceph",
+            "name": "ceph-volume-requested",
+            "purpose": "requested-capacity",
+            "query": "sum by (label_tenant, label_resource_ref) (kube_persistentvolumeclaim_resource_requests_storage_bytes * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref) kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\"true\"}) / 1073741824",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "storage-request",
+            "tenantLabel": "label_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "domain": "ceph",
+            "name": "ceph-volume-used",
+            "purpose": "occupied-capacity",
+            "query": "sum by (label_tenant, label_resource_ref) (max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes) * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref) kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\"true\"}) / 1073741824",
+            "resourceLabel": "label_resource_ref",
+            "resourceType": "storage-used",
+            "tenantLabel": "label_tenant",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "pigsty",
+            "name": "pigsty-database-storage",
+            "pricePerBillingUnit": 0.003,
+            "purpose": "transactional-data",
+            "query": "sum by (tenant, resource_ref) (pg_database_size_bytes{tenant!=\"\"}) / 1073741824",
+            "resourceType": "database-storage",
+            "unit": "GiB-second",
+            "valueKind": "gauge"
+          },
+          {
+            "billingUnitSize": 3600,
+            "domain": "networks",
+            "name": "network-public-ip",
+            "pricePerBillingUnit": 0.01,
+            "purpose": "public-ingress",
+            "query": "sum by (tenant, resource_ref) (public_edge_service_info{tenant!=\"\"})",
+            "resourceType": "public-ip",
+            "unit": "IP-second",
+            "valueKind": "gauge"
+          }
+        ],
+        "usage": [
+          {
+            "costFromQuantity": true,
+            "currency": "USD",
+            "domain": "ai-gateway",
+            "name": "ai-gateway-provider-spend",
+            "purpose": "model-inference",
+            "query": "sum by (team_alias, requested_model) (rate(litellm_spend_metric_total{team_alias!=\"\"}[5m]))",
+            "resourceLabel": "requested_model",
+            "resourceType": "model-spend",
+            "serviceClass": "ai.model-gateway.v1",
+            "tenantLabel": "team_alias",
+            "unit": "USD",
+            "valueKind": "rate"
+          },
+          {
+            "domain": "ai-gateway",
+            "name": "ai-gateway-input-tokens",
+            "purpose": "model-inference",
+            "query": "sum by (team_alias, requested_model) (rate(litellm_input_tokens_metric_total{team_alias!=\"\"}[5m]))",
+            "resourceLabel": "requested_model",
+            "resourceType": "model-token",
+            "serviceClass": "ai.model-gateway.v1",
+            "tenantLabel": "team_alias",
+            "unit": "token",
+            "valueKind": "rate"
+          },
+          {
+            "domain": "ai-gateway",
+            "name": "ai-gateway-output-tokens",
+            "purpose": "model-inference",
+            "query": "sum by (team_alias, requested_model) (rate(litellm_output_tokens_metric_total{team_alias!=\"\"}[5m]))",
+            "resourceLabel": "requested_model",
+            "resourceType": "model-token",
+            "serviceClass": "ai.model-gateway.v1",
+            "tenantLabel": "team_alias",
+            "unit": "token",
+            "valueKind": "rate"
+          },
+          {
+            "costFromQuantity": true,
+            "currency": "USD",
+            "domain": "ai-gateway",
+            "name": "ai-gateway-tool-spend",
+            "purpose": "tenant-tool-call",
+            "query": "sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_call_spend_metric_total{team_alias!=\"\"}[5m]))",
+            "resourceLabel": "mcp_server_name",
+            "resourceType": "tool-spend",
+            "serviceClass": "ai.model-gateway.v1",
+            "tenantLabel": "team_alias",
+            "unit": "USD",
+            "valueKind": "rate"
+          },
+          {
+            "domain": "ai-gateway",
+            "name": "ai-gateway-tool-calls",
+            "purpose": "tenant-tool-call",
+            "query": "sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_calls_total{team_alias!=\"\"}[5m]))",
+            "resourceLabel": "mcp_server_name",
+            "resourceType": "tool-call",
+            "serviceClass": "ai.model-gateway.v1",
+            "tenantLabel": "team_alias",
+            "unit": "call",
+            "valueKind": "rate"
+          }
+        ]
+      },
+      "nodeCostAllocation": {
+        "currencyLabel": "currency",
+        "enabled": true,
+        "hourlyCostQuery": "re8ch_node_hourly_cost{status=\"confirmed\"}",
+        "nodeLabel": "node",
+        "resources": [
+          {
+            "capacityQuery": "max by (node) (kube_node_status_allocatable{resource=\"cpu\",unit=\"core\"})",
+            "name": "cpu",
+            "unit": "core-second",
+            "usageQuery": "sum by (node, label_tenancy_re8ch_com_tenant) (rate(container_cpu_usage_seconds_total{container!=\"\",image!=\"\"}[5m]) * on (namespace) group_left(label_tenancy_re8ch_com_tenant) label_replace(max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"}), \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"))"
+          },
+          {
+            "capacityQuery": "max by (node) (kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"}) / 1073741824",
+            "name": "ram",
+            "unit": "GiB-second",
+            "usageQuery": "sum by (node, label_tenancy_re8ch_com_tenant) (container_memory_working_set_bytes{container!=\"\",image!=\"\"} * on (namespace) group_left(label_tenancy_re8ch_com_tenant) label_replace(max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"}), \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\")) / 1073741824"
+          }
+        ],
+        "tenantLabel": "label_tenancy_re8ch_com_tenant",
+        "weightQuery": "re8ch_node_cost_allocation_weight{status=\"confirmed\"}"
+      },
+      "opencost": {
+        "allocationPath": "/allocation/compute?window=1h&aggregate=namespace",
+        "baseURL": "http://opencost.opencost.svc.cluster.local:9003",
+        "enabled": true
+      },
+      "outbox": {
+        "enabled": true,
+        "retentionDays": 30,
+        "size": "1Gi",
+        "storageClassName": "rbd-r640"
+      },
+      "pricing": {
+        "currency": "CNY",
+        "enabled": false,
+        "rateCardRef": "re8ch-showback-2026-09"
+      },
+      "prometheus": {
+        "baseURL": "http://vmsingle-opencost.observability-system.svc.cluster.local:8428",
+        "queryBaseURL": "http://vmselect-re8ch-metrics.observability-system.svc.cluster.local:8481/select/0/prometheus",
+        "timeoutSeconds": 15,
+        "writePath": "/api/v1/import/prometheus"
+      },
+      "tenantLabels": {
+        "resource": "resource_ref",
+        "tenant": "tenant"
+      },
+      "usageSink": {
+        "allowedTenants": [
+          "re8ch"
+        ],
+        "enabled": false
+      },
+      "resourceQuotaSink": {
+        "enabled": true,
+        "url": "http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/resource-observations",
+        "query": "kube_resourcequota",
+        "timeoutSeconds": 10,
+        "namespaceTenants": {}
+      }
+    }
+  collector.py: |
+    #!/usr/bin/env python3
+    """Prometheus-backed Occupancy and Bifurcation usage collector."""
+
+    from __future__ import annotations
+
+    import hashlib
+    from decimal import Decimal, InvalidOperation, localcontext
+    from datetime import datetime, timezone
+    import json
+    import math
+    import os
+    import sqlite3
+    import threading
+    import time
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from pathlib import Path
+    from typing import Any
+
+    CONFIG_PATH = Path(os.getenv("BIRFUCATE_CONFIG", "/etc/birfucate/config.json"))
+    OUTBOX_PATH = Path(os.getenv("BIRFUCATE_OUTBOX", "/var/lib/birfucate/outbox.db"))
+    USAGE_TOKEN_PATH = Path(os.getenv("BIRFUCATE_USAGE_TOKEN_PATH", "/var/run/secrets/re8ch-usage/token"))
+    LOCK = threading.Lock()
+    METRICS: dict[tuple[str, tuple[tuple[str, str], ...]], float] = {}
+    READY = False
+    LAST_SUCCESS = 0.0
+    BROWSER_METRICS = frozenset({
+        "birfucate_occupancy_current",
+        "birfucate_occupancy_units_total",
+        "birfucate_usage_total",
+        "birfucate_bifurcation_occurrences_total",
+        "birfucate_bifurcation_intensity",
+        "birfucate_bifurcation_fanout",
+        "birfucate_bifurcation_score_total",
+        "birfucate_metered_cost_total",
+        "birfucate_tenant_cost_total",
+        "birfucate_unallocated_cost_total",
+        "birfucate_tenant_resource_count",
+    })
+
+
+    def load_config() -> dict[str, Any]:
+        return json.loads(CONFIG_PATH.read_text())
+
+
+    def prometheus_query(base_url: str, query: str, timeout: int) -> list[dict[str, Any]]:
+        url = base_url.rstrip("/") + "/api/v1/query?" + urllib.parse.urlencode({"query": query})
+        request = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.load(response)
+        if payload.get("status") != "success":
+            raise RuntimeError("Prometheus query failed")
+        return payload.get("data", {}).get("result", [])
+
+
+    def browser_query(config: dict[str, Any], metric: str) -> dict[str, Any]:
+        browser = config.get("browserAPI") or {}
+        if not browser.get("enabled"):
+            raise PermissionError("browser_api_disabled")
+        if metric not in BROWSER_METRICS:
+            raise ValueError("metric_not_allowed")
+        lookback = max(60, min(3600, int(browser.get("lookbackSeconds", 600))))
+        prom = config["prometheus"]
+        result = prometheus_query(
+            prom["baseURL"], f"last_over_time({metric}[{lookback}s])", int(prom["timeoutSeconds"])
+        )
+        return {"status": "success", "data": {"resultType": "vector", "result": result}}
+
+
+    def vector(items: list[dict[str, Any]], tenant_label: str, resource_label: str) -> dict[tuple[str, str], float]:
+        result: dict[tuple[str, str], float] = {}
+        for item in items:
+            labels = item.get("metric") or {}
+            tenant, resource = str(labels.get(tenant_label) or ""), str(labels.get(resource_label) or "")
+            if not tenant or not resource:
+                continue
+            try:
+                value = float((item.get("value") or [0, 0])[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if math.isfinite(value) and value >= 0:
+                result[(tenant, resource)] = value
+        return result
+
+
+    def labeled_vector(items: list[dict[str, Any]], labels: list[str]) -> dict[tuple[str, ...], float]:
+        """Return finite non-negative samples keyed by required Prometheus labels."""
+        result: dict[tuple[str, ...], float] = {}
+        for item in items:
+            metric = item.get("metric") or {}
+            key = tuple(str(metric.get(label) or "") for label in labels)
+            if any(not value for value in key):
+                continue
+            try:
+                value = float((item.get("value") or [0, 0])[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if math.isfinite(value) and value >= 0:
+                result[key] = value
+        return result
+
+
+    def set_metric(name: str, labels: dict[str, str], value: float) -> None:
+        key = (name, tuple(sorted((str(k), str(v)) for k, v in labels.items())))
+        with LOCK:
+            METRICS[key] = float(value)
+
+
+    def add_metric(name: str, labels: dict[str, str], value: float) -> None:
+        key = (name, tuple(sorted((str(k), str(v)) for k, v in labels.items())))
+        with LOCK:
+            METRICS[key] = METRICS.get(key, 0.0) + float(value)
+
+
+    def event_id(parts: list[Any]) -> str:
+        raw = json.dumps(parts, sort_keys=True, separators=(",", ":")).encode()
+        return "ue_" + hashlib.sha256(raw).hexdigest()[:32]
+
+
+    class Outbox:
+        def __init__(self, path: Path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.path = path
+            with self.connect() as db:
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("CREATE TABLE IF NOT EXISTS events(event_id TEXT PRIMARY KEY,event_json TEXT NOT NULL,created_at INTEGER NOT NULL,delivered_at INTEGER)")
+
+        def connect(self):
+            return sqlite3.connect(self.path)
+
+        def put(self, event: dict[str, Any]) -> None:
+            with self.connect() as db:
+                existing = db.execute("SELECT event_json FROM events WHERE event_id=?", (event["eventId"],)).fetchone()
+                if existing and json.loads(existing[0]) != event:
+                    raise ValueError("usage event idempotency conflict")
+                db.execute("INSERT OR IGNORE INTO events VALUES(?,?,?,NULL)", (event["eventId"], json.dumps(event, sort_keys=True), int(time.time())))
+
+        def pending(self, limit: int = 100) -> list[tuple[str, dict[str, Any]]]:
+            with self.connect() as db:
+                rows = db.execute("SELECT event_id,event_json FROM events WHERE delivered_at IS NULL ORDER BY created_at LIMIT ?", (limit,)).fetchall()
+            return [(row[0], json.loads(row[1])) for row in rows]
+
+        def delivered(self, event_id_value: str) -> None:
+            with self.connect() as db:
+                db.execute("UPDATE events SET delivered_at=? WHERE event_id=?", (int(time.time()), event_id_value))
+
+        def prune(self, retention_days: int) -> None:
+            cutoff = int(time.time()) - retention_days * 86400
+            with self.connect() as db:
+                db.execute("DELETE FROM events WHERE delivered_at IS NOT NULL AND delivered_at < ?", (cutoff,))
+
+
+    def price(config: dict[str, Any], meter: dict[str, Any], quantity: float) -> tuple[float, bool, str]:
+        pricing = config.get("pricing") or {}
+        rate = meter.get("pricePerBillingUnit")
+        unit_size = float(meter.get("billingUnitSize", 1))
+        applied = bool(pricing.get("enabled")) and rate is not None and unit_size > 0
+        return (quantity / unit_size * float(rate) if applied else 0.0, applied, str(pricing.get("currency", "CNY")))
+
+
+    def usage_event(tenant: str, resource: str, domain: str, meter: str, quantity: float, unit: str, start: int, end: int, dimensions: dict[str, Any], cost: float = 0, priced: bool = False, currency: str = "CNY", service_class: str | None = None) -> dict[str, Any]:
+        stable = [tenant, resource, domain, meter, start, end]
+        iso = lambda value: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(value))
+        event = {
+            "eventId": event_id(stable), "tenantRef": tenant, "resourceRef": resource,
+            "serviceClass": service_class or {"compute": "compute.workload.v1", "ceph": "storage.volume.v1", "pigsty": "database.postgresql.shared.v1", "networks": "network.tenant.v1"}[domain],
+            "meter": meter, "quantity": quantity, "unit": unit, "periodStart": iso(start), "periodEnd": iso(end),
+            "regionRef": "meter-source", "sourceOperationId": "birfucate:" + event_id(stable)[3:], "observedAt": iso(end),
+            "schemaVersion": "usage.re8ch.com/v1", "dimensions": dimensions,
+            "pricingApplied": priced, "accountingPosted": False,
+        }
+        if priced:
+            event.update({"cost": cost, "currency": currency})
+        return event
+
+
+    def collect_node_cost_allocation(
+        config: dict[str, Any], start: int, end: int, queue: Any,
+        tenant_resources: set[tuple[str, str, str]], tenant_costs: dict[tuple[str, str], float],
+    ) -> None:
+        """Allocate contracted node cost from observed CPU/RAM capacity shares."""
+        allocation = config.get("nodeCostAllocation") or {}
+        if not allocation.get("enabled"):
+            return
+        prom = config["prometheus"]
+        query_base_url = prom.get("queryBaseURL") or prom["baseURL"]
+        timeout = int(prom["timeoutSeconds"])
+        node_label = str(allocation.get("nodeLabel", "node"))
+        tenant_label = str(allocation.get("tenantLabel", "tenant"))
+        currency_label = str(allocation.get("currencyLabel", "currency"))
+        collect_resource_quotas(config, outbox)
+        interval = max(1, end - start)
+        costs = labeled_vector(
+            prometheus_query(query_base_url, allocation["hourlyCostQuery"], timeout),
+            [node_label, currency_label],
+        )
+        weights = labeled_vector(
+            prometheus_query(query_base_url, allocation["weightQuery"], timeout),
+            [node_label, "resource"],
+        )
+        for resource in allocation.get("resources", []):
+            resource_name = str(resource["name"])
+            capacities = labeled_vector(
+                prometheus_query(query_base_url, resource["capacityQuery"], timeout), [node_label]
+            )
+            usages = labeled_vector(
+                prometheus_query(query_base_url, resource["usageQuery"], timeout), [node_label, tenant_label]
+            )
+            for (node, currency), hourly_cost in costs.items():
+                capacity = capacities.get((node,), 0.0)
+                weight = weights.get((node, resource_name), 0.0)
+                if hourly_cost <= 0 or capacity <= 0 or weight <= 0:
+                    continue
+                node_usages = {tenant: value for (usage_node, tenant), value in usages.items() if usage_node == node}
+                total_usage = sum(node_usages.values())
+                # Capacity is the normal denominator. If telemetry briefly exceeds
+                # allocatable capacity, normalize by observed total to ensure the
+                # cost pool is never over-allocated.
+                denominator = max(capacity, total_usage)
+                pool_cost = hourly_cost * interval / 3600.0 * weight
+                allocated_cost = 0.0
+                for tenant, usage in node_usages.items():
+                    cost = pool_cost * usage / denominator
+                    allocated_cost += cost
+                    labels = {
+                        "tenant": tenant, "resource_ref": node, "domain": "compute",
+                        "resource_type": f"node-{resource_name}-cost", "purpose": "actual-node-cost",
+                        "meter": f"node-{resource_name}-cost-allocation", "unit": resource["unit"],
+                        "currency": currency, "priced": "true", "cost_basis": "contracted-node-cost",
+                    }
+                    add_metric("birfucate_metered_cost_total", labels, cost)
+                    tenant_resources.add((tenant, node, f"node-{resource_name}-cost"))
+                    tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency), 0.0) + cost
+                    event = usage_event(
+                        tenant, node, "compute", f"cost.node-{resource_name}", usage * interval,
+                        resource["unit"], start, end,
+                        {"observed": usage, "capacity": capacity, "share": usage / denominator,
+                         "allocationWeight": weight, "costBasis": "contracted-node-cost",
+                         "nodeHourlyCost": hourly_cost, "resourceType": f"node-{resource_name}-cost",
+                         "purpose": "actual-node-cost"},
+                        service_class="compute.workload.v1",
+                    )
+                    event.update({"cost": cost, "currency": currency, "costAllocated": True})
+                    queue(event)
+                add_metric(
+                    "birfucate_unallocated_cost_total",
+                    {"node": node, "resource": resource_name, "currency": currency,
+                     "cost_basis": "contracted-node-cost"},
+                    max(0.0, pool_cost - allocated_cost),
+                )
+
+
+    def collect_resource_quotas(config: dict[str, Any], outbox: Outbox) -> None:
+        sink = config.get("resourceQuotaSink") or {}
+        if not sink.get("enabled"):
+            return
+        prom = config["prometheus"]
+        samples = prometheus_query(prom.get("queryBaseURL") or prom["baseURL"],
+            sink.get("query", "kube_resourcequota"), int(prom["timeoutSeconds"]))
+        snapshots: dict[tuple[str, ...], dict[str, Any]] = {}
+        for sample in samples:
+            labels = sample.get("metric") or {}
+            key = tuple(str(labels.get(k) or "") for k in ("namespace", "resourcequota", "resource"))
+            if not all(key) or labels.get("type") not in ("hard", "used"):
+                continue
+            try:
+                with localcontext() as context:
+                    context.prec = 40
+                    raw = Decimal(str(sample["value"][1]))
+                    if not raw.is_finite() or raw < 0 or raw >= Decimal("1e21") or raw != raw.quantize(Decimal("0.000000001")):
+                        raise ValueError("unrepresentable ResourceQuota quantity")
+            except (KeyError, IndexError, InvalidOperation) as error:
+                raise ValueError("invalid ResourceQuota sample") from error
+            item = snapshots.setdefault(key, {})
+            value = format(raw, "f")
+            # Duplicate conflicting series must not silently choose an authority.
+            if labels["type"] in item and item[labels["type"]] != value:
+                raise ValueError("conflicting ResourceQuota series")
+            item[labels["type"]] = value
+            item["timestamp"] = int(Decimal(str(sample["value"][0])))
+        for (namespace, name, resource), values in snapshots.items():
+            if "hard" not in values or "used" not in values:
+                raise ValueError("incomplete ResourceQuota observation")
+            unit = "core" if resource.endswith("cpu") else "byte" if any(k in resource for k in ("memory", "storage")) else "count"
+            body = {"resource": "/namespaces/"+namespace+"/resourcequotas/"+name,
+                "meter": resource, "unit": unit, "capacity": values["hard"], "used": values["used"],
+                "observed": datetime.fromtimestamp(values["timestamp"],timezone.utc).isoformat()}
+            tenant = (sink.get("namespaceTenants") or {}).get(namespace)
+            if tenant:
+                body["tenant"] = tenant
+            digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(",", ":")).encode()).hexdigest()
+            body.update(event_id="resource-quota:"+digest,evidence=digest)
+            outbox.put({"eventId":body["event_id"],"kind":"resource-quota-observation","body":body})
+
+
+    def collect_once(config: dict[str, Any], outbox: Outbox, start: int, end: int) -> None:
+        interval = max(1, end - start)
+        allowed_tenants = set((config.get("usageSink") or {}).get("allowedTenants") or [])
+        def queue(event: dict[str, Any]) -> None:
+            if not allowed_tenants or event["tenantRef"] in allowed_tenants:
+                outbox.put(event)
+        prom = config["prometheus"]
+        query_base_url = prom.get("queryBaseURL") or prom["baseURL"]
+        tenant_label = config["tenantLabels"]["tenant"]
+        resource_label = config["tenantLabels"]["resource"]
+        tenant_resources: set[tuple[str, str, str]] = set()
+        tenant_costs: dict[tuple[str, str], float] = {}
+        set_metric("birfucate_dependency_up", {"dependency": "prometheus"}, 1)
+        opencost = config.get("opencost") or {}
+        if opencost.get("enabled"):
+            request = urllib.request.Request(opencost["baseURL"].rstrip("/") + opencost["allocationPath"], headers={"Accept": "application/json"})
+            try:
+                with urllib.request.urlopen(request, timeout=int(prom["timeoutSeconds"])) as response:
+                    set_metric("birfucate_dependency_up", {"dependency": "opencost"}, 1 if response.status == 200 else 0)
+            except urllib.error.URLError:
+                set_metric("birfucate_dependency_up", {"dependency": "opencost"}, 0)
+        try:
+            collect_node_cost_allocation(config, start, end, queue, tenant_resources, tenant_costs)
+            set_metric("birfucate_dependency_up", {"dependency": "node-cost-allocation"}, 1)
+        except (KeyError, OSError, RuntimeError, urllib.error.URLError):
+            # Cost enrichment must not suppress raw occupancy and bifurcation facts
+            # while its upstream metrics are rolling out or temporarily unavailable.
+            set_metric("birfucate_dependency_up", {"dependency": "node-cost-allocation"}, 0)
+        for meter in config["meters"].get("occupancy", []):
+            values = vector(prometheus_query(query_base_url, meter["query"], int(prom["timeoutSeconds"])), meter.get("tenantLabel", tenant_label), meter.get("resourceLabel", resource_label))
+            for (tenant, resource), gauge in values.items():
+                quantity = gauge * interval
+                resource_type = str(meter.get("resourceType", meter["domain"]))
+                purpose = str(meter.get("purpose", meter["name"]))
+                cost, priced, currency = price(config, meter, quantity)
+                labels = {"tenant": tenant, "resource_ref": resource, "domain": meter["domain"], "resource_type": resource_type, "purpose": purpose, "meter": meter["name"], "unit": meter["unit"]}
+                set_metric("birfucate_occupancy_current", labels, gauge)
+                add_metric("birfucate_occupancy_units_total", labels, quantity)
+                add_metric("birfucate_metered_cost_total", {**labels, "currency": currency, "priced": str(priced).lower()}, cost)
+                tenant_resources.add((tenant, resource, resource_type))
+                tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency), 0) + cost
+                queue(usage_event(tenant, resource, meter["domain"], "occupancy." + meter["name"], quantity, meter["unit"], start, end, {"gauge": gauge, "durationSeconds": interval, "resourceType": resource_type, "purpose": purpose}, cost, priced, currency, meter.get("serviceClass")))
+        for meter in config["meters"].get("usage", []):
+            values = vector(prometheus_query(query_base_url, meter["query"], int(prom["timeoutSeconds"])), meter.get("tenantLabel", tenant_label), meter.get("resourceLabel", resource_label))
+            for (tenant, resource), observed in values.items():
+                quantity = observed * interval if meter.get("valueKind") == "rate" else observed
+                resource_type = str(meter.get("resourceType", meter["domain"]))
+                purpose = str(meter.get("purpose", meter["name"]))
+                if meter.get("costFromQuantity"):
+                    priced = bool((config.get("pricing") or {}).get("enabled"))
+                    cost, currency = (quantity if priced else 0.0), str(meter.get("currency", "USD"))
+                else:
+                    cost, priced, currency = price(config, meter, quantity)
+                labels = {"tenant": tenant, "resource_ref": resource, "domain": meter["domain"], "resource_type": resource_type, "purpose": purpose, "meter": meter["name"], "unit": meter["unit"]}
+                add_metric("birfucate_usage_total", labels, quantity)
+                add_metric("birfucate_metered_cost_total", {**labels, "currency": currency, "priced": str(priced).lower()}, cost)
+                tenant_resources.add((tenant, resource, resource_type))
+                tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency), 0) + cost
+                queue(usage_event(tenant, resource, meter["domain"], "usage." + meter["name"], quantity, meter["unit"], start, end, {"resourceType": resource_type, "purpose": purpose}, cost, priced, currency, meter.get("serviceClass")))
+        for meter in config["meters"].get("bifurcation", []):
+            counts = vector(prometheus_query(query_base_url, meter["countQuery"], int(prom["timeoutSeconds"])), tenant_label, resource_label)
+            intensities = vector(prometheus_query(query_base_url, meter["intensityQuery"], int(prom["timeoutSeconds"])), tenant_label, resource_label)
+            fanouts = vector(prometheus_query(query_base_url, meter["fanoutQuery"], int(prom["timeoutSeconds"])), tenant_label, resource_label)
+            for (tenant, resource), rate in counts.items():
+                occurrences = rate * interval
+                intensity = intensities.get((tenant, resource), 0.0)
+                fanout = max(1.0, fanouts.get((tenant, resource), 1.0))
+                reference = max(float(meter.get("referenceIntensity", 1)), 0.000001)
+                strength = math.log2(1.0 + intensity / reference)
+                score = occurrences * strength * fanout
+                resource_type = str(meter.get("resourceType", meter["domain"]))
+                purpose = str(meter.get("purpose", meter["name"]))
+                cost, priced, currency = price(config, meter, score)
+                labels = {"tenant": tenant, "resource_ref": resource, "domain": meter["domain"], "resource_type": resource_type, "purpose": purpose, "meter": meter["name"]}
+                add_metric("birfucate_bifurcation_occurrences_total", {**labels, "unit": meter["occurrenceUnit"]}, occurrences)
+                set_metric("birfucate_bifurcation_intensity", {**labels, "unit": meter["intensityUnit"]}, intensity)
+                set_metric("birfucate_bifurcation_fanout", labels, fanout)
+                add_metric("birfucate_bifurcation_score_total", labels, score)
+                add_metric("birfucate_metered_cost_total", {**labels, "unit": "bifurcation-point", "currency": currency, "priced": str(priced).lower()}, cost)
+                tenant_resources.add((tenant, resource, resource_type))
+                tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency), 0) + cost
+                queue(usage_event(tenant, resource, meter["domain"], "bifurcation." + meter["name"], score, "bifurcation-point", start, end, {"occurrences": occurrences, "occurrenceUnit": meter["occurrenceUnit"], "intensity": intensity, "intensityUnit": meter["intensityUnit"], "referenceIntensity": reference, "fanout": fanout, "strength": strength, "resourceType": resource_type, "purpose": purpose}, cost, priced, currency))
+        counts: dict[tuple[str, str], int] = {}
+        for tenant, _resource, resource_type in tenant_resources:
+            counts[(tenant, resource_type)] = counts.get((tenant, resource_type), 0) + 1
+        for (tenant, resource_type), count in counts.items():
+            set_metric("birfucate_tenant_resource_count", {"tenant": tenant, "resource_type": resource_type}, count)
+        for (tenant, currency), cost in tenant_costs.items():
+            add_metric("birfucate_tenant_cost_total", {"tenant": tenant, "currency": currency}, cost)
+
+
+    def deliver(config: dict[str, Any], outbox: Outbox) -> None:
+        sink = config.get("usageSink") or {}
+        if not sink.get("enabled") and not (config.get("resourceQuotaSink") or {}).get("enabled"):
+            return
+        headers = {"Content-Type": "application/json"}
+        token = USAGE_TOKEN_PATH.read_text().strip()
+        if not token:
+            raise RuntimeError("usage service account token is empty")
+        headers["Authorization"] = "Bearer " + token
+        for key, event in outbox.pending():
+            if event.get("kind") == "resource-quota-observation":
+                quota_sink = config.get("resourceQuotaSink") or {}
+                if not quota_sink.get("enabled"):
+                    continue
+                request = urllib.request.Request(quota_sink["url"],data=json.dumps(event["body"]).encode(),headers=headers,method="POST")
+                try:
+                    with urllib.request.urlopen(request,timeout=int(quota_sink.get("timeoutSeconds",10))) as response:
+                        if not 200 <= response.status < 300:
+                            break
+                    outbox.delivered(key)
+                except urllib.error.URLError:
+                    break
+                continue
+            if not sink.get("enabled"):
+                continue
+            if event.get("pricingApplied"):
+                raise RuntimeError("priced events cannot be delivered to the raw usage ledger")
+            headers["Idempotency-Key"] = key
+            request = urllib.request.Request(sink["url"], data=json.dumps(event).encode(), headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(request, timeout=int(sink.get("timeoutSeconds", 10))) as response:
+                    if not 200 <= response.status < 300:
+                        break
+                billing = config.get("billingSink") or {}
+                if billing.get("enabled"):
+                    mapping = next((item for item in billing.get("mappings", [])
+                        if item["serviceClass"] == event["serviceClass"] and item["meter"] == event["meter"]), None)
+                    if mapping is None:
+                        raise RuntimeError("Catalog billing mapping missing for UsageEvent")
+                    rated = {"event": event, "service_ref": mapping["serviceRef"], "meter_code": mapping["meterCode"]}
+                    billing_request = urllib.request.Request(billing["url"], data=json.dumps(rated).encode(), headers=headers, method="POST")
+                    with urllib.request.urlopen(billing_request, timeout=int(billing.get("timeoutSeconds", 10))) as response:
+                        if not 200 <= response.status < 300:
+                            break
+                outbox.delivered(key)
+            except urllib.error.URLError:
+                break
+
+
+    def render_metrics(timestamp_ms: int | None = None) -> bytes:
+        suffix = f" {timestamp_ms}" if timestamp_ms is not None else ""
+        lines = ["# HELP birfucate_up Whether the last collection completed.", "# TYPE birfucate_up gauge", f"birfucate_up {1 if READY else 0}{suffix}", "# HELP birfucate_last_success_unixtime Last successful collection time.", "# TYPE birfucate_last_success_unixtime gauge", f"birfucate_last_success_unixtime {LAST_SUCCESS}{suffix}"]
+        with LOCK:
+            items = sorted(METRICS.items())
+        for (name, labels), value in items:
+            encoded = ",".join(f'{key}="{str(val).replace(chr(92), chr(92)+chr(92)).replace(chr(34), chr(92)+chr(34))}"' for key, val in labels)
+            lines.append(f"{name}{{{encoded}}} {value}{suffix}")
+        return ("\n".join(lines) + "\n").encode()
+
+
+    def publish_metrics(config: dict[str, Any]) -> None:
+        prom = config["prometheus"]
+        path = str(prom.get("writePath") or "").strip()
+        if not path:
+            return
+        request = urllib.request.Request(prom["baseURL"].rstrip("/") + path, data=render_metrics(int(time.time() * 1000)), headers={"Content-Type": "text/plain"}, method="POST")
+        with urllib.request.urlopen(request, timeout=int(prom["timeoutSeconds"])) as response:
+            if not 200 <= response.status < 300:
+                raise RuntimeError("VictoriaMetrics import failed")
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            parsed = urllib.parse.urlsplit(self.path)
+            if parsed.path == "/metrics":
+                body, status, content_type = render_metrics(), 200, "text/plain; version=0.0.4"
+            elif parsed.path == "/healthz":
+                body, status, content_type = b'{"status":"ok"}', 200, "application/json"
+            elif parsed.path == "/readyz":
+                body, status, content_type = (b'{"status":"ready"}', 200, "application/json") if READY else (b'{"status":"not-ready"}', 503, "application/json")
+            elif parsed.path == "/api/v1/browser/query":
+                params = urllib.parse.parse_qs(parsed.query)
+                metric = (params.get("metric") or [""])[0]
+                try:
+                    body = json.dumps(browser_query(load_config(), metric), separators=(",", ":")).encode()
+                    status, content_type = 200, "application/json"
+                except PermissionError as exc:
+                    body, status, content_type = json.dumps({"status": "error", "error": str(exc)}).encode(), 404, "application/json"
+                except ValueError as exc:
+                    body, status, content_type = json.dumps({"status": "error", "error": str(exc)}).encode(), 400, "application/json"
+                except (OSError, RuntimeError, urllib.error.URLError) as exc:
+                    body, status, content_type = json.dumps({"status": "error", "error": str(exc)}).encode(), 502, "application/json"
+            else:
+                body, status, content_type = b'{"error":"not_found"}', 404, "application/json"
+            self.send_response(status); self.send_header("Content-Type", content_type); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+        def log_message(self, fmt: str, *args: Any) -> None:
+            return
+
+
+    def loop(config: dict[str, Any], outbox: Outbox) -> None:
+        global READY, LAST_SUCCESS
+        interval = max(10, int(config.get("collectionIntervalSeconds", 60)))
+        end = int(time.time())
+        while True:
+            start, end = end, int(time.time())
+            if end <= start:
+                start = end - interval
+            try:
+                collect_once(config, outbox, start, end)
+                with outbox.connect() as db:
+                    pending = db.execute("SELECT count(*) FROM events WHERE delivered_at IS NULL").fetchone()[0]
+                set_metric("birfucate_outbox_pending_events", {}, pending)
+                READY, LAST_SUCCESS = True, time.time()
+                publish_metrics(config)
+                deliver(config, outbox)
+                outbox.prune(int(config.get("outbox", {}).get("retentionDays", 30)))
+            except Exception as exc:
+                READY = False
+                print(json.dumps({"level": "error", "event": "collection_failed", "error": str(exc)}), flush=True)
+            time.sleep(interval)
+
+
+    def main() -> None:
+        config, outbox = load_config(), Outbox(OUTBOX_PATH)
+        threading.Thread(target=loop, args=(config, outbox), daemon=True).start()
+        ThreadingHTTPServer(("0.0.0.0", 9791), Handler).serve_forever()
+
+
+    if __name__ == "__main__":
+        main()
   discovery.json: '{"classifications":{"evaluation-only":["cube-trial","mitos-trial","symphony-trial"],"internal-control-plane":["ai-operations","auth","cert-manager","dex","edge-devices","flux-system","function-routing","headlamp","image","kube-system","mcp-registry","opentelemetry-operator","ops","synthetic-monitoring","toolhive-system"],"shared-infrastructure-product":["among-clusters","egress-fabric","harbor","llm-gateway","netbird-access","observable","observability-ai","opencost","opensandbox-system","pigsty-external","qianwen-ops","regional-routing","rook-ceph","storage-fabric","supabase-pg-re8ch"],"tenant-facing-product":["agent-collab","ai-gateway","anycam","anysite","codex-app-server","codex-platform","comfy-agent","compocv","cosyvoice","dataspace","default","fleet","ledger","neo4j","nuclio","qwen","voice-observability"]},"clusterRef":"re8ch","intervalSeconds":120,"regionRef":"multi-region"}
 
     '

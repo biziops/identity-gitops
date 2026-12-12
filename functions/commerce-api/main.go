@@ -348,9 +348,9 @@ func route(event nuclio.Event) nuclio.Response {
 		}
 		return response(200, out, origin)
 	case method == "POST" && path == "/v1/orders":
-		return createOrder(event, id, origin)
+		return response(410, map[string]any{"error": "cash_exchange_requires_funds_pool"}, origin)
 	case method == "POST" && path == "/v1/mini/orders":
-		return createMiniOrder(event, id, origin)
+		return response(410, map[string]any{"error": "cash_exchange_requires_funds_pool"}, origin)
 	case method == "GET" && path == "/v1/orders":
 		items, err := rpcArray("order_list", map[string]any{"p_subject": id.Subject}, true)
 		if err != nil {

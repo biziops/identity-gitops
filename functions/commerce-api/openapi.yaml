@@ -119,6 +119,8 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
     post:
+      deprecated: true
+      description: Retired direct cash exchange; cash custody and exchange require an explicit funds pool.
       operationId: createCommerceOrder
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -133,6 +135,7 @@ paths:
               properties:
                 sku: {type: string, pattern: '^schemathesis-canary-', maxLength: 80}
       responses:
+        '410': {description: cash_exchange_requires_funds_pool}
         '201': {description: Order created, content: {application/json: {schema: {type: object}}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}

@@ -1,10 +1,10 @@
 name: API conformance
 on:
   pull_request:
-    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'contracts/billing-model*', 'functions/payment-registry-api/**', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
+    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'contracts/billing-model*', 'contracts/bifurcate-model*', 'functions/payment-registry-api/**', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
   push:
     branches: [main]
-    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'contracts/billing-model*', 'functions/payment-registry-api/**', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
+    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'contracts/billing-model*', 'contracts/bifurcate-model*', 'functions/payment-registry-api/**', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -24,6 +24,17 @@ jobs:
       - run: python operations/api/validate_openapi.py
       - run: python -m pytest -q tests/test_api_conformance.py tests/test_identity_api_projection.py
       - run: python operations/api/build_site.py --output "$RUNNER_TEMP/api-reference"
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error
   accounting-model:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -34,3 +45,37 @@ jobs:
       - run: lean +leanprover/lean4:v4.19.0 formal/api/Accounting.lean
       - run: python3 formal/billing/check.py
       - run: python3 -m unittest discover -s formal/billing -p 'test_*.py'
+      - run: python3 formal/bifurcate/check.py
+      - run: python3 -m unittest discover -s formal/bifurcate -p 'test_*.py'
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error
+  billing-api-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race ./functions/payment-registry-api ./functions/commerce-api
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error

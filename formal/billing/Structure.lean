@@ -8,8 +8,13 @@ set_option warningAsError true
 namespace Biziops.Billing
 
 inductive AssetUnit where
-  | credits
-  | fiat (currency : String)
+  | credit (code : String)
+  deriving DecidableEq
+
+/-- External cash is confined to a pool boundary; it is not a Billing asset unit. -/
+structure PoolCash where
+  currency : String
+  minor : Int
   deriving DecidableEq
 
 structure Ledger where

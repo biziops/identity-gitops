@@ -301,7 +301,7 @@
     {
       "id": "payment-credits",
       "source": "functions/payment-registry-api/openapi.yaml",
-      "sha256": "40a0112af19fa3f87127a49746142a5162a00b8557772d1a1d51ef84549357dd",
+      "sha256": "b06ac016f577b11100fa835f804a9295e07e4e0512e7432a04149574ac372471",
       "owner": "billing",
       "server": "https://api.re8ch.com/payment",
       "operations": [
@@ -386,12 +386,12 @@
           "operationId": "createCreditServiceQuote"
         }
       ],
-      "projectionSha256": "6e3848193f9d352fd3e5c17f03990cd3cb60bd15ae0a5768e2841e15a1f16075"
+      "projectionSha256": "542c2b76ca44daba511176d09abbeec2f0a5e5db7969d4bfcf5feee2bc5648ed"
     },
     {
       "id": "commerce",
       "source": "functions/commerce-api/openapi.yaml",
-      "sha256": "976fc35e02003e79aa32e8b5370bd2ab2e5eef62857f737bb5ac844ad0cb0f1b",
+      "sha256": "12289d7a9d23de71ca2223edf0b37979dfb97615a9240526a429b85b889e48e2",
       "owner": "billing",
       "server": "https://api.re8ch.com/commerce",
       "operations": [
@@ -451,7 +451,7 @@
           "operationId": "getCommerceOrder"
         }
       ],
-      "projectionSha256": "6a66a2ecc41db40623cc3e9fde3d9a31747d5f5b819121dd34ce763b0d4a5769"
+      "projectionSha256": "1df8d17b05beee1b823aaa881e2b780bcc470f5ce66764c7891f903e375e6adf"
     },
     {
       "id": "tenant-native",
@@ -497,6 +497,106 @@
         }
       ],
       "projectionSha256": "4112f3eda38816c712a6a99aa21d3b21ae1d7fde720bcd432dd5c7f1c0e72e58"
+    },
+    {
+      "id": "bifurcate-credit-ledger",
+      "source": "openapi/bifurcate-credit-ledger.json",
+      "owner": "billing",
+      "server": "https://api.re8ch.com/payment",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/v1/credit-ledger/wallets",
+          "operationId": "creditWalletEnsure"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/credit-ledger/wallets/{id}",
+          "operationId": "creditWalletRead"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/credit-ledger/wallets/{id}/reconciliation",
+          "operationId": "creditWalletReconcile"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/credit-ledger/funds-pools",
+          "operationId": "fundsPoolCreate"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/credit-ledger/funds-pools/{id}/deposits",
+          "operationId": "fundsPoolDeposit"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/credit-ledger/exchange-quotes",
+          "operationId": "creditExchangeQuote"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/credit-ledger/exchanges",
+          "operationId": "creditExchangeExecute"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/bifurcate/models",
+          "operationId": "bifurcateModelRegister"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/bifurcate/models/{id}",
+          "operationId": "bifurcateModelRead"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/bifurcate/quotas",
+          "operationId": "bifurcateQuotaCreate"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/bifurcate/quotas/{id}",
+          "operationId": "bifurcateQuotaRead"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/bifurcate/quotas/{id}/close",
+          "operationId": "bifurcateQuotaClose"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/bifurcate/quotas/{id}/reconciliation",
+          "operationId": "bifurcateQuotaReconcile"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/bifurcate/measurements",
+          "operationId": "bifurcateMeasurementRecord"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/bifurcate/measurements/{id}/settle",
+          "operationId": "bifurcateMeasurementSettle"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/bifurcate/measurements/{id}/refunds",
+          "operationId": "bifurcateMeasurementRefund"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/bifurcate/resource-quotas",
+          "operationId": "bifurcateResourceQuotas"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/internal/bifurcate/resource-observations",
+          "operationId": "bifurcateResourceObserve"
+        }
+      ],
+      "sha256": "a0b3c1385ac1a4ee670d9078d16b8f02acc6e93c50c4481b9a3d5c7f03bd9298",
+      "projectionSha256": "a0b3c1385ac1a4ee670d9078d16b8f02acc6e93c50c4481b9a3d5c7f03bd9298"
     }
   ]
 }

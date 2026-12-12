@@ -20,7 +20,7 @@ def fixture_root(tmp_path):
 
 def test_declared_boundary_is_closed_without_claiming_runtime_completeness():
     result = conformance.verify()
-    assert result['contracts'] == 9
+    assert result['contracts'] == 10
     assert result['operations'] > 70
     assert result['runtimeCompleteness'] == 'not asserted'
 
