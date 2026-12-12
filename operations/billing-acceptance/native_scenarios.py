@@ -6,6 +6,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import socket
 import uuid
@@ -14,6 +15,7 @@ import uuid
 class Scenarios:
     def __init__(self, root):
         self.root, self.results = root, []
+        self.responses = []
         self.run = uuid.uuid4().hex[:12]
 
     def command(self, command):
@@ -34,6 +36,7 @@ class Scenarios:
         result = self.command(command)
         assert result['http'] == status, (name,result)
         self.results.append({'case':name,'http':status,'passed':True})
+        self.responses.append({'method':method,'path':path,'status':status,'body':result['body']})
         return result['body']
 
     def execute(self):
@@ -200,5 +203,6 @@ if __name__=='__main__':
     if args.exact_rationals_only:
         suite.exact_rationals();report={'cases':suite.results,'passed':len(suite.results),'exact_rationals':True,'external_cash':False}
     else:report=suite.execute()
-    args.output.write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps({k:v for k,v in report.items() if k!='cases'}))
+    report['responses']=suite.responses
+    with os.fdopen(os.open(args.output,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as output:output.write(json.dumps(report,indent=2)+'\n')
+    print(json.dumps({k:v for k,v in report.items() if k not in ('cases','responses')}))
