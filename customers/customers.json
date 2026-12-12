@@ -5,11 +5,9 @@
     {
       "id": "re8ch",
       "services": [
-        "pg-identity",
-        "pg-billing",
-        "open-oauth",
-        "native-payments",
-        "usage-metering"
+        "identity",
+        "billing",
+        "bifurcate"
       ],
       "infrastructureProvider": "re8ch",
       "resourceClass": "metal-machine-cluster",
@@ -17,63 +15,80 @@
       "apiContract": "api/identity/source-lock.json",
       "reconcileWorkflow": "identity-access-reconcile.yml",
       "currentHealth": "see independent dated service snapshots; no aggregate state",
-      "serviceReceipts": [
-        {
-          "service": "identity-auth",
-          "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-          "run": "https://github.com/biziops/identity-gitops/actions/runs/48908387281",
-          "meaning": "scoped execution receipt; independent from peer services",
-          "runtimeObservation": {
-            "date": "2026-12-12",
-            "status": "healthy snapshot",
-            "meaning": "read-only observation, not continuous monitoring"
-          }
+      "deployments": {
+        "identity": {
+          "product": "identity",
+          "receipts": [
+            {
+              "service": "identity-auth",
+              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908387281",
+              "meaning": "scoped execution receipt; independent from peer services",
+              "runtimeObservation": {
+                "date": "2026-12-12",
+                "status": "healthy snapshot",
+                "meaning": "read-only observation, not continuous monitoring"
+              }
+            },
+            {
+              "service": "identity-data",
+              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908374773",
+              "meaning": "scoped execution receipt; independent from peer services",
+              "runtimeObservation": {
+                "date": "2026-12-12",
+                "status": "healthy snapshot",
+                "meaning": "read-only observation, not continuous monitoring"
+              }
+            }
+          ]
         },
-        {
-          "service": "identity-data",
-          "sourceRevision": "2c7bb6236a06002c75abc84b3435f2ce476f7502",
-          "run": "https://github.com/biziops/identity-gitops/actions/runs/48904056348",
-          "meaning": "scoped execution receipt; independent from peer services",
-          "runtimeObservation": {
-            "date": "2026-12-12",
-            "status": "healthy snapshot",
-            "meaning": "read-only observation, not continuous monitoring"
-          }
+        "billing": {
+          "product": "billing",
+          "receipts": [
+            {
+              "service": "billing",
+              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908393371",
+              "meaning": "scoped execution receipt; independent from peer services",
+              "runtimeObservation": {
+                "date": "2026-12-12",
+                "status": "healthy snapshot",
+                "meaning": "read-only observation, not continuous monitoring"
+              }
+            },
+            {
+              "service": "payments",
+              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908368725",
+              "meaning": "scoped execution receipt; independent from peer services",
+              "runtimeObservation": {
+                "date": "2026-12-12",
+                "status": "healthy snapshot",
+                "meaning": "read-only observation, not continuous monitoring"
+              }
+            }
+          ]
         },
-        {
-          "service": "billing",
-          "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-          "run": "https://github.com/biziops/identity-gitops/actions/runs/48908393371",
-          "meaning": "scoped execution receipt; independent from peer services",
-          "runtimeObservation": {
-            "date": "2026-12-12",
-            "status": "healthy snapshot",
-            "meaning": "read-only observation, not continuous monitoring"
-          }
-        },
-        {
-          "service": "payments",
-          "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-          "run": "https://github.com/biziops/identity-gitops/actions/runs/48908368725",
-          "meaning": "scoped execution receipt; independent from peer services",
-          "runtimeObservation": {
-            "date": "2026-12-12",
-            "status": "healthy snapshot",
-            "meaning": "read-only observation, not continuous monitoring"
-          }
-        },
-        {
-          "service": "metering",
-          "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-          "run": "https://github.com/biziops/identity-gitops/actions/runs/48908380686",
-          "meaning": "scoped execution receipt; independent from peer services",
-          "runtimeObservation": {
-            "date": "2026-12-12",
-            "status": "healthy snapshot",
-            "meaning": "read-only observation, not continuous monitoring"
-          }
+        "bifurcate": {
+          "role": "identity-billing-integration-and-usage",
+          "receipts": [
+            {
+              "service": "metering",
+              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908380686",
+              "meaning": "scoped execution receipt; independent from peer services",
+              "runtimeObservation": {
+                "date": "2026-12-12",
+                "status": "healthy snapshot",
+                "meaning": "read-only observation, not continuous monitoring"
+              }
+            }
+          ],
+          "pricingEnabled": false,
+          "automaticChargingEnabled": false
         }
-      ]
+      }
     }
   ]
 }
