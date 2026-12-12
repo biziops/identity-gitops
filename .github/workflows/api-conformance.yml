@@ -1,10 +1,10 @@
 name: API conformance
 on:
   pull_request:
-    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
+    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
   push:
     branches: [main]
-    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
+    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -32,3 +32,5 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y elan
       - run: elan toolchain install leanprover/lean4:v4.19.0
       - run: lean +leanprover/lean4:v4.19.0 formal/api/Accounting.lean
+      - run: python3 formal/billing/check.py
+      - run: python3 -m unittest discover -s formal/billing -p 'test_*.py'
