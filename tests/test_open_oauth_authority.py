@@ -108,8 +108,8 @@ def test_release_gates_prove_openoauth_job_access_and_high_risk_denials():
         ):
             assert required in source
         for denied in (
-            "delete jobs.batch", "get secrets", "get pods/log",
-            "create serviceaccounts/token", "impersonate users",
+            "delete jobs.batch", "get secrets", "get pods --subresource=log",
+            "create serviceaccounts --subresource=token", "impersonate users",
         ):
             assert denied in source
 

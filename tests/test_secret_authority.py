@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_identity_source_has_no_portable_secret_authority():
     documents = yaml.safe_load_all(
-        (ROOT / "clusters/re8ch/resources.yaml").read_text()
+        (ROOT / "clusters/re8ch/supplier-runtime.yaml").read_text()
     )
 
     for document in documents:

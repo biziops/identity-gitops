@@ -124,8 +124,8 @@ jobs:
           done
           for denied in "delete configmaps -n $TARGET_NAMESPACE" "delete jobs.batch -n $TARGET_NAMESPACE" \
             "get secrets -n $TARGET_NAMESPACE" \
-            'patch kustomizations.kustomize.toolkit.fluxcd.io -n flux-system' "get pods/log -n $TARGET_NAMESPACE" \
-            "create serviceaccounts/token -n $TARGET_NAMESPACE" 'impersonate users'; do
+            'patch kustomizations.kustomize.toolkit.fluxcd.io -n flux-system' "get pods --subresource=log -n $TARGET_NAMESPACE" \
+            "create serviceaccounts --subresource=token -n $TARGET_NAMESPACE" 'impersonate users'; do
             read -r -a request <<<"$denied"
             denial_status=0
             result="$(kubectl auth can-i "${request[@]}")" || denial_status=$?

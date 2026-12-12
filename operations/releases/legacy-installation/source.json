@@ -1,0 +1,6 @@
+{
+  "repository": "biziops/identity-gitops",
+  "revision": "2c7bb6236a06002c75abc84b3435f2ce476f7502",
+  "entrypoint": "clusters/re8ch/kustomization.yaml",
+  "meaning": "historical mixed installation, not supplier desired state"
+}

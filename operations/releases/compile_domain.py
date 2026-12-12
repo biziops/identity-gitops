@@ -24,6 +24,18 @@ TRANSFERRED = json.loads((ROOT/'operations/releases/transferred-authorities.json
 FLUX_GROUPS = {'source.toolkit.fluxcd.io','helm.toolkit.fluxcd.io','kustomize.toolkit.fluxcd.io','notification.toolkit.fluxcd.io','image.toolkit.fluxcd.io'}
 RETIREMENTS = {
     'payments': {
+        'apps/Deployment/payments/hyperswitch-hyperswitch-server',
+        'apps/Deployment/payments/hyperswitch-control-center',
+        'apps/StatefulSet/payments/hyperswitch-redis-master',
+        'core/Service/payments/hyperswitch-hyperswitch-server',
+        'core/Service/payments/hyperswitch-control-center',
+        'core/Service/payments/hyperswitch-redis-master',
+        'core/Service/payments/hyperswitch-redis-replicas',
+        'core/Service/payments/hyperswitch-redis-headless',
+        'core/ConfigMap/payments/hyperswitch-redis-scripts',
+        'core/ConfigMap/payments/hyperswitch-redis-health',
+        'core/ConfigMap/payments/hyperswitch-redis-configuration',
+        'apps/StatefulSet/payments/hyperswitch-redis-replicas',
         'apps/Deployment/payments/hyperswitch-web',
         'core/ConfigMap/payments/hyperswitch-superposition-schema',
         'core/ConfigMap/payments/hyperswitch-superposition-seed',
@@ -111,7 +123,7 @@ def compile_outputs():
             'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},
             'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({group(d)+'/'+d['kind'] for d in objects}|retired_resources),'objectNames':sorted({d['metadata']['name'] for d in objects}|retired_names),'allowClusterScoped':False,'requireExisting':namespace not in {'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'},'forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},
             'inventory':{'digest':digest(canonical(inventory))},
-            'lifecycle':{'prune':bool(retired),'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':retired}}}
+            'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':retired}}}
         body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True)
         if namespace in transfers:
             contract['spec']['authorization']['fieldManager']=transfers[namespace]['fieldManager']

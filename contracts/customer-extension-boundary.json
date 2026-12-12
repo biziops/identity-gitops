@@ -1,0 +1,1221 @@
+{
+  "supplier": "biziops",
+  "policy": "customer-owned overlays and client registrations are not supplier desired state or acceptance",
+  "excludedObjects": [
+    {
+      "kind": "ServiceAccount",
+      "namespace": "egress-fabric",
+      "name": "access-controller"
+    },
+    {
+      "kind": "ServiceAccount",
+      "namespace": "egress-fabric",
+      "name": "access-subscription"
+    },
+    {
+      "kind": "ServiceAccount",
+      "namespace": "egress-fabric",
+      "name": "access-telemetry"
+    },
+    {
+      "kind": "ServiceAccount",
+      "namespace": "mail-system",
+      "name": "stalwart-cloudflare-token-sync"
+    },
+    {
+      "kind": "ServiceAccount",
+      "namespace": "mail-system",
+      "name": "stalwart-mailbox-provisioner"
+    },
+    {
+      "kind": "ServiceAccount",
+      "namespace": "re8ch-secretary",
+      "name": "secretary"
+    },
+    {
+      "kind": "ServiceAccount",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-cluster-observer"
+    },
+    {
+      "kind": "ServiceAccount",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-schema-migrator"
+    },
+    {
+      "kind": "Role",
+      "namespace": "egress-fabric",
+      "name": "access-controller"
+    },
+    {
+      "kind": "Role",
+      "namespace": "egress-fabric",
+      "name": "access-subscription"
+    },
+    {
+      "kind": "Role",
+      "namespace": "egress-fabric",
+      "name": "access-telemetry"
+    },
+    {
+      "kind": "Role",
+      "namespace": "mail-system",
+      "name": "stalwart-cloudflare-token-target"
+    },
+    {
+      "kind": "Role",
+      "namespace": "mail-system",
+      "name": "stalwart-mailbox-provisioner-secrets"
+    },
+    {
+      "kind": "Role",
+      "namespace": "qianwen-ops",
+      "name": "stalwart-cloudflare-token-source"
+    },
+    {
+      "kind": "RoleBinding",
+      "namespace": "egress-fabric",
+      "name": "access-controller"
+    },
+    {
+      "kind": "RoleBinding",
+      "namespace": "egress-fabric",
+      "name": "access-subscription"
+    },
+    {
+      "kind": "RoleBinding",
+      "namespace": "egress-fabric",
+      "name": "access-telemetry"
+    },
+    {
+      "kind": "RoleBinding",
+      "namespace": "git-workspaces",
+      "name": "stalwart-mailbox-provisioner"
+    },
+    {
+      "kind": "RoleBinding",
+      "namespace": "mail-system",
+      "name": "stalwart-cloudflare-token-target"
+    },
+    {
+      "kind": "RoleBinding",
+      "namespace": "mail-system",
+      "name": "stalwart-mailbox-provisioner-secrets"
+    },
+    {
+      "kind": "RoleBinding",
+      "namespace": "qianwen-ops",
+      "name": "stalwart-cloudflare-token-source"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "egress-fabric",
+      "name": "access-dns-config"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "egress-fabric",
+      "name": "access-subscription-code-9b5k4f4ddb"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "egress-fabric",
+      "name": "edge-access-anytls"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "egress-fabric",
+      "name": "personal-access-mihomo"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-bootstrap-plan"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-bot-access-contract"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-cloudflare-token-sync"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-config"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-harry-admin-alias-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-bootstrap-plan-v6"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-config"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-mailbox-provisioner"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-phonaid-domain-plan"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-unified-identity-bootstrap-plan-v2"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "mail-system",
+      "name": "stalwart-userhub-oauth-plan-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "opensandbox-system",
+      "name": "opensandbox-orchestra-proxy"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-api-gateway"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-gnucash-report-runner"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-wechat-auth"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "re8ch-neo4j",
+      "name": "neo4j-config"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "re8ch-secretary",
+      "name": "restate-config"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-channel-registry-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-directory-v2"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-federation-channels-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-federation-dispatch-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-town-presence-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-codex-session-presence-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-client-tenant-mcp-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-client-toolhive-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-access-subscription-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-anycam-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-catalog-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-cube-v3"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-grafana-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-headlamp-v2"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-stalwart-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-dynamic-mcp-catalog-v2"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-org-cluster-bindings-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-tool-publication-authority-v1"
+    },
+    {
+      "kind": "ConfigMap",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-kong-config"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "access-dns"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "access-dns-admin"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "access-subscription"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "mosdns"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "oauth2-proxy-access-dns"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "personal-access-auto"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "personal-access-hysteria2"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "personal-access-hysteria2-my-kul"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "personal-access-hysteria2-us-la"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "personal-access-my-kul"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "personal-access-us-ca"
+    },
+    {
+      "kind": "Service",
+      "namespace": "egress-fabric",
+      "name": "personal-access-us-la"
+    },
+    {
+      "kind": "Service",
+      "namespace": "mail-system",
+      "name": "stalwart"
+    },
+    {
+      "kind": "Service",
+      "namespace": "mail-system",
+      "name": "stalwart-direct-mail"
+    },
+    {
+      "kind": "Service",
+      "namespace": "mail-system",
+      "name": "stalwart-headless"
+    },
+    {
+      "kind": "Service",
+      "namespace": "mail-system",
+      "name": "stalwart-idp"
+    },
+    {
+      "kind": "Service",
+      "namespace": "mail-system",
+      "name": "stalwart-webmail"
+    },
+    {
+      "kind": "Service",
+      "namespace": "opensandbox-system",
+      "name": "opensandbox-orchestra-proxy"
+    },
+    {
+      "kind": "Service",
+      "namespace": "payments",
+      "name": "re8ch-catalog"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-anysite",
+      "name": "anysite-postgrest"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-anysite",
+      "name": "scale-api"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-dataspace",
+      "name": "dataspace-gateway"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-ledger",
+      "name": "ledger-api-gateway-local"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-ledger",
+      "name": "ledger-gnucash-report-runner-local"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-ledger",
+      "name": "ledger-wechat-auth-local"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-api-gateway"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-gnucash-report-runner"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-wechat-auth"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-casegraph"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-economicsgraph"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-neo4j",
+      "name": "neo4j"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-secretary",
+      "name": "restate"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-alertmanager-intake"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-api"
+    },
+    {
+      "kind": "Service",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-runtime"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "egress-fabric",
+      "name": "access-adguard-data"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "egress-fabric",
+      "name": "access-rule-cache"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "mail-system",
+      "name": "stalwart-flk-data"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "mail-system",
+      "name": "stalwart-flk-local-data"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-flk-data"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-flk-local-data"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-anysite",
+      "name": "scale-cache"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-dataspace",
+      "name": "dataspace-files"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-neo4j",
+      "name": "data-ledger-casegraph-0"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-neo4j",
+      "name": "data-ledger-economicsgraph-0"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-neo4j",
+      "name": "data-neo4j-0"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-casegraph-backups"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-economicsgraph-backups"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-neo4j",
+      "name": "plugins-neo4j-0"
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "namespace": "re8ch-secretary",
+      "name": "restate-data"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "access-adguard"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "access-controller"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "access-rule-sync"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "access-subscription"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "mosdns"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "oauth2-proxy-access-dns"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "personal-access-cn-loudi"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "personal-access-my-kul"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "personal-access-us-ca"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "egress-fabric",
+      "name": "personal-access-us-la"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "mail-system",
+      "name": "stalwart-webmail"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "opensandbox-system",
+      "name": "opensandbox-orchestra-proxy"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "re8ch-catalog"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-anysite",
+      "name": "anysite-postgrest"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-anysite",
+      "name": "scale-api"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-anysite",
+      "name": "scale-worker"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-dataspace",
+      "name": "dataspace-gateway"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-api-gateway"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-gnucash-report-runner"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-ledger",
+      "name": "nuclio-ledger-wechat-auth"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-secretary",
+      "name": "restate"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-api"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-cluster-watcher"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-delivery-manager"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-projector"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-runtime"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-kong"
+    },
+    {
+      "kind": "Deployment",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-rest"
+    },
+    {
+      "kind": "StatefulSet",
+      "namespace": "mail-system",
+      "name": "stalwart-flk"
+    },
+    {
+      "kind": "StatefulSet",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-flk"
+    },
+    {
+      "kind": "StatefulSet",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-casegraph"
+    },
+    {
+      "kind": "StatefulSet",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-economicsgraph"
+    },
+    {
+      "kind": "StatefulSet",
+      "namespace": "re8ch-neo4j",
+      "name": "neo4j"
+    },
+    {
+      "kind": "CronJob",
+      "namespace": "mail-system",
+      "name": "stalwart-cloudflare-token-sync"
+    },
+    {
+      "kind": "CronJob",
+      "namespace": "mail-system",
+      "name": "stalwart-mailbox-provisioner"
+    },
+    {
+      "kind": "CronJob",
+      "namespace": "mail-system",
+      "name": "stalwart-tls-reloader"
+    },
+    {
+      "kind": "CronJob",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-casegraph-backup"
+    },
+    {
+      "kind": "CronJob",
+      "namespace": "re8ch-neo4j",
+      "name": "ledger-economicsgraph-backup"
+    },
+    {
+      "kind": "PodDisruptionBudget",
+      "namespace": "egress-fabric",
+      "name": "access-subscription"
+    },
+    {
+      "kind": "PodDisruptionBudget",
+      "namespace": "egress-fabric",
+      "name": "mosdns"
+    },
+    {
+      "kind": "PodDisruptionBudget",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-api"
+    },
+    {
+      "kind": "DaemonSet",
+      "namespace": "egress-fabric",
+      "name": "edge-access-anytls"
+    },
+    {
+      "kind": "DaemonSet",
+      "namespace": "egress-fabric",
+      "name": "personal-access-udp-host-tuning"
+    },
+    {
+      "kind": "Job",
+      "namespace": "mail-system",
+      "name": "stalwart-bootstrap-reconciler-v10"
+    },
+    {
+      "kind": "Job",
+      "namespace": "mail-system",
+      "name": "stalwart-flk-migration-v2"
+    },
+    {
+      "kind": "Job",
+      "namespace": "mail-system",
+      "name": "stalwart-harry-admin-alias-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-bootstrap-v6"
+    },
+    {
+      "kind": "Job",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-flk-migration-v2"
+    },
+    {
+      "kind": "Job",
+      "namespace": "mail-system",
+      "name": "stalwart-unified-identity-bootstrap-v2"
+    },
+    {
+      "kind": "Job",
+      "namespace": "mail-system",
+      "name": "stalwart-userhub-oauth-v8"
+    },
+    {
+      "kind": "Job",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-channel-registry-v2"
+    },
+    {
+      "kind": "Job",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-register-v0-3-3"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-directory-v2"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-federation-channels-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-federation-dispatch-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-agent-town-presence-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-codex-session-presence-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-client-tenant-mcp-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-client-toolhive-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-access-subscription-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-anycam-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-catalog-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-cube-v3"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-grafana-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-headlamp-v2"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-identity",
+      "name": "supabase-oauth-clients-stalwart-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-dynamic-mcp-catalog-v2"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-org-cluster-bindings-v1"
+    },
+    {
+      "kind": "Job",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-tool-publication-authority-v1"
+    },
+    {
+      "kind": "Certificate",
+      "namespace": "egress-fabric",
+      "name": "access-re8ch-com"
+    },
+    {
+      "kind": "Certificate",
+      "namespace": "mail-system",
+      "name": "stalwart-mail-re8ch"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "egress-fabric",
+      "name": "access-dns"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "egress-fabric",
+      "name": "access-dns-gateway"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "egress-fabric",
+      "name": "access-mosdns"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "egress-fabric",
+      "name": "access-subscription-portal"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "egress-fabric",
+      "name": "personal-access-public-ingress"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-api-gateway-ingress"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-cluster-watcher-kube-api"
+    },
+    {
+      "kind": "CiliumNetworkPolicy",
+      "namespace": "supabase-pg-re8ch",
+      "name": "supabase-billing-schema-migrator"
+    },
+    {
+      "kind": "EndpointSlice",
+      "namespace": "egress-fabric",
+      "name": "personal-access-auto-public"
+    },
+    {
+      "kind": "EndpointSlice",
+      "namespace": "egress-fabric",
+      "name": "personal-access-hysteria2-my-kul-public"
+    },
+    {
+      "kind": "EndpointSlice",
+      "namespace": "egress-fabric",
+      "name": "personal-access-hysteria2-public"
+    },
+    {
+      "kind": "EndpointSlice",
+      "namespace": "egress-fabric",
+      "name": "personal-access-hysteria2-us-la-public"
+    },
+    {
+      "kind": "EndpointSlice",
+      "namespace": "egress-fabric",
+      "name": "personal-access-my-kul-public"
+    },
+    {
+      "kind": "EndpointSlice",
+      "namespace": "egress-fabric",
+      "name": "personal-access-us-ca-public"
+    },
+    {
+      "kind": "EndpointSlice",
+      "namespace": "egress-fabric",
+      "name": "personal-access-us-la-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "egress-fabric",
+      "name": "access-dns-admin"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "egress-fabric",
+      "name": "access-subscription"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-admin-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-admin-redirect"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-collaboration-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-collaboration-redirect"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-redirect"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-webmail-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-webmail-redirect"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "payments",
+      "name": "re8ch-catalog-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "re8ch-dataspace",
+      "name": "storage-collaborator-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "re8ch-ledger",
+      "name": "ledger-public"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-channel-webhooks"
+    },
+    {
+      "kind": "HTTPRoute",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-headlamp-read"
+    },
+    {
+      "kind": "ReferenceGrant",
+      "namespace": "tenant-infrastructure",
+      "name": "allow-db-rw-auth-route-to-tenant-api"
+    },
+    {
+      "kind": "TCPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-imaps-public-v2"
+    },
+    {
+      "kind": "TCPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-sieve-public-v2"
+    },
+    {
+      "kind": "TCPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-smtp-public-v2"
+    },
+    {
+      "kind": "TCPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-smtps-public-v2"
+    },
+    {
+      "kind": "TCPRoute",
+      "namespace": "mail-system",
+      "name": "stalwart-submission-public-v2"
+    },
+    {
+      "kind": "TLSRoute",
+      "namespace": "egress-fabric",
+      "name": "access-anytls"
+    },
+    {
+      "kind": "TLSRoute",
+      "namespace": "egress-fabric",
+      "name": "access-anytls-my-kul"
+    },
+    {
+      "kind": "TLSRoute",
+      "namespace": "egress-fabric",
+      "name": "access-anytls-us-ca"
+    },
+    {
+      "kind": "TLSRoute",
+      "namespace": "egress-fabric",
+      "name": "access-anytls-us-la"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "egress-fabric",
+      "name": "access-direct-ca-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "egress-fabric",
+      "name": "access-direct-cn-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "egress-fabric",
+      "name": "access-direct-kl-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "egress-fabric",
+      "name": "access-direct-la-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "egress-fabric",
+      "name": "access-dns-admin-record"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "egress-fabric",
+      "name": "access-hysteria2-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "egress-fabric",
+      "name": "access-route-expansion-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "mail-system",
+      "name": "stalwart-collaboration-public-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "mail-system",
+      "name": "stalwart-idp-public-dns"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "mail-system",
+      "name": "stalwart-webmail-public"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "re8ch-anysite",
+      "name": "scale-api"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "re8ch-dataspace",
+      "name": "storage-collaborator"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "re8ch-neo4j",
+      "name": "neo4j-browser"
+    },
+    {
+      "kind": "NetworkPolicy",
+      "namespace": "opensandbox-system",
+      "name": "opensandbox-orchestra-proxy"
+    },
+    {
+      "kind": "NetworkPolicy",
+      "namespace": "re8ch-anysite",
+      "name": "allow-public-gateway"
+    },
+    {
+      "kind": "NetworkPolicy",
+      "namespace": "re8ch-dataspace",
+      "name": "allow-public-gateway"
+    },
+    {
+      "kind": "NetworkPolicy",
+      "namespace": "re8ch-ledger",
+      "name": "allow-public-ledger"
+    },
+    {
+      "kind": "NetworkPolicy",
+      "namespace": "re8ch-neo4j",
+      "name": "allow-public-neo4j"
+    },
+    {
+      "kind": "NetworkPolicy",
+      "namespace": "re8ch-secretary",
+      "name": "secretary-default-deny"
+    },
+    {
+      "kind": "NetworkPolicy",
+      "namespace": "tenant-infrastructure",
+      "name": "identity-dependency-preflight"
+    },
+    {
+      "kind": "AgentSession",
+      "namespace": "ai-operations",
+      "name": "re8ch-owner-pilot-20260825"
+    }
+  ]
+}

@@ -42,7 +42,6 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
         "identity-access-domain-observability-ai",
         "identity-access-domain-auth", "identity-access-domain-supabase-identity",
         "identity-access-domain-supabase-billing", "identity-access-domain-payments",
-        "identity-access-telemetry-service-account",
     }
     assert all(p['audience']==REPLAY_AUDIENCE for p in matrix)
     text=(ROOT/'.github/workflows/identity-access-reconcile.yml').read_text()

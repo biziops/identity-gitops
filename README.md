@@ -27,7 +27,7 @@ Identity customer. biziops is the supplier organization, not a customer tenant.
 
 - Supplier reconcile runs only in `biziops/identity-gitops`, with its own
   accepted artifacts, state, executor identity and workflow result. It selects
-  only the five declared Identity/Billing release contracts.
+  only the five supplier-owned Identity/Billing/payments/metering release contracts.
 - RE8CH/backend, Pillars and other suppliers reconcile their own inventories.
   Their checks, readiness and workflow conclusions do not enter this supplier's
   success condition; this supplier's conclusion does not define theirs.
@@ -48,6 +48,17 @@ artifact provenance, customer identities, sessions and ledger history.
 [Supplier declaration](contracts/supplier.json) · [Data and migration contract](docs/SUPPLIER-BOUNDARY.md).
 No Atlantic Identity subscription is declared.
 
+## Product boundary
+
+The active root contains only supplier-owned services. RE8CH commercial UI,
+customer OAuth client presets, agent extensions, networking, mail and shared
+application-database configuration are not published or reconciled by biziops.
+Customers may maintain their own overlays and integrations; their patch lifecycle
+and deployment status never become supplier acceptance criteria.
+
+Historical mixed inputs are archived under `operations/releases/legacy-installation`.
+They are provenance, not an alternate installation or publication path.
+
 ## Authority
 
 - `clusters/re8ch` is the production root.
@@ -59,9 +70,9 @@ No Atlantic Identity subscription is declared.
 
 Reviewed changes compile deterministic, signed release artifacts. `publish`
 creates a new artifact; `reconcile` verifies and replays an already accepted
-digest without rebuilding it. Blocked or suspended releases fail closed. The reconcile workflow accepts an
-optional `release_id` restricted to a declared contract, allowing bounded recovery
-verification without replaying unrelated profiles. Attempt IDs stay in durable
+digest without rebuilding it. Blocked or suspended releases fail closed. The reconcile workflow requires one exact `release_id`. Scheduling dispatches
+independent executions without waiting for or aggregating peer outcomes. Missing,
+blocked or unusable accepted-state fails that service’s targeted run. Attempt IDs stay in durable
 operation receipts; resource audit metadata remains stable.
 
 Generated domain contracts partition the production root by namespace. Runtime

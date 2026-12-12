@@ -20,8 +20,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 6721cc7678fe7048f415e7878d17e308d4160be5d12207b4f63177f272fc2281
-        checksum/config: 1fe9c6e2bb2329b88137d90bc7144c19ecc1fe3774f3d33a5c0db212687cb21b
+        checksum/collector: 423d779a447903b7e5df93bed8399810c30605864c3e2d8f483a0414b12131ae
+        checksum/config: ce4834e9fe3eeec18f9b34e0f7e67a85d1e2ec58952d154b665fc5e684f1918a
       labels:
         app.kubernetes.io/name: birfucate-metering
         app.kubernetes.io/instance: birfucate-metering
@@ -95,25 +95,16 @@ spec:
           mountPath: /var/lib/birfucate
         - name: tmp
           mountPath: /tmp
-        - name: usage-token
-          mountPath: /var/run/secrets/re8ch-usage
-          readOnly: true
       volumes:
       - name: config
         configMap:
           name: birfucate-metering
           defaultMode: 292
       - name: state
-        emptyDir: {}
+        persistentVolumeClaim:
+          claimName: biziops-metering-state-v1
       - name: tmp
         emptyDir: {}
-      - name: usage-token
-        projected:
-          sources:
-          - serviceAccountToken:
-              path: token
-              audience: re8ch-usage
-              expirationSeconds: 3600
       nodeSelector:
         kubernetes.io/hostname: r640
       tolerations: []
@@ -220,104 +211,249 @@ metadata:
     app.kubernetes.io/managed-by: Helm
   namespace: observability-ai
 data:
-  config.json: '{"billingSink":{"enabled":false,"mappings":[],"timeoutSeconds":10,"url":"http://billing-usage-gateway.billing.svc.cluster.local/v1/usage-events"},"browserAPI":{"enabled":true,"lookbackSeconds":600},"collectionIntervalSeconds":60,"lookbackSeconds":300,"meters":{"bifurcation":[{"billingUnitSize":1000000,"countQuery":"sum
-    by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\"\"}[5m]) + rate(ceph_pool_wr{tenant!=\"\"}[5m]))","domain":"ceph","fanoutQuery":"count
-    by (tenant, resource_ref) (ceph_client_metadata{tenant!=\"\"})","intensityQuery":"sum
-    by (tenant, resource_ref) (rate(ceph_pool_rd_bytes{tenant!=\"\"}[5m]) + rate(ceph_pool_wr_bytes{tenant!=\"\"}[5m]))
-    / clamp_min(sum by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\"\"}[5m])
-    + rate(ceph_pool_wr{tenant!=\"\"}[5m])), 0.000001)","intensityUnit":"byte-per-operation","name":"ceph-client-io","occurrenceUnit":"operation","pricePerBillingUnit":0.01,"purpose":"data-access","referenceIntensity":4096,"resourceType":"storage-io"},{"billingUnitSize":1000000,"countQuery":"sum
-    by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\"\"}[5m])
-    + rate(pg_stat_database_xact_rollback{tenant!=\"\"}[5m]))","domain":"pigsty","fanoutQuery":"count
-    by (tenant, resource_ref) (pg_stat_activity_count{tenant!=\"\",state=\"active\"})","intensityQuery":"sum
-    by (tenant, resource_ref) (rate(pg_stat_database_tup_fetched{tenant!=\"\"}[5m])
-    + rate(pg_stat_database_tup_inserted{tenant!=\"\"}[5m]) + rate(pg_stat_database_tup_updated{tenant!=\"\"}[5m])
-    + rate(pg_stat_database_tup_deleted{tenant!=\"\"}[5m])) / clamp_min(sum by (tenant,
-    resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\"\"}[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\"\"}[5m])),
-    0.000001)","intensityUnit":"tuple-per-transaction","name":"pigsty-transactions","occurrenceUnit":"transaction","pricePerBillingUnit":0.02,"purpose":"transactional-workload","referenceIntensity":1,"resourceType":"database-transaction"},{"billingUnitSize":1000000,"countQuery":"sum
-    by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\"\"}[5m]))","domain":"networks","fanoutQuery":"count
-    by (tenant, resource_ref) (hubble_flows_processed_total{tenant!=\"\",destination!=\"\"})","intensityQuery":"sum
-    by (tenant, resource_ref) (rate(hubble_flow_bytes_total{tenant!=\"\"}[5m])) /
-    clamp_min(sum by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\"\"}[5m])),
-    0.000001)","intensityUnit":"byte-per-flow","name":"hubble-network-flows","occurrenceUnit":"flow","pricePerBillingUnit":0.005,"purpose":"service-connectivity","referenceIntensity":1500,"resourceType":"network-flow"},{"billingUnitSize":1000000,"countQuery":"sum
-    by (tenant, resource_ref) (rate(hyperglass_route_change_total{tenant!=\"\"}[5m]))","domain":"networks","fanoutQuery":"count
-    by (tenant, resource_ref) (hyperglass_route_path_info{tenant!=\"\"})","intensityQuery":"avg
-    by (tenant, resource_ref) (hyperglass_route_path_count{tenant!=\"\"})","intensityUnit":"path-per-change","name":"hyperglass-route-branches","occurrenceUnit":"route-change","pricePerBillingUnit":0.005,"purpose":"public-routing","referenceIntensity":1,"resourceType":"route-branch"}],"occupancy":[{"domain":"compute","name":"tenant-namespace-cpu-request","purpose":"workload-runtime","query":"label_replace((sum
-    by (exported_namespace) (max by (exported_namespace, exported_pod, exported_container)
-    (kube_pod_container_resource_requests{resource=\"cpu\"}) unless on (exported_namespace,
-    exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}) * on
-    (exported_namespace) group_left(label_tenancy_re8ch_com_tenant) max by (exported_namespace,
-    label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"})),
-    \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\")","resourceLabel":"namespace","resourceType":"namespace-cpu","serviceClass":"compute.workload.v1","tenantLabel":"label_tenancy_re8ch_com_tenant","unit":"core-second","valueKind":"gauge"},{"domain":"compute","name":"tenant-namespace-memory-request","purpose":"workload-runtime","query":"label_replace((sum
-    by (exported_namespace) (max by (exported_namespace, exported_pod, exported_container)
-    (kube_pod_container_resource_requests{resource=\"memory\"}) unless on (exported_namespace,
-    exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}) * on
-    (exported_namespace) group_left(label_tenancy_re8ch_com_tenant) max by (exported_namespace,
-    label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"})),
-    \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\") / 1073741824","resourceLabel":"namespace","resourceType":"namespace-memory","serviceClass":"compute.workload.v1","tenantLabel":"label_tenancy_re8ch_com_tenant","unit":"GiB-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"sandbox","name":"sandbox-cpu-request","pricePerBillingUnit":0.08,"purpose":"agent-execution","query":"sum
-    by (label_re8ch_com_tenant, label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\"cpu\"}
-    * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)
-    kube_pod_labels{label_opensandbox_re8ch_com_workload=\"true\",label_re8ch_com_tenant!=\"\"})","resourceLabel":"label_birfucate_re8ch_com_resource","resourceType":"sandbox-cpu","serviceClass":"sandbox.runtime.v1","tenantLabel":"label_re8ch_com_tenant","unit":"core-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"sandbox","name":"sandbox-memory-request","pricePerBillingUnit":0.03,"purpose":"agent-execution","query":"sum
-    by (label_re8ch_com_tenant, label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\"memory\"}
-    * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)
-    kube_pod_labels{label_opensandbox_re8ch_com_workload=\"true\",label_re8ch_com_tenant!=\"\"})
-    / 1073741824","resourceLabel":"label_birfucate_re8ch_com_resource","resourceType":"sandbox-memory","serviceClass":"sandbox.runtime.v1","tenantLabel":"label_re8ch_com_tenant","unit":"GiB-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"compute","name":"tenant-claim-cpu-request","pricePerBillingUnit":0.2,"purpose":"workload-runtime","query":"sum
-    by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,
-    exported_container) (kube_pod_container_resource_requests{resource=\"cpu\"}) *
-    on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)
-    max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}))","resourceLabel":"label_resource_ref","resourceType":"cpu","tenantLabel":"label_tenant","unit":"core-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"compute","name":"tenant-claim-memory-request","pricePerBillingUnit":0.03,"purpose":"workload-runtime","query":"sum
-    by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,
-    exported_container) (kube_pod_container_resource_requests{resource=\"memory\"})
-    * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)
-    max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}))
-    / 1073741824","resourceLabel":"label_resource_ref","resourceType":"memory","tenantLabel":"label_tenant","unit":"GiB-second","valueKind":"gauge"},{"domain":"compute","name":"tenant-workload-cpu-used","purpose":"workload-runtime","query":"sum
-    by (label_tenant, label_resource_ref) (rate(container_cpu_usage_seconds_total{container!=\"\",image!=\"\"}[5m])
-    * on (namespace, pod) group_left(label_tenant, label_resource_ref) label_replace(label_replace(max
-    by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}),
-    \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"), \"pod\", \"$1\", \"exported_pod\",
-    \"(.+)\"))","resourceLabel":"label_resource_ref","resourceType":"cpu-used","tenantLabel":"label_tenant","unit":"core-second","valueKind":"gauge"},{"domain":"compute","name":"tenant-workload-memory-used","purpose":"workload-runtime","query":"sum
-    by (label_tenant, label_resource_ref) (container_memory_working_set_bytes{container!=\"\",image!=\"\"}
-    * on (namespace, pod) group_left(label_tenant, label_resource_ref) label_replace(label_replace(max
-    by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}),
-    \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"), \"pod\", \"$1\", \"exported_pod\",
-    \"(.+)\")) / 1073741824","resourceLabel":"label_resource_ref","resourceType":"memory-used","tenantLabel":"label_tenant","unit":"GiB-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"compute","name":"tenant-claim-ephemeral-storage-request","pricePerBillingUnit":0.005,"purpose":"workload-scratch","query":"sum
-    by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,
-    exported_container) (kube_pod_container_resource_requests{resource=\"ephemeral_storage\"})
-    * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)
-    max by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\"true\"}))
-    / 1073741824","resourceLabel":"label_resource_ref","resourceType":"ephemeral-storage","tenantLabel":"label_tenant","unit":"GiB-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"ceph","name":"ceph-volume-capacity","pricePerBillingUnit":0.002,"purpose":"persistent-data","query":"sum
-    by (label_tenant, label_resource_ref) ((kube_persistentvolumeclaim_resource_requests_storage_bytes
-    * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)
-    kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\"true\"})
-    * on (namespace, persistentvolumeclaim) group_left() (kube_persistentvolumeclaim_status_phase{phase=\"Bound\"}
-    == 1)) / 1073741824","resourceLabel":"label_resource_ref","resourceType":"block-storage","tenantLabel":"label_tenant","unit":"GiB-second","valueKind":"gauge"},{"domain":"ceph","name":"ceph-volume-requested","purpose":"requested-capacity","query":"sum
-    by (label_tenant, label_resource_ref) (kube_persistentvolumeclaim_resource_requests_storage_bytes
-    * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)
-    kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\"true\"})
-    / 1073741824","resourceLabel":"label_resource_ref","resourceType":"storage-request","tenantLabel":"label_tenant","unit":"GiB-second","valueKind":"gauge"},{"domain":"ceph","name":"ceph-volume-used","purpose":"occupied-capacity","query":"sum
-    by (label_tenant, label_resource_ref) (max by (namespace, persistentvolumeclaim)
-    (kubelet_volume_stats_used_bytes) * on (namespace, persistentvolumeclaim) group_left(label_tenant,
-    label_resource_ref) kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\"true\"})
-    / 1073741824","resourceLabel":"label_resource_ref","resourceType":"storage-used","tenantLabel":"label_tenant","unit":"GiB-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"pigsty","name":"pigsty-database-storage","pricePerBillingUnit":0.003,"purpose":"transactional-data","query":"sum
-    by (tenant, resource_ref) (pg_database_size_bytes{tenant!=\"\"}) / 1073741824","resourceType":"database-storage","unit":"GiB-second","valueKind":"gauge"},{"billingUnitSize":3600,"domain":"networks","name":"network-public-ip","pricePerBillingUnit":0.01,"purpose":"public-ingress","query":"sum
-    by (tenant, resource_ref) (public_edge_service_info{tenant!=\"\"})","resourceType":"public-ip","unit":"IP-second","valueKind":"gauge"}],"usage":[{"costFromQuantity":true,"currency":"USD","domain":"ai-gateway","name":"ai-gateway-provider-spend","purpose":"model-inference","query":"sum
-    by (team_alias, requested_model) (rate(litellm_spend_metric_total{team_alias!=\"\"}[5m]))","resourceLabel":"requested_model","resourceType":"model-spend","serviceClass":"ai.model-gateway.v1","tenantLabel":"team_alias","unit":"USD","valueKind":"rate"},{"domain":"ai-gateway","name":"ai-gateway-input-tokens","purpose":"model-inference","query":"sum
-    by (team_alias, requested_model) (rate(litellm_input_tokens_metric_total{team_alias!=\"\"}[5m]))","resourceLabel":"requested_model","resourceType":"model-token","serviceClass":"ai.model-gateway.v1","tenantLabel":"team_alias","unit":"token","valueKind":"rate"},{"domain":"ai-gateway","name":"ai-gateway-output-tokens","purpose":"model-inference","query":"sum
-    by (team_alias, requested_model) (rate(litellm_output_tokens_metric_total{team_alias!=\"\"}[5m]))","resourceLabel":"requested_model","resourceType":"model-token","serviceClass":"ai.model-gateway.v1","tenantLabel":"team_alias","unit":"token","valueKind":"rate"},{"costFromQuantity":true,"currency":"USD","domain":"ai-gateway","name":"ai-gateway-tool-spend","purpose":"tenant-tool-call","query":"sum
-    by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_call_spend_metric_total{team_alias!=\"\"}[5m]))","resourceLabel":"mcp_server_name","resourceType":"tool-spend","serviceClass":"ai.model-gateway.v1","tenantLabel":"team_alias","unit":"USD","valueKind":"rate"},{"domain":"ai-gateway","name":"ai-gateway-tool-calls","purpose":"tenant-tool-call","query":"sum
-    by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_calls_total{team_alias!=\"\"}[5m]))","resourceLabel":"mcp_server_name","resourceType":"tool-call","serviceClass":"ai.model-gateway.v1","tenantLabel":"team_alias","unit":"call","valueKind":"rate"}]},"nodeCostAllocation":{"currencyLabel":"currency","enabled":true,"hourlyCostQuery":"re8ch_node_hourly_cost{status=\"confirmed\"}","nodeLabel":"node","resources":[{"capacityQuery":"max
-    by (node) (kube_node_status_allocatable{resource=\"cpu\",unit=\"core\"})","name":"cpu","unit":"core-second","usageQuery":"sum
-    by (node, label_tenancy_re8ch_com_tenant) (rate(container_cpu_usage_seconds_total{container!=\"\",image!=\"\"}[5m])
-    * on (namespace) group_left(label_tenancy_re8ch_com_tenant) label_replace(max
-    by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"}),
-    \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"))"},{"capacityQuery":"max
-    by (node) (kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"}) /
-    1073741824","name":"ram","unit":"GiB-second","usageQuery":"sum by (node, label_tenancy_re8ch_com_tenant)
-    (container_memory_working_set_bytes{container!=\"\",image!=\"\"} * on (namespace)
-    group_left(label_tenancy_re8ch_com_tenant) label_replace(max by (exported_namespace,
-    label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\"\"}),
-    \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\")) / 1073741824"}],"tenantLabel":"label_tenancy_re8ch_com_tenant","weightQuery":"re8ch_node_cost_allocation_weight{status=\"confirmed\"}"},"opencost":{"allocationPath":"/allocation/compute?window=1h\u0026aggregate=namespace","baseURL":"http://opencost.opencost.svc.cluster.local:9003","enabled":true},"outbox":{"enabled":false,"retentionDays":30,"size":"1Gi","storageClassName":"rbd-r640"},"pricing":{"currency":"CNY","enabled":false,"rateCardRef":"re8ch-showback-2026-09"},"prometheus":{"baseURL":"http://vmsingle-opencost.observability-system.svc.cluster.local:8428","queryBaseURL":"http://vmselect-re8ch-metrics.observability-system.svc.cluster.local:8481/select/0/prometheus","timeoutSeconds":15,"writePath":"/api/v1/import/prometheus"},"tenantLabels":{"resource":"resource_ref","tenant":"tenant"},"usageSink":{"allowedTenants":["re8ch"],"enabled":true,"timeoutSeconds":10,"url":"http://tenant-infrastructure.tenant-infrastructure.svc.cluster.local/internal/usage-events"}}
-
-    '
+  config.json: "{\n  \"browserAPI\": {\n    \"enabled\": false,\n    \"lookbackSeconds\"\
+    : 600\n  },\n  \"collectionIntervalSeconds\": 60,\n  \"lookbackSeconds\": 300,\n\
+    \  \"meters\": {\n    \"bifurcation\": [\n      {\n        \"billingUnitSize\"\
+    : 1000000,\n        \"countQuery\": \"sum by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\\\
+    \"\\\"}[5m]) + rate(ceph_pool_wr{tenant!=\\\"\\\"}[5m]))\",\n        \"domain\"\
+    : \"ceph\",\n        \"fanoutQuery\": \"count by (tenant, resource_ref) (ceph_client_metadata{tenant!=\\\
+    \"\\\"})\",\n        \"intensityQuery\": \"sum by (tenant, resource_ref) (rate(ceph_pool_rd_bytes{tenant!=\\\
+    \"\\\"}[5m]) + rate(ceph_pool_wr_bytes{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
+    \ by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\\\"\\\"}[5m]) + rate(ceph_pool_wr{tenant!=\\\
+    \"\\\"}[5m])), 0.000001)\",\n        \"intensityUnit\": \"byte-per-operation\"\
+    ,\n        \"name\": \"ceph-client-io\",\n        \"occurrenceUnit\": \"operation\"\
+    ,\n        \"pricePerBillingUnit\": 0.01,\n        \"purpose\": \"data-access\"\
+    ,\n        \"referenceIntensity\": 4096,\n        \"resourceType\": \"storage-io\"\
+    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
+    : \"sum by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\\\
+    \"\\\"}[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\\\"\\\"}[5m]))\",\n\
+    \        \"domain\": \"pigsty\",\n        \"fanoutQuery\": \"count by (tenant,\
+    \ resource_ref) (pg_stat_activity_count{tenant!=\\\"\\\",state=\\\"active\\\"\
+    })\",\n        \"intensityQuery\": \"sum by (tenant, resource_ref) (rate(pg_stat_database_tup_fetched{tenant!=\\\
+    \"\\\"}[5m]) + rate(pg_stat_database_tup_inserted{tenant!=\\\"\\\"}[5m]) + rate(pg_stat_database_tup_updated{tenant!=\\\
+    \"\\\"}[5m]) + rate(pg_stat_database_tup_deleted{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
+    \ by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\\\"\\\"\
+    }[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\\\"\\\"}[5m])), 0.000001)\"\
+    ,\n        \"intensityUnit\": \"tuple-per-transaction\",\n        \"name\": \"\
+    pigsty-transactions\",\n        \"occurrenceUnit\": \"transaction\",\n       \
+    \ \"pricePerBillingUnit\": 0.02,\n        \"purpose\": \"transactional-workload\"\
+    ,\n        \"referenceIntensity\": 1,\n        \"resourceType\": \"database-transaction\"\
+    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
+    : \"sum by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\\\
+    \"\\\"}[5m]))\",\n        \"domain\": \"networks\",\n        \"fanoutQuery\":\
+    \ \"count by (tenant, resource_ref) (hubble_flows_processed_total{tenant!=\\\"\
+    \\\",destination!=\\\"\\\"})\",\n        \"intensityQuery\": \"sum by (tenant,\
+    \ resource_ref) (rate(hubble_flow_bytes_total{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
+    \ by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\\\"\\\"\
+    }[5m])), 0.000001)\",\n        \"intensityUnit\": \"byte-per-flow\",\n       \
+    \ \"name\": \"hubble-network-flows\",\n        \"occurrenceUnit\": \"flow\",\n\
+    \        \"pricePerBillingUnit\": 0.005,\n        \"purpose\": \"service-connectivity\"\
+    ,\n        \"referenceIntensity\": 1500,\n        \"resourceType\": \"network-flow\"\
+    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
+    : \"sum by (tenant, resource_ref) (rate(hyperglass_route_change_total{tenant!=\\\
+    \"\\\"}[5m]))\",\n        \"domain\": \"networks\",\n        \"fanoutQuery\":\
+    \ \"count by (tenant, resource_ref) (hyperglass_route_path_info{tenant!=\\\"\\\
+    \"})\",\n        \"intensityQuery\": \"avg by (tenant, resource_ref) (hyperglass_route_path_count{tenant!=\\\
+    \"\\\"})\",\n        \"intensityUnit\": \"path-per-change\",\n        \"name\"\
+    : \"hyperglass-route-branches\",\n        \"occurrenceUnit\": \"route-change\"\
+    ,\n        \"pricePerBillingUnit\": 0.005,\n        \"purpose\": \"public-routing\"\
+    ,\n        \"referenceIntensity\": 1,\n        \"resourceType\": \"route-branch\"\
+    \n      }\n    ],\n    \"occupancy\": [\n      {\n        \"domain\": \"compute\"\
+    ,\n        \"name\": \"tenant-namespace-cpu-request\",\n        \"purpose\": \"\
+    workload-runtime\",\n        \"query\": \"label_replace((sum by (exported_namespace)\
+    \ (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
+    \"cpu\\\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
+    \"true\\\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant)\
+    \ max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"})), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \")\",\n        \"resourceLabel\": \"namespace\",\n        \"resourceType\": \"\
+    namespace-cpu\",\n        \"serviceClass\": \"compute.workload.v1\",\n       \
+    \ \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\",\n        \"unit\": \"core-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"domain\": \"\
+    compute\",\n        \"name\": \"tenant-namespace-memory-request\",\n        \"\
+    purpose\": \"workload-runtime\",\n        \"query\": \"label_replace((sum by (exported_namespace)\
+    \ (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
+    \"memory\\\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
+    \"true\\\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant)\
+    \ max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"})), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \") / 1073741824\",\n        \"resourceLabel\": \"namespace\",\n        \"resourceType\"\
+    : \"namespace-memory\",\n        \"serviceClass\": \"compute.workload.v1\",\n\
+    \        \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\",\n        \"unit\"\
+    : \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n     \
+    \   \"billingUnitSize\": 3600,\n        \"domain\": \"sandbox\",\n        \"name\"\
+    : \"sandbox-cpu-request\",\n        \"pricePerBillingUnit\": 0.08,\n        \"\
+    purpose\": \"agent-execution\",\n        \"query\": \"sum by (label_re8ch_com_tenant,\
+    \ label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\\\
+    \"cpu\\\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)\
+    \ kube_pod_labels{label_opensandbox_re8ch_com_workload=\\\"true\\\",label_re8ch_com_tenant!=\\\
+    \"\\\"})\",\n        \"resourceLabel\": \"label_birfucate_re8ch_com_resource\"\
+    ,\n        \"resourceType\": \"sandbox-cpu\",\n        \"serviceClass\": \"sandbox.runtime.v1\"\
+    ,\n        \"tenantLabel\": \"label_re8ch_com_tenant\",\n        \"unit\": \"\
+    core-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"\
+    billingUnitSize\": 3600,\n        \"domain\": \"sandbox\",\n        \"name\":\
+    \ \"sandbox-memory-request\",\n        \"pricePerBillingUnit\": 0.03,\n      \
+    \  \"purpose\": \"agent-execution\",\n        \"query\": \"sum by (label_re8ch_com_tenant,\
+    \ label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\\\
+    \"memory\\\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)\
+    \ kube_pod_labels{label_opensandbox_re8ch_com_workload=\\\"true\\\",label_re8ch_com_tenant!=\\\
+    \"\\\"}) / 1073741824\",\n        \"resourceLabel\": \"label_birfucate_re8ch_com_resource\"\
+    ,\n        \"resourceType\": \"sandbox-memory\",\n        \"serviceClass\": \"\
+    sandbox.runtime.v1\",\n        \"tenantLabel\": \"label_re8ch_com_tenant\",\n\
+    \        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n\
+    \      {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"compute\"\
+    ,\n        \"name\": \"tenant-claim-cpu-request\",\n        \"pricePerBillingUnit\"\
+    : 0.2,\n        \"purpose\": \"workload-runtime\",\n        \"query\": \"sum by\
+    \ (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,\
+    \ exported_container) (kube_pod_container_resource_requests{resource=\\\"cpu\\\
+    \"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)\
+    \ max by (exported_namespace, exported_pod, label_tenant, label_resource_ref)\
+    \ (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"true\\\"}))\",\n    \
+    \    \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\": \"\
+    cpu\",\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\": \"core-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"billingUnitSize\"\
+    : 3600,\n        \"domain\": \"compute\",\n        \"name\": \"tenant-claim-memory-request\"\
+    ,\n        \"pricePerBillingUnit\": 0.03,\n        \"purpose\": \"workload-runtime\"\
+    ,\n        \"query\": \"sum by (label_tenant, label_resource_ref) (max by (exported_namespace,\
+    \ exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
+    \"memory\\\"}) * on (exported_namespace, exported_pod) group_left(label_tenant,\
+    \ label_resource_ref) max by (exported_namespace, exported_pod, label_tenant,\
+    \ label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"\
+    true\\\"})) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\"\
+    ,\n        \"resourceType\": \"memory\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"domain\": \"compute\",\n        \"name\": \"tenant-workload-cpu-used\"\
+    ,\n        \"purpose\": \"workload-runtime\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) (rate(container_cpu_usage_seconds_total{container!=\\\"\\\
+    \",image!=\\\"\\\"}[5m]) * on (namespace, pod) group_left(label_tenant, label_resource_ref)\
+    \ label_replace(label_replace(max by (exported_namespace, exported_pod, label_tenant,\
+    \ label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"\
+    true\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \"), \\\"pod\\\", \\\"$1\\\", \\\"exported_pod\\\", \\\"(.+)\\\"))\",\n      \
+    \  \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\": \"cpu-used\"\
+    ,\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\": \"core-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"domain\": \"\
+    compute\",\n        \"name\": \"tenant-workload-memory-used\",\n        \"purpose\"\
+    : \"workload-runtime\",\n        \"query\": \"sum by (label_tenant, label_resource_ref)\
+    \ (container_memory_working_set_bytes{container!=\\\"\\\",image!=\\\"\\\"} * on\
+    \ (namespace, pod) group_left(label_tenant, label_resource_ref) label_replace(label_replace(max\
+    \ by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
+    \"true\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"\
+    (.+)\\\"), \\\"pod\\\", \\\"$1\\\", \\\"exported_pod\\\", \\\"(.+)\\\")) / 1073741824\"\
+    ,\n        \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\"\
+    : \"memory-used\",\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\"\
+    : \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n     \
+    \   \"billingUnitSize\": 3600,\n        \"domain\": \"compute\",\n        \"name\"\
+    : \"tenant-claim-ephemeral-storage-request\",\n        \"pricePerBillingUnit\"\
+    : 0.005,\n        \"purpose\": \"workload-scratch\",\n        \"query\": \"sum\
+    \ by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,\
+    \ exported_container) (kube_pod_container_resource_requests{resource=\\\"ephemeral_storage\\\
+    \"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)\
+    \ max by (exported_namespace, exported_pod, label_tenant, label_resource_ref)\
+    \ (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"true\\\"})) / 1073741824\"\
+    ,\n        \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\"\
+    : \"ephemeral-storage\",\n        \"tenantLabel\": \"label_tenant\",\n       \
+    \ \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n    \
+    \  {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"ceph\",\n    \
+    \    \"name\": \"ceph-volume-capacity\",\n        \"pricePerBillingUnit\": 0.002,\n\
+    \        \"purpose\": \"persistent-data\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) ((kube_persistentvolumeclaim_resource_requests_storage_bytes\
+    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
+    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
+    \"}) * on (namespace, persistentvolumeclaim) group_left() (kube_persistentvolumeclaim_status_phase{phase=\\\
+    \"Bound\\\"} == 1)) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\"\
+    ,\n        \"resourceType\": \"block-storage\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"domain\": \"ceph\",\n        \"name\": \"ceph-volume-requested\"\
+    ,\n        \"purpose\": \"requested-capacity\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) (kube_persistentvolumeclaim_resource_requests_storage_bytes\
+    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
+    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
+    \"}) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\",\n   \
+    \     \"resourceType\": \"storage-request\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"domain\": \"ceph\",\n        \"name\": \"ceph-volume-used\"\
+    ,\n        \"purpose\": \"occupied-capacity\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) (max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)\
+    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
+    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
+    \"}) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\",\n   \
+    \     \"resourceType\": \"storage-used\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"pigsty\"\
+    ,\n        \"name\": \"pigsty-database-storage\",\n        \"pricePerBillingUnit\"\
+    : 0.003,\n        \"purpose\": \"transactional-data\",\n        \"query\": \"\
+    sum by (tenant, resource_ref) (pg_database_size_bytes{tenant!=\\\"\\\"}) / 1073741824\"\
+    ,\n        \"resourceType\": \"database-storage\",\n        \"unit\": \"GiB-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"billingUnitSize\"\
+    : 3600,\n        \"domain\": \"networks\",\n        \"name\": \"network-public-ip\"\
+    ,\n        \"pricePerBillingUnit\": 0.01,\n        \"purpose\": \"public-ingress\"\
+    ,\n        \"query\": \"sum by (tenant, resource_ref) (public_edge_service_info{tenant!=\\\
+    \"\\\"})\",\n        \"resourceType\": \"public-ip\",\n        \"unit\": \"IP-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      }\n    ],\n    \"usage\": [\n     \
+    \ {\n        \"costFromQuantity\": true,\n        \"currency\": \"USD\",\n   \
+    \     \"domain\": \"ai-gateway\",\n        \"name\": \"ai-gateway-provider-spend\"\
+    ,\n        \"purpose\": \"model-inference\",\n        \"query\": \"sum by (team_alias,\
+    \ requested_model) (rate(litellm_spend_metric_total{team_alias!=\\\"\\\"}[5m]))\"\
+    ,\n        \"resourceLabel\": \"requested_model\",\n        \"resourceType\":\
+    \ \"model-spend\",\n        \"serviceClass\": \"ai.model-gateway.v1\",\n     \
+    \   \"tenantLabel\": \"team_alias\",\n        \"unit\": \"USD\",\n        \"valueKind\"\
+    : \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\",\n        \"\
+    name\": \"ai-gateway-input-tokens\",\n        \"purpose\": \"model-inference\"\
+    ,\n        \"query\": \"sum by (team_alias, requested_model) (rate(litellm_input_tokens_metric_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"requested_model\",\n        \"\
+    resourceType\": \"model-token\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"token\",\n  \
+    \      \"valueKind\": \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\"\
+    ,\n        \"name\": \"ai-gateway-output-tokens\",\n        \"purpose\": \"model-inference\"\
+    ,\n        \"query\": \"sum by (team_alias, requested_model) (rate(litellm_output_tokens_metric_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"requested_model\",\n        \"\
+    resourceType\": \"model-token\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"token\",\n  \
+    \      \"valueKind\": \"rate\"\n      },\n      {\n        \"costFromQuantity\"\
+    : true,\n        \"currency\": \"USD\",\n        \"domain\": \"ai-gateway\",\n\
+    \        \"name\": \"ai-gateway-tool-spend\",\n        \"purpose\": \"tenant-tool-call\"\
+    ,\n        \"query\": \"sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_call_spend_metric_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"mcp_server_name\",\n        \"\
+    resourceType\": \"tool-spend\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"USD\",\n    \
+    \    \"valueKind\": \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\"\
+    ,\n        \"name\": \"ai-gateway-tool-calls\",\n        \"purpose\": \"tenant-tool-call\"\
+    ,\n        \"query\": \"sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_calls_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"mcp_server_name\",\n        \"\
+    resourceType\": \"tool-call\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"call\",\n   \
+    \     \"valueKind\": \"rate\"\n      }\n    ]\n  },\n  \"nodeCostAllocation\"\
+    : {\n    \"currencyLabel\": \"currency\",\n    \"enabled\": true,\n    \"hourlyCostQuery\"\
+    : \"re8ch_node_hourly_cost{status=\\\"confirmed\\\"}\",\n    \"nodeLabel\": \"\
+    node\",\n    \"resources\": [\n      {\n        \"capacityQuery\": \"max by (node)\
+    \ (kube_node_status_allocatable{resource=\\\"cpu\\\",unit=\\\"core\\\"})\",\n\
+    \        \"name\": \"cpu\",\n        \"unit\": \"core-second\",\n        \"usageQuery\"\
+    : \"sum by (node, label_tenancy_re8ch_com_tenant) (rate(container_cpu_usage_seconds_total{container!=\\\
+    \"\\\",image!=\\\"\\\"}[5m]) * on (namespace) group_left(label_tenancy_re8ch_com_tenant)\
+    \ label_replace(max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \"))\"\n      },\n      {\n        \"capacityQuery\": \"max by (node) (kube_node_status_allocatable{resource=\\\
+    \"memory\\\",unit=\\\"byte\\\"}) / 1073741824\",\n        \"name\": \"ram\",\n\
+    \        \"unit\": \"GiB-second\",\n        \"usageQuery\": \"sum by (node, label_tenancy_re8ch_com_tenant)\
+    \ (container_memory_working_set_bytes{container!=\\\"\\\",image!=\\\"\\\"} * on\
+    \ (namespace) group_left(label_tenancy_re8ch_com_tenant) label_replace(max by\
+    \ (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \")) / 1073741824\"\n      }\n    ],\n    \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\"\
+    ,\n    \"weightQuery\": \"re8ch_node_cost_allocation_weight{status=\\\"confirmed\\\
+    \"}\"\n  },\n  \"opencost\": {\n    \"allocationPath\": \"/allocation/compute?window=1h&aggregate=namespace\"\
+    ,\n    \"baseURL\": \"http://opencost.opencost.svc.cluster.local:9003\",\n   \
+    \ \"enabled\": true\n  },\n  \"outbox\": {\n    \"enabled\": true,\n    \"retentionDays\"\
+    : 30,\n    \"size\": \"1Gi\",\n    \"storageClassName\": \"rbd-r640\"\n  },\n\
+    \  \"pricing\": {\n    \"currency\": \"CNY\",\n    \"enabled\": false,\n    \"\
+    rateCardRef\": \"re8ch-showback-2026-09\"\n  },\n  \"prometheus\": {\n    \"baseURL\"\
+    : \"http://vmsingle-opencost.observability-system.svc.cluster.local:8428\",\n\
+    \    \"queryBaseURL\": \"http://vmselect-re8ch-metrics.observability-system.svc.cluster.local:8481/select/0/prometheus\"\
+    ,\n    \"timeoutSeconds\": 15,\n    \"writePath\": \"/api/v1/import/prometheus\"\
+    \n  },\n  \"tenantLabels\": {\n    \"resource\": \"resource_ref\",\n    \"tenant\"\
+    : \"tenant\"\n  },\n  \"usageSink\": {\n    \"allowedTenants\": [\n      \"re8ch\"\
+    \n    ],\n    \"enabled\": false\n  }\n}\n"
   collector.py: "#!/usr/bin/env python3\n\"\"\"Prometheus-backed Occupancy and Bifurcation\
     \ usage collector.\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\n\
     import json\nimport math\nimport os\nimport sqlite3\nimport threading\nimport\
@@ -380,7 +516,10 @@ data:
     CREATE TABLE IF NOT EXISTS events(event_id TEXT PRIMARY KEY,event_json TEXT NOT\
     \ NULL,created_at INTEGER NOT NULL,delivered_at INTEGER)\")\n\n    def connect(self):\n\
     \        return sqlite3.connect(self.path)\n\n    def put(self, event: dict[str,\
-    \ Any]) -> None:\n        with self.connect() as db:\n            db.execute(\"\
+    \ Any]) -> None:\n        with self.connect() as db:\n            existing = db.execute(\"\
+    SELECT event_json FROM events WHERE event_id=?\", (event[\"eventId\"],)).fetchone()\n\
+    \            if existing and json.loads(existing[0]) != event:\n             \
+    \   raise ValueError(\"usage event idempotency conflict\")\n            db.execute(\"\
     INSERT OR IGNORE INTO events VALUES(?,?,?,NULL)\", (event[\"eventId\"], json.dumps(event,\
     \ sort_keys=True), int(time.time())))\n\n    def pending(self, limit: int = 100)\
     \ -> list[tuple[str, dict[str, Any]]]:\n        with self.connect() as db:\n \
@@ -634,9 +773,12 @@ data:
     collectionIntervalSeconds\", 60)))\n    end = int(time.time())\n    while True:\n\
     \        start, end = end, int(time.time())\n        if end <= start:\n      \
     \      start = end - interval\n        try:\n            collect_once(config,\
-    \ outbox, start, end)\n            READY, LAST_SUCCESS = True, time.time()\n \
-    \           publish_metrics(config)\n            deliver(config, outbox)\n   \
-    \         outbox.prune(int(config.get(\"outbox\", {}).get(\"retentionDays\", 30)))\n\
+    \ outbox, start, end)\n            with outbox.connect() as db:\n            \
+    \    pending = db.execute(\"SELECT count(*) FROM events WHERE delivered_at IS\
+    \ NULL\").fetchone()[0]\n            set_metric(\"birfucate_outbox_pending_events\"\
+    , {}, pending)\n            READY, LAST_SUCCESS = True, time.time()\n        \
+    \    publish_metrics(config)\n            deliver(config, outbox)\n          \
+    \  outbox.prune(int(config.get(\"outbox\", {}).get(\"retentionDays\", 30)))\n\
     \        except Exception as exc:\n            READY = False\n            print(json.dumps({\"\
     level\": \"error\", \"event\": \"collection_failed\", \"error\": str(exc)}), flush=True)\n\
     \        time.sleep(interval)\n\n\ndef main() -> None:\n    config, outbox = load_config(),\
@@ -993,3 +1135,16 @@ metadata:
     app.kubernetes.io/version: 0.4.0
     app.kubernetes.io/managed-by: Helm
   namespace: observability-ai
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: biziops-metering-state-v1
+  namespace: observability-ai
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: rbd-r640
+  resources:
+    requests:
+      storage: 1Gi
