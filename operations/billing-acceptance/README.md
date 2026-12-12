@@ -81,3 +81,8 @@ before committing the Identity handoff, and stores the old RPC definition in a
 new private evidence directory. The connection is local and SSL-required. The
 reader has no write or native-table privileges. Keep source hashes with the
 supplier migration ledgers and verify ordinary callers and the live Re8ch tool.
+
+The adopted PostgreSQL local HBA authenticates members of `dbrole_readonly`.
+The dedicated reader joins it with both INHERIT and SET disabled, so this
+authentication membership does not convey the group's data privileges. Do not
+broaden HBA or grant raw native-table access to make this projection connect.
