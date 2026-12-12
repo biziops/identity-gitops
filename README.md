@@ -19,12 +19,14 @@ consumes the independent IdP; service-backend is not the product publisher.
 
 | Customer | Identity deployment | Billing deployment | Bifurcate deployment |
 | --- | --- | --- | --- |
-| RE8CH | [Gateway / OAuth](https://github.com/biziops/identity-gitops/actions/runs/48908387281) · [database APIs / Studio](https://github.com/biziops/identity-gitops/actions/runs/48908374773) | [Billing](https://github.com/biziops/identity-gitops/actions/runs/48908393371) · [native payments](https://github.com/biziops/identity-gitops/actions/runs/48908368725) | [Usage / integration runtime](https://github.com/biziops/identity-gitops/actions/runs/48908380686) |
+| RE8CH | [Gateway / OAuth](https://github.com/biziops/identity-gitops/actions/runs/48908387281) · [database APIs / Studio](https://github.com/biziops/identity-gitops/actions/runs/48908374773) | [Billing](https://github.com/biziops/identity-gitops/actions/runs/48977986469) · [native payments](https://github.com/biziops/identity-gitops/actions/runs/48977982009) | [Usage / integration runtime](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
 
 Each cell keeps its own execution receipts and dated runtime observations in
 [installation parameters](customers/customers.json). RE8CH is one customer
 installation. These are snapshots, not live monitoring or an aggregate verdict.
-Pricing and automatic charging are disabled.
+Physical observations never charge. Model measurements require an explicit
+quota and internal Credit budget; currency exchange uses the funds pool.
+Direct cash checkout is disabled.
 
 ## Independent reconciliation and success
 
@@ -104,4 +106,4 @@ Cross-organization references use `owner/repository#number` or full URLs. See
 
 ## Identity API and ownership
 
-[API reference](api/identity/index.html) · [Domain ownership](docs/DOMAIN-OWNERSHIP.md) · [Machine-readable inventory](api/ownership.json). These pinned projections are not production migration or runtime attestations.
+[Runnable OpenAPI reference](https://biziops.github.io/identity-gitops/api/) · [Identity API reference](api/identity/index.html) · [Domain ownership](docs/DOMAIN-OWNERSHIP.md) · [Machine-readable inventory](api/ownership.json). These pinned projections are not production migration or runtime attestations.
