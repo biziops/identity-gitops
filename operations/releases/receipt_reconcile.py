@@ -72,8 +72,6 @@ def run(report):
         if differs:
             changed.append(item)
     if changed:
-        if rid == "agent-runtime-domain-toolhive-system":
-            raise ValueError("ToolHive replay awaits dedicated runtime acceptance")
         require_accepted()
         result = executor.reconcile(contract, operation, root / "pulled/release.bundle", root / "executor-state")
         (root / "executor-result.json").write_text(json.dumps(result))
@@ -98,7 +96,7 @@ if __name__ == "__main__":
     except Exception as error:
         # API errors can contain decrypted values or command input.
         report.update(outcome="blocked", error=type(error).__name__)
-        if type(error) is ValueError and str(error) in {"accepted state changed", "release ownership differs", "ToolHive replay awaits dedicated runtime acceptance", "readback differs", "executor did not restore health"}:
+        if type(error) is ValueError and str(error) in {"accepted state changed", "release ownership differs", "readback differs", "executor did not restore health"}:
             report["reason"] = str(error)
         if type(error).__name__ == "Rejected":
             report["reason"] = safe_failure_reason(error)
