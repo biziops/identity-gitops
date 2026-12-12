@@ -1,10 +1,10 @@
 name: API conformance
 on:
   pull_request:
-    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'sql/*billing*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
+    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
   push:
     branches: [main]
-    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'sql/*billing*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
+    paths: ['api/**', 'openapi/**', 'functions/**/openapi.yaml', 'operations/api/**', 'contracts/api-*', 'formal/**', 'sql/*.sql', 'tests/test_api_conformance.py', '.github/workflows/api-conformance.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
