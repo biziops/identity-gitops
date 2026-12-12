@@ -252,7 +252,7 @@ jobs:
           if-no-files-found: error
   execute:
     concurrency:
-      group: identity-access-runtime-write
+      group: identity-access-runtime-write-${{ needs.validate.outputs.release-id }}
       queue: max
       cancel-in-progress: false
     if: always() && inputs.execute && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && (needs.compile-sign.result == 'success' || (inputs.mode != 'publish' && needs.compile-sign.result == 'skipped'))
