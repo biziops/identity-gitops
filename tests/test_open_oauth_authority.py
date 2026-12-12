@@ -124,3 +124,14 @@ def test_open_oauth_has_an_exact_non_pruning_release_contract():
         "requireExisting": False,
     }
     assert contract["spec"]["lifecycle"]["prune"] is False
+
+
+def test_helper_guards_are_bound_to_reviewed_function_bodies():
+    import hashlib
+    config, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/oauth-application-runtime.yaml').read_text())
+    sql = config['data']['migration.sql']
+    for name in ('active_oauth_org', 'can_manage_oauth_application'):
+        definition = sql.split('create or replace function core.' + name)[1].split('\\endif')[0]
+        assert hashlib.sha256(definition.split('$$')[1].encode()).hexdigest() in definition
+        assert "has_function_privilege(current_user" in definition and "aclexplode" in definition
+    assert 'ttlSecondsAfterFinished' not in job['spec']

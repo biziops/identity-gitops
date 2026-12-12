@@ -299,6 +299,39 @@ class Executor:
         except ExistingObjectError as error:
             raise Rejected(str(error)) from None
 
+    def retry_failed_oauth(self, item, manager):
+        """Expire the terminal pre-patch Job only. Kubernetes cannot restart it in place."""
+        name = "supabase-oauth-application-runtime-v2"
+        marker = "biziops.com/retry-failed-migration"
+        release = "identity-access-domain-supabase-identity"
+        if (manager != "re8ch-release/" + release or
+                object_identity(item) != "batch/Job/supabase-identity/" + name or
+                item["metadata"].get("annotations", {}).get(marker) != "oauth-ownership-v1"):
+            return
+        get = ["kubectl", "get", "job", name, "-n", "supabase-identity", "--ignore-not-found", "-o", "json"]
+        raw = self.command(get).stdout.strip()
+        if not raw:
+            return
+        live = json.loads(raw)
+        annotations = live["metadata"].get("annotations", {})
+        if annotations.get("delivery.re8ch.com/release-id") != release:
+            raise Rejected("unexpected migration job ownership")
+        status = live.get("status", {})
+        if marker in annotations or status.get("active") or status.get("succeeded") or not any(
+                c.get("type") == "Failed" and c.get("status") == "True"
+                and c.get("reason") == "BackoffLimitExceeded" for c in status.get("conditions", [])):
+            return
+        expiring = json.loads(json.dumps(item))
+        expiring["metadata"]["resourceVersion"] = live["metadata"]["resourceVersion"]
+        expiring["spec"]["ttlSecondsAfterFinished"] = 0
+        self.apply([expiring], manager, dry_run=True)
+        self.apply([expiring], manager, dry_run=False)
+        for _ in range(30):
+            if not self.command(get).stdout.strip():
+                return
+            self.sleeper(1)
+        raise Rejected("failed migration Job did not expire")
+
     def apply(self, objects: list[dict], field_manager: str, dry_run: bool,
               force_objects: set[str] | None = None, require_existing: bool = False) -> None:
         for item in objects:
@@ -596,8 +629,14 @@ class Executor:
         command_timed_out = False
         try:
             for stage in stages:
-                for identity in stage["inventory"]:
+                # Mount the reviewed SQL before creating or retrying the one-shot migration.
+                oauth = "batch/Job/supabase-identity/supabase-oauth-application-runtime-v2"
+                for identity in sorted(stage["inventory"], key=lambda key: key == oauth):
                     attempted_inventory.append(identity)
+                    if identity == oauth and not require_existing:
+                        if "core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v2" not in applied_inventory:
+                            raise Rejected("migration SQL must be applied before its Job")
+                        self.retry_failed_oauth(by_identity[identity], manager)
                     self.apply([by_identity[identity]], manager, dry_run=False, force_objects=requested_force, require_existing=require_existing)
                     applied_inventory.append(identity)
             lifecycle = contract["spec"]["lifecycle"]

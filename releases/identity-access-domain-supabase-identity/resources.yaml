@@ -828,6 +828,8 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
+  annotations:
+    biziops.com/retry-failed-migration: oauth-ownership-v1
   name: supabase-oauth-application-runtime-v2
   namespace: supabase-identity
 spec:
@@ -872,7 +874,6 @@ spec:
       - configMap:
           name: supabase-oauth-application-runtime-v2
         name: sql
-  ttlSecondsAfterFinished: 604800
 ---
 apiVersion: batch/v1
 kind: Job
@@ -1291,42 +1292,70 @@ data:
     \      where value !~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^#[:space:]]*)?$'\n\
     \         or value ~ '[*]'\n    )\n$$;\nalter function core.oauth_redirect_uris_valid(jsonb)\
     \ owner to supabase_auth_admin;\nrevoke all on function core.oauth_redirect_uris_valid(jsonb)\
-    \ from public, anon, authenticated, service_role;\n\ncreate or replace function\
-    \ core.active_oauth_org(p_user uuid)\nreturns table(tenant_ref text, member_role\
-    \ text)\nlanguage sql stable security definer set search_path = pg_catalog, pg_temp\
-    \ as $$\n  select m.tenant_ref, m.role\n  from core.user_active_organizations\
+    \ from public, anon, authenticated, service_role;\n\n-- Existing administrator-owned\
+    \ helpers are callable but must never be replaced by this job.\nselect not exists\
+    \ (select from pg_proc where oid = to_regprocedure('core.active_oauth_org(uuid)')\n\
+    \  and proowner <> current_user::regrole) as manage_helper \\gset\n\\if :manage_helper\n\
+    create or replace function core.active_oauth_org(p_user uuid)\nreturns table(tenant_ref\
+    \ text, member_role text)\nlanguage sql stable security definer set search_path\
+    \ = pg_catalog, pg_temp as $$\n  select m.tenant_ref, m.role\n  from core.user_active_organizations\
     \ a\n  join core.organization_members m\n    on m.user_id = a.user_id and m.tenant_ref\
     \ = a.tenant_ref\n  join core.organizations o on o.tenant_ref = m.tenant_ref\n\
     \  join auth.users u on u.id = m.user_id\n  where a.user_id = p_user and m.status\
     \ = 'active' and o.status = 'active'\n    and u.deleted_at is null and m.role\
     \ in ('owner', 'admin', 'member')\n$$;\nalter function core.active_oauth_org(uuid)\
     \ owner to supabase_auth_admin;\nrevoke all on function core.active_oauth_org(uuid)\
-    \ from public, anon, authenticated, service_role;\ngrant usage on schema api to\
-    \ supabase_auth_admin;\ngrant execute on function api.current_user_id() to supabase_auth_admin;\n\
-    grant usage on schema core to supabase_auth_admin;\n\ncreate or replace function\
-    \ core.can_manage_oauth_application(\n  p_user uuid, p_application uuid\n) returns\
-    \ boolean\nlanguage sql stable security definer set search_path = pg_catalog,\
-    \ pg_temp as $$\n  select exists (\n    select 1 from core.oauth_applications\
-    \ app\n    join core.organization_members m on m.tenant_ref = app.owner_org_ref\n\
-    \    join core.organizations o on o.tenant_ref = m.tenant_ref\n    join core.user_active_organizations\
-    \ active\n      on active.user_id = m.user_id and active.tenant_ref = m.tenant_ref\n\
-    \    join auth.users u on u.id = m.user_id\n    where app.id = p_application and\
-    \ m.user_id = p_user\n      and m.status = 'active' and o.status = 'active' and\
-    \ u.deleted_at is null\n      and (m.role in ('owner', 'admin')\n        or (m.role\
-    \ = 'member' and app.created_by_user_id = p_user))\n  )\n$$;\nalter function core.can_manage_oauth_application(uuid,\
+    \ from public, anon, authenticated, service_role;\n\\else\ndo $guard$\nbegin\n\
+    \  if not exists (\n    select from pg_proc p where p.oid = 'core.active_oauth_org(uuid)'::regprocedure\n\
+    \      and proowner = 'supabase_admin'::regrole and prosecdef and provolatile\
+    \ = 's'\n      and prolang = (select oid from pg_language where lanname = 'sql')\n\
+    \      and proconfig = array['search_path=pg_catalog, pg_temp']\n      and pg_get_function_result(p.oid)\
+    \ = 'TABLE(tenant_ref text, member_role text)'\n      and encode(sha256(convert_to(prosrc,\
+    \ 'UTF8')), 'hex') = '6d54bfa99a993de7eb51b2651aec776ce5f432262a61359a156c7ed07e5029ed'\n\
+    \      and has_function_privilege(current_user, p.oid, 'EXECUTE')\n      and not\
+    \ exists (select from aclexplode(coalesce(proacl, acldefault('f', proowner)))\
+    \ a\n        where a.grantee not in (proowner, current_user::regrole) or a.is_grantable)\n\
+    \  ) then\n    raise exception 'unexpected owner, definition or grants for core.active_oauth_org(uuid)';\n\
+    \  end if;\nend $guard$;\n\\endif\ngrant usage on schema api to supabase_auth_admin;\n\
+    grant execute on function api.current_user_id() to supabase_auth_admin;\ngrant\
+    \ usage on schema core to supabase_auth_admin;\n\n-- Existing administrator-owned\
+    \ helpers are callable but must never be replaced by this job.\nselect not exists\
+    \ (select from pg_proc where oid = to_regprocedure('core.can_manage_oauth_application(uuid,\
+    \ uuid)')\n  and proowner <> current_user::regrole) as manage_helper \\gset\n\\\
+    if :manage_helper\ncreate or replace function core.can_manage_oauth_application(\n\
+    \  p_user uuid, p_application uuid\n) returns boolean\nlanguage sql stable security\
+    \ definer set search_path = pg_catalog, pg_temp as $$\n  select exists (\n   \
+    \ select 1 from core.oauth_applications app\n    join core.organization_members\
+    \ m on m.tenant_ref = app.owner_org_ref\n    join core.organizations o on o.tenant_ref\
+    \ = m.tenant_ref\n    join core.user_active_organizations active\n      on active.user_id\
+    \ = m.user_id and active.tenant_ref = m.tenant_ref\n    join auth.users u on u.id\
+    \ = m.user_id\n    where app.id = p_application and m.user_id = p_user\n     \
+    \ and m.status = 'active' and o.status = 'active' and u.deleted_at is null\n \
+    \     and (m.role in ('owner', 'admin')\n        or (m.role = 'member' and app.created_by_user_id\
+    \ = p_user))\n  )\n$$;\nalter function core.can_manage_oauth_application(uuid,\
     \ uuid) owner to supabase_auth_admin;\nrevoke all on function core.can_manage_oauth_application(uuid,\
-    \ uuid) from public, anon, authenticated, service_role;\n\ndrop function if exists\
-    \ api.create_oauth_application(text,jsonb,text,text,text);\ncreate or replace\
-    \ function api.create_oauth_application(\n  p_name text,\n  p_redirect_uris jsonb,\n\
-    \  p_operation_key text,\n  p_client_uri text default null,\n  p_client_type text\
-    \ default 'public',\n  p_token_endpoint_auth_method text default null\n) returns\
-    \ jsonb\nlanguage plpgsql volatile security definer set search_path = pg_catalog,\
-    \ pg_temp as $$\ndeclare\n  v_user uuid := api.current_user_id();\n  v_org text;\n\
-    \  v_role text;\n  v_id uuid;\n  v_secret text;\n  v_hash text;\n  v_redirects\
-    \ text;\n  v_request_hash text;\n  v_existing core.oauth_applications;\nbegin\n\
-    \  if v_user is null then raise exception 'authenticated user required' using\
-    \ errcode = '28000'; end if;\n  select tenant_ref, member_role into v_org, v_role\
-    \ from core.active_oauth_org(v_user);\n  if v_org is null then raise exception\
+    \ uuid) from public, anon, authenticated, service_role;\n\\else\ndo $guard$\n\
+    begin\n  if not exists (\n    select from pg_proc p where p.oid = 'core.can_manage_oauth_application(uuid,\
+    \ uuid)'::regprocedure\n      and proowner = 'supabase_admin'::regrole and prosecdef\
+    \ and provolatile = 's'\n      and prolang = (select oid from pg_language where\
+    \ lanname = 'sql')\n      and proconfig = array['search_path=pg_catalog, pg_temp']\n\
+    \      and pg_get_function_result(p.oid) = 'boolean'\n      and encode(sha256(convert_to(prosrc,\
+    \ 'UTF8')), 'hex') = '7aeafa43a37ccd26de89ca19520f2f287ce6bd3dbbc732583e4d6932c71ef62c'\n\
+    \      and has_function_privilege(current_user, p.oid, 'EXECUTE')\n      and not\
+    \ exists (select from aclexplode(coalesce(proacl, acldefault('f', proowner)))\
+    \ a\n        where a.grantee not in (proowner, current_user::regrole) or a.is_grantable)\n\
+    \  ) then\n    raise exception 'unexpected owner, definition or grants for core.can_manage_oauth_application(uuid,\
+    \ uuid)';\n  end if;\nend $guard$;\n\\endif\n\ndrop function if exists api.create_oauth_application(text,jsonb,text,text,text);\n\
+    create or replace function api.create_oauth_application(\n  p_name text,\n  p_redirect_uris\
+    \ jsonb,\n  p_operation_key text,\n  p_client_uri text default null,\n  p_client_type\
+    \ text default 'public',\n  p_token_endpoint_auth_method text default null\n)\
+    \ returns jsonb\nlanguage plpgsql volatile security definer set search_path =\
+    \ pg_catalog, pg_temp as $$\ndeclare\n  v_user uuid := api.current_user_id();\n\
+    \  v_org text;\n  v_role text;\n  v_id uuid;\n  v_secret text;\n  v_hash text;\n\
+    \  v_redirects text;\n  v_request_hash text;\n  v_existing core.oauth_applications;\n\
+    begin\n  if v_user is null then raise exception 'authenticated user required'\
+    \ using errcode = '28000'; end if;\n  select tenant_ref, member_role into v_org,\
+    \ v_role from core.active_oauth_org(v_user);\n  if v_org is null then raise exception\
     \ 'active organization membership required' using errcode = '42501'; end if;\n\
     \  if nullif(btrim(p_name), '') is null or length(p_name) > 120 then raise exception\
     \ 'application name must contain 1 to 120 characters'; end if;\n  if nullif(btrim(p_operation_key),\

@@ -538,3 +538,38 @@ def test_failed_rollback_remains_blocked_on_next_cloud_worker(tmp_path, monkeypa
     with pytest.raises(executor.Rejected, match="release is blocked"):
         executor.Executor(runner=runner, now=lambda: NOW).reconcile(value, replay, bundle_path, next_root)
     assert runner.calls == []
+
+
+@pytest.mark.parametrize("state", ["failed", "active", "succeeded", "retried", "foreign"])
+def test_oauth_retry_is_scoped_and_version_bound(state):
+    release = "identity-access-domain-supabase-identity"
+    marker = "biziops.com/retry-failed-migration"
+    item = {"apiVersion": "batch/v1", "kind": "Job", "spec": {}, "metadata": {
+        "name": "supabase-oauth-application-runtime-v2", "namespace": "supabase-identity",
+        "annotations": {marker: "oauth-ownership-v1"}}}
+    annotations = {"delivery.re8ch.com/release-id": release if state != "foreign" else "different"}
+    if state == "retried":
+        annotations[marker] = "oauth-ownership-v1"
+    status = {"conditions": [{"type": "Failed", "status": "True", "reason": "BackoffLimitExceeded"}]}
+    if state in ("active", "succeeded"):
+        status[state] = 1
+    reads = iter([json.dumps({"metadata": {"annotations": annotations, "resourceVersion": "42"}, "status": status}), ""])
+    writes = []
+    def run(argv, **kwargs):
+        if argv[1] == "get":
+            return subprocess.CompletedProcess(argv, 0, next(reads))
+        assert argv[1:3] == ["apply", "--server-side"]
+        writes.append((argv, json.loads(kwargs["input"])))
+        return subprocess.CompletedProcess(argv, 0, "")
+    worker = executor.Executor(runner=run)
+    if state == "foreign":
+        with pytest.raises(executor.Rejected):
+            worker.retry_failed_oauth(item, "re8ch-release/" + release)
+    else:
+        worker.retry_failed_oauth(item, "re8ch-release/" + release)
+    assert len(writes) == (2 if state == "failed" else 0)
+    if writes:
+        assert "--dry-run=server" in writes[0][0]
+        assert writes[1][1]["metadata"]["resourceVersion"] == "42"
+        assert writes[1][1]["spec"]["ttlSecondsAfterFinished"] == 0
+        assert item["spec"] == {}

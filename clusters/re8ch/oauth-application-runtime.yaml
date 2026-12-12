@@ -96,6 +96,10 @@ data:
     alter function core.oauth_redirect_uris_valid(jsonb) owner to supabase_auth_admin;
     revoke all on function core.oauth_redirect_uris_valid(jsonb) from public, anon, authenticated, service_role;
 
+    -- Existing administrator-owned helpers are callable but must never be replaced by this job.
+    select not exists (select from pg_proc where oid = to_regprocedure('core.active_oauth_org(uuid)')
+      and proowner <> current_user::regrole) as manage_helper \gset
+    \if :manage_helper
     create or replace function core.active_oauth_org(p_user uuid)
     returns table(tenant_ref text, member_role text)
     language sql stable security definer set search_path = pg_catalog, pg_temp as $$
@@ -110,10 +114,32 @@ data:
     $$;
     alter function core.active_oauth_org(uuid) owner to supabase_auth_admin;
     revoke all on function core.active_oauth_org(uuid) from public, anon, authenticated, service_role;
+    \else
+    do $guard$
+    begin
+      if not exists (
+        select from pg_proc p where p.oid = 'core.active_oauth_org(uuid)'::regprocedure
+          and proowner = 'supabase_admin'::regrole and prosecdef and provolatile = 's'
+          and prolang = (select oid from pg_language where lanname = 'sql')
+          and proconfig = array['search_path=pg_catalog, pg_temp']
+          and pg_get_function_result(p.oid) = 'TABLE(tenant_ref text, member_role text)'
+          and encode(sha256(convert_to(prosrc, 'UTF8')), 'hex') = '6d54bfa99a993de7eb51b2651aec776ce5f432262a61359a156c7ed07e5029ed'
+          and has_function_privilege(current_user, p.oid, 'EXECUTE')
+          and not exists (select from aclexplode(coalesce(proacl, acldefault('f', proowner))) a
+            where a.grantee not in (proowner, current_user::regrole) or a.is_grantable)
+      ) then
+        raise exception 'unexpected owner, definition or grants for core.active_oauth_org(uuid)';
+      end if;
+    end $guard$;
+    \endif
     grant usage on schema api to supabase_auth_admin;
     grant execute on function api.current_user_id() to supabase_auth_admin;
     grant usage on schema core to supabase_auth_admin;
 
+    -- Existing administrator-owned helpers are callable but must never be replaced by this job.
+    select not exists (select from pg_proc where oid = to_regprocedure('core.can_manage_oauth_application(uuid, uuid)')
+      and proowner <> current_user::regrole) as manage_helper \gset
+    \if :manage_helper
     create or replace function core.can_manage_oauth_application(
       p_user uuid, p_application uuid
     ) returns boolean
@@ -133,6 +159,24 @@ data:
     $$;
     alter function core.can_manage_oauth_application(uuid, uuid) owner to supabase_auth_admin;
     revoke all on function core.can_manage_oauth_application(uuid, uuid) from public, anon, authenticated, service_role;
+    \else
+    do $guard$
+    begin
+      if not exists (
+        select from pg_proc p where p.oid = 'core.can_manage_oauth_application(uuid, uuid)'::regprocedure
+          and proowner = 'supabase_admin'::regrole and prosecdef and provolatile = 's'
+          and prolang = (select oid from pg_language where lanname = 'sql')
+          and proconfig = array['search_path=pg_catalog, pg_temp']
+          and pg_get_function_result(p.oid) = 'boolean'
+          and encode(sha256(convert_to(prosrc, 'UTF8')), 'hex') = '7aeafa43a37ccd26de89ca19520f2f287ce6bd3dbbc732583e4d6932c71ef62c'
+          and has_function_privilege(current_user, p.oid, 'EXECUTE')
+          and not exists (select from aclexplode(coalesce(proacl, acldefault('f', proowner))) a
+            where a.grantee not in (proowner, current_user::regrole) or a.is_grantable)
+      ) then
+        raise exception 'unexpected owner, definition or grants for core.can_manage_oauth_application(uuid, uuid)';
+      end if;
+    end $guard$;
+    \endif
 
     drop function if exists api.create_oauth_application(text,jsonb,text,text,text);
     create or replace function api.create_oauth_application(
@@ -328,11 +372,12 @@ data:
 apiVersion: batch/v1
 kind: Job
 metadata:
+  annotations:
+    biziops.com/retry-failed-migration: oauth-ownership-v1
   name: supabase-oauth-application-runtime-v2
   namespace: supabase-identity
 spec:
   backoffLimit: 4
-  ttlSecondsAfterFinished: 604800
   template:
     spec:
       restartPolicy: Never
