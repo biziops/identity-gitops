@@ -1982,7 +1982,9 @@ spec:
         - PATCH
         - DELETE
         - OPTIONS
+        allowCredentials: true
         allowOrigins:
+        - https://auth.re8ch.com
         - https://biziops.github.io
         exposeHeaders:
         - X-Request-Id

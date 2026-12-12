@@ -4524,7 +4524,8 @@ spec:
     filters:
     - type: CORS
       cors:
-        allowOrigins: [https://biziops.github.io]
+        allowOrigins: [https://auth.re8ch.com, https://biziops.github.io]
+        allowCredentials: true
         allowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
         allowHeaders: [Authorization, Content-Type, apikey]
         exposeHeaders: [X-Request-Id]
