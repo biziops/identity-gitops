@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bifurcate infrastructure cost basis policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "demoOnly",
+    "deviceClasses",
+    "rates"
+  ],
+  "properties": {
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "demoOnly": {
+      "type": "boolean"
+    },
+    "deviceClasses": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "rates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "resource",
+          "region",
+          "usageClass",
+          "price",
+          "currency",
+          "quantityUnit",
+          "source",
+          "scope",
+          "status",
+          "effectiveFrom",
+          "expiresAt",
+          "sourceRef",
+          "explicitFree"
+        ],
+        "properties": {
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quantityUnit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceRef": {
+            "type": "string",
+            "minLength": 1
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deviceClass": {
+            "type": "string",
+            "minLength": 1
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "usageClass": {
+            "enum": [
+              "on-demand",
+              "spot"
+            ]
+          },
+          "source": {
+            "enum": [
+              "customer",
+              "fair-reference"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "device",
+              "class",
+              "cluster",
+              "reference"
+            ]
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "placeholder",
+              "disabled"
+            ]
+          },
+          "explicitFree": {
+            "type": "boolean"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "const": "fair-reference"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "deviceClass"
+              ],
+              "properties": {
+                "scope": {
+                  "const": "reference"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "device"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "device"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "class"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "deviceClass"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "const": "customer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "scope": {
+                  "enum": [
+                    "device",
+                    "class",
+                    "cluster"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
