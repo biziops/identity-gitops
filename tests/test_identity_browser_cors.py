@@ -18,3 +18,15 @@ def test_login_origin_and_credentials_are_in_source_and_published_bundle():
     assert '*' not in source['allowOrigins']
     assert {'GET','POST','OPTIONS'}<=set(source['allowMethods'])
     assert {'authorization','content-type','apikey'}<=set(h.lower() for h in source['allowHeaders'])
+
+
+def test_credentialed_origin_probe_rejects_the_reported_wildcard_failure():
+    import importlib.util
+    import pytest
+    path=ROOT/'operations/billing-acceptance/browser_origin_probe.py'
+    spec=importlib.util.spec_from_file_location('browser_origin_probe',path)
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    module.verify({'Access-Control-Allow-Origin':module.ORIGIN,'Access-Control-Allow-Credentials':'true'})
+    for origin in ['*','https://biziops.github.io','']:
+        with pytest.raises(ValueError):
+            module.verify({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true'})
