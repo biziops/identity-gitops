@@ -1,0 +1,57 @@
+{
+  "revision": "synthetic-cost-policy-v1",
+  "demoOnly": true,
+  "deviceClasses": {
+    "demo-node": "demo-general"
+  },
+  "rates": [
+    {
+      "resource": "cpu",
+      "region": "demo-region",
+      "usageClass": "on-demand",
+      "price": "0.04",
+      "currency": "USD",
+      "quantityUnit": "core-hour",
+      "source": "customer",
+      "scope": "device",
+      "device": "demo-node",
+      "status": "approved",
+      "effectiveFrom": "2026-01-01T00:00:00Z",
+      "expiresAt": "2026-02-01T00:00:00Z",
+      "sourceRef": "synthetic:customer-demo-config/v1",
+      "explicitFree": false
+    },
+    {
+      "resource": "cpu",
+      "region": "demo-region",
+      "usageClass": "on-demand",
+      "price": "0.03",
+      "currency": "USD",
+      "quantityUnit": "core-hour",
+      "source": "fair-reference",
+      "scope": "reference",
+      "status": "approved",
+      "effectiveFrom": "2026-01-01T00:00:00Z",
+      "expiresAt": "2026-02-01T00:00:00Z",
+      "sourceRef": "synthetic:approved-fair-reference/v1",
+      "explicitFree": false,
+      "deviceClass": "demo-general"
+    },
+    {
+      "resource": "ram",
+      "region": "demo-region",
+      "usageClass": "on-demand",
+      "price": "0.004237",
+      "currency": "USD",
+      "quantityUnit": "GiB-hour",
+      "source": "fair-reference",
+      "scope": "reference",
+      "status": "approved",
+      "effectiveFrom": "2026-01-01T00:00:00Z",
+      "expiresAt": "2026-02-01T00:00:00Z",
+      "sourceRef": "synthetic:approved-fair-reference/v1",
+      "explicitFree": false,
+      "deviceClass": "demo-general"
+    }
+  ]
+}
