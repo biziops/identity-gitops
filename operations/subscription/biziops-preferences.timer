@@ -1,0 +1,10 @@
+[Unit]
+Description=Observe signed Identity preferences releases
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

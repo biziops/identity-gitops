@@ -1,0 +1,36 @@
+# Customer delegation for Identity preferences
+
+The customer installs the audited local interpreter once. It trusts an SSH
+signing principal in a root-owned signers file, scoped to the namespace
+biziops.identity.preferences.v1. A local grant pins issuer, scope, channel,
+template SHA-256, feature allowlist, expiry and enabled flag. Delegate operations
+are limited to this one typed RPC. Customers revoke future changes by disabling
+the grant and can rotate signers independently. No subdelegation, cluster
+credential, arbitrary migration or remote Python execution is granted.
+
+The supplier signs product/preferences/stable.json with
+`python3 operations/subscription/release.py SERIAL --signer PUBLIC_PATH [--locale]`.
+Use a signing agent. Only monotonic signed releases on main are considered.
+The customer pins the reviewed SQL compiler. New SQL templates require new
+customer review. Changes unrelated to the signed payload do not trigger DDL.
+The local operator observes public main with a separate unprivileged git user.
+Releases expire after 30 days for new activation. An installed API keeps running.
+
+Stage install.sh, bootstrap.sql, both units, subscription Python modules,
+billing-acceptance/native_fixture.py, product/preferences/my_preferences.sql,
+signers, installation.json and grant.json in a private customer directory.
+Installation fields are database, rpc and profile (installed profile path).
+Run install.sh with the private fixture profile path as its only argument on
+the authorized host. Database bootstrap is one-time and requires an unused
+schema and role. No Kubernetes objects are modified.
+
+For an independent live check use the installed subscriber.py hot with the
+same operator environment as the service. Both ordinary accounts are created
+in the deployed IdP. Only account lifecycle uses the admin API. CRUD operates
+through the public endpoint under caller tokens. Logout, refresh denial and
+soft deletion are checked. Existing customer rows are never enumerated by
+the operator. The private state file records active and rejected releases.
+A pending activation is restored on restart. A failed check restores the
+previous definition and rechecks it. No preference data is dropped on rollback.
+An operator may put one candidate serial in the private reject-once file for
+a controlled post-check rollback drill. The feed cannot request this.
