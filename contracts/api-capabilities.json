@@ -1084,6 +1084,39 @@
         "reconciliation"
       ],
       "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolReconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolWithdraw",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [

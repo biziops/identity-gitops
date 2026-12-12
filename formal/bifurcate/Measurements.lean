@@ -429,4 +429,185 @@ example : (record ⟨fixtureQuota, [fixtureMeasurement]⟩ fixtureContext
 example : (record ⟨fixtureQuota, []⟩ fixtureContext
     { fixtureMeasurement with origin := .platformObserved }).1 = .denied := by decide
 
+/-- Normative exact ceil: the negative of mathematical floor, not decimal division. -/
+def ceilRatio (numerator denominator : Int) : Int := -((-numerator) / denominator)
+
+/-- Quantity and bundle are both fixed-scale measurement atoms, so scales cancel. -/
+def measurementPrice (quantity bundle price : Int) : Int :=
+  ceilRatio (quantity * price) bundle
+
+def platformFee (charged basisPoints : Int) : Int := charged * basisPoints / 10000
+
+/-- A partial refund returns the change in cumulative floor, preserving the remainder. -/
+def partialRefundDelta (previous next allocation charged alreadyReturned : Int) : Int :=
+  (previous + next) * allocation / charged - alreadyReturned
+
+/-- The ordinary Charge constructor uses the same normative operations as the vectors. -/
+def pricedCharge (quota measurement source : String) (unit : CreditUnit)
+    (quantity bundle price basisPoints : Int) : Charge :=
+  let amount := measurementPrice quantity bundle price
+  ⟨quota, measurement, source, unit, amount, platformFee amount basisPoints⟩
+
+theorem priced_charge_computes_exact_fee (quota measurement source : String) (unit : CreditUnit)
+    (quantity bundle price basisPoints : Int) :
+    (pricedCharge quota measurement source unit quantity bundle price basisPoints).platformFee =
+      platformFee (measurementPrice quantity bundle price) basisPoints := rfl
+
+-- These reduce the actual normative operations. No floating/decimal oracle is introduced.
+example : measurementPrice 200000000000000000001 100000000000000000000 1 = 3 := by decide
+example : (pricedCharge "q" "m" "s" ⟨"A"⟩ 200000000000000000001
+    100000000000000000000 1 1000).amount = 3 := by decide
+example : (quotedExchange ⟨"A"⟩ ⟨"B"⟩ 9223372036854775807 1 2 "quote").targetAtoms =
+    4611686018427387903 := by decide
+example : platformFee 9223372036854775807 1000 = 922337203685477580 := by decide
+example : partialRefundDelta 0 9223372036854775806 922337203685477580
+    9223372036854775807 0 = 922337203685477579 := by decide
+example : partialRefundDelta 9223372036854775806 1 922337203685477580
+    9223372036854775807 922337203685477579 = 1 := by decide
+
+inductive WalletOwner where
+  | personal (subject : String)
+  | organization (reference : String)
+  deriving DecidableEq
+
+inductive TreasuryRole where
+  | owner | admin | billing | member
+  deriving DecidableEq
+
+structure TreasuryContext where
+  actor : String
+  memberships : List (String × TreasuryRole)
+  deriving DecidableEq
+
+/-- Only verified personal ownership or organization owner/admin can manage treasury. -/
+def treasuryCanManage (owner : WalletOwner) (context : TreasuryContext) : Bool :=
+  match owner with
+  | .personal subject => context.actor == subject
+  | .organization reference => context.memberships.any (fun membership =>
+      membership.1 == reference && (membership.2 == .owner || membership.2 == .admin))
+
+structure OwnedBalance where
+  account : String
+  owner : WalletOwner
+  unit : CreditUnit
+  balance : Int
+  deriving DecidableEq
+
+structure WithdrawalState where
+  pool : OwnedBalance
+  wallet : OwnedBalance
+  deriving DecidableEq
+
+def ValidBalance (balance : OwnedBalance) : Prop :=
+  balance.account ≠ "" ∧ balance.unit.code ≠ "" ∧ 0 ≤ balance.balance
+
+def ValidWithdrawalState (state : WithdrawalState) : Prop :=
+  ValidBalance state.pool ∧ ValidBalance state.wallet ∧ state.pool.account ≠ state.wallet.account
+
+def WithdrawAdmissible (state : WithdrawalState) (context : TreasuryContext) (amount : Int) : Prop :=
+  ValidWithdrawalState state ∧ treasuryCanManage state.pool.owner context = true ∧
+  state.wallet.owner = state.pool.owner ∧ state.wallet.unit = state.pool.unit ∧
+  0 < amount ∧ amount ≤ state.pool.balance
+
+instance (state : WithdrawalState) (context : TreasuryContext) (amount : Int) :
+    Decidable (WithdrawAdmissible state context amount) := by
+  unfold WithdrawAdmissible ValidWithdrawalState ValidBalance
+  infer_instance
+
+/-- Reuse the existing pool-to-customer transfer algebra; this is not cash-out. -/
+def withdraw (state : WithdrawalState) (amount : Int) : WithdrawalState :=
+  let leg := creditPoolLeg ⟨state.pool.unit, state.wallet.balance, state.pool.balance, amount⟩
+  ⟨{state.pool with balance := leg.2}, {state.wallet with balance := leg.1}⟩
+
+theorem withdrawal_conserved (state : WithdrawalState) (amount : Int) :
+    (withdraw state amount).wallet.balance + (withdraw state amount).pool.balance =
+      state.wallet.balance + state.pool.balance := by
+  simpa [withdraw] using target_pool_leg_conserved
+    ⟨state.pool.unit, state.wallet.balance, state.pool.balance, amount⟩
+
+theorem withdrawal_preserves_validity (state : WithdrawalState) (context : TreasuryContext)
+    (amount : Int) (accepted : WithdrawAdmissible state context amount) :
+    ValidWithdrawalState (withdraw state amount) := by
+  rcases accepted with ⟨⟨⟨poolId, poolUnit, poolBalance⟩,
+    ⟨walletId, walletUnit, walletBalance⟩, distinct⟩, _, _, _, positive, liquid⟩
+  refine ⟨⟨poolId, poolUnit, ?_⟩, ⟨walletId, walletUnit, ?_⟩, distinct⟩ <;>
+    simp only [withdraw, creditPoolLeg] <;> omega
+
+theorem withdrawal_foreign_owner_rejected (state : WithdrawalState) (context : TreasuryContext)
+    (amount : Int) (different : state.wallet.owner ≠ state.pool.owner) :
+    ¬ WithdrawAdmissible state context amount := by
+  intro accepted
+  exact different accepted.2.2.1
+
+theorem withdrawal_foreign_unit_rejected (state : WithdrawalState) (context : TreasuryContext)
+    (amount : Int) (different : state.wallet.unit ≠ state.pool.unit) :
+    ¬ WithdrawAdmissible state context amount := by
+  intro accepted
+  exact different accepted.2.2.2.1
+
+theorem billing_membership_is_not_treasury (actor reference : String) :
+    treasuryCanManage (.organization reference) ⟨actor, [(reference, .billing)]⟩ = false := by
+  simp [treasuryCanManage]
+
+theorem insufficient_pool_rejected (state : WithdrawalState) (context : TreasuryContext)
+    (amount : Int) (insufficient : state.pool.balance < amount) :
+    ¬ WithdrawAdmissible state context amount := by
+  intro accepted
+  have liquid := accepted.2.2.2.2.2
+  omega
+
+/-- Native request semantics never apply the arithmetic transition after a denial. -/
+def requestWithdrawal (state : WithdrawalState) (context : TreasuryContext) (amount : Int) :
+    Decision × WithdrawalState :=
+  if WithdrawAdmissible state context amount then (.accepted, withdraw state amount)
+  else (.denied, state)
+
+theorem withdrawal_request_preserves_validity (state : WithdrawalState)
+    (context : TreasuryContext) (amount : Int) (valid : ValidWithdrawalState state) :
+    ValidWithdrawalState (requestWithdrawal state context amount).2 := by
+  unfold requestWithdrawal
+  split
+  · exact withdrawal_preserves_validity state context amount ‹_›
+  · exact valid
+
+theorem withdrawal_preserves_owner_and_unit (state : WithdrawalState)
+    (context : TreasuryContext) (amount : Int) (accepted : WithdrawAdmissible state context amount) :
+    (withdraw state amount).wallet.owner = (withdraw state amount).pool.owner ∧
+    (withdraw state amount).wallet.unit = (withdraw state amount).pool.unit :=
+  ⟨accepted.2.2.1, accepted.2.2.2.1⟩
+
+theorem withdrawal_balances_nonnegative (state : WithdrawalState)
+    (context : TreasuryContext) (amount : Int) (accepted : WithdrawAdmissible state context amount) :
+    0 ≤ (withdraw state amount).pool.balance ∧ 0 ≤ (withdraw state amount).wallet.balance := by
+  have valid := withdrawal_preserves_validity state context amount accepted
+  exact ⟨valid.1.2.2, valid.2.1.2.2⟩
+
+theorem partial_refund_keeps_cumulative_floor
+    (previous next allocation charged alreadyReturned : Int) :
+    alreadyReturned + partialRefundDelta previous next allocation charged alreadyReturned =
+      (previous + next) * allocation / charged := by
+  unfold partialRefundDelta
+  omega
+
+private def organizationPool : WithdrawalState :=
+  ⟨⟨"pool", .organization "org", ⟨"A"⟩, 100⟩,
+    ⟨"wallet", .organization "org", ⟨"A"⟩, 0⟩⟩
+
+example : WithdrawAdmissible organizationPool ⟨"actor", [("org", .owner)]⟩ 40 := by
+  unfold WithdrawAdmissible ValidWithdrawalState ValidBalance treasuryCanManage organizationPool
+  decide
+example : ¬ WithdrawAdmissible
+    {organizationPool with wallet := ⟨"personal-wallet", .personal "actor", ⟨"A"⟩, 0⟩}
+    ⟨"actor", [("org", .admin)]⟩ 40 := by
+  unfold WithdrawAdmissible ValidWithdrawalState ValidBalance treasuryCanManage organizationPool
+  decide
+example : ¬ WithdrawAdmissible organizationPool ⟨"actor", [("org", .billing)]⟩ 40 := by
+  unfold WithdrawAdmissible ValidWithdrawalState ValidBalance treasuryCanManage organizationPool
+  decide
+
+example : (requestWithdrawal organizationPool ⟨"actor", [("org", .billing)]⟩ 40).1 = .denied := by decide
+example : (requestWithdrawal organizationPool ⟨"actor", [("org", .owner)]⟩ 101).2 = organizationPool := by decide
+example : (requestWithdrawal organizationPool ⟨"actor", [("org", .admin)]⟩ 40).2.pool.balance = 60 := by decide
+example : (requestWithdrawal organizationPool ⟨"actor", [("org", .admin)]⟩ 40).2.wallet.balance = 40 := by decide
+
 end Biziops.Bifurcate

@@ -36,10 +36,12 @@ func ledgerOperationFor(method, path string) (ledgerOperation, string, bool) {
 		op.status = 201
 	case "POST /v1/credit-ledger/funds-pools":
 		op.rpc = "funds_pool_create"
+		op.provider = true
 		op.fields = map[string]string{"owner_account": "uuid", "name": "text"}
 		op.status = 201
 	case "POST /v1/credit-ledger/exchange-quotes":
 		op.rpc = "credit_exchange_quote"
+		op.provider = true
 		op.fields = map[string]string{"pool": "uuid", "from": "text", "to": "text", "numerator": "atoms", "denominator": "atoms", "expires": "time"}
 		op.status = 201
 	case "POST /v1/credit-ledger/exchanges":
@@ -85,12 +87,24 @@ func ledgerOperationFor(method, path string) (ledgerOperation, string, bool) {
 			op.read = true
 		}
 	}
-	if parts[1] == "credit-ledger" && parts[2] == "funds-pools" && method == "POST" && len(parts) == 5 && parts[4] == "deposits" {
-		op.rpc = "funds_pool_deposit"
+	if parts[1] == "credit-ledger" && parts[2] == "funds-pools" {
 		op.pathArg = "p_pool"
-		op.fields = map[string]string{"wallet": "uuid", "amount": "atoms"}
-		op.status = 201
+		if method == "GET" && (len(parts) == 4 || len(parts) == 5 && parts[4] == "reconciliation") {
+			op.rpc = "funds_pool_read"
+			op.read = true
+		}
+		if method == "POST" && len(parts) == 5 && (parts[4] == "deposits" || parts[4] == "withdrawals") {
+			op.rpc = "funds_pool_deposit"
+			op.provider = true
+			if parts[4] == "withdrawals" {
+				op.rpc = "funds_pool_withdraw"
+				op.provider = true
+			}
+			op.fields = map[string]string{"wallet": "uuid", "amount": "atoms"}
+			op.status = 201
+		}
 	}
+
 	if parts[1] == "bifurcate" {
 		switch parts[2] {
 		case "models":
@@ -320,7 +334,7 @@ func nativeLedgerRoute(event nuclio.Event, method, path, origin string) nuclio.R
 		args["p_owner_ref"] = strings.ToLower(actor)
 	}
 	switch op.rpc {
-	case "credit_exchange_execute", "funds_pool_deposit", "bifurcate_quota_create", "bifurcate_measurement_refund":
+	case "credit_exchange_execute", "funds_pool_deposit", "funds_pool_withdraw", "bifurcate_quota_create", "bifurcate_measurement_refund":
 		key := strings.TrimSpace(event.GetHeaderString("Idempotency-Key"))
 		if len(key) < 8 || len(key) > 100 {
 			return response(400, map[string]any{"error": "invalid_idempotency_key"}, origin)

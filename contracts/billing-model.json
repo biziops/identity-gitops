@@ -37,10 +37,12 @@
     "functions/payment-registry-api/billing_credits.go": "6616c8fda373025ade157fd0cde52b04660cc17a89d60364a766edcfa55ba1d1",
     "sql/076_billing_internal_credit_units.sql": "12d5be1968a6b2e84087574bf53f50281ace276d1274ab41166dd54e863c5f88",
     "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
-    "functions/payment-registry-api/bifurcate_api.go": "d30085a7ea117559ba712b6f5397b448f473e9475783fd7db8df616ee11df706",
+    "functions/payment-registry-api/bifurcate_api.go": "1bd694069b3c07ea8863d2d78ebd908935789a328236b2027e1a3b9e671c34fb",
     "functions/payment-registry-api/main.go": "fd6ca130de482297a483367ce161aa04e38914da4da6871170ed8425e7c688cb",
     "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572",
-    "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f"
+    "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",
+    "sql/079_billing_exact_credit_rationals.sql": "2d504819a116b0d11644322f6ae10a1e38878fa5b970e184254ed9998d78ea46",
+    "sql/080_billing_pool_treasury.sql": "6122c143130953233825a09871e16d69d12f1e8c63a747ee59819508e960ed79"
   },
   "invariants": [
     {
@@ -61,7 +63,9 @@
         "sql/055_billing_marketplace_omni_ledger.sql",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -84,7 +88,9 @@
         "sql/055_billing_marketplace_omni_ledger.sql",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -108,7 +114,9 @@
         "sql/055_billing_marketplace_omni_ledger.sql",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -129,7 +137,9 @@
         "sql/055_billing_marketplace_omni_ledger.sql",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -150,7 +160,9 @@
         "functions/payment-registry-api/billing_credits.go",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -175,7 +187,9 @@
         "sql/057_billing_service_quote_idempotency.sql",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -199,7 +213,9 @@
         "sql/064_billing_native_wechat_topup.sql",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -222,7 +238,9 @@
         "sql/059_billing_catalog_marketplace.sql",
         "sql/076_billing_internal_credit_units.sql",
         "sql/077_bifurcate_models_measurements.sql",
-        "functions/payment-registry-api/bifurcate_api.go"
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -515,6 +533,14 @@
     "sql/078_billing_replica_read_snapshots.sql": {
       "scope": "billing-structural",
       "reason": "Serializable mutations retain their guarantees; read-only hot-standby RPCs use consistent supported snapshots."
+    },
+    "sql/079_billing_exact_credit_rationals.sql": {
+      "scope": "billing-structural",
+      "reason": "Exact Credit rational arithmetic and same-owner pool treasury/reconciliation"
+    },
+    "sql/080_billing_pool_treasury.sql": {
+      "scope": "billing-structural",
+      "reason": "Exact Credit rational arithmetic and same-owner pool treasury/reconciliation"
     }
   }
 }

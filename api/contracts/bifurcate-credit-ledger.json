@@ -405,7 +405,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Treasury authority requires a personal owner or organization owner/admin. Liquidity wallets must retain the pool owner kind/reference."
       }
     },
     "/v1/credit-ledger/funds-pools/{id}/deposits": {
@@ -530,7 +531,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Treasury authority requires a personal owner or organization owner/admin. Liquidity wallets must retain the pool owner kind/reference."
       }
     },
     "/v1/credit-ledger/exchange-quotes": {
@@ -657,7 +659,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Treasury authority requires a personal owner or organization owner/admin. Liquidity wallets must retain the pool owner kind/reference."
       }
     },
     "/v1/credit-ledger/exchanges": {
@@ -1984,6 +1987,310 @@
           }
         ]
       }
+    },
+    "/v1/credit-ledger/funds-pools/{id}": {
+      "get": {
+        "operationId": "fundsPoolRead",
+        "summary": "Read owned pool liquidity and reconciliation",
+        "responses": {
+          "200": {
+            "description": "Accepted exact record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or inadmissible input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Actor lacks authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State, idempotency, or balance conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ledger unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/credit-ledger/funds-pools/{id}/reconciliation": {
+      "get": {
+        "operationId": "fundsPoolReconcile",
+        "summary": "Reconcile each Credit ledger in an owned pool",
+        "responses": {
+          "200": {
+            "description": "Accepted exact record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or inadmissible input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Actor lacks authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State, idempotency, or balance conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ledger unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/credit-ledger/funds-pools/{id}/withdrawals": {
+      "post": {
+        "operationId": "fundsPoolWithdraw",
+        "summary": "Return unused Credit liquidity to a wallet with the same owner",
+        "responses": {
+          "201": {
+            "description": "Accepted exact record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolDeposit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or inadmissible input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Actor lacks authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State, idempotency, or balance conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ledger unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wallet": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,18})$",
+                    "description": "Exact integer atoms, limited by signed PostgreSQL bigint."
+                  }
+                },
+                "required": [
+                  "wallet",
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Personal owner or organization owner/admin only. The target wallet must retain the pool owner kind/reference; organization-to-personal extraction is forbidden."
+      }
     }
   },
   "components": {
@@ -2701,6 +3008,79 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "PoolSnapshot": {
+        "type": "object",
+        "properties": {
+          "pool": {
+            "$ref": "#/components/schemas/FundsPool"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PoolLedger"
+            }
+          },
+          "balanced": {
+            "type": "boolean"
+          },
+          "external_cash_exchange_enabled": {
+            "const": false
+          }
+        },
+        "required": [
+          "pool",
+          "accounts",
+          "balanced",
+          "external_cash_exchange_enabled"
+        ],
+        "additionalProperties": false
+      },
+      "PoolLedger": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "minor_scale": {
+            "type": "string",
+            "pattern": "^[0-9]$"
+          },
+          "balanced": {
+            "type": "boolean"
+          },
+          "balance_atoms": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "journal_balance_atoms": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "difference_atoms": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "missing_transfers": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "account_id",
+          "unit",
+          "minor_scale",
+          "balanced",
+          "balance_atoms",
+          "journal_balance_atoms",
+          "difference_atoms",
+          "missing_transfers"
         ],
         "additionalProperties": false
       }

@@ -11,7 +11,7 @@ The operator supplies approved IdP binding references and non-secret endpoint
 intent in a private profile, builds the reviewed server once, and extracts the
 locked existing PostgREST artifact. No production business rows may be copied.
 `apply_migrations.py` uses the authorized host's local PostgreSQL peer operator;
-SQL and source digests commit atomically. It accepts only the reviewed 076/077/078
+SQL and source digests commit atomically. It accepts only the reviewed 076–080
 migration set and the explicit Billing/disposable database boundary. Reapplying
 an unchanged digest is a no-op; a changed applied source is rejected.
 
@@ -22,6 +22,9 @@ sudo python3 native_scenarios.py --root "$FIXTURE_ROOT" --output "$PRIVATE_REPOR
 ```
 
 The cases use actual ordinary-account HTTP authentication for business actions.
+Exact-rational regressions cover large bundle ceil, signed-bigint FX floor,
+original fee allocation and the final partial-refund atom. Pool tests cover
+owner-only liquidity return, replay, overdraw denial and each-unit reconciliation.
 Unit registration and genesis are explicitly isolated setup, not cash-payment
 or official-provider evidence. Reports record per-case outcomes and must be
 published in the owning Issue with exact source/artifact digests. They must not
