@@ -25,11 +25,13 @@ spec:
     resources:
     - apps/Deployment
     - core/ConfigMap
+    - core/PersistentVolumeClaim
     - core/Service
     - core/ServiceAccount
     objectNames:
     - birfucate-metering
     - birfucate-metering-discovery
+    - biziops-metering-state-v1
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects:
@@ -40,7 +42,7 @@ spec:
     - core/ServiceAccount/observability-ai/birfucate-metering
     - core/ServiceAccount/observability-ai/birfucate-metering-discovery
   inventory:
-    digest: sha256:489490ee8ac60dd99b75fdce3edf526b606fa0602892ca24e0162f4559c0f5b1
+    digest: sha256:11b6effa46769e9b8e350126773386e77e8dd4ed686fba8d910391befd91d522
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

@@ -19,7 +19,7 @@ def test_detach_is_version_guarded_and_preserves_other_mounts():
 
 
 def test_retirement_has_no_persistent_or_credential_targets():
-    assert {kind for rows in migration.RETIREMENTS.values() for _, kind, _ in rows} == {'deployments.apps', 'services'}
+    assert {kind for rows in migration.RETIREMENTS.values() for _, kind, _ in rows} == {'deployments.apps', 'statefulsets.apps', 'services', 'configmaps'}
 
 
 def test_inactive_duplicate_retirement_refuses_a_new_active_writer(monkeypatch):

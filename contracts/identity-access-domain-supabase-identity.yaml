@@ -35,11 +35,6 @@ spec:
     - allow-auth-route-to-supabase-auth
     - identity-avatar-worker
     - re8ch-supabase-auth-db-rw
-    - supabase-agent-directory-v2
-    - supabase-agent-federation-channels-v1
-    - supabase-agent-federation-dispatch-v1
-    - supabase-agent-town-presence-v1
-    - supabase-codex-session-presence-v1
     - supabase-identity
     - supabase-identity-auth
     - supabase-identity-broker-groups-v2
@@ -62,15 +57,6 @@ spec:
     - supabase-multi-organization-memberships-v1
     - supabase-oauth-application-runtime-v2
     - supabase-oauth-client-gitops-cli-v1
-    - supabase-oauth-client-tenant-mcp-v1
-    - supabase-oauth-client-toolhive-v1
-    - supabase-oauth-clients-access-subscription-v1
-    - supabase-oauth-clients-anycam-v1
-    - supabase-oauth-clients-catalog-v1
-    - supabase-oauth-clients-cube-v3
-    - supabase-oauth-clients-grafana-v1
-    - supabase-oauth-clients-headlamp-v2
-    - supabase-oauth-clients-stalwart-v1
     - supabase-platform-admin-api-v5
     - supabase-tenant-runtime-contexts-v4
     - supabase-tenant-runtime-memberships-v1
@@ -87,11 +73,6 @@ spec:
     - apps/Deployment/supabase-identity/supabase-identity-studio
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
-    - core/ConfigMap/supabase-identity/supabase-agent-directory-v2
-    - core/ConfigMap/supabase-identity/supabase-agent-federation-channels-v1
-    - core/ConfigMap/supabase-identity/supabase-agent-federation-dispatch-v1
-    - core/ConfigMap/supabase-identity/supabase-agent-town-presence-v1
-    - core/ConfigMap/supabase-identity/supabase-codex-session-presence-v1
     - core/ConfigMap/supabase-identity/supabase-identity-broker-groups-v2
     - core/ConfigMap/supabase-identity/supabase-identity-env
     - core/ConfigMap/supabase-identity/supabase-identity-kong-config
@@ -99,15 +80,6 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-multi-organization-memberships-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v2
     - core/ConfigMap/supabase-identity/supabase-oauth-client-gitops-cli-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-client-tenant-mcp-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-client-toolhive-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-clients-access-subscription-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-clients-anycam-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-clients-catalog-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-clients-cube-v3
-    - core/ConfigMap/supabase-identity/supabase-oauth-clients-grafana-v1
-    - core/ConfigMap/supabase-identity/supabase-oauth-clients-headlamp-v2
-    - core/ConfigMap/supabase-identity/supabase-oauth-clients-stalwart-v1
     - core/ConfigMap/supabase-identity/supabase-platform-admin-api-v5
     - core/ConfigMap/supabase-identity/supabase-tenant-runtime-contexts-v4
     - core/ConfigMap/supabase-identity/supabase-tenant-runtime-memberships-v1
@@ -129,7 +101,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:7a1a0767aa1c6ec40c4befee73a8df97ddff37c618e45c2df8969d627bf62bee
+    digest: sha256:e9e8d8e779848d755e03bfeac1f949f0fe530df46f63c4a29adb2199d56e600d
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

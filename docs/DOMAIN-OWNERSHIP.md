@@ -16,8 +16,9 @@ import provenance is recorded in `product/source-import.json`. The historical Go
 module name and public identity identifiers remain compatibility contracts.
 `api/identity/source-lock.json` verifies projections against the owned `openapi`
 source; contract CI uses the same checkout and no private external producer key.
-`api/ownership.json` remains a historical mixed-domain inventory, not authority
-to move every object or schema described there.
+`api/ownership.json` lists only current supplier-owned intent. The former mixed
+inventory is archived at `api/history/ownership-mixed-installation.json` and
+never authorizes customer patch or peer-product publication.
 
 PG Identity owns authentication, canonical users/organizations, memberships,
 sessions, OAuth applications and credential issuance policy. PG Billing owns

@@ -14,3 +14,8 @@ Reconcile, runtime health and real-customer API acceptance remain independent.
 Never copy backend or another supplier's green/red status into these records.
 Do not publish subject IDs, organizations' private mappings, database addresses,
 credentials, resource counts, raw observations or precise observation timestamps.
+
+Customer-specific application patches, OAuth client registrations and commercial
+frontends remain customer-owned. They are not inputs to supplier reconciliation,
+release cadence or success. Supplier records describe the API integration and
+installation parameters only.

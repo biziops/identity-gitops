@@ -12,8 +12,7 @@ import yaml
 PAYMENTS = 'identity-access-domain-payments'
 METERING = 'identity-access-domain-observability-ai'
 RETIREMENTS = {
-    PAYMENTS: [('payments', 'deployments.apps', 'hyperswitch-superposition'),
-               ('payments', 'services', 'hyperswitch-superposition')],
+    PAYMENTS: [('payments', 'deployments.apps', 'hyperswitch-hyperswitch-server'), ('payments', 'deployments.apps', 'hyperswitch-control-center'), ('payments', 'deployments.apps', 'hyperswitch-superposition'), ('payments', 'statefulsets.apps', 'hyperswitch-redis-replicas'), ('payments', 'statefulsets.apps', 'hyperswitch-redis-master'), ('payments', 'services', 'hyperswitch-hyperswitch-server'), ('payments', 'services', 'hyperswitch-control-center'), ('payments', 'services', 'hyperswitch-superposition'), ('payments', 'services', 'hyperswitch-redis-master'), ('payments', 'services', 'hyperswitch-redis-replicas'), ('payments', 'services', 'hyperswitch-redis-headless'), ('payments', 'configmaps', 'hyperswitch-redis-scripts'), ('payments', 'configmaps', 'hyperswitch-redis-health'), ('payments', 'configmaps', 'hyperswitch-redis-configuration')],
     METERING: [('default', 'deployments.apps', 'birfucate-metering')],
 }
 
@@ -42,11 +41,18 @@ def detach_patch(deployment):
 
 def retire(release):
     if release == PAYMENTS:
-        router = read('payments', 'deployment', 'hyperswitch-hyperswitch-server')
-        if router and (patch := detach_patch(router)):
-            subprocess.run(['kubectl', 'patch', 'deployment', 'hyperswitch-hyperswitch-server',
-                '-n', 'payments', '--type=json', '-p', json.dumps(patch)], check=True,
-                stdout=subprocess.DEVNULL)
+        registry = read('payments', 'deployment', 'nuclio-payment-registry-api')
+        if registry:
+            patch = []
+            for index, container in enumerate(registry['spec']['template']['spec']['containers']):
+                for field in reversed(range(len(container.get('env', [])))):
+                    if container['env'][field]['name'].startswith('HYPERSWITCH_'):
+                        patch.append({'op': 'remove', 'path': f'/spec/template/spec/containers/{index}/env/{field}'})
+            if patch:
+                patch = [{'op':'test','path':'/metadata/uid','value':registry['metadata']['uid']},
+                         {'op':'test','path':'/metadata/resourceVersion','value':registry['metadata']['resourceVersion']}] + patch
+                subprocess.run(['kubectl','patch','deployment','nuclio-payment-registry-api','-n','payments',
+                    '--type=json','-p',json.dumps(patch)],check=True,stdout=subprocess.DEVNULL)
     for namespace, kind, name in RETIREMENTS.get(release, []):
         current = read(namespace, kind, name)
         if not current:
@@ -57,7 +63,10 @@ def retire(release):
             active = read('observability-ai', 'deployment', 'birfucate-metering')
             if not active or active.get('status', {}).get('readyReplicas', 0) < 1:
                 raise ValueError('owned metering must be ready before retiring its inactive duplicate')
-        prefix = '/apis/apps/v1' if kind == 'deployments.apps' else '/api/v1'
+        if kind == 'statefulsets.apps':
+            if current['spec'].get('persistentVolumeClaimRetentionPolicy', {}).get('whenDeleted', 'Retain') != 'Retain':
+                raise ValueError('retirement must retain persistent claims')
+        prefix = '/apis/apps/v1' if kind.endswith('.apps') else '/api/v1'
         plural = kind.split('.')[0]
         url = f'{prefix}/namespaces/{namespace}/{plural}/{name}'
         body = {'apiVersion': 'v1', 'kind': 'DeleteOptions', 'propagationPolicy': 'Background',

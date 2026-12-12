@@ -29,7 +29,6 @@ ACTIVE_RELEASES = frozenset({
     "identity-access-domain-supabase-identity",
     "identity-access-domain-supabase-billing",
     "identity-access-domain-payments",
-    "identity-access-telemetry-service-account",
 })
 
 
@@ -41,6 +40,8 @@ def validate_contract(path: Path) -> dict[str, str]:
     resolved = path.resolve()
     if CONTRACT_ROOT.resolve() not in resolved.parents or resolved.suffix not in {".yaml", ".yml"}:
         raise ValueError("contract must be a YAML file under contracts")
+    if resolved.stem not in ACTIVE_RELEASES:
+        raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
     contract = yaml.safe_load(resolved.read_text())
     spec = contract["spec"]
     if contract["metadata"]["name"] not in ACTIVE_RELEASES:

@@ -1,13 +1,7 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 363,
+  "sourceObjects": 118,
   "releases": [
-    {
-      "name": "identity-access-domain-ai-operations",
-      "namespace": "ai-operations",
-      "objects": 1,
-      "contract": "contracts/identity-access-domain-ai-operations.yaml"
-    },
     {
       "name": "identity-access-domain-auth",
       "namespace": "auth",
@@ -15,58 +9,16 @@
       "contract": "contracts/identity-access-domain-auth.yaml"
     },
     {
-      "name": "identity-access-domain-egress-fabric",
-      "namespace": "egress-fabric",
-      "objects": 59,
-      "contract": "contracts/identity-access-domain-egress-fabric.yaml"
-    },
-    {
       "name": "identity-access-domain-observability-ai",
       "namespace": "observability-ai",
-      "objects": 6,
+      "objects": 7,
       "contract": "contracts/identity-access-domain-observability-ai.yaml"
-    },
-    {
-      "name": "identity-access-domain-opensandbox-system",
-      "namespace": "opensandbox-system",
-      "objects": 4,
-      "contract": "contracts/identity-access-domain-opensandbox-system.yaml"
     },
     {
       "name": "identity-access-domain-payments",
       "namespace": "payments",
-      "objects": 26,
-      "contract": "contracts/identity-access-domain-payments.yaml"
-    },
-    {
-      "name": "identity-access-domain-re8ch-anysite",
-      "namespace": "re8ch-anysite",
-      "objects": 5,
-      "contract": "contracts/identity-access-domain-re8ch-anysite.yaml"
-    },
-    {
-      "name": "identity-access-domain-re8ch-dataspace",
-      "namespace": "re8ch-dataspace",
-      "objects": 5,
-      "contract": "contracts/identity-access-domain-re8ch-dataspace.yaml"
-    },
-    {
-      "name": "identity-access-domain-re8ch-ledger",
-      "namespace": "re8ch-ledger",
-      "objects": 11,
-      "contract": "contracts/identity-access-domain-re8ch-ledger.yaml"
-    },
-    {
-      "name": "identity-access-domain-re8ch-neo4j",
-      "namespace": "re8ch-neo4j",
-      "objects": 12,
-      "contract": "contracts/identity-access-domain-re8ch-neo4j.yaml"
-    },
-    {
-      "name": "identity-access-domain-re8ch-secretary",
-      "namespace": "re8ch-secretary",
       "objects": 20,
-      "contract": "contracts/identity-access-domain-re8ch-secretary.yaml"
+      "contract": "contracts/identity-access-domain-payments.yaml"
     },
     {
       "name": "identity-access-domain-supabase-billing",
@@ -77,160 +29,12 @@
     {
       "name": "identity-access-domain-supabase-identity",
       "namespace": "supabase-identity",
-      "objects": 51,
+      "objects": 37,
       "contract": "contracts/identity-access-domain-supabase-identity.yaml"
-    },
-    {
-      "name": "identity-access-domain-supabase-pg-re8ch",
-      "namespace": "supabase-pg-re8ch",
-      "objects": 9,
-      "contract": "contracts/identity-access-domain-supabase-pg-re8ch.yaml"
-    },
-    {
-      "name": "identity-access-domain-tenant-infrastructure",
-      "namespace": "tenant-infrastructure",
-      "objects": 2,
-      "contract": "contracts/identity-access-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 259,
+  "publishableObjects": 112,
   "deferred": [
-    {
-      "identity": "apps/DaemonSet/egress-fabric/personal-access-udp-host-tuning",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/mail-system/stalwart-webmail",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-anysite/anysite-postgrest",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-anysite/scale-api",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-anysite/scale-worker",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-dataspace/dataspace-gateway",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-ledger/nuclio-ledger-api-gateway",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-ledger/nuclio-ledger-gnucash-report-runner",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-ledger/nuclio-ledger-wechat-auth",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/Deployment/re8ch-secretary/restate",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/StatefulSet/mail-system/stalwart-flk",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "apps/StatefulSet/mail-system/stalwart-idp-flk",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "apps/StatefulSet/re8ch-neo4j/ledger-casegraph",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/StatefulSet/re8ch-neo4j/ledger-economicsgraph",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "apps/StatefulSet/re8ch-neo4j/neo4j",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "batch/CronJob/mail-system/stalwart-cloudflare-token-sync",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/CronJob/mail-system/stalwart-mailbox-provisioner",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/CronJob/mail-system/stalwart-tls-reloader",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/CronJob/re8ch-neo4j/ledger-casegraph-backup",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "batch/CronJob/re8ch-neo4j/ledger-economicsgraph-backup",
-      "reason": "image-digest-required"
-    },
-    {
-      "identity": "batch/Job/mail-system/stalwart-bootstrap-reconciler-v10",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/Job/mail-system/stalwart-flk-migration-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/Job/mail-system/stalwart-harry-admin-alias-v1",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/Job/mail-system/stalwart-idp-bootstrap-v6",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/Job/mail-system/stalwart-idp-flk-migration-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/Job/mail-system/stalwart-unified-identity-bootstrap-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/Job/mail-system/stalwart-userhub-oauth-v8",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "batch/Job/re8ch-secretary/secretary-channel-registry-v2",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/re8ch-secretary/secretary-register-v0-3-3",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-agent-directory-v2",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-agent-federation-channels-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-agent-federation-dispatch-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-agent-town-presence-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-codex-session-presence-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
     {
       "identity": "batch/Job/supabase-identity/supabase-identity-broker-groups-v2",
       "reason": "one-shot-job-platform-owned"
@@ -244,42 +48,6 @@
       "reason": "one-shot-job-platform-owned"
     },
     {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-client-tenant-mcp-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-client-toolhive-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-clients-access-subscription-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-clients-anycam-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-clients-catalog-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-clients-cube-v3",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-clients-grafana-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-clients-headlamp-v2",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-identity/supabase-oauth-clients-stalwart-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
       "identity": "batch/Job/supabase-identity/supabase-platform-admin-api-v5",
       "reason": "one-shot-job-platform-owned"
     },
@@ -290,226 +58,6 @@
     {
       "identity": "batch/Job/supabase-identity/supabase-tenant-runtime-memberships-v1",
       "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-pg-re8ch/supabase-billing-org-cluster-bindings-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "batch/Job/supabase-pg-re8ch/supabase-billing-tool-publication-authority-v1",
-      "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "cert-manager.io/Certificate/mail-system/stalwart-mail-re8ch",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-bootstrap-plan",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-bot-access-contract",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-cloudflare-token-sync",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-config",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-harry-admin-alias-v1",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-idp-bootstrap-plan-v6",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-idp-config",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-mailbox-provisioner",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-phonaid-domain-plan",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-unified-identity-bootstrap-plan-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ConfigMap/mail-system/stalwart-userhub-oauth-plan-v1",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/PersistentVolumeClaim/mail-system/stalwart-flk-data",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/PersistentVolumeClaim/mail-system/stalwart-flk-local-data",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/PersistentVolumeClaim/mail-system/stalwart-idp-flk-data",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/PersistentVolumeClaim/mail-system/stalwart-idp-flk-local-data",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Service/mail-system/stalwart",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Service/mail-system/stalwart-direct-mail",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Service/mail-system/stalwart-headless",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Service/mail-system/stalwart-idp",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/Service/mail-system/stalwart-webmail",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ServiceAccount/egress-fabric/access-telemetry",
-      "reason": "existing-release-contract"
-    },
-    {
-      "identity": "core/ServiceAccount/mail-system/stalwart-cloudflare-token-sync",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "core/ServiceAccount/mail-system/stalwart-mailbox-provisioner",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-admin-public",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-admin-redirect",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-collaboration-public",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-collaboration-redirect",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-idp-public",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-idp-redirect",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-webmail-public",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/HTTPRoute/mail-system/stalwart-webmail-redirect",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/TCPRoute/mail-system/stalwart-imaps-public-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/TCPRoute/mail-system/stalwart-sieve-public-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/TCPRoute/mail-system/stalwart-smtp-public-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/TCPRoute/mail-system/stalwart-smtps-public-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "gateway.networking.k8s.io/TCPRoute/mail-system/stalwart-submission-public-v2",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "networking.k8s.io/Ingress/mail-system/stalwart-collaboration-public-dns",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "networking.k8s.io/Ingress/mail-system/stalwart-idp-public-dns",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "networking.k8s.io/Ingress/mail-system/stalwart-webmail-public",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/Role/egress-fabric/access-controller",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/Role/egress-fabric/access-subscription",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/Role/egress-fabric/access-telemetry",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/Role/mail-system/stalwart-cloudflare-token-target",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/Role/mail-system/stalwart-mailbox-provisioner-secrets",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/Role/qianwen-ops/stalwart-cloudflare-token-source",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/egress-fabric/access-controller",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/egress-fabric/access-subscription",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/egress-fabric/access-telemetry",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/git-workspaces/stalwart-mailbox-provisioner",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/mail-system/stalwart-cloudflare-token-target",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/mail-system/stalwart-mailbox-provisioner-secrets",
-      "reason": "transferred-to-agent-runtime"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/qianwen-ops/stalwart-cloudflare-token-source",
-      "reason": "platform-owned-rbac"
     }
   ]
 }
