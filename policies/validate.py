@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import sys
+import subprocess
 import yaml
 
 root = Path(__file__).resolve().parents[1]
 policy = yaml.safe_load((root / "policies/domain.yaml").read_text())
-documents = [d for d in yaml.safe_load_all((root / "clusters/re8ch/resources.yaml").read_text()) if d]
+documents = [d for d in yaml.safe_load_all(subprocess.check_output(["kubectl", "kustomize", str(root / "clusters/re8ch")], text=True)) if d]
 seen = set()
 errors = []
 for doc in documents:
     meta = doc.get("metadata", {})
     identity = (doc.get("apiVersion"), doc.get("kind"), meta.get("namespace", ""), meta.get("name"))
+    if meta.get("namespace") not in policy["allowedNamespaces"]:
+        errors.append(f"outside supplier namespaces: {identity}")
     if doc.get("kind") in {"Namespace", "TenantNamespace", "ClusterRole", "ClusterRoleBinding"}:
         errors.append(f"cluster-scoped ownership belongs to the platform authority: {doc.get('kind')}/{meta.get('name')}")
     if doc.get("kind") == "Secret" or "sops" in doc:

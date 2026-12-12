@@ -1,6 +1,25 @@
 domain: identity-access
-controllerNamespace: flux-identity-system
+supplier: biziops
+allowedNamespaces:
+- auth
+- supabase-identity
+- supabase-billing
+- payments
+- observability-ai
 forbidden:
-  - {apiVersion: apps/v1, kind: Deployment, namespace: auth, name: re8ch-auth-gateway}
-  - {apiVersion: policy/v1, kind: PodDisruptionBudget, namespace: auth, name: re8ch-auth-gateway}
-  - {apiVersion: apps/v1, kind: Deployment, namespace: auth, name: re8ch-user-center}
+- apiVersion: apps/v1
+  kind: Deployment
+  namespace: payments
+  name: re8ch-catalog
+- apiVersion: apps/v1
+  kind: Deployment
+  namespace: payments
+  name: hyperswitch-hyperswitch-server
+- apiVersion: apps/v1
+  kind: Deployment
+  namespace: payments
+  name: hyperswitch-control-center
+- apiVersion: apps/v1
+  kind: Deployment
+  namespace: payments
+  name: hyperswitch-superposition
