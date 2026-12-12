@@ -19,7 +19,6 @@ jobs:
           - identity-access-domain-supabase-billing
           - identity-access-domain-payments
           - identity-access-domain-observability-ai
-          - identity-access-telemetry-service-account
     steps:
       - name: Dispatch one independent execution; do not await or aggregate service outcomes
         env:
