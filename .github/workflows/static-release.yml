@@ -11,7 +11,7 @@ on:
         description: Reviewed identity-access ReleaseContract path
         type: string
         required: true
-        default: contracts/identity-access-telemetry-service-account.yaml
+        default: contracts/identity-access-domain-auth.yaml
       reuse_digest:
         description: Reuse a signed digest from this exact release repository after a rejected first attempt
         type: string
@@ -214,8 +214,8 @@ jobs:
           done
           for denied in "delete configmaps -n $TARGET_NAMESPACE" "delete jobs.batch -n $TARGET_NAMESPACE" \
             "get secrets -n $TARGET_NAMESPACE" \
-            'patch helmreleases.helm.toolkit.fluxcd.io -n flux-identity-system' "get pods/log -n $TARGET_NAMESPACE" \
-            "create serviceaccounts/token -n $TARGET_NAMESPACE" 'impersonate users'; do
+            'patch helmreleases.helm.toolkit.fluxcd.io -n flux-identity-system' "get pods --subresource=log -n $TARGET_NAMESPACE" \
+            "create serviceaccounts --subresource=token -n $TARGET_NAMESPACE" 'impersonate users'; do
             read -r -a request <<<"$denied"
             denial_status=0
             result="$(kubectl auth can-i "${request[@]}")" || denial_status=$?
