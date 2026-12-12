@@ -26,7 +26,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Wallet"
                 }
               }
             }
@@ -136,7 +136,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Wallet"
                 }
               }
             }
@@ -225,7 +225,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/WalletReconciliation"
                 }
               }
             }
@@ -314,7 +314,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/FundsPool"
                 }
               }
             }
@@ -418,7 +418,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/PoolDeposit"
                 }
               }
             }
@@ -543,7 +543,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/ExchangeQuote"
                 }
               }
             }
@@ -670,7 +670,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/CreditExchange"
                 }
               }
             }
@@ -796,7 +796,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Model"
                 }
               }
             }
@@ -933,7 +933,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Model"
                 }
               }
             }
@@ -1022,7 +1022,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Quota"
                 }
               }
             }
@@ -1168,7 +1168,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Quota"
                 }
               }
             }
@@ -1257,7 +1257,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Quota"
                 }
               }
             }
@@ -1346,7 +1346,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/QuotaReconciliation"
                 }
               }
             }
@@ -1435,7 +1435,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Measurement"
                 }
               }
             }
@@ -1560,7 +1560,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Measurement"
                 }
               }
             }
@@ -1649,7 +1649,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Refund"
                 }
               }
             }
@@ -1769,7 +1769,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/ResourceObservations"
                 }
               }
             }
@@ -1847,7 +1847,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/ResourceObservation"
                 }
               }
             }
@@ -1999,11 +1999,6 @@
       }
     },
     "schemas": {
-      "Result": {
-        "type": "object",
-        "description": "Immutable stored record or exact ledger reconciliation. All numeric values are decimal strings.",
-        "additionalProperties": true
-      },
       "Error": {
         "type": "object",
         "properties": {
@@ -2013,6 +2008,699 @@
         },
         "required": [
           "error"
+        ],
+        "additionalProperties": false
+      },
+      "Wallet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner_kind": {
+            "type": "string"
+          },
+          "owner_ref": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          }
+        },
+        "required": [
+          "id",
+          "owner_kind",
+          "owner_ref",
+          "unit",
+          "balance"
+        ],
+        "additionalProperties": false
+      },
+      "FundsPool": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner_account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "owner_account_id",
+          "name",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "PoolDeposit": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          }
+        },
+        "required": [
+          "transfer_id",
+          "unit",
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "ExchangeQuote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pool_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from_unit": {
+            "type": "string"
+          },
+          "to_unit": {
+            "type": "string"
+          },
+          "numerator": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "denominator": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rounding": {
+            "const": "floor"
+          }
+        },
+        "required": [
+          "id",
+          "pool_id",
+          "from_unit",
+          "to_unit",
+          "numerator",
+          "denominator",
+          "expires_at",
+          "created_at",
+          "rounding"
+        ],
+        "additionalProperties": false
+      },
+      "CreditExchange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quote_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from_account": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to_account": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "debit_transfer": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credit_transfer": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "amount_in": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "amount_out": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "actor",
+          "quote_id",
+          "from_account",
+          "to_account",
+          "debit_transfer",
+          "credit_transfer",
+          "idempotency_key",
+          "amount_in",
+          "amount_out",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "Model": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner_account": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "meter": {
+            "type": "string"
+          },
+          "measurement_unit": {
+            "type": "string"
+          },
+          "credit_unit": {
+            "type": "string"
+          },
+          "bundle_quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,20})(\\.[0-9]{1,9})?$"
+          },
+          "price_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "public": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rounding": {
+            "const": "ceil-per-measurement"
+          }
+        },
+        "required": [
+          "id",
+          "owner_account",
+          "name",
+          "revision",
+          "meter",
+          "measurement_unit",
+          "credit_unit",
+          "bundle_quantity",
+          "price_atoms",
+          "public",
+          "active",
+          "created_at",
+          "rounding"
+        ],
+        "additionalProperties": false
+      },
+      "Quota": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "consumer_account": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "escrow_account": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resource_ref": {
+            "type": "string"
+          },
+          "request_key": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,20})(\\.[0-9]{1,9})?$"
+          },
+          "consumed": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,20})(\\.[0-9]{1,9})?$"
+          },
+          "available_quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,20})(\\.[0-9]{1,9})?$"
+          },
+          "budget_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "committed_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "settled_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "released_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "fee_basis_points": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "escrow_balance": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allow_provider": {
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "closed"
+            ]
+          },
+          "credit_unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "model_id",
+          "consumer_account",
+          "escrow_account",
+          "actor",
+          "resource_ref",
+          "request_key",
+          "capacity",
+          "consumed",
+          "budget_atoms",
+          "committed_atoms",
+          "settled_atoms",
+          "released_atoms",
+          "fee_basis_points",
+          "starts_at",
+          "ends_at",
+          "created_at",
+          "allow_provider",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "Measurement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quota_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recorded_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,20})(\\.[0-9]{1,9})?$"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "settled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "provenance": {
+            "enum": [
+              "consumer-reported",
+              "provider-reported"
+            ]
+          },
+          "charge_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "provider_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "platform_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "refunded_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "refunded_platform_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "state": {
+            "enum": [
+              "recorded",
+              "settled"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "quota_id",
+          "recorded_by",
+          "event_id",
+          "quantity",
+          "period_start",
+          "period_end",
+          "created_at",
+          "settled_at",
+          "evidence_sha256",
+          "provenance",
+          "charge_atoms",
+          "provider_atoms",
+          "platform_atoms",
+          "refunded_atoms",
+          "refunded_platform_atoms",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "Refund": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "measurement_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_key": {
+            "type": "string"
+          },
+          "amount_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "platform_atoms": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "provider_transfer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "platform_transfer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "measurement_id",
+          "request_key",
+          "amount_atoms",
+          "platform_atoms",
+          "provider_transfer",
+          "platform_transfer",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "WalletReconciliation": {
+        "type": "object",
+        "properties": {
+          "wallet_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "journal_balance": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "ledger_balance": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "difference": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "missing_transfers": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "balanced": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wallet_id",
+          "unit",
+          "journal_balance",
+          "ledger_balance",
+          "difference",
+          "missing_transfers",
+          "balanced"
+        ],
+        "additionalProperties": false
+      },
+      "QuotaReconciliation": {
+        "type": "object",
+        "properties": {
+          "quota_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ledger_escrow_atoms": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "expected_escrow_atoms": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "escrow_difference": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "committed_difference": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "settled_difference": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$"
+          },
+          "quantity_difference": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,9})?$"
+          },
+          "balanced": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quota_id",
+          "ledger_escrow_atoms",
+          "expected_escrow_atoms",
+          "escrow_difference",
+          "committed_difference",
+          "settled_difference",
+          "quantity_difference",
+          "balanced"
+        ],
+        "additionalProperties": false
+      },
+      "ResourceObservation": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "resource_ref": {
+            "type": "string"
+          },
+          "meter": {
+            "type": "string"
+          },
+          "measurement_unit": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "tenant_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capacity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,20})(\\.[0-9]{1,9})?$"
+          },
+          "used": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,20})(\\.[0-9]{1,9})?$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "provenance": {
+            "const": "platform-observed"
+          },
+          "over_capacity": {
+            "type": "boolean"
+          },
+          "accounting_posted": {
+            "const": false
+          }
+        },
+        "required": [
+          "event_id",
+          "resource_ref",
+          "meter",
+          "measurement_unit",
+          "source_ref",
+          "tenant_ref",
+          "capacity",
+          "used",
+          "observed_at",
+          "received_at",
+          "evidence_sha256"
+        ],
+        "additionalProperties": false
+      },
+      "ResourceObservations": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceObservation"
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       }

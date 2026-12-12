@@ -595,8 +595,8 @@
           "operationId": "bifurcateResourceObserve"
         }
       ],
-      "sha256": "a0b3c1385ac1a4ee670d9078d16b8f02acc6e93c50c4481b9a3d5c7f03bd9298",
-      "projectionSha256": "a0b3c1385ac1a4ee670d9078d16b8f02acc6e93c50c4481b9a3d5c7f03bd9298"
+      "sha256": "e1497388fa4f84f09b71ee41cf35fa21fe657e45b321a239a9527e57940b56fb",
+      "projectionSha256": "e1497388fa4f84f09b71ee41cf35fa21fe657e45b321a239a9527e57940b56fb"
     }
   ]
 }
