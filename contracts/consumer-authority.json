@@ -1,0 +1,26 @@
+{
+  "owner": "biziops",
+  "consumers": ["Auth User Hub", "Re8ch tools"],
+  "identity": {
+    "authority": "PG Identity",
+    "repository": "biziops/identity-gitops",
+    "authentication": "https://db-rw.re8ch.com/auth/v1",
+    "reads": "https://db-ro.re8ch.com/identity/rest/v1",
+    "writes": "https://db-rw.re8ch.com/identity/rest/v1",
+    "subject": "GoTrue user UUID; organization authorization remains PG Identity-owned"
+  },
+  "billing": {
+    "authority": "PG Billing native GnuCash book",
+    "api": "https://api.re8ch.com/payment/v1",
+    "walletInventory": "/credits/wallets",
+    "position": "/credit-ledger/wallets/{id}",
+    "reconciliation": "/credit-ledger/wallets/{id}/reconciliation",
+    "bifurcateResourceQuotas": "/bifurcate/resource-quotas",
+    "authentication": "same ordinary PG Identity bearer session",
+    "amounts": "exact strings in unit atoms; never sum different units",
+    "observations": "authorized unpriced resource facts; not automatic accounting postings"
+  },
+  "retiredCurrentConsumer": "Identity credits_spend_report is historical data, not current native Billing authority",
+  "acceptance": "operations/billing-acceptance/consumer_probe.py; live connection wallet mapping checked privately",
+  "releaseIsolation": "User Hub, Identity, Billing and Bifurcate retain independent accepted-state and health"
+}
