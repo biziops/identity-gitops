@@ -5,7 +5,7 @@
   "normativeContract": "contracts/billing-model.md",
   "compiler": "leanprover/lean4:v4.19.0",
   "modelSources": {
-    "formal/billing/Structure.lean": "02b1010a078e59e10f4db03b1d7e7753c4e3b8ffae13cbc32be750440d750feb"
+    "formal/billing/Structure.lean": "7ce2a40ffad0a97eb7515d4e14fe2a655bb4b799d1566339c9a7a4b4fcb77baa"
   },
   "structuralSourcePatterns": [
     "functions/payment-registry-api/billing_credits.go"
@@ -42,7 +42,11 @@
         "AccountKind",
         "WellFormedAccount",
         "Admissible",
-        "accepted_same_unit"
+        "accepted_same_unit",
+        "AccountShape",
+        "BalancePolicy",
+        "posting_preserves_valid_account_states",
+        "admitted_results_remain_open"
       ],
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql"
@@ -52,7 +56,8 @@
         "same-ledger/unit rejection",
         "unique account and ledger identities",
         "wallet/system ownership mapping",
-        "PostgreSQL bigint overflow rejection"
+        "PostgreSQL bigint overflow rejection",
+        "initial and resulting nonissuance balances remain nonnegative on both counterparties"
       ]
     },
     {
@@ -78,7 +83,11 @@
       "modelDeclarations": [
         "applyPosting",
         "balanced",
-        "nonissuance_debit_nonnegative"
+        "nonissuance_debit_nonnegative",
+        "debit_result_well_formed",
+        "credit_result_well_formed",
+        "negative_nonissuance_input_rejected",
+        "negative_credit_input_rejected"
       ],
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql"
@@ -87,7 +96,9 @@
       "requiredEvidence": [
         "actual OmniLedger debited/credited conservation",
         "nonissuance overdraft rollback",
-        "issuance-only debit policy"
+        "issuance-only debit policy",
+        "invalid negative nonissuance credit counterparty rejected before posting",
+        "admitted posting preserves complete debit and credit account validity"
       ]
     },
     {

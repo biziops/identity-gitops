@@ -41,7 +41,7 @@ structure Account where
   deriving DecidableEq
 
 /-- Only the issuance system account may have the issuance debit policy. -/
-def WellFormedAccount (account : Account) : Prop :=
+def AccountShape (account : Account) : Prop :=
   account.id ≠ "" ∧ account.ledger.id ≠ "" ∧
   match account.kind with
   | .wallet => (∃ subject, account.owner = .personal subject) ∨
@@ -49,6 +49,14 @@ def WellFormedAccount (account : Account) : Prop :=
   | .issuance => account.owner = .system .issuance
   | .escrow => account.owner = .system .escrow
   | .revenue => account.owner = .system .revenue
+
+/-- All stored nonissuance accounts must have a nonnegative balance, including
+    credit counterparties before the next posting is admitted. -/
+def BalancePolicy (account : Account) : Prop :=
+  account.kind = .issuance ∨ 0 ≤ account.balance
+
+def WellFormedAccount (account : Account) : Prop :=
+  AccountShape account ∧ BalancePolicy account
 
 inductive PostingKind where
   | purchase | refund | reserve | settle | release | usage | adjustment
@@ -121,6 +129,48 @@ theorem nonissuance_debit_nonnegative (context : AuthorityContext) (posting : Po
     0 ≤ (applyPosting posting).1.balance := by
   have bound := accepted.debitPolicy.resolve_left notIssuance
   simp [applyPosting]; omega
+
+theorem debit_result_well_formed (context : AuthorityContext) (posting : Posting)
+    (accepted : Admissible context posting) : WellFormedAccount (applyPosting posting).1 := by
+  refine ⟨accepted.debitWellFormed.1, ?_⟩
+  change posting.debit.kind = .issuance ∨ 0 ≤ posting.debit.balance - posting.amount
+  rcases accepted.debitPolicy with issuance | bound
+  · exact Or.inl issuance
+  · exact Or.inr (by omega)
+
+theorem credit_result_well_formed (context : AuthorityContext) (posting : Posting)
+    (accepted : Admissible context posting) : WellFormedAccount (applyPosting posting).2 := by
+  refine ⟨accepted.creditWellFormed.1, ?_⟩
+  change posting.credit.kind = .issuance ∨ 0 ≤ posting.credit.balance + posting.amount
+  rcases accepted.creditWellFormed.2 with issuance | nonnegative
+  · exact Or.inl issuance
+  · have positive := accepted.positive
+    exact Or.inr (by omega)
+
+theorem posting_preserves_valid_account_states (context : AuthorityContext) (posting : Posting)
+    (accepted : Admissible context posting) :
+    WellFormedAccount (applyPosting posting).1 ∧ WellFormedAccount (applyPosting posting).2 := by
+  exact ⟨debit_result_well_formed context posting accepted,
+    credit_result_well_formed context posting accepted⟩
+
+theorem admitted_results_remain_open (context : AuthorityContext) (posting : Posting)
+    (accepted : Admissible context posting) :
+    (applyPosting posting).1.closed = false ∧ (applyPosting posting).2.closed = false := by
+  exact ⟨accepted.debitOpen, accepted.creditOpen⟩
+
+theorem negative_nonissuance_input_rejected (account : Account)
+    (notIssuance : account.kind ≠ .issuance) (negative : account.balance < 0) :
+    ¬ WellFormedAccount account := by
+  intro valid
+  have nonnegative := valid.2.resolve_left notIssuance
+  omega
+
+theorem negative_credit_input_rejected (context : AuthorityContext) (posting : Posting)
+    (notIssuance : posting.credit.kind ≠ .issuance) (negative : posting.credit.balance < 0) :
+    ¬ Admissible context posting := by
+  intro accepted
+  exact negative_nonissuance_input_rejected posting.credit notIssuance negative
+    accepted.creditWellFormed
 
 theorem accepted_same_unit (context : AuthorityContext) (posting : Posting)
     (accepted : Admissible context posting) : posting.debit.ledger.unit = posting.credit.ledger.unit := by
