@@ -64,3 +64,20 @@ the issuance counter-position must also remain representable by GnuCash.
 this metadata change is confined to the disposable engine copy. Production
 positions, identifiers, source keys and posting dates are never rewritten by the
 snapshot validator. Desktop writes into the live database are not supported.
+
+### Existing Re8ch wallet compatibility consumer
+
+083 exposes native wallet positions through a dedicated read-only Billing view.
+084 replaces only the existing Identity `credits_wallets` read RPC with a private
+`postgres_fdw` projection. PG Identity checks the real user and the current active
+organization; balances and identifiers are read from GnuCash. No old ledger is a
+fallback, and no financial rows are changed. The existing frozen shared runtime
+is not redeployed. New consumers use the native HTTP APIs directly.
+
+`install_wallet_projection.py` applies the reviewed sources on the authorized
+local database host, provisions a constrained reader with a memory-only random
+password held in PostgreSQL's private FDW user mapping, verifies the remote view
+before committing the Identity handoff, and stores the old RPC definition in a
+new private evidence directory. The connection is local and SSL-required. The
+reader has no write or native-table privileges. Keep source hashes with the
+supplier migration ledgers and verify ordinary callers and the live Re8ch tool.

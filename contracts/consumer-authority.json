@@ -1,6 +1,9 @@
 {
   "owner": "biziops",
-  "consumers": ["Auth User Hub", "Re8ch tools"],
+  "consumers": [
+    "Auth User Hub",
+    "Re8ch tools"
+  ],
   "identity": {
     "authority": "PG Identity",
     "repository": "biziops/identity-gitops",
@@ -18,9 +21,10 @@
     "bifurcateResourceQuotas": "/bifurcate/resource-quotas",
     "authentication": "same ordinary PG Identity bearer session",
     "amounts": "exact strings in unit atoms; never sum different units",
-    "observations": "authorized unpriced resource facts; not automatic accounting postings"
+    "observations": "authorized unpriced resource facts; not automatic accounting postings",
+    "re8chCompatibilityRead": "Existing Identity credits_wallets RPC reads only the native Billing projection through private read-only postgres_fdw; PG Identity authorizes caller and active organization"
   },
   "retiredCurrentConsumer": "Identity credits_spend_report is historical data, not current native Billing authority",
-  "acceptance": "operations/billing-acceptance/consumer_probe.py; live connection wallet mapping checked privately",
+  "acceptance": "operations/billing-acceptance/consumer_probe.py; live Re8ch wallet IDs and balances must match the native book",
   "releaseIsolation": "User Hub, Identity, Billing and Bifurcate retain independent accepted-state and health"
 }
