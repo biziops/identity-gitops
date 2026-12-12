@@ -1,0 +1,57 @@
+{
+  "billing": [
+    {
+      "amount": 1000,
+      "escrow": 1000,
+      "op": "reserve",
+      "supplier": 0,
+      "wallet": 9000
+    },
+    {
+      "amount": 124,
+      "escrow": 876,
+      "op": "capture",
+      "supplier": 124,
+      "wallet": 9000
+    },
+    {
+      "amount": 24,
+      "escrow": 876,
+      "op": "refund",
+      "supplier": 100,
+      "wallet": 9024
+    },
+    {
+      "amount": 100,
+      "escrow": 876,
+      "op": "refund",
+      "supplier": 0,
+      "wallet": 9124
+    },
+    {
+      "amount": 876,
+      "escrow": 0,
+      "op": "release",
+      "supplier": 0,
+      "wallet": 10000
+    }
+  ],
+  "identity": [
+    {
+      "allowed": true,
+      "op": "login"
+    },
+    {
+      "allowed": true,
+      "op": "refresh"
+    },
+    {
+      "allowed": true,
+      "op": "revoke"
+    },
+    {
+      "allowed": false,
+      "op": "refresh"
+    }
+  ]
+}
