@@ -6,6 +6,6 @@
 <p><a href="contracts.json">Contract inventory</a> · <a href="https://github.com/biziops/identity-gitops/blob/main/contracts/api-conformance.md">Capability and accounting standard</a> · <a href="identity/">Original producer projections</a></p></header>
 <div id="app"></div><script src="./identity/docs/scalar-1.87.0.js"></script><script>
 fetch('./contracts.json').then(response => {if (!response.ok) throw new Error('Contract inventory unavailable'); return response.json()}).then(inventory => {
-Scalar.createApiReference('#app', {sources:inventory.contracts.map(contract => ({title:contract.id,slug:contract.id,url:'./contracts/'+contract.id+'.json'})),withDefaultFonts:false,telemetry:false,agent:{disabled:true},persistAuth:false,persistSelectedClient:false,showDeveloperTools:'never',hideClientButton:false});
+Scalar.createApiReference('#app', {sources:inventory.contracts.map(contract => ({title:contract.id,slug:contract.id,url:'./contracts/'+contract.id+'.json'})),proxyUrl:'',withDefaultFonts:false,telemetry:false,agent:{disabled:true},persistAuth:false,persistSelectedClient:false,showDeveloperTools:'never',hideClientButton:false});
 }).catch(() => {document.getElementById('app').textContent='Contract inventory could not be loaded.'});
 </script></body></html>
