@@ -20,7 +20,7 @@ def check(tag, sha, expected):
     if contract(tag) != expected:
         raise ValueError('release contract mismatch')
     repo = os.environ['GITHUB_REPOSITORY']
-    for ref in ('heads/main', 'tags/' + tag):
+    for ref in ('refs/heads/main', 'refs/tags/' + tag):
         if gh('api', f'repos/{repo}/commits/{ref}', '--jq', '.sha') != sha:
             raise ValueError('release must point to current reviewed main')
     result = gh('api', f'repos/{repo}/actions/workflows/validate.yml/runs?branch=main&event=push&head_sha={sha}', '--jq', '.workflow_runs[0].conclusion')
