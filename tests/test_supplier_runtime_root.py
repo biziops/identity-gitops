@@ -25,3 +25,9 @@ def test_customer_extensions_have_no_supplier_writer():
     payments = next(c for c in contracts if c['spec']['target']['namespace'] == 'payments')
     assert 're8ch-catalog' not in payments['spec']['authorization']['objectNames']
     assert payments['spec']['lifecycle']['prune'] is False
+
+
+def test_supplier_reconciler_contains_no_agent_runtime_special_cases():
+    text = (ROOT / "operations/releases/receipt_reconcile.py").read_text()
+    assert "toolhive" not in text.lower()
+    assert "agent-runtime-domain" not in text
