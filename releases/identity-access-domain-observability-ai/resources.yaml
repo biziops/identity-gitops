@@ -20,8 +20,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: e1e3f785584d2ddb11295b158319236c773f41dda393e23cdf1b0c6dac770637
-        checksum/config: 94b3f8d7247f8ac50c3c1565482071acfffc30b6db41407f1fff4d0100b35195
+        checksum/collector: 756ea39f779c6f251b4e71b4a03c840f5cda22d060b65fb0b2d8cb2d338c0976
+        checksum/config: 2a9776d6c3f24ca9690c84c2e2c9a29196155d6da92a66311b82b226ba022521
       labels:
         app.kubernetes.io/instance: birfucate-metering
         app.kubernetes.io/managed-by: Helm
@@ -216,60 +216,61 @@ data:
   collector.py: "#!/usr/bin/env python3\n\"\"\"Prometheus-backed Occupancy and Bifurcation\
     \ usage collector.\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\n\
     from decimal import Decimal, InvalidOperation, localcontext\nfrom datetime import\
-    \ datetime, timezone\nimport json\nimport math\nimport os\nimport sqlite3\nimport\
-    \ threading\nimport time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib\
-    \ import Path\nfrom typing import Any\n\nCONFIG_PATH = Path(os.getenv(\"BIRFUCATE_CONFIG\"\
-    , \"/etc/birfucate/config.json\"))\nOUTBOX_PATH = Path(os.getenv(\"BIRFUCATE_OUTBOX\"\
-    , \"/var/lib/birfucate/outbox.db\"))\nUSAGE_TOKEN_PATH = Path(os.getenv(\"BIRFUCATE_USAGE_TOKEN_PATH\"\
-    , \"/var/run/secrets/re8ch-usage/token\"))\nLOCK = threading.Lock()\nMETRICS:\
-    \ dict[tuple[str, tuple[tuple[str, str], ...]], float] = {}\nREADY = False\nLAST_SUCCESS\
-    \ = 0.0\nBROWSER_METRICS = frozenset({\n    \"birfucate_occupancy_current\",\n\
-    \    \"birfucate_occupancy_units_total\",\n    \"birfucate_usage_total\",\n  \
-    \  \"birfucate_bifurcation_occurrences_total\",\n    \"birfucate_bifurcation_intensity\"\
-    ,\n    \"birfucate_bifurcation_fanout\",\n    \"birfucate_bifurcation_score_total\"\
-    ,\n    \"birfucate_metered_cost_total\",\n    \"birfucate_tenant_cost_total\"\
-    ,\n    \"birfucate_unallocated_cost_total\",\n    \"birfucate_tenant_resource_count\"\
-    ,\n})\n\n\ndef load_config() -> dict[str, Any]:\n    return json.loads(CONFIG_PATH.read_text())\n\
-    \n\ndef prometheus_query(base_url: str, query: str, timeout: int) -> list[dict[str,\
-    \ Any]]:\n    url = base_url.rstrip(\"/\") + \"/api/v1/query?\" + urllib.parse.urlencode({\"\
-    query\": query})\n    request = urllib.request.Request(url, headers={\"Accept\"\
-    : \"application/json\"})\n    with urllib.request.urlopen(request, timeout=timeout)\
-    \ as response:\n        payload = json.load(response)\n    if payload.get(\"status\"\
-    ) != \"success\":\n        raise RuntimeError(\"Prometheus query failed\")\n \
-    \   return payload.get(\"data\", {}).get(\"result\", [])\n\n\ndef browser_query(config:\
-    \ dict[str, Any], metric: str) -> dict[str, Any]:\n    browser = config.get(\"\
-    browserAPI\") or {}\n    if not browser.get(\"enabled\"):\n        raise PermissionError(\"\
-    browser_api_disabled\")\n    if metric not in BROWSER_METRICS:\n        raise\
-    \ ValueError(\"metric_not_allowed\")\n    lookback = max(60, min(3600, int(browser.get(\"\
-    lookbackSeconds\", 600))))\n    prom = config[\"prometheus\"]\n    result = prometheus_query(\n\
-    \        prom[\"baseURL\"], f\"last_over_time({metric}[{lookback}s])\", int(prom[\"\
-    timeoutSeconds\"])\n    )\n    return {\"status\": \"success\", \"data\": {\"\
-    resultType\": \"vector\", \"result\": result}}\n\n\ndef vector(items: list[dict[str,\
-    \ Any]], tenant_label: str, resource_label: str) -> dict[tuple[str, str], float]:\n\
-    \    result: dict[tuple[str, str], float] = {}\n    for item in items:\n     \
-    \   labels = item.get(\"metric\") or {}\n        tenant, resource = str(labels.get(tenant_label)\
-    \ or \"\"), str(labels.get(resource_label) or \"\")\n        if not tenant or\
-    \ not resource:\n            continue\n        try:\n            value = float((item.get(\"\
-    value\") or [0, 0])[1])\n        except (TypeError, ValueError, IndexError):\n\
-    \            continue\n        if math.isfinite(value) and value >= 0:\n     \
-    \       result[(tenant, resource)] = value\n    return result\n\n\ndef labeled_vector(items:\
-    \ list[dict[str, Any]], labels: list[str]) -> dict[tuple[str, ...], float]:\n\
-    \    \"\"\"Return finite non-negative samples keyed by required Prometheus labels.\"\
-    \"\"\n    result: dict[tuple[str, ...], float] = {}\n    for item in items:\n\
-    \        metric = item.get(\"metric\") or {}\n        key = tuple(str(metric.get(label)\
-    \ or \"\") for label in labels)\n        if any(not value for value in key):\n\
-    \            continue\n        try:\n            value = float((item.get(\"value\"\
-    ) or [0, 0])[1])\n        except (TypeError, ValueError, IndexError):\n      \
-    \      continue\n        if math.isfinite(value) and value >= 0:\n           \
-    \ result[key] = value\n    return result\n\n\ndef set_metric(name: str, labels:\
-    \ dict[str, str], value: float) -> None:\n    key = (name, tuple(sorted((str(k),\
-    \ str(v)) for k, v in labels.items())))\n    with LOCK:\n        METRICS[key]\
-    \ = float(value)\n\n\ndef add_metric(name: str, labels: dict[str, str], value:\
-    \ float) -> None:\n    key = (name, tuple(sorted((str(k), str(v)) for k, v in\
-    \ labels.items())))\n    with LOCK:\n        METRICS[key] = METRICS.get(key, 0.0)\
-    \ + float(value)\n\n\ndef event_id(parts: list[Any]) -> str:\n    raw = json.dumps(parts,\
-    \ sort_keys=True, separators=(\",\", \":\")).encode()\n    return \"ue_\" + hashlib.sha256(raw).hexdigest()[:32]\n\
+    \ datetime, timezone\nimport json\nimport math\nimport os\nimport re\nimport sqlite3\n\
+    import threading\nimport time\nimport urllib.error\nimport urllib.parse\nimport\
+    \ urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
+    from pathlib import Path\nfrom typing import Any\n\nCONFIG_PATH = Path(os.getenv(\"\
+    BIRFUCATE_CONFIG\", \"/etc/birfucate/config.json\"))\nOUTBOX_PATH = Path(os.getenv(\"\
+    BIRFUCATE_OUTBOX\", \"/var/lib/birfucate/outbox.db\"))\nUSAGE_TOKEN_PATH = Path(os.getenv(\"\
+    BIRFUCATE_USAGE_TOKEN_PATH\", \"/var/run/secrets/re8ch-usage/token\"))\nLOCK =\
+    \ threading.Lock()\nMETRICS: dict[tuple[str, tuple[tuple[str, str], ...]], float]\
+    \ = {}\nREADY = False\nLAST_SUCCESS = 0.0\nBROWSER_METRICS = frozenset({\n   \
+    \ \"birfucate_occupancy_current\",\n    \"birfucate_occupancy_units_total\",\n\
+    \    \"birfucate_usage_total\",\n    \"birfucate_bifurcation_occurrences_total\"\
+    ,\n    \"birfucate_bifurcation_intensity\",\n    \"birfucate_bifurcation_fanout\"\
+    ,\n    \"birfucate_bifurcation_score_total\",\n    \"birfucate_metered_cost_total\"\
+    ,\n    \"birfucate_tenant_cost_total\",\n    \"birfucate_unallocated_cost_total\"\
+    ,\n    \"birfucate_tenant_resource_count\",\n})\n\n\ndef load_config() -> dict[str,\
+    \ Any]:\n    return json.loads(CONFIG_PATH.read_text())\n\n\ndef prometheus_query(base_url:\
+    \ str, query: str, timeout: int) -> list[dict[str, Any]]:\n    url = base_url.rstrip(\"\
+    /\") + \"/api/v1/query?\" + urllib.parse.urlencode({\"query\": query})\n    request\
+    \ = urllib.request.Request(url, headers={\"Accept\": \"application/json\"})\n\
+    \    with urllib.request.urlopen(request, timeout=timeout) as response:\n    \
+    \    payload = json.load(response)\n    if payload.get(\"status\") != \"success\"\
+    :\n        raise RuntimeError(\"Prometheus query failed\")\n    return payload.get(\"\
+    data\", {}).get(\"result\", [])\n\n\ndef browser_query(config: dict[str, Any],\
+    \ metric: str) -> dict[str, Any]:\n    browser = config.get(\"browserAPI\") or\
+    \ {}\n    if not browser.get(\"enabled\"):\n        raise PermissionError(\"browser_api_disabled\"\
+    )\n    if metric not in BROWSER_METRICS:\n        raise ValueError(\"metric_not_allowed\"\
+    )\n    lookback = max(60, min(3600, int(browser.get(\"lookbackSeconds\", 600))))\n\
+    \    prom = config[\"prometheus\"]\n    result = prometheus_query(\n        prom[\"\
+    baseURL\"], f\"last_over_time({metric}[{lookback}s])\", int(prom[\"timeoutSeconds\"\
+    ])\n    )\n    return {\"status\": \"success\", \"data\": {\"resultType\": \"\
+    vector\", \"result\": result}}\n\n\ndef vector(items: list[dict[str, Any]], tenant_label:\
+    \ str, resource_label: str) -> dict[tuple[str, str], float]:\n    result: dict[tuple[str,\
+    \ str], float] = {}\n    for item in items:\n        labels = item.get(\"metric\"\
+    ) or {}\n        tenant, resource = str(labels.get(tenant_label) or \"\"), str(labels.get(resource_label)\
+    \ or \"\")\n        if not tenant or not resource:\n            continue\n   \
+    \     try:\n            value = float((item.get(\"value\") or [0, 0])[1])\n  \
+    \      except (TypeError, ValueError, IndexError):\n            continue\n   \
+    \     if math.isfinite(value) and value >= 0:\n            result[(tenant, resource)]\
+    \ = value\n    return result\n\n\ndef labeled_vector(items: list[dict[str, Any]],\
+    \ labels: list[str]) -> dict[tuple[str, ...], float]:\n    \"\"\"Return finite\
+    \ non-negative samples keyed by required Prometheus labels.\"\"\"\n    result:\
+    \ dict[tuple[str, ...], float] = {}\n    for item in items:\n        metric =\
+    \ item.get(\"metric\") or {}\n        key = tuple(str(metric.get(label) or \"\"\
+    ) for label in labels)\n        if any(not value for value in key):\n        \
+    \    continue\n        try:\n            value = float((item.get(\"value\") or\
+    \ [0, 0])[1])\n        except (TypeError, ValueError, IndexError):\n         \
+    \   continue\n        if math.isfinite(value) and value >= 0:\n            result[key]\
+    \ = value\n    return result\n\n\ndef set_metric(name: str, labels: dict[str,\
+    \ str], value: float) -> None:\n    key = (name, tuple(sorted((str(k), str(v))\
+    \ for k, v in labels.items())))\n    with LOCK:\n        METRICS[key] = float(value)\n\
+    \n\ndef add_metric(name: str, labels: dict[str, str], value: float) -> None:\n\
+    \    key = (name, tuple(sorted((str(k), str(v)) for k, v in labels.items())))\n\
+    \    with LOCK:\n        METRICS[key] = METRICS.get(key, 0.0) + float(value)\n\
+    \n\ndef event_id(parts: list[Any]) -> str:\n    raw = json.dumps(parts, sort_keys=True,\
+    \ separators=(\",\", \":\")).encode()\n    return \"ue_\" + hashlib.sha256(raw).hexdigest()[:32]\n\
     \n\nclass Outbox:\n    def __init__(self, path: Path):\n        path.parent.mkdir(parents=True,\
     \ exist_ok=True)\n        self.path = path\n        with self.connect() as db:\n\
     \            db.execute(\"PRAGMA journal_mode=WAL\")\n            db.execute(\"\
@@ -377,12 +378,17 @@ data:
     \  \"cost_basis\": \"contracted-node-cost\"},\n                max(0.0, pool_cost\
     \ - allocated_cost),\n            )\n\n\ndef collect_resource_quotas(config: dict[str,\
     \ Any], outbox: Outbox) -> None:\n    sink = config.get(\"resourceQuotaSink\"\
-    ) or {}\n    if not sink.get(\"enabled\"):\n        return\n    prom = config[\"\
-    prometheus\"]\n    samples = prometheus_query(prom.get(\"queryBaseURL\") or prom[\"\
-    baseURL\"],\n        sink.get(\"query\", \"kube_resourcequota\"), int(prom[\"\
-    timeoutSeconds\"]))\n    snapshots: dict[tuple[str, ...], dict[str, Any]] = {}\n\
-    \    for sample in samples:\n        labels = sample.get(\"metric\") or {}\n \
-    \       key = tuple(str(labels.get(k) or \"\") for k in (\"namespace\", \"resourcequota\"\
+    ) or {}\n    if not sink.get(\"enabled\"):\n        return\n    cluster_ref =\
+    \ str(sink.get(\"clusterRef\") or \"\")\n    if not re.fullmatch(r\"[a-z0-9][a-z0-9.-]{0,62}\"\
+    ,cluster_ref):\n        raise ValueError(\"ResourceQuota source requires an explicit\
+    \ clusterRef\")\n    namespace_label = str(sink.get(\"namespaceLabel\",\"namespace\"\
+    ))\n    prom = config[\"prometheus\"]\n    samples = prometheus_query(prom.get(\"\
+    queryBaseURL\") or prom[\"baseURL\"],\n        sink.get(\"query\", \"kube_resourcequota\"\
+    ), int(prom[\"timeoutSeconds\"]))\n    snapshots: dict[tuple[str, ...], dict[str,\
+    \ Any]] = {}\n    for sample in samples:\n        labels = sample.get(\"metric\"\
+    ) or {}\n        if \"cluster\" in labels and labels[\"cluster\"]!=cluster_ref:\n\
+    \            raise ValueError(\"ResourceQuota source cluster mismatch\")\n   \
+    \     key = tuple(str(labels.get(k) or \"\") for k in (namespace_label, \"resourcequota\"\
     , \"resource\"))\n        if not all(key) or labels.get(\"type\") not in (\"hard\"\
     , \"used\"):\n            continue\n        try:\n            with localcontext()\
     \ as context:\n                context.prec = 40\n                raw = Decimal(str(sample[\"\
@@ -400,12 +406,12 @@ data:
     \ \"used\" not in values:\n            raise ValueError(\"incomplete ResourceQuota\
     \ observation\")\n        unit = \"core\" if resource.endswith(\"cpu\") else \"\
     byte\" if any(k in resource for k in (\"memory\", \"storage\")) else \"count\"\
-    \n        body = {\"resource\": \"/namespaces/\"+namespace+\"/resourcequotas/\"\
-    +name,\n            \"meter\": resource, \"unit\": unit, \"capacity\": values[\"\
-    hard\"], \"used\": values[\"used\"],\n            \"observed\": datetime.fromtimestamp(values[\"\
-    timestamp\"],timezone.utc).isoformat()}\n        tenant = (sink.get(\"namespaceTenants\"\
-    ) or {}).get(namespace)\n        if tenant:\n            body[\"tenant\"] = tenant\n\
-    \        digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(\"\
+    \n        body = {\"resource\": \"k8s://\"+cluster_ref+\"/namespaces/\"+namespace+\"\
+    /resourcequotas/\"+name,\n            \"meter\": resource, \"unit\": unit, \"\
+    capacity\": values[\"hard\"], \"used\": values[\"used\"],\n            \"observed\"\
+    : datetime.fromtimestamp(values[\"timestamp\"],timezone.utc).isoformat()}\n  \
+    \      tenant = (sink.get(\"namespaceTenants\") or {}).get(namespace)\n      \
+    \  if tenant:\n            body[\"tenant\"] = tenant\n        digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(\"\
     ,\", \":\")).encode()).hexdigest()\n        body.update(event_id=\"resource-quota:\"\
     +digest,evidence=digest)\n        outbox.put({\"eventId\":body[\"event_id\"],\"\
     kind\":\"resource-quota-observation\",\"body\":body})\n\n\ndef collect_once(config:\
@@ -850,7 +856,8 @@ data:
     \n    ],\n    \"enabled\": false\n  },\n  \"resourceQuotaSink\": {\n    \"enabled\"\
     : true,\n    \"url\": \"http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/resource-observations\"\
     ,\n    \"query\": \"kube_resourcequota\",\n    \"timeoutSeconds\": 10,\n    \"\
-    namespaceTenants\": {}\n  }\n}\n"
+    namespaceTenants\": {},\n    \"clusterRef\": \"re8ch\",\n    \"namespaceLabel\"\
+    : \"exported_namespace\"\n  }\n}\n"
   controller.py: "#!/usr/bin/env python3\n\"\"\"Materialize one ServiceShard and BifurcationPath\
     \ per Kubernetes workload.\"\"\"\n\nimport hashlib\nimport json\nimport os\nimport\
     \ ssl\nimport time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\

@@ -36,7 +36,7 @@ def test_resource_quota_is_exact_fact_without_invented_tenant_or_charge(tmp_path
               'value':[1700000000,value]} for kind,value in [('hard','9007199254740993'),('used','9007199254740994')]]
     monkeypatch.setattr(metering,'prometheus_query',lambda *args:samples)
     box=metering.Outbox(tmp_path/'outbox.db')
-    config={'resourceQuotaSink':{'enabled':True},'prometheus':{'baseURL':'https://example.invalid','timeoutSeconds':1}}
+    config={'resourceQuotaSink':{'enabled':True,'clusterRef':'fixture'},'prometheus':{'baseURL':'https://example.invalid','timeoutSeconds':1}}
     metering.collect_resource_quotas(config,box)
     metering.collect_resource_quotas(config,box)
     records=box.pending();assert len(records)==1
@@ -81,11 +81,16 @@ def test_existing_physical_outbox_records_keep_their_delivery_channel(tmp_path):
 
 
 def test_main_collection_cycle_queues_physical_facts_with_node_allocation_enabled(tmp_path,monkeypatch):
-    samples=[{'metric':{'namespace':'native','resourcequota':'quota','resource':'pods','type':kind},
-              'value':[1700000000,value]} for kind,value in [('hard','2'),('used','1')]]
+    samples=[{'metric':{'namespace':'exporter','exported_namespace':namespace,'cluster':'fixture','resourcequota':'quota','resource':'pods','type':kind},
+              'value':[1700000000,value]} for namespace in ['customer-a','customer-b'] for kind,value in [('hard','2'),('used','1')]]
     monkeypatch.setattr(metering,'prometheus_query',lambda base,query,timeout:samples if query=='kube_resourcequota' else [])
-    config={'resourceQuotaSink':{'enabled':True},'prometheus':{'baseURL':'https://example.invalid','timeoutSeconds':1},
+    config={'resourceQuotaSink':{'enabled':True,'clusterRef':'fixture','namespaceLabel':'exported_namespace'},
+        'prometheus':{'baseURL':'https://example.invalid','timeoutSeconds':1},
         'tenantLabels':{'tenant':'tenant','resource':'resource'},'meters':{},
         'nodeCostAllocation':{'enabled':True,'hourlyCostQuery':'cost','weightQuery':'weights','resources':[]}}
     box=metering.Outbox(tmp_path/'outbox.db');metering.collect_once(config,box,1700000000,1700000060)
-    assert len(box.pending(kind='resource-quota-observation'))==1
+    facts=[event['body'] for _,event in box.pending(kind='resource-quota-observation')]
+    assert {event['resource'] for event in facts}=={'k8s://fixture/namespaces/'+namespace+'/resourcequotas/quota' for namespace in ['customer-a','customer-b']}
+    samples[0]['metric']['cluster']='foreign'
+    with pytest.raises(ValueError,match='cluster mismatch'):
+        metering.collect_once(config,box,1700000060,1700000120)

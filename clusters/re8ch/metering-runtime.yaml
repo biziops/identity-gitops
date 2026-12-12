@@ -20,8 +20,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: e1e3f785584d2ddb11295b158319236c773f41dda393e23cdf1b0c6dac770637
-        checksum/config: 94b3f8d7247f8ac50c3c1565482071acfffc30b6db41407f1fff4d0100b35195
+        checksum/collector: 756ea39f779c6f251b4e71b4a03c840f5cda22d060b65fb0b2d8cb2d338c0976
+        checksum/config: 2a9776d6c3f24ca9690c84c2e2c9a29196155d6da92a66311b82b226ba022521
       labels:
         app.kubernetes.io/name: birfucate-metering
         app.kubernetes.io/instance: birfucate-metering
@@ -587,7 +587,9 @@ data:
         "url": "http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/resource-observations",
         "query": "kube_resourcequota",
         "timeoutSeconds": 10,
-        "namespaceTenants": {}
+        "namespaceTenants": {},
+        "clusterRef": "re8ch",
+        "namespaceLabel": "exported_namespace"
       }
     }
   collector.py: |
@@ -602,6 +604,7 @@ data:
     import json
     import math
     import os
+    import re
     import sqlite3
     import threading
     import time
@@ -854,13 +857,19 @@ data:
         sink = config.get("resourceQuotaSink") or {}
         if not sink.get("enabled"):
             return
+        cluster_ref = str(sink.get("clusterRef") or "")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,62}",cluster_ref):
+            raise ValueError("ResourceQuota source requires an explicit clusterRef")
+        namespace_label = str(sink.get("namespaceLabel","namespace"))
         prom = config["prometheus"]
         samples = prometheus_query(prom.get("queryBaseURL") or prom["baseURL"],
             sink.get("query", "kube_resourcequota"), int(prom["timeoutSeconds"]))
         snapshots: dict[tuple[str, ...], dict[str, Any]] = {}
         for sample in samples:
             labels = sample.get("metric") or {}
-            key = tuple(str(labels.get(k) or "") for k in ("namespace", "resourcequota", "resource"))
+            if "cluster" in labels and labels["cluster"]!=cluster_ref:
+                raise ValueError("ResourceQuota source cluster mismatch")
+            key = tuple(str(labels.get(k) or "") for k in (namespace_label, "resourcequota", "resource"))
             if not all(key) or labels.get("type") not in ("hard", "used"):
                 continue
             try:
@@ -882,7 +891,7 @@ data:
             if "hard" not in values or "used" not in values:
                 raise ValueError("incomplete ResourceQuota observation")
             unit = "core" if resource.endswith("cpu") else "byte" if any(k in resource for k in ("memory", "storage")) else "count"
-            body = {"resource": "/namespaces/"+namespace+"/resourcequotas/"+name,
+            body = {"resource": "k8s://"+cluster_ref+"/namespaces/"+namespace+"/resourcequotas/"+name,
                 "meter": resource, "unit": unit, "capacity": values["hard"], "used": values["used"],
                 "observed": datetime.fromtimestamp(values["timestamp"],timezone.utc).isoformat()}
             tenant = (sink.get("namespaceTenants") or {}).get(namespace)

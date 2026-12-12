@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import json
 import math
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -261,13 +262,19 @@ def collect_resource_quotas(config: dict[str, Any], outbox: Outbox) -> None:
     sink = config.get("resourceQuotaSink") or {}
     if not sink.get("enabled"):
         return
+    cluster_ref = str(sink.get("clusterRef") or "")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,62}",cluster_ref):
+        raise ValueError("ResourceQuota source requires an explicit clusterRef")
+    namespace_label = str(sink.get("namespaceLabel","namespace"))
     prom = config["prometheus"]
     samples = prometheus_query(prom.get("queryBaseURL") or prom["baseURL"],
         sink.get("query", "kube_resourcequota"), int(prom["timeoutSeconds"]))
     snapshots: dict[tuple[str, ...], dict[str, Any]] = {}
     for sample in samples:
         labels = sample.get("metric") or {}
-        key = tuple(str(labels.get(k) or "") for k in ("namespace", "resourcequota", "resource"))
+        if "cluster" in labels and labels["cluster"]!=cluster_ref:
+            raise ValueError("ResourceQuota source cluster mismatch")
+        key = tuple(str(labels.get(k) or "") for k in (namespace_label, "resourcequota", "resource"))
         if not all(key) or labels.get("type") not in ("hard", "used"):
             continue
         try:
@@ -289,7 +296,7 @@ def collect_resource_quotas(config: dict[str, Any], outbox: Outbox) -> None:
         if "hard" not in values or "used" not in values:
             raise ValueError("incomplete ResourceQuota observation")
         unit = "core" if resource.endswith("cpu") else "byte" if any(k in resource for k in ("memory", "storage")) else "count"
-        body = {"resource": "/namespaces/"+namespace+"/resourcequotas/"+name,
+        body = {"resource": "k8s://"+cluster_ref+"/namespaces/"+namespace+"/resourcequotas/"+name,
             "meter": resource, "unit": unit, "capacity": values["hard"], "used": values["used"],
             "observed": datetime.fromtimestamp(values["timestamp"],timezone.utc).isoformat()}
         tenant = (sink.get("namespaceTenants") or {}).get(namespace)
