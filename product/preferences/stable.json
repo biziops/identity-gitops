@@ -3,8 +3,8 @@
     "issuer": "biziops",
     "scope": "identity.my_preferences",
     "channel": "stable",
-    "serial": 4,
-    "expires": 1799702943,
+    "serial": 5,
+    "expires": 1799703017,
     "template": "b67d88309179ffd3177705748b740148d4d33250a126db877f6bcdfba427541a",
     "choices": {
       "theme": [
@@ -20,5 +20,5 @@
       ]
     }
   },
-  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg6qboKiCsG07uINMS3fXI2Pq/2i\nvSPoMUlw/BLK2i9TIAAAAfYml6aW9wcy5pZGVudGl0eS5wcmVmZXJlbmNlcy52MQAAAAAA\nAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAHcwVNw9ZjrTIxCNhEuHD5LODq2E\nh7Se2ydu2sULSIfprHZOcZZd4Z3UabYDoFLZ54Ui5Ic0ckMGz/sb+URioI\n-----END SSH SIGNATURE-----\n"
+  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg6qboKiCsG07uINMS3fXI2Pq/2i\nvSPoMUlw/BLK2i9TIAAAAfYml6aW9wcy5pZGVudGl0eS5wcmVmZXJlbmNlcy52MQAAAAAA\nAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDYeg3XB5BlXcd11jUyFlUMStx8rg\neHp7aLQgBs8rXXGcPKccQRedlHhiUUdIbUdfQCvjDMFdTz/Mh0ISpZeFIG\n-----END SSH SIGNATURE-----\n"
 }
