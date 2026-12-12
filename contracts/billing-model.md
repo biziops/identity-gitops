@@ -52,7 +52,7 @@ source digests. New migrations require an explicit scope decision.
 
 | Requirement | Normative model | Current authority / refinement obligation |
 | --- | --- | --- |
-| Ledger and exact unit | `Ledger`, `AssetUnit`, `accepted_same_unit` | SQL 055 `billing.omni_ledgers`, `billing.omni_accounts` and OmniLedger account ledger identity. The deployed adapter currently admits only `CREDITS`; `fiat` is a future model distinction, not an enabled cash ledger. Distinct units require explicit conversion postings and rate snapshots. |
+| Ledger and exact unit | `Ledger`, `AssetUnit`, `accepted_same_unit` | SQL 055 `billing.omni_ledgers`, `billing.omni_accounts` and OmniLedger account ledger identity. The structural type admits only named internal `credit(code)` units. External `PoolCash` is a separate pool-boundary type and cannot be an ordinary Billing ledger unit. Existing SQL 055's single `CREDITS` constraint is implementation debt, not the product requirement. Distinct Credit units require an explicit quoted exchange with separately balanced source/target pool legs; no transfer implicitly crosses ledgers. |
 | Owner and account kind | `WellFormedAccount` | Wallet owners are personal subjects or organizations; issuance, escrow and platform revenue are separate system owners. `WellFormedAccount` requires both `AccountShape` and `BalancePolicy`: every nonissuance account already has a nonnegative balance before admission; issuance retains its explicit negative-balance exception. SQL 055 `ensure_omni_account` grants debit-over-credit policy only to system issuance. |
 | Posting admission | `Admissible`, `admitted_entry_positive`, closed-account rejection | Positive integer amount, nonempty source/business identity, distinct counterparties, same ledger/unit and both accounts open. Model admission must be refined to SQL 055 `omni_post` and extension account policy; application callers cannot supply proof objects to bypass database checks. |
 | Conservation and valid-state closure | `balanced`, `nonissuance_debit_nonnegative`, `debit_result_well_formed`, `credit_result_well_formed`, `posting_preserves_valid_account_states` | Debit and credit move the same amount. Admission requires both original account states to be valid; afterward both counterparties retain their identity/ledger/ownership/kind shape and balance policy. A previously negative nonissuance credit account is rejected, rather than hidden by an incoming credit. `admitted_results_remain_open` also preserves both open-account flags. Lean `Int` is unbounded; PostgreSQL `bigint` overflow/rounding bounds require actual implementation tests. |
@@ -92,3 +92,14 @@ serializable database scheduler, provider signatures, fee-floor conversion,
 finite-width arithmetic, successful external payment, cash settlement, or concurrent
 journal behavior. The manifest enumerates those remaining obligations. No
 production financial state or credential is read or mutated by this model change.
+
+## Internal Credit and external cash boundary
+
+Credit ledgers may represent multiple named internal assets. A measurement consumes
+its approved quota and Credit budget in the exact agreed unit. It cannot mint Credit,
+cash out, or implicitly exchange currencies. External cash conversion belongs only
+to the funds-pool interface. Cross-Credit exchange binds a quote, rational rate and
+rounding policy, and uses one balanced transfer in each unit through its pool account.
+The Bifurcate model in `formal/bifurcate/Measurements.lean` formalizes those separate
+pool legs. Historical purchase/refund fields in this model describe the pool boundary;
+they do not make cash a general `AssetUnit`.
