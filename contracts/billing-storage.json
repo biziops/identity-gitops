@@ -1,0 +1,17 @@
+{
+  "owner": "biziops",
+  "authority": "native-gnucash-book",
+  "writeImplementation": "postgresql-serializable-adapter",
+  "nativeEnginePerApiPost": false,
+  "canonicalTables": ["gnucash.books", "gnucash.commodities", "gnucash.accounts", "gnucash.transactions", "gnucash.splits", "gnucash.slots"],
+  "sourceIndex": "billing.gnc_transfer_refs",
+  "sourceIdPreservation": "original transfer UUID and source key are retained independently of native GUID ordering",
+  "template": {"submodule": "product/account-books", "commit": "41a1ffe5309befb611c29ef64b7fe7992329721c", "profile": "books/bifurcate-software/book.json"},
+  "writerFence": "one advisory transaction fence before domain/account locks; Serializable outer transaction",
+  "history": "append-only; corrections are original-linked new postings",
+  "legacy": "frozen billing_legacy index and omni_ledger extension records; no active balance/write dependency",
+  "cash": "external cash exchange remains funds-pool only; this migration does not enable it",
+  "valuation": "real unit/scale retained; no synthetic sample price or implicit USD conversion",
+  "nativeValidation": "consistent private PostgreSQL snapshot opened and exported by GnuCash 5.14",
+  "desktopProductionWrites": "not admitted concurrently with API writer"
+}

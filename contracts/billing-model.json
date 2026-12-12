@@ -5,7 +5,7 @@
   "normativeContract": "contracts/billing-model.md",
   "compiler": "leanprover/lean4:v4.19.0",
   "modelSources": {
-    "formal/billing/Structure.lean": "a276d94c03c81b61d8eae7dd7c198eb80f0370eec2dd822031b6a98342ce52b6"
+    "formal/billing/Structure.lean": "97c1660419894462e2b0a6b1a70c685354ed189d75a39abebb6c30d62dbb7e7d"
   },
   "structuralSourcePatterns": [
     "functions/payment-registry-api/billing_credits.go",
@@ -42,7 +42,9 @@
     "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572",
     "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",
     "sql/079_billing_exact_credit_rationals.sql": "2d504819a116b0d11644322f6ae10a1e38878fa5b970e184254ed9998d78ea46",
-    "sql/080_billing_pool_treasury.sql": "6122c143130953233825a09871e16d69d12f1e8c63a747ee59819508e960ed79"
+    "sql/080_billing_pool_treasury.sql": "6122c143130953233825a09871e16d69d12f1e8c63a747ee59819508e960ed79",
+    "sql/081_billing_gnucash_schema.sql": "11ef2d469e480c177e68115fa485d9b3decf6af6ccdf9161011b5410bbddcde7",
+    "sql/082_billing_gnucash_cutover.sql": "f84189f736844619eee0d63f1ff82e6522bd8d6ee3f27e605520b4b9cddd295b"
   },
   "invariants": [
     {
@@ -57,7 +59,9 @@
         "AccountShape",
         "BalancePolicy",
         "posting_preserves_valid_account_states",
-        "admitted_results_remain_open"
+        "admitted_results_remain_open",
+        "migration_balance_round_trip",
+        "migrated_transfer_conserved"
       ],
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql",
@@ -65,7 +69,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -90,7 +96,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -108,7 +116,10 @@
         "debit_result_well_formed",
         "credit_result_well_formed",
         "negative_nonissuance_input_rejected",
-        "negative_credit_input_rejected"
+        "negative_credit_input_rejected",
+        "native_pair_balanced",
+        "native_debit_preserves_api_effect",
+        "native_credit_preserves_api_effect"
       ],
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql",
@@ -116,7 +127,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -139,7 +152,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -162,7 +177,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -189,7 +206,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -215,7 +234,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -240,7 +261,9 @@
         "sql/077_bifurcate_models_measurements.sql",
         "functions/payment-registry-api/bifurcate_api.go",
         "sql/079_billing_exact_credit_rationals.sql",
-        "sql/080_billing_pool_treasury.sql"
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -541,6 +564,14 @@
     "sql/080_billing_pool_treasury.sql": {
       "scope": "billing-structural",
       "reason": "Exact Credit rational arithmetic and same-owner pool treasury/reconciliation"
+    },
+    "sql/081_billing_gnucash_schema.sql": {
+      "scope": "billing-structural",
+      "reason": "Native GnuCash canonical storage, source-preserving migration and retired writer fence"
+    },
+    "sql/082_billing_gnucash_cutover.sql": {
+      "scope": "billing-structural",
+      "reason": "Native GnuCash canonical storage, source-preserving migration and retired writer fence"
     }
   }
 }

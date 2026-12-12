@@ -136,23 +136,25 @@ class Scenarios:
         unit='ACCEPT_BOUND_'+self.run.upper()
         assert self.command({'action':'register_unit','unit':unit})['http']==200
         bound={}
-        for actor,amount in [('consumer','9223372036854775807'),('provider','1')]:
+        for actor in ('consumer','provider'):
             bound[actor]=self.api('boundary-wallet-'+actor,actor,'POST','/v1/credit-ledger/wallets',
                 {'owner_kind':'personal','unit':unit},status=201)['id']
-            self.command({'action':'genesis','wallet':bound[actor],'unit':unit,'amount':amount})
-        model=self.api('boundary-model','consumer','POST','/v1/bifurcate/models',
-            {**model_body,'owner_account':bound['consumer'],'name':'boundary-'+self.run,'bundle_quantity':'1','price_atoms':'1'},status=201)
-        q=self.api('boundary-reserve','provider','POST','/v1/bifurcate/quotas',
-            {**quota_body,'model':model['id'],'wallet':bound['provider'],'capacity':'1','budget_atoms':'1'},'boundary',201)
-        m=self.api('boundary-measurement','provider','POST',mp,{**measured,'quota':q['id'],'quantity':'1'},status=201)
-        self.api('credit-overflow-rolls-back','provider','POST',mp+'/'+m['id']+'/settle',status=400)
-        qpath='/v1/bifurcate/quotas/'+q['id']
-        assert self.api('overflow-preserves-escrow','provider','GET',qpath)['escrow_balance']=='1'
-        assert self.api('overflow-reconciles','provider','GET',qpath+'/reconciliation')['balanced']
+        self.command({'action':'genesis','wallet':bound['consumer'],'unit':unit,'amount':'9223372036854775807'})
+        # GnuCash has a signed numerator: the issuance counter-position must
+        # remain representable too, rather than reaching positive 2^63.
+        try:
+            self.command({'action':'genesis','wallet':bound['provider'],'unit':unit,'amount':'1'})
+        except AssertionError as rejected:
+            assert 'signed bigint range' in str(rejected)
+        else:
+            raise AssertionError('unrepresentable issuance counter-position committed')
+        assert self.api('issuance-overflow-preserves-wallet','provider','GET','/v1/credit-ledger/wallets/'+bound['provider'])['balance']=='0'
+        assert self.api('issuance-overflow-reconciles','provider','GET','/v1/credit-ledger/wallets/'+bound['provider']+'/reconciliation')['balanced']
         assert self.api('bigint-output-exact','consumer','GET','/v1/credit-ledger/wallets/'+bound['consumer'])['balance']=='9223372036854775807'
+        assert self.api('bigint-wallet-reconciles','consumer','GET','/v1/credit-ledger/wallets/'+bound['consumer']+'/reconciliation')['balanced']
         self.exact_rationals()
         return {'schema':'biziops.native-credit-acceptance/v1','cases':self.results,'passed':len(self.results),
-            'real_native_idp':True,'ordinary_accounts':3,'real_omniledger':True,'isolated_database':True,
+            'real_native_idp':True,'ordinary_accounts':3,'real_omniledger':False,'real_gnucash_book':True,'ledger_writer':'postgresql-serializable','isolated_database':True,
             'external_cash_transacted':False,'official_provider_sandbox':'not-tested'}
 
     def exact_rationals(self):
