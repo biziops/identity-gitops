@@ -33,3 +33,4 @@ jobs:
       - run: elan toolchain install leanprover/lean4:v4.19.0
       - run: lean +leanprover/lean4:v4.19.0 formal/api/Accounting.lean
       - run: python3 formal/billing/check.py
+      - run: python3 -m unittest discover -s formal/billing -p 'test_*.py'
