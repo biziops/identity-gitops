@@ -12,6 +12,8 @@ def test_active_root_contains_only_owned_products():
     assert {d['metadata'].get('namespace') for d in items} == {
         'auth', 'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'}
     assert not any(d['metadata']['name'] in {'re8ch-catalog', 're8ch-catalog-public'} for d in items)
+    assert not any('toolhive' in d['metadata']['name'] for d in items)
+    assert not any(d['metadata']['name'].startswith(('hyperswitch', 'superposition')) for d in items)
     assert not any(d['metadata']['name'].startswith(('supabase-agent-', 'supabase-oauth-clients-')) for d in items)
 
 

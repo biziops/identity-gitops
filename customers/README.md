@@ -4,11 +4,10 @@
 ownership, logical installation root, API contract and a scoped delivery receipt.
 RE8CH is currently the only Identity customer. No logical biziops tenant is used.
 
-The last verified auth apply links to its immutable original workflow run and
-source revision; a later build, collector or documentation change cannot refresh
-that success. It does not attest PG Billing or the entire installation.
-Current health is unknown until independently observed with fresh evidence.
-Badges are reviewed static snapshots, not a live monitoring feed.
+Each service receipt links to its own immutable workflow run and source revision.
+A peer build or documentation change cannot refresh that result. Runtime health
+is a separately observed, dated snapshot; badges are not a live monitoring feed.
+There is no aggregate installation success condition.
 
 Reconcile, runtime health and real-customer API acceptance remain independent.
 Never copy backend or another supplier's green/red status into these records.

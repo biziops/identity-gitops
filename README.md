@@ -14,14 +14,19 @@ consumes the independent IdP; service-backend is not the product publisher.
 
 ## Customer deployments
 
-| Customer | Last verified apply (scope: auth gateway / User Hub) | Current service health | Basic parameters |
-| --- | --- | --- | --- |
-| RE8CH | [![RE8CH scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48875379896) | [![RE8CH health](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-health.json)](customers/README.md) | [Installation and service parameters](customers/customers.json) |
+| Customer / service | Scoped delivery | Runtime observation |
+| --- | --- | --- |
+| RE8CH / PG Identity / OAuth gateway | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-auth-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908387281) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-auth-health.json)](customers/customers.json) |
+| RE8CH / Identity database APIs / Studio | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-data-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48904056348) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-identity-data-health.json)](customers/customers.json) |
+| RE8CH / PG Billing | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-billing-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908393371) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-billing-health.json)](customers/customers.json) |
+| RE8CH / Native payments | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-payments-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908368725) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-payments-health.json)](customers/customers.json) |
+| RE8CH / Usage metering | [![Scoped apply](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-metering-delivery.json)](https://github.com/biziops/identity-gitops/actions/runs/48908380686) | [![Dated observation](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-metering-health.json)](customers/customers.json) |
 
-The apply badge records a historical, scoped successful execution, not current
-health, a full Identity/Billing rollout or the latest repository revision.
-Missing fresh health evidence remains **unknown**. There is currently one
-Identity customer. biziops is the supplier organization, not a customer tenant.
+Each row records its own successful execution and a 2026-12-12 runtime snapshot.
+These badges are static receipts, not live monitoring or an aggregate verdict.
+[Installation and API parameters](customers/customers.json). RE8CH is the only
+Identity customer; biziops is the supplier organization. Pricing and automatic
+charging are disabled; raw usage persistence is not settlement acceptance.
 
 ## Independent reconciliation and success
 

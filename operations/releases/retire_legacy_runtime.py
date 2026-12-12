@@ -15,6 +15,12 @@ RETIREMENTS = {
     PAYMENTS: [('payments', 'deployments.apps', 'hyperswitch-hyperswitch-server'), ('payments', 'deployments.apps', 'hyperswitch-control-center'), ('payments', 'deployments.apps', 'hyperswitch-superposition'), ('payments', 'statefulsets.apps', 'hyperswitch-redis-replicas'), ('payments', 'statefulsets.apps', 'hyperswitch-redis-master'), ('payments', 'services', 'hyperswitch-hyperswitch-server'), ('payments', 'services', 'hyperswitch-control-center'), ('payments', 'services', 'hyperswitch-superposition'), ('payments', 'services', 'hyperswitch-redis-master'), ('payments', 'services', 'hyperswitch-redis-replicas'), ('payments', 'services', 'hyperswitch-redis-headless'), ('payments', 'configmaps', 'hyperswitch-redis-scripts'), ('payments', 'configmaps', 'hyperswitch-redis-health'), ('payments', 'configmaps', 'hyperswitch-redis-configuration')],
     METERING: [('default', 'deployments.apps', 'birfucate-metering')],
 }
+HISTORICAL_JOBS = {'payments': ['commerce-wechat-reconcile-29949365', 'commerce-wechat-reconcile-29950220', 'hyperswitch-bootstrap-admin-v10', 'hyperswitch-bootstrap-admin-v11', 'hyperswitch-bootstrap-admin-v12', 'hyperswitch-bootstrap-admin-v13', 'hyperswitch-superposition-schema-v0-112-0-v4', 'hyperswitch-superposition-schema-v0-112-0-v5'], 'supabase-billing': ['biziops-invocation-rotation-verify-v1', 'tenant-invocation-credential-rotator-29948657', 'tenant-invocation-credential-rotator-29949377', 'tenant-invocation-credential-rotator-29950097']}
+for namespace, names in HISTORICAL_JOBS.items():
+    RETIREMENTS.setdefault('identity-access-domain-' + namespace, []).extend(
+        (namespace, 'jobs.batch', name) for name in names)
+RETIREMENTS[PAYMENTS].extend(('payments','configmaps', name) for name in [
+    'hyperswitch-superposition-schema','hyperswitch-superposition-seed'])
 
 
 def read(namespace, kind, name):
@@ -66,7 +72,9 @@ def retire(release):
         if kind == 'statefulsets.apps':
             if current['spec'].get('persistentVolumeClaimRetentionPolicy', {}).get('whenDeleted', 'Retain') != 'Retain':
                 raise ValueError('retirement must retain persistent claims')
-        prefix = '/apis/apps/v1' if kind.endswith('.apps') else '/api/v1'
+        if kind == 'jobs.batch' and current.get('status', {}).get('active', 0):
+            raise ValueError('historical job became active; refuse deletion')
+        prefix = '/apis/batch/v1' if kind.endswith('.batch') else '/apis/apps/v1' if kind.endswith('.apps') else '/api/v1'
         plural = kind.split('.')[0]
         url = f'{prefix}/namespaces/{namespace}/{plural}/{name}'
         body = {'apiVersion': 'v1', 'kind': 'DeleteOptions', 'propagationPolicy': 'Background',
@@ -83,7 +91,7 @@ if __name__ == '__main__':
     contract = yaml.safe_load(args.contract.read_text())
     release = contract['metadata']['name']
     if release in RETIREMENTS:
-        expected = 'payments' if release == PAYMENTS else 'observability-ai'
+        expected = release.removeprefix('identity-access-domain-')
         if contract['spec']['target'] != {'cluster': 're8ch', 'namespace': expected}:
             raise ValueError('retirement differs from the exact reviewed service target')
         if contract['spec']['provenance']['repository'] != 'biziops/identity-gitops':

@@ -19,7 +19,7 @@ def test_detach_is_version_guarded_and_preserves_other_mounts():
 
 
 def test_retirement_has_no_persistent_or_credential_targets():
-    assert {kind for rows in migration.RETIREMENTS.values() for _, kind, _ in rows} == {'deployments.apps', 'statefulsets.apps', 'services', 'configmaps'}
+    assert {kind for rows in migration.RETIREMENTS.values() for _, kind, _ in rows} == {'deployments.apps', 'statefulsets.apps', 'services', 'configmaps', 'jobs.batch'}
 
 
 def test_inactive_duplicate_retirement_refuses_a_new_active_writer(monkeypatch):
@@ -31,4 +31,11 @@ def test_inactive_duplicate_retirement_refuses_a_new_active_writer(monkeypatch):
 
 def test_other_services_do_not_consult_peer_retirement(monkeypatch):
     monkeypatch.setattr(migration, 'read', lambda *args: pytest.fail('must not read peer service'))
-    migration.retire('identity-access-domain-supabase-billing')
+    migration.retire('identity-access-domain-auth')
+
+
+def test_historical_job_cleanup_refuses_active_job(monkeypatch):
+    monkeypatch.setattr(migration, 'read', lambda *args: {'status': {'active': 1}})
+    monkeypatch.setattr(migration.subprocess, 'run', lambda *args, **kwargs: pytest.fail('must not delete active job'))
+    with pytest.raises(ValueError, match='became active'):
+        migration.retire('identity-access-domain-supabase-billing')

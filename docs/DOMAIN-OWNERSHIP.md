@@ -38,3 +38,9 @@ Acceptance requires exact effective authorization and writer inventory, fresh
 release evidence, real OAuth/CLI calls, preserved sessions, cross-organization
 denial, usage replay safety and ledger reconciliation. Customer data and secret
 values remain outside public source and CI artifacts.
+
+ToolHive is an agent/tool runtime, not an Identity component. Its OAuth client
+installation and Catalog canary are customer/agent integration concerns. Identity
+provides the standard IdP/OAuth contract; it does not deploy ToolHive or include
+ToolHive session initialization in product readiness or acceptance. Metering may
+classify its namespace as an observed consumer without owning that workload.
