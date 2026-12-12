@@ -10,7 +10,8 @@ def select(paths):
     for path in paths:
         if path == 'README.md' or path.startswith(('docs/', 'site/')):
             continue
-        if path.startswith(('functions/re8ch-auth-gateway/', 'operations/billing-acceptance/benchmark_identity.py',
+        if path.startswith(('product/preferences/', 'api/preferences/', 'operations/subscription/',
+                            'functions/re8ch-auth-gateway/', 'operations/billing-acceptance/benchmark_identity.py',
                             'releases/identity-access-domain-supabase-identity/')):
             selected.add('identity')
         elif path.startswith(('functions/payment-registry-api/', 'functions/commerce-api/',
