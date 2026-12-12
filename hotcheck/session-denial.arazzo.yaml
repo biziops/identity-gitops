@@ -1,0 +1,10 @@
+arazzo: 1.1.0
+info: {title: Unauthenticated profile denial, version: 1.0.0}
+sourceDescriptions:
+  - {name: identity, type: openapi, url: ./session.openapi.yaml}
+workflows:
+  - workflowId: sessionDenial
+    steps:
+      - stepId: anonymous
+        operationId: sessionSubject
+        successCriteria: [{condition: '$statusCode == 401'}]
