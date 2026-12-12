@@ -1,0 +1,58 @@
+# Production Hotcheck
+
+The customer owns the approved runner, key and grant. This operator uses the
+installed IdP and payment API. Only the operator sees provisioning credentials.
+Ordinary short-lived identities perform all business requests. No production
+row, credential, private receipt or exact execution timestamp belongs in Git.
+
+| Profile | Always executed on promotion | Independently reusable |
+| --- | --- | --- |
+| identity | Password login, subject, refresh, subject, global logout and refresh rejection | Anonymous user denial |
+| billing | Reserve, settlement, replay, refund controls, partial and final refunds, release and reconciliation | Anonymous wallet denial |
+| bifurcate | Resource quota read, collector denial, precise metering, duplicate/conflict, over-capacity, settlement, refund, usage preservation and reconciliation | Anonymous quota denial |
+| preferences | Capabilities and ordinary account lifecycle | Per-key CRUD and cross-subject isolation under the reviewed projection |
+
+## Installation
+
+Initialize tools/hotcheck, then run `make -C tools/hotcheck linux`. Run
+`bash operations/live/stage.sh "$DEST"` with an empty private staging directory.
+Verify the reviewed build and install its contents as root in /etc/biziops-live
+(mode 0700, non-writable by other users). The existing Identity customer
+installation supplies profile.json and a separate operator-owned live-grant.json
+in /etc/biziops-preferences. Grant fields are enabled, expires (Unix seconds),
+and services (an explicit list of permitted profile names). Use the existing
+private 32-byte evidence.key under /var/lib/biziops-preferences. Keep the
+customer lock and evidence key on the operator host. The preferences subscriber
+also needs evidence.py next to subscriber.py. On first use it imports the prior
+accepted state into PostgreSQL before archiving the legacy local snapshot.
+
+Invoke the installed runner with the approved KUBECONFIG and
+`python3 -EsB /etc/biziops-live/runner.py SERVICE --force` for an uncached run.
+An operator can promote a new maximum native-chain duration with
+`--limit-ms N`. Anonymous denials may be reused for at most 30 minutes under
+the same profile and grant. Force verification after upstream policy changes.
+The customer serializes both financial profiles on a shared book lock.
+No periodic charge loop is installed.
+
+## Accounting boundary
+
+The first run creates a private custody schema in the installed Billing
+database and a dedicated, inactive HOTCHECK commodity with no exchange or
+pool participation. The operator verifies the serializable GnuCash writer
+and fresh ordinary subjects. Only assurance wallets receive issuance.
+The live model uses distinct consumer and supplier principals. While active
+the model can be read by ID, but requires the same disabled internal unit for
+its quota. Closure makes the model inactive and private. Funding and retirement
+are paired native journal entries. History is retained. Neither external cash
+nor customer Credits are used. No synthetic data is sent as physical collector
+telemetry.
+
+Each interrupted cycle is recovered under the same lock. Verify closed quotas,
+refunds, balanced accounts and valid transfers before admitting another run.
+A compensated cycle is never accepted. Customer evidence is append-only by
+operator convention in hotcheck.events in the component database. HMAC
+protects the receipt, not all PostgreSQL metadata. Failed candidates do
+not replace the previous policy. Restoration runs the previous policy with
+reuse disabled. Failure of that check remains recovery_failed. This restores
+the check policy and compensates business effects. It does not downgrade
+Kubernetes workloads or erase financial history.

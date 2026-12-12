@@ -1,0 +1,43 @@
+arazzo: 1.1.0
+info: {title: Ordinary session through revocation, version: 1.0.0}
+sourceDescriptions:
+  - {name: identity, type: openapi, url: ./session.openapi.yaml}
+workflows:
+  - workflowId: sessionLifecycle
+    inputs:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string}
+        password: {type: string}
+    steps:
+      - stepId: login
+        operationId: sessionGrant
+        parameters: [{name: grant_type, in: query, value: password}]
+        requestBody: {payload: {email: $inputs.email, password: $inputs.password}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        outputs: {access: '$response.body#/access_token', refresh: '$response.body#/refresh_token'}
+      - stepId: initialUser
+        operationId: sessionSubject
+        x-bearer: $steps.login.outputs.access
+        successCriteria: [{condition: '$statusCode == 200'}]
+      - stepId: refresh
+        operationId: sessionGrant
+        parameters: [{name: grant_type, in: query, value: refresh_token}]
+        requestBody: {payload: {refresh_token: $steps.login.outputs.refresh}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        outputs: {access: '$response.body#/access_token', refresh: '$response.body#/refresh_token'}
+      - stepId: refreshedUser
+        operationId: sessionSubject
+        x-bearer: $steps.refresh.outputs.access
+        successCriteria: [{condition: '$statusCode == 200'}]
+      - stepId: revoke
+        operationId: revokeSession
+        parameters: [{name: scope, in: query, value: global}]
+        x-bearer: $steps.refresh.outputs.access
+        successCriteria: [{condition: '$statusCode == 204'}]
+      - stepId: denied
+        operationId: sessionGrant
+        parameters: [{name: grant_type, in: query, value: refresh_token}]
+        requestBody: {payload: {refresh_token: $steps.refresh.outputs.refresh}}
+        successCriteria: [{condition: '$statusCode == 400 || $statusCode == 401'}]

@@ -1,14 +1,13 @@
 # biziops Identity GitOps
 
 <!-- gitops-status:start -->
-[![Identity](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fidentity.json)](customers/customers.json)
-[![Billing](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fbilling.json)](customers/customers.json)
+[![Identity](https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-identity.yml/badge.svg?branch=main)](https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-identity.yml)
+[![Billing](https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-billing.yml/badge.svg?branch=main)](https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-billing.yml)
 
-Two products, each with independently scoped deployment receipts. Bifurcate
-connects Identity and Billing; it is an integration component with its own
-reconcile and acceptance, not a third product badge. [Reconcile runs](https://github.com/biziops/identity-gitops/actions/workflows/identity-access-reconcile.yml)
-and [contract checks](https://github.com/biziops/identity-gitops/actions/workflows/validate.yml)
-remain separate evidence.
+These GitHub Actions badges show the two pinned Hotcheck contract suites on
+main. They do not indicate customer uptime. [Bifurcate](hotcheck/bifurcate.arazzo.yaml)
+has independent metering evidence. [Live acceptance](operations/live/README.md)
+and [deployment receipts](customers/customers.json) have separate scopes.
 <!-- gitops-status:end -->
 
 This repository owns the biziops PG Identity and PG Billing product source,
@@ -19,7 +18,7 @@ consumes the independent IdP; service-backend is not the product publisher.
 
 | Customer | Identity deployment | Billing deployment | Bifurcate deployment |
 | --- | --- | --- | --- |
-| RE8CH | [Gateway / OAuth](https://github.com/biziops/identity-gitops/actions/runs/48908387281) · [database APIs / Studio](https://github.com/biziops/identity-gitops/actions/runs/48908374773) | [Billing](https://github.com/biziops/identity-gitops/actions/runs/48977986469) · [native payments](https://github.com/biziops/identity-gitops/actions/runs/48977982009) | [Usage / integration runtime](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
+| RE8CH | [Gateway / OAuth](https://github.com/biziops/identity-gitops/actions/runs/48908387281) · [database APIs / Studio](https://github.com/biziops/identity-gitops/actions/runs/49017738941) | [Billing](https://github.com/biziops/identity-gitops/actions/runs/49017497480) · [native payments](https://github.com/biziops/identity-gitops/actions/runs/48977982009) | [Usage / integration runtime](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
 
 Each cell keeps its own execution receipts and dated runtime observations in
 [installation parameters](customers/customers.json). RE8CH is one customer

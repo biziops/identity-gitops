@@ -9,6 +9,7 @@ import tempfile
 import time
 
 from hot import check, require
+import evidence
 from release import NS, authorize, canonical, digest
 
 ROOT = Path('/etc/biziops-preferences')
@@ -19,16 +20,7 @@ TARGET = 'api.my_preferences(text,uuid,text,text)'
 
 
 def save(state):
-    with tempfile.NamedTemporaryFile(dir=STATE, delete=False) as f:
-        f.write(canonical(state))
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(f.name, STATE/'state.json')
-    fd = os.open(STATE, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    evidence.save('preferences', dict(state, outcome='pending') if 'pending' in state else state)
 
 
 def git(*args):
@@ -156,8 +148,15 @@ if __name__ == '__main__':
         fcntl.flock(lock, fcntl.LOCK_EX)
         config = json.loads((ROOT/'installation.json').read_text())
         path = STATE/'state.json'
-        state = json.loads(path.read_text()) if path.exists() else dict(
-            serial=0, accepted=None, fingerprint=digest(b''))
+        evidence.bootstrap('preferences')
+        state = evidence.load('preferences')
+        if not state and path.exists():
+            state = json.loads(path.read_text())
+            save(state)
+            require(evidence.load('preferences') == state, 'PG migration mismatch')
+            path.rename(STATE/'legacy-preferences.json')
+        if not state:
+            state = dict(serial=0, accepted=None, fingerprint=digest(b''))
         if sys.argv[1:] == ['hot']:
             permission = grant()
             require(permission['enabled'] and permission['expires'] > time.time(), 'disabled grant')

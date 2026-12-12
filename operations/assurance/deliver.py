@@ -1,21 +1,16 @@
-"""Owner-operated delivery of one reviewed Re8ch contract and its isolated recheck."""
+"""Owner-operated delivery of one reviewed Re8ch contract and its live recheck."""
 import argparse
-import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
-import tempfile
-from datetime import datetime, timezone
 
 from impact import BOTH, changed, select
 
 REPO = 'biziops/identity-gitops'
-FIXTURE = 'operations/billing-acceptance/'
-TRACE = 'formal/assurance/traces.json'
+
 
 
 def output(*cmd):
@@ -32,7 +27,8 @@ def api(path):
 
 
 def dispatch(service, revision, publish):
-    release = 'identity-access-domain-supabase-' + service
+    release = ('identity-access-domain-observability-ai' if service == 'bifurcate'
+               else 'identity-access-domain-supabase-' + service)
     if publish:
         workflow = 'static-release.yml'
         fields = ['contract=contracts/' + release + '.yaml', 'mode=publish', 'execute=true']
@@ -57,35 +53,11 @@ def dispatch(service, revision, publish):
 
 
 def probe(service, revision, cfg):
-    script = FIXTURE + 'benchmark_' + service + '.py'
-    files = [script, TRACE, FIXTURE + 'native_fixture.py']
-    if service == 'billing':
-        files += [FIXTURE + 'native_scenarios.py', 'sql/081_billing_gnucash_schema.sql']
-        flags = ['--assets', cfg['assets'], '--source-database', cfg['source_database'],
-                 '--billing-sha256', cfg['billing_sha256'], '--postgrest-sha256', cfg['postgrest_sha256']]
-    else:
-        flags = ['--profile', cfg['profile']]
-    command = shlex.join(['env', 'KUBECONFIG=' + cfg['kubeconfig'], 'python3',
-                          script, '--traces', TRACE, *flags])
-    # Only reviewed blobs from the pinned main commit enter the private temporary directory.
-    archive = subprocess.check_output(['git', 'archive', revision, '--', *files])
-    remote = """set -eu
-umask 077
-work=$(mktemp -d /var/tmp/assurance.XXXXXXXX)
-trap 'rm -rf -- "$work"' EXIT
-cd "$work"
-tar -xf -
-""" + command
-    response = subprocess.check_output(['ssh', '-o', 'BatchMode=yes', '--', cfg['host'],
-                                        'sudo -n sh -c ' + shlex.quote(remote)], input=archive)
-    verdict = json.loads(response)
-    require(verdict.get('cleanup_verified') is True, 'unverified cleanup')
-    if service == 'billing':
-        require(verdict['lean_match'] and verdict['reconciled'] and not verdict['external_cash']
-                and verdict['binary_sha256'] == cfg['billing_sha256'], 'billing binary or trace mismatch')
-    else:
-        require(verdict['identity'] == json.loads(Path(TRACE).read_text())[service], 'identity mismatch')
-    return hashlib.sha256(archive).hexdigest()
+    # Customer-installed operators pin the executable. Never stream root code from main.
+    command = shlex.join(['sudo','-n','env','KUBECONFIG='+cfg['kubeconfig'],
+                          'python3','-EsB','/etc/biziops-live/runner.py',service,'--force'])
+    response = output('ssh','-o','BatchMode=yes','--',cfg['host'],command)
+    require(response.splitlines()[-1] == 'accepted '+service, 'missing independent acceptance')
 
 
 def main():
@@ -104,7 +76,8 @@ def main():
     commit = api('commits/main')
     require(commit['sha'] == revision and commit['commit']['verification']['verified'], 'need signed main')
     delta = changed(args.base, revision)
-    prefix = 'releases/identity-access-domain-supabase-' + service + '/'
+    prefix = ('releases/identity-access-domain-observability-ai/' if service == 'bifurcate'
+              else 'releases/identity-access-domain-supabase-' + service + '/')
     if args.mode == 'publish':
         require(any(p.startswith(prefix) for p in delta), 'no changed flat bundle')
     if args.mode != 'hot':
@@ -113,22 +86,16 @@ def main():
                 'changed bundle needs explicit publish')
         checks = api(f'commits/{revision}/check-runs?per_page=100')['check_runs']
         names = ['integrity', 'accounting-model', 'render', 'contracts']
-        names += ['billing-api-contract'] if service == 'billing' else [
+        names += ['billing-api-contract'] if service in ('billing','bifurcate') else [
             'identity-api-contract', 'identity-api-disposable-integration']
         for name in names:
             latest = next((x for x in checks if x['name'] == name and x['app']['slug'] == 'github-actions'), {})
             require(latest.get('conclusion') == 'success', 'missing source evidence: ' + name)
     subprocess.run([sys.executable, 'formal/assurance/check.py'], check=True)
     run = None if args.mode == 'hot' else dispatch(service, revision, args.mode == 'publish')
-    digest = probe(service, revision, cfg)
-    receipt = dict(service=service, mode=args.mode, revision=revision, run=run,
-                   probe=digest, checked=datetime.now(timezone.utc).isoformat())
-    directory = args.installation.resolve().parent
-    target = directory / (service + ('.hot.json' if run is None else '.accepted.json'))
-    with tempfile.NamedTemporaryFile('w', dir=directory, delete=False) as f:
-        json.dump(receipt, f)
-    os.replace(f.name, target)
-    print(json.dumps(receipt))
+    probe(service, revision, cfg)
+    print(json.dumps(dict(service=service, mode=args.mode, revision=revision, run=run,
+                          evidence='customer PostgreSQL')))
 
 
 if __name__ == '__main__':

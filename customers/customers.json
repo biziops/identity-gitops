@@ -32,13 +32,12 @@
             },
             {
               "service": "identity-data",
-              "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
-              "run": "https://github.com/biziops/identity-gitops/actions/runs/48908374773",
+              "sourceRevision": "727dc0eab05348364f86e5c3bf2adc34203dc28c",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/49017738941",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
-                "date": "2026-12-12",
-                "status": "healthy snapshot",
-                "meaning": "read-only observation, not continuous monitoring"
+                "status": "not published",
+                "meaning": "private operator evidence"
               }
             }
           ]
@@ -48,12 +47,12 @@
           "receipts": [
             {
               "service": "billing",
-              "sourceRevision": "b53c4cdafad6c5f393fab8bca5f8588cf5619be5",
-              "run": "https://github.com/biziops/identity-gitops/actions/runs/48977986469",
+              "sourceRevision": "727dc0eab05348364f86e5c3bf2adc34203dc28c",
+              "run": "https://github.com/biziops/identity-gitops/actions/runs/49017497480",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
                 "status": "not published",
-                "meaning": "fresh runtime evidence is private; public health claims require the privacy delay"
+                "meaning": "private operator evidence"
               }
             },
             {
@@ -67,7 +66,7 @@
               }
             }
           ],
-          "accountingModel": "OmniLedger double entry; separate internal Credit units",
+          "accountingModel": "Native GnuCash double entry with isolated internal Credit units",
           "cashExchangeBoundary": "funds pool only; direct cash checkout disabled"
         },
         "bifurcate": {

@@ -1,0 +1,37 @@
+name: Identity
+on:
+  push:
+    branches: [main]
+    paths: ['tools/hotcheck', 'formal/assurance/traces.json', '.github/workflows/hotcheck-identity.yml', 'hotcheck/session*', 'operations/live/session*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  identity-profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: git submodule update --init tools/hotcheck
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: tools/hotcheck/go.mod
+          cache: false
+      - name: Validate pinned native profile
+        working-directory: tools/hotcheck
+        env:
+          HOTCHECK_SESSION_FIXTURE: ${{ github.workspace }}/hotcheck
+        run: go test -race -count=1 native/session*.go
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error

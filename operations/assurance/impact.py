@@ -2,7 +2,7 @@
 import os
 import subprocess
 
-BOTH = {'identity', 'billing'}
+BOTH = {'identity', 'billing', 'bifurcate'}
 
 
 def select(paths):
@@ -10,12 +10,14 @@ def select(paths):
     for path in paths:
         if path == 'README.md' or path.startswith(('docs/', 'site/')):
             continue
-        if path.startswith(('tools/hotcheck', 'hotcheck/', 'product/preferences/', 'api/preferences/', 'operations/subscription/',
-                            'functions/re8ch-auth-gateway/', 'operations/billing-acceptance/benchmark_identity.py',
+        if path.startswith(('hotcheck/bifurcate', 'releases/identity-access-domain-observability-ai/')):
+            selected.add('bifurcate')
+        elif path.startswith(('hotcheck/session', 'hotcheck/preferences', 'product/preferences/', 'api/preferences/', 'operations/subscription/',
+                            'functions/re8ch-auth-gateway/', 'operations/live/session',
                             'releases/identity-access-domain-supabase-identity/')):
             selected.add('identity')
         elif path.startswith(('functions/payment-registry-api/', 'functions/commerce-api/',
-                              'operations/billing-acceptance/benchmark_billing.py',
+                              'hotcheck/billing',
                               'releases/identity-access-domain-supabase-billing/')):
             selected.add('billing')
         else:
@@ -36,5 +38,6 @@ if __name__ == '__main__':
     except subprocess.CalledProcessError:
         result = BOTH
     for service in sorted(BOTH):
-        print(f'{service}={str(service in result).lower()}')
+        active = service in result or (service == 'billing' and 'bifurcate' in result)
+        print(f'{service}={str(active).lower()}')
     print(f'active={str(bool(result)).lower()}')
