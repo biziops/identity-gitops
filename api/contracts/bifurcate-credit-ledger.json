@@ -923,7 +923,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Use app.<operation> for an independent service tariff. For catalog.<operation> use the published software service reference as name and its organization wallet. Each revision has its own model ID. No automatic wallet debit."
       }
     },
     "/v1/bifurcate/models/{id}": {
@@ -1012,7 +1013,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "description": "For service tariffs use quota_resource when subscribing. Only the model owner sees aggregate observations; amounts are Credit atoms."
       }
     },
     "/v1/bifurcate/quotas": {
@@ -2801,6 +2803,42 @@
           },
           "rounding": {
             "const": "ceil-per-measurement"
+          },
+          "quota_resource": {
+            "type": "string",
+            "pattern": "^app:[a-f0-9-]{36}$"
+          },
+          "observations": {
+            "type": "object",
+            "properties": {
+              "subscriptions": {
+                "type": "string"
+              },
+              "measurements": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "string"
+              },
+              "settled_atoms": {
+                "type": "string"
+              },
+              "refunded_atoms": {
+                "type": "string"
+              },
+              "provider_net_atoms": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "subscriptions",
+              "measurements",
+              "quantity",
+              "settled_atoms",
+              "refunded_atoms",
+              "provider_net_atoms"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

@@ -52,7 +52,8 @@
     "functions/payment-registry-api/occupancy.go": "eb0c0bcc531ea7f7b2dd8fc82af99ca7cee2db23b21baa304906fbd2adf3ac5e",
     "functions/payment-registry-api/billing_tokenreview.go": "8dae2eb116ce6f04db8967e5442164bd97186ea1b87c6a6d609caf50da6c1a43",
     "sql/085_bifurcate_occupancy.sql": "b6a8d680b7f609412080269b9aa62a922114df319070cb55b278cf10ae1bd1c1",
-    "sql/086_occupancy_cutover.sql": "0df24f2e6211ec94b3a21f1d4de7634198ea62f92e947f976d40c4c7ad7a8d21"
+    "sql/086_occupancy_cutover.sql": "0df24f2e6211ec94b3a21f1d4de7634198ea62f92e947f976d40c4c7ad7a8d21",
+    "sql/087_service_metering.sql": "c823962817fd9bd6eeba7e163098e39b11b429d1e8483901df28d740e92b2b8f"
   },
   "invariants": [
     {
@@ -220,7 +221,8 @@
         "functions/payment-registry-api/occupancy.go",
         "functions/payment-registry-api/billing_tokenreview.go",
         "sql/085_bifurcate_occupancy.sql",
-        "sql/086_occupancy_cutover.sql"
+        "sql/086_occupancy_cutover.sql",
+        "sql/087_service_metering.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -600,6 +602,10 @@
     "sql/086_occupancy_cutover.sql": {
       "scope": "billing-structural",
       "reason": "Retain only prior confirmed stream boundaries to isolate overlaps across cutover"
+    },
+    "sql/087_service_metering.sql": {
+      "scope": "billing-structural",
+      "reason": "Service tariff binding, owner-only observations and non-billable capacity costs"
     }
   }
 }
