@@ -50,7 +50,7 @@ def check(ctx, base):
                 p_name='Hotcheck', p_revision=run+'a', p_meter='app.meter', p_measurement_unit='call',
                 p_bundle_quantity=1, p_price_atoms=2, p_public=True)['id']
     quota = rpc(consumer, 'bifurcate_quota_create', p_model=model, p_wallet=buyer,
-                p_resource_ref='meter', p_capacity=4, p_starts=when(-3600), p_ends=when(3600),
+                p_resource_ref='app:' + model, p_capacity=4, p_starts=when(-3600), p_ends=when(3600),
                 p_allow_provider=False, p_budget_atoms=8, p_key=run)['id']
     balance(9992)
     rpc(foreign, 'bifurcate_quota_read', denied=True, p_quota=quota)
@@ -69,7 +69,7 @@ def check(ctx, base):
     rpc(consumer, 'bifurcate_quota_close', p_quota=quota)
     require(rpc(consumer, 'bifurcate_quota_reconcile', p_quota=quota)['balanced'] is True, 'book')
     balance(10000)
-    require(rpc(consumer, 'my_journal', wallet_id=buyer)['count'] > 0, 'journal')
+    require(int(rpc(consumer, 'my_journal', wallet_id=buyer)['count']) > 0, 'journal')
     require(len(seen) == 11, 'incomplete coverage')
     return sorted(seen)
 

@@ -4,7 +4,7 @@ set local request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000002","ses
 select api.bifurcate_model_register(:'seller_wallet','Meter','1','app.meter','call',1,2,true)->>'id' as model \gset
 select api.bifurcate_model_read(:'model') is not null;
 set local request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000001","session_id":"10000000-0000-4000-8000-000000000001"}';
-select api.bifurcate_quota_create(:'model',:'buyer_wallet','meter',4,now()-interval '1 day',now()+interval '1 day',false,8,'api-test-quota')->>'id' as quota \gset
+select api.bifurcate_quota_create(:'model',:'buyer_wallet','app:'||:'model',4,now()-interval '1 day',now()+interval '1 day',false,8,'api-test-quota')->>'id' as quota \gset
 select api.bifurcate_quota_read(:'quota') is not null;
 select api.bifurcate_measurement_record(:'quota','call',2,now()-interval '1 minute',now(),repeat('b',64))->>'id' as measurement \gset
 select api.bifurcate_measurement_settle(:'measurement') is not null;
