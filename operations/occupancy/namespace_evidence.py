@@ -2,6 +2,7 @@
 import json
 import math
 import subprocess
+import time
 import uuid
 
 
@@ -42,6 +43,8 @@ def read_cost(payload):
     for name, item in payload['data'][0].items():
         if name.startswith('__') or (item.get('properties') or {}).get('namespace')!=name:
             continue
+        if item.get('minutes',1) <= 0:
+            continue
         entry = {'start':item['start'],'end':item['end']}
         for field in ('cpuCoreHours','ramByteHours','gpuHours','pvByteHours','totalCost'):
             num = item.get(field)
@@ -61,12 +64,19 @@ def query(db, sql):
     return json.loads(p.stdout)
 
 
+def allocation_path(now):
+    # An unfinished bucket can yield start > end and negative core hours.
+    end = int(now // 60) * 60
+    return ('/api/v1/namespaces/opencost/services/http:opencost:9003/proxy/allocation/compute'
+            f'?window={end-3600},{end}&aggregate=namespace&resolution=1m')
+
+
 def main():
     active=query('re8ch_identity',"select coalesce(json_agg(tenant_ref),'[]') from core.organizations where status='active';")
     group=kube('/apis/tenancy.re8ch.com')['preferredVersion']['groupVersion']
     owners=list(memberships(kube('/apis/'+group+'/tenants')['items'],kube('/api/v1/namespaces')['items'],active))
     try:
-        cost=read_cost(kube('/api/v1/namespaces/opencost/services/http:opencost:9003/proxy/allocation/compute?window=1h&aggregate=namespace'))
+        cost=read_cost(kube(allocation_path(time.time())))
     except (ValueError,KeyError,TypeError,subprocess.SubprocessError):
         cost=None
     for row in owners:
