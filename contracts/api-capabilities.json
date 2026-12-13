@@ -1150,6 +1150,102 @@
         "authorization"
       ],
       "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_services",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_subscriptions",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_usage",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_earnings",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_orders",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_order",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_reserve",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "balanced-posting",
+        "serializable",
+        "idempotent-replay",
+        "concurrent-duplicate"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_confirm",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "balanced-posting",
+        "serializable",
+        "idempotent-replay",
+        "concurrent-duplicate"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [
