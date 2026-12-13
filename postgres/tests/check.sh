@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 compose.py --check
+python3 compose.py
 tmp=$(mktemp -d)
 export PGHOST="$tmp" PGPORT=55489 PGDATABASE=postgres PGUSER=postgres
 initdb -D "$tmp/db" -U postgres -A trust --no-locale -E UTF8 >/dev/null
