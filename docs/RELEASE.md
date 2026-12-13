@@ -23,3 +23,28 @@ product-release, verify the signed image and review its pinned digest in the rel
 
 安装后及每日巡检只读。客户授权维护者可在 Actions 手动重放已接受版本，或按签名摘要重试。
 订阅范围为现有 RE8CH 合同。新增客户需单独配置环境、OIDC 授权、合同和订阅。
+
+## Public delivery requirement · 客户下载要求
+
+A release is usable only if someone starting with an empty machine can download the
+source revision, installer, packages and every runtime image without a GitHub login,
+access request, password or a preloaded cache. Product maintainers own broken links
+and missing access. Reproduce from the published instructions, repair, and rerun
+install, upgrade, simulated failed download and restore. Record results per channel.
+Keep the old deployment and its data intact on any missing required download.
+
+客户不需要登录 GitHub、申请权限、填写口令或找人开通。产品维护者负责修复下载失败。
+发布前用全新机器按说明验证源码、安装包、运行镜像、首次安装、升级、失败保留旧版及恢复。
+未通过的渠道必须明确标记，不能用内部构建或部署成功替代客户验收。
+
+The current bundle.json is a **managed deployment receipt**, not a standalone
+installer. Never publish a customer's rendered bundle, database, grant, environment
+or signing material. Ship a separate portable installer with configuration inputs
+and verified image digests. Audit every layer, history and provenance before asking
+for explicit approval for a new public distribution. Do not change package
+visibility as a side effect of a release.
+
+Run `python3 operations/releases/customer_download.py inventory` from the repository root with Python 3,
+PyYAML and skopeo. The delivery check uses the selected release bundle, including
+init containers. It runs before retirement and apply. Empty image lists are valid
+for configuration-only bundles. Check customer connectivity and rollout separately.
