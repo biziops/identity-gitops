@@ -1,8 +1,10 @@
+insert into auth.sessions values ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001',null),
+ ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002',null);
 insert into auth.users values('00000000-0000-4000-8000-000000000001');
 insert into core.organizations(tenant_ref,display_name,identity_ref) values ('a','A','a'),('b','B','b');
 insert into core.organization_members(tenant_ref,user_id,role) select 'a',id,'member' from auth.users;
 set role authenticated;
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+set request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000001","session_id":"10000000-0000-4000-8000-000000000001"}';
 do $$begin
  if (select array_agg(tenant_ref) from api.my_organizations()) is distinct from array['a'] then raise exception 'org isolation';end if;
  if has_schema_privilege(current_user,'payment_api','usage') then raise exception 'untrusted caller';end if;

@@ -18,8 +18,13 @@ create schema core;
 create schema api;
 revoke all on schema core,api from public,anon,authenticated;
 """ + part('025','create table if not exists core.organizations','create index if not exists organizations_display') + part('025','create table if not exists core.organization_members','create table if not exists core.groups') + """
-create function api.current_user_id() returns uuid language sql stable
-set search_path=pg_catalog,pg_temp as $$ select auth.uid() $$;
+create function api.current_user_id() returns uuid language sql stable security definer
+set search_path=pg_catalog,pg_temp as $$
+ select s.user_id from auth.sessions s
+ cross join (select nullif(current_setting('request.jwt.claims',true),'')::jsonb j) claims
+ where s.id=(j->>'session_id')::uuid and s.user_id=(j->>'sub')::uuid
+ and (s.not_after is null or s.not_after>now())
+$$;
 """ + part('025','create or replace function api.my_organizations()', 'grant usage on schema core, api') + """
 revoke all on all tables in schema core from public,anon,authenticated;
 revoke all on all functions in schema api from public,anon,authenticated;

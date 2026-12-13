@@ -6,13 +6,13 @@ build, client package, old ledger, cluster grant or customer configuration is ne
 
 | Script | Requirements | Provides |
 | --- | --- | --- |
-| [identity.sql](identity.sql) | Supabase auth.users, auth.uid(), anon, authenticated | Organization membership, row policies and my_organizations |
+| [identity.sql](identity.sql) | Supabase auth.users, auth.sessions, anon, authenticated | Organization membership, row policies and my_organizations |
 | [billing.sql](billing.sql) | Empty PostgreSQL 15+ database | Native GnuCash schema and chart, internal Credit accounts, service registration and price tables, Bifurcate measurements, settlement, refunds, reconciliation and journal |
-| [self_service.sql](self_service.sql) | Both scripts in the same database under the same owner | Personal wallets, journals, model registration, quota, settlement and provider refunds using auth.uid() |
+| [self_service.sql](self_service.sql) | Both scripts in the same database under the same owner | Personal wallets, journals, model registration, quota, settlement and provider refunds using the current GoTrue session |
 
 Run only the modules you need, with a non-superuser schema owner in a database
 with private default privileges. For identity grant the owner USAGE on auth,
-REFERENCES on auth.users and EXECUTE on auth.uid(). Leave auth under Supabase
+REFERENCES on auth.users and SELECT on auth.sessions (id, user_id, not_after). Leave auth under Supabase
 ownership. Use the database connection already configured in your client.
 
     psql -X -v ON_ERROR_STOP=1 -f postgres/identity.sql

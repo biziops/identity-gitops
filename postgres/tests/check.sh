@@ -15,7 +15,8 @@ create role installer;
 grant create on database postgres to installer;
 create schema auth;
 create table auth.users(id uuid primary key);
-create function auth.uid() returns uuid language sql stable as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;
+create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
+grant select on auth.sessions to installer;
 grant usage on schema auth to authenticated,installer;
 grant references on auth.users to installer;
 SQL
