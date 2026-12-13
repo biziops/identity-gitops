@@ -2,7 +2,8 @@
   "owner": "biziops",
   "consumers": [
     "Auth User Hub",
-    "Re8ch tools"
+    "Re8ch tools",
+    "Catalog"
   ],
   "identity": {
     "authority": "PG Identity",
@@ -14,15 +15,26 @@
   },
   "billing": {
     "authority": "PG Billing native GnuCash book",
-    "api": "https://api.re8ch.com/payment/v1",
-    "walletInventory": "/credits/wallets",
-    "position": "/credit-ledger/wallets/{id}",
-    "reconciliation": "/credit-ledger/wallets/{id}/reconciliation",
-    "bifurcateResourceQuotas": "/bifurcate/resource-quotas",
+    "api": "https://db-rw.re8ch.com/identity/rest/v1/rpc",
+    "walletInventory": "/billing_wallets",
+    "position": "/credit_wallet_read",
+    "reconciliation": "/credit_reconcile",
+    "bifurcateResourceQuotas": "/bifurcate_resource_quotas",
     "authentication": "same ordinary PG Identity bearer session",
-    "amounts": "exact strings in unit atoms; never sum different units",
+    "amounts": "Use atoms strings for browser arithmetic. Decode native integer arguments and results losslessly per unit.",
     "observations": "authorized unpriced resource facts; not automatic accounting postings",
-    "re8chCompatibilityRead": "Existing Identity credits_wallets RPC reads only the native Billing projection through private read-only postgres_fdw; PG Identity authorizes caller and active organization"
+    "re8chCompatibilityRead": "Existing Identity credits_wallets RPC reads only the native Billing projection through private read-only postgres_fdw; PG Identity authorizes caller and active organization",
+    "method": "POST",
+    "usage": "/bifurcate_resource_usage",
+    "journal": "/my_journal",
+    "treasury": [
+      "funds_pool_create",
+      "funds_pool_read",
+      "funds_pool_deposit",
+      "funds_pool_withdraw",
+      "credit_exchange_quote",
+      "credit_exchange_execute"
+    ]
   },
   "retiredCurrentConsumer": "Identity credits_spend_report is historical data, not current native Billing authority",
   "acceptance": "operations/billing-acceptance/consumer_probe.py; live Re8ch wallet IDs and balances must match the native book",
