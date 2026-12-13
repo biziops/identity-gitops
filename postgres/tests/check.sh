@@ -34,3 +34,4 @@ createdb recovered
 pg_restore --exit-on-error -d recovered "$tmp/db.dump"
 sql -d recovered -f tests/recovered.sql
 sql -d recovered -f tests/self_service.sql
+sql -f tests/managed.sql
