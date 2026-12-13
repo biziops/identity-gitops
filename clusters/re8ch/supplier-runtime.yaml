@@ -1657,7 +1657,7 @@ spec:
             name: supabase-billing-env
         - secretRef:
             name: supabase-billing-secrets
-        image: registry.re8ch.com/auth/supabase-auth:v2.196.0@sha256:1ac1f43d16100d8c89ad39462e3e1d9e25fb121ccdd6748f2766b34cd0edf1c2
+        image: docker.io/supabase/gotrue:v2.196.0@sha256:c0c25187a6b835e65a6f6e6c6b39d090e832d40e6de5186f2c038e0411944232
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -2748,7 +2748,7 @@ spec:
             name: supabase-identity-env
         - secretRef:
             name: supabase-identity-secrets
-        image: registry.re8ch.com/auth/supabase-auth:v2.196.0@sha256:1ac1f43d16100d8c89ad39462e3e1d9e25fb121ccdd6748f2766b34cd0edf1c2
+        image: docker.io/supabase/gotrue:v2.196.0@sha256:c0c25187a6b835e65a6f6e6c6b39d090e832d40e6de5186f2c038e0411944232
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
