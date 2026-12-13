@@ -8,9 +8,8 @@ from identity_users_live_contract import (ROOT, SECRET, PREFIX, containers, dock
 try:
     auth = start_auth()
     sql("""create role installer; grant create on database postgres to installer;
-           grant usage on schema auth to installer;
-           grant references on auth.users to installer;
-           grant select(id,user_id,not_after) on auth.sessions to installer;""")
+           set role supabase_auth_admin;"""+
+        "\\set installer installer\n"+(ROOT/'postgres/session.sql').read_text())
     for module in ('identity','billing','self_service'):
         sql('set role installer;\n'+(ROOT/'postgres'/f'{module}.sql').read_text())
     rest = docker('rest', 'postgrest/postgrest:v14.12',3000,{

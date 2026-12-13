@@ -16,10 +16,10 @@ grant create on database postgres to installer;
 create schema auth;
 create table auth.users(id uuid primary key);
 create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
-grant select on auth.sessions to installer;
-grant usage on schema auth to authenticated,installer;
-grant references on auth.users to installer;
+alter table auth.sessions enable row level security;
+
 SQL
+sql -v installer=installer -f session.sql
 export PGOPTIONS='-c role=installer'
 sql -f identity.sql
 sql -f billing.sql

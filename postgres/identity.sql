@@ -25,12 +25,7 @@ create index if not exists organization_members_user_active
   on core.organization_members(user_id, tenant_ref) where status = 'active';
 
 create function api.current_user_id() returns uuid language sql stable security definer
-set search_path=pg_catalog,pg_temp as $$
- select s.user_id from auth.sessions s
- cross join (select nullif(current_setting('request.jwt.claims',true),'')::jsonb j) claims
- where s.id=(j->>'session_id')::uuid and s.user_id=(j->>'sub')::uuid
- and (s.not_after is null or s.not_after>now())
-$$;
+set search_path=pg_catalog,pg_temp as $$ select biziops_session.current_user_id() $$;
 create or replace function api.my_organizations()
 returns table(tenant_ref text, display_name text, role text)
 language sql stable security invoker set search_path = pg_catalog, pg_temp
