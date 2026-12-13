@@ -73,6 +73,9 @@ func route(event nuclio.Event) nuclio.Response {
 		result.Headers["Allow"] = allow
 		return result
 	}
+	if path == "/v1/internal/bifurcate/occupancy-observations" {
+		return nativeOccupancyObservation(event, method, origin)
+	}
 	if path == "/v1/internal/bifurcate/resource-observations" {
 		return nativeResourceObservation(event, method, origin)
 	}

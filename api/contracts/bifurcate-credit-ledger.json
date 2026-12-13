@@ -2406,6 +2406,137 @@
           }
         }
       }
+    },
+    "/v1/internal/bifurcate/occupancy-observations": {
+      "post": {
+        "operationId": "bifurcateOccupancyObserve",
+        "summary": "Record unpriced occupancy evidence",
+        "responses": {
+          "201": {
+            "description": "Complete set of accepted event IDs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "accepted"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "accepted": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^ue_[0-9a-f]{32}$"
+                      },
+                      "minItems": 1,
+                      "maxItems": 100,
+                      "uniqueItems": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or inadmissible input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Actor lacks authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State, idempotency, or balance conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ledger unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "413": {
+            "description": "Batch exceeds the 1 MiB gateway request limit"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "events"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OccupancyEvidence"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "collectorAuth": []
+          }
+        ],
+        "description": "Requires a Kubernetes collector identity. Replays acknowledge the same event IDs. No rating, settlement or wallet mutation. Each event preserves the JSON numeric quantity from the source, including zero."
+      }
     }
   },
   "components": {
@@ -3197,6 +3328,93 @@
           "difference_atoms",
           "missing_transfers"
         ],
+        "additionalProperties": false
+      },
+      "OccupancyEvidence": {
+        "type": "object",
+        "required": [
+          "tenantRef",
+          "resourceRef",
+          "serviceClass",
+          "unit",
+          "regionRef",
+          "sourceOperationId",
+          "periodStart",
+          "periodEnd",
+          "observedAt",
+          "eventId",
+          "schemaVersion",
+          "meter",
+          "quantity",
+          "dimensions",
+          "pricingApplied",
+          "accountingPosted"
+        ],
+        "properties": {
+          "tenantRef": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "resourceRef": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "serviceClass": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "unit": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "regionRef": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "sourceOperationId": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eventId": {
+            "type": "string",
+            "pattern": "^ue_[0-9a-f]{32}$"
+          },
+          "schemaVersion": {
+            "type": "string",
+            "const": "usage.re8ch.com/v1"
+          },
+          "meter": {
+            "type": "string",
+            "pattern": "^occupancy\\."
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "dimensions": {
+            "type": "object"
+          },
+          "pricingApplied": {
+            "type": "boolean",
+            "const": false
+          },
+          "accountingPosted": {
+            "type": "boolean",
+            "const": false
+          }
+        },
         "additionalProperties": false
       }
     }

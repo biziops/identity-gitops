@@ -1127,6 +1127,19 @@
         "authorization"
       ],
       "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateOccupancyObserve",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [

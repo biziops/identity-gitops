@@ -613,10 +613,15 @@
           "method": "POST",
           "path": "/v1/credits/topups",
           "operationId": "retiredDirectCashTopup"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/internal/bifurcate/occupancy-observations",
+          "operationId": "bifurcateOccupancyObserve"
         }
       ],
-      "sha256": "021f8c7b095ba83f6b76c9cd16cf36c7f7ebe83c558ea4b3417440f364e07703",
-      "projectionSha256": "021f8c7b095ba83f6b76c9cd16cf36c7f7ebe83c558ea4b3417440f364e07703"
+      "sha256": "45f913ab7d142704ba9bbc8cd7da5dfefbbc400a78f1d3d122666e49ee996289",
+      "projectionSha256": "45f913ab7d142704ba9bbc8cd7da5dfefbbc400a78f1d3d122666e49ee996289"
     }
   ]
 }
