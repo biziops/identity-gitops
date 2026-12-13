@@ -2,6 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 compose.py
+python3 - <<'CHECK'
+from hashlib import sha256
+from pathlib import Path
+files = ('session.sql', 'identity.sql', 'billing.sql', 'self_service.sql')
+expected = ''.join(f'{sha256(Path(f).read_bytes()).hexdigest()}  {f}\n' for f in files)
+if Path('SHA256SUMS').read_text() != expected:
+    raise SystemExit('SQL release checksums differ')
+CHECK
 tmp=$(mktemp -d)
 export PGHOST="$tmp" PGPORT=55489 PGDATABASE=postgres PGUSER=postgres
 initdb -D "$tmp/db" -U postgres -A trust --no-locale -E UTF8 >/dev/null
