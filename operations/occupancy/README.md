@@ -21,4 +21,4 @@ Use `bifurcate_metering.effective_occupancy` for disjoint intervals per tenant, 
 3. Bind the approved quota to the authenticated buyer in the service. Persist an operation ID, timestamps, evidence hash and quantity in the application's durable outbox. Report each successful operation with `POST /v1/bifurcate/measurements`, then POST to `/v1/bifurcate/measurements/{id}/settle`. Retry both with identical input. Never accept an arbitrary quota from an end user or retry with a fresh operation ID. A tariff change requires new consent.
 4. The provider reads observations on its model endpoint. Buyers can read their own quota and reconciliation. Refunds reverse financial amounts without erasing measured activity. Infrastructure costs are independent of software revenue.
 
-See [the native calculator check](../live/service_check.py) and [OpenAPI](../../openapi/bifurcate-credit-ledger.json). The check uses isolated HOTCHECK Credits and closes the book on exit.
+See [the native calculator check](../live/native_rpc.py) and [OpenAPI](../../openapi/bifurcate-credit-ledger.json). The check uses isolated HOTCHECK Credits and closes the book on exit.

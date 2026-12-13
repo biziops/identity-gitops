@@ -59,9 +59,9 @@ Kubernetes workloads or erase financial history.
 
 ### Split database HOT CHECK
 
-Run native_rpc.py from the staged operator with identity_rest_url pointing at
-the trusted customer **write** PostgREST base ending in /rest/v1. Only the
-operator profile may set this URL. This path verifies eleven personal RPCs,
+Run native_rpc.py from the staged operator with /etc/biziops-preferences/identity-rest.url pointing at
+the trusted customer **write** PostgREST base ending in /rest/v1. This file must be root-owned and writable only by root.
+The release operator runs this check for Billing and Bifurcate. This path verifies eleven personal RPCs,
 including duplicate measurements, repeated settlement and refund, isolation,
 and closed-book reconciliation. It requires both live grants. The accepted
 native_rpc event is independent of the legacy payment receipts.

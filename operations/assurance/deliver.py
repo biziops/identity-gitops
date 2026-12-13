@@ -58,6 +58,11 @@ def probe(service, revision, cfg):
                           'python3','-EsB','/etc/biziops-live/runner.py',service,'--force'])
     response = output('ssh','-o','BatchMode=yes','--',cfg['host'],command)
     require(response.splitlines()[-1] == 'accepted '+service, 'missing independent acceptance')
+    if service in ('billing', 'bifurcate'):
+        command = shlex.join(['sudo', '-n', 'python3', '-EsB', '/etc/biziops-live/native_rpc.py'])
+        native = output('ssh', '-o', 'BatchMode=yes', '--', cfg['host'], command)
+        require(native.splitlines()[-1] == 'accepted 11 native RPCs, denials, replay, balanced cleanup',
+                'missing split database acceptance')
 
 
 def main():
