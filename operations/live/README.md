@@ -56,3 +56,23 @@ not replace the previous policy. Restoration runs the previous policy with
 reuse disabled. Failure of that check remains recovery_failed. This restores
 the check policy and compensates business effects. It does not downgrade
 Kubernetes workloads or erase financial history.
+
+### Split database HOT CHECK
+
+Run native_rpc.py from the staged operator with identity_rest_url pointing at
+the trusted customer **write** PostgREST base ending in /rest/v1. Only the
+operator profile may set this URL. This path verifies eleven personal RPCs,
+including duplicate measurements, repeated settlement and refund, isolation,
+and closed-book reconciliation. It requires both live grants. The accepted
+native_rpc event is independent of the legacy payment receipts.
+
+Apply 093 as the Billing owner after provisioning an isolated login named
+biziops_ledger_writer. Give it no memberships. In Identity, create a separate
+postgres_fdw server of that name targeting Billing over TLS with a private
+mapping only for the API owner. Never grant clients server usage. Apply 094
+in an administrative transaction with SET LOCAL ROLE to the API owner after
+BEGIN. RESET ROLE transfers only session_actor to the GoTrue table owner.
+All calls including reads require POST on the write endpoint. PostgreSQL
+serializable transactions are required for GnuCash posting. Retry a conflict
+with unchanged measurement and refund keys. No cross-database writes to
+Identity business data occur in the same request.

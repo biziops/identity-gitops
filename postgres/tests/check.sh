@@ -43,3 +43,40 @@ pg_restore --exit-on-error -d recovered "$tmp/db.dump"
 sql -d recovered -f tests/recovered.sql
 sql -d recovered -f tests/self_service.sql
 sql -f tests/managed.sql
+
+# Separate databases; the test cluster listens only on its private socket.
+sql -c 'create role biziops_ledger_writer login'
+PGOPTIONS="-c role=installer" sql -f ../sql/093_billing_split.sql
+createdb native_identity
+sql -d native_identity -v socket="$PGHOST" -v port="$PGPORT" <<'SQL'
+create extension postgres_fdw;
+create server biziops_ledger_writer foreign data wrapper postgres_fdw
+ options(host :'socket',port :'port',dbname 'postgres');
+create user mapping for installer server biziops_ledger_writer
+ options(user 'biziops_ledger_writer',password_required 'false');
+grant usage on foreign server biziops_ledger_writer to installer;
+create schema auth;
+create table auth.users(id uuid,deleted_at timestamptz,banned_until timestamptz);
+create table auth.sessions(id uuid,user_id uuid,not_after timestamptz);
+insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
+insert into auth.sessions select overlay(id::text placing '1' from 1 for 1)::uuid,id,null from auth.users;
+grant usage on schema auth to installer;
+create role supabase_auth_admin;
+grant usage on schema auth to supabase_auth_admin;
+alter table auth.users owner to supabase_auth_admin;
+alter table auth.sessions owner to supabase_auth_admin;
+alter table auth.sessions enable row level security;
+alter table auth.users enable row level security;
+grant create on database native_identity to installer;
+set role installer;
+create schema api;
+grant usage on schema api to authenticated;
+create function api.current_user_id() returns uuid language sql as $$
+ select (current_setting('request.jwt.claims')::jsonb->>'sub')::uuid
+$$;
+\ir ../sql/094_identity_split.sql
+reset role;
+SQL
+buyer=$(sql -Atc "select id from billing.accounts where owner_ref='00000000-0000-4000-8000-000000000001' and unit='CREDITS'")
+seller=$(sql -Atc "select id from billing.accounts where owner_ref='00000000-0000-4000-8000-000000000002' and unit='CREDITS'")
+sql -d native_identity -v buyer_wallet="$buyer" -v seller_wallet="$seller" -f tests/split.sql
