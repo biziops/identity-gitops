@@ -24,3 +24,5 @@ Badges track contract checks on main. Each table cell links to independent deliv
 [Data boundary](docs/SUPPLIER-BOUNDARY.md) · [API inventory](api/contracts.json) · [Domain ownership](docs/DOMAIN-OWNERSHIP.md) · [Bifurcate checks](hotcheck/bifurcate.arazzo.yaml)
 
 [Release guide](docs/RELEASE.md)
+
+[长期产品建设与外部接入验收指标](docs/hybrid-acceptance.zh.md)
