@@ -21,7 +21,7 @@ spec:
     metadata:
       annotations:
         checksum/collector: 3da3b1256ea88c4d5534c1a3eb5ef342ff30e34f67e8039f924723b392d9d583
-        checksum/config: 6bc0b2c79731816a728b3b70d4d6781420440b98aeca03adddc823ef9d629f07
+        checksum/config: 6e3ac18d008f64c328e80980c2a4f5287b34a0e720edf023fb1c838eb85d2a4a
       labels:
         app.kubernetes.io/name: birfucate-metering
         app.kubernetes.io/instance: birfucate-metering
@@ -83,7 +83,7 @@ spec:
         resources:
           limits:
             cpu: 500m
-            memory: 256Mi
+            memory: 512Mi
           requests:
             cpu: 25m
             memory: 64Mi
@@ -694,7 +694,7 @@ data:
         "enabled": true,
         "allowedTenants": ["re8ch"],
         "batchSize": 100,
-        "maxBatchesPerCycle": 100,
+        "maxBatchesPerCycle": 10,
         "timeoutSeconds": 20,
         "url": "http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/occupancy-observations"
       },
