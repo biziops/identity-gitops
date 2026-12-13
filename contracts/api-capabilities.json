@@ -1140,6 +1140,16 @@
         "reconciliation"
       ],
       "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:personalJournalPage",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [

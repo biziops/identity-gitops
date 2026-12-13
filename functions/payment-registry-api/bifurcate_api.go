@@ -78,6 +78,10 @@ func ledgerOperationFor(method, path string) (ledgerOperation, string, bool) {
 	}
 	if parts[1] == "credit-ledger" && parts[2] == "wallets" {
 		op.pathArg = "p_wallet"
+		if method == "GET" && len(parts) == 7 && parts[4] == "journal" {
+			op.rpc = "credit_journal_page"
+			op.read = true
+		}
 		if method == "GET" && len(parts) == 4 {
 			op.rpc = "credit_wallet_read"
 			op.read = true
@@ -318,6 +322,10 @@ func nativeLedgerRoute(event nuclio.Event, method, path, origin string) nuclio.R
 		tenants = billingServiceTenants(identity)
 	}
 	args["p_actor"], args["p_tenants"] = strings.ToLower(actor), tenants
+	if op.rpc == "credit_journal_page" {
+		parts := strings.Split(strings.Trim(path, "/"), "/")
+		args["p_section"], args["p_before"] = parts[5], parts[6]
+	}
 	if op.rpc == "bifurcate_resource_quotas" {
 		delete(args, "p_actor")
 	}

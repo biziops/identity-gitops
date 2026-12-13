@@ -35,3 +35,14 @@ func TestProviderPermissionIsRequiredForRefunds(t *testing.T) {
 		t.Fatal("refund must derive provider authority from verified identity")
 	}
 }
+
+func TestJournalIsReadOnly(t *testing.T) {
+	path := "/v1/credit-ledger/wallets/00000000-0000-0000-0000-000000000001/journal/available/start"
+	op, _, ok := ledgerOperationFor("GET", path)
+	if !ok || !op.read || op.rpc != "credit_journal_page" || op.pathArg != "p_wallet" {
+		t.Fatal(op)
+	}
+	if _, _, ok = ledgerOperationFor("POST", path); ok {
+		t.Fatal("mutation accepted")
+	}
+}

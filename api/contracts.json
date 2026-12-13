@@ -618,10 +618,15 @@
           "method": "POST",
           "path": "/v1/internal/bifurcate/occupancy-observations",
           "operationId": "bifurcateOccupancyObserve"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/credit-ledger/wallets/{id}/journal/{section}/{before}",
+          "operationId": "personalJournalPage"
         }
       ],
-      "sha256": "0782f1c03410df09f54e738105bfce73e77396cad91eab7b654e405a3f13d8fe",
-      "projectionSha256": "0782f1c03410df09f54e738105bfce73e77396cad91eab7b654e405a3f13d8fe"
+      "sha256": "7770be501c8ac1f9935a143c21b02e1007598ee1e7bdd75c8d3069c851debd53",
+      "projectionSha256": "7770be501c8ac1f9935a143c21b02e1007598ee1e7bdd75c8d3069c851debd53"
     }
   ]
 }

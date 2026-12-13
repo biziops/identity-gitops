@@ -2539,6 +2539,164 @@
         ],
         "description": "Requires a Kubernetes collector identity. Replays acknowledge the same event IDs. No rating, settlement or wallet mutation. Each event preserves the JSON numeric quantity from the source, including zero."
       }
+    },
+    "/v1/credit-ledger/wallets/{id}/journal/{section}/{before}": {
+      "get": {
+        "operationId": "personalJournalPage",
+        "summary": "Personal GnuCash splits, newest first, up to 20 per page",
+        "responses": {
+          "200": {
+            "description": "Accepted exact record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "count",
+                    "next"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "transaction": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "posted": {
+                            "type": "string"
+                          },
+                          "balance": {
+                            "type": "string"
+                          },
+                          "delta": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "transaction",
+                          "kind",
+                          "posted",
+                          "balance",
+                          "delta"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "count": {
+                      "type": "string"
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or inadmissible input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Actor lacks authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State, idempotency, or balance conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ledger unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "available",
+                "reserved"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "before",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(start|[a-f0-9]{32})$"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
