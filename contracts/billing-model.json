@@ -62,7 +62,8 @@
     "sql/093_billing_split.sql": "d6139ac811dd9c1255e0c7ef9c8020563013f98343ba153d04d981d3e85e108a",
     "sql/094_identity_split.sql": "9714c6d5f0c1851436b38a20b6a815750239303c4e55c7296eaf658aae8dd880",
     "sql/095_billing_native_books.sql": "e6496d75fa37e04b81acfae2adad4fc2c9270d73a5a8ea098b8aabc83e871ea5",
-    "sql/096_identity_native_books.sql": "fae13282bc5c9c8a88d7b41315b21f17fc535b03a81e925e78fde3c10296d13b"
+    "sql/096_identity_native_books.sql": "fae13282bc5c9c8a88d7b41315b21f17fc535b03a81e925e78fde3c10296d13b",
+    "sql/097_billing_quota_scope.sql": "30e20ca4d467615b68f099647599ee268d775707c274e6426bb0917b60cf9471"
   },
   "invariants": [
     {
@@ -654,6 +655,10 @@
     "sql/096_identity_native_books.sql": {
       "scope": "billing-structural",
       "reason": "Live membership and role resolution for split books, pools, exchange and usage"
+    },
+    "sql/097_billing_quota_scope.sql": {
+      "scope": "billing-structural",
+      "reason": "Time-bounded tenant ownership joins on immutable quota evidence, no monetary posting"
     }
   }
 }

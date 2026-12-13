@@ -22,3 +22,22 @@ Use `bifurcate_metering.effective_occupancy` for disjoint intervals per tenant, 
 4. The provider reads observations on its model endpoint. Buyers can read their own quota and reconciliation. Refunds reverse financial amounts without erasing measured activity. Infrastructure costs are independent of software revenue.
 
 See [the native calculator check](../live/native_rpc.py) and [OpenAPI](../../openapi/bifurcate-credit-ledger.json). The check uses isolated HOTCHECK Credits and closes the book on exit.
+
+## Live ownership evidence
+
+The collector supplies immutable resource observations but its namespace to
+tenant map can be empty. OpenCost reports allocation, not ownership. The
+customer control-plane operator reads current Tenant status, namespace UID,
+controller labels and active Identity organizations every two minutes.
+It records only matching owners and OpenCost coverage in native_ledger.
+Run 097 as the administrative migration operator with SET LOCAL ROLE
+re8ch_billing_owner immediately after BEGIN. Only index creation resets role.
+
+The operator uses the existing Re8ch kubeconfig and local PG peer connection.
+Install namespace_evidence.py under /etc/biziops-live and the adjacent service
+and timer under /etc/systemd/system. Enable biziops-namespace-evidence.timer.
+If confirmations stop for five minutes, derived access disappears. Reassignment
+or namespace recreation starts a new evidence interval. Earlier unassigned
+events remain unassigned. A missing OpenCost allocation is unknown. No balance
+or journal is changed. ResourceQuota capacity and allocation are separate
+dimensions and must never be added as two charges.
