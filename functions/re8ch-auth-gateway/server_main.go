@@ -87,6 +87,9 @@ func main() {
 	go maintainManagedAdminAgentSessions(context.Background())
 	addr := ":" + env("PORT", "8080")
 	mux := http.NewServeMux()
+	if os.Getenv("INSTALLATION_GRANT_FILE") != "" {
+		mux.HandleFunc("POST /internal/v1/installation/decision", installationDecision)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		body, err := readRequestBody(r)
 		if err != nil {
