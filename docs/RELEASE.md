@@ -48,3 +48,27 @@ Run `python3 operations/releases/customer_download.py inventory` from the reposi
 PyYAML and skopeo. The delivery check uses the selected release bundle, including
 init containers. It runs before retirement and apply. Empty image lists are valid
 for configuration-only bundles. Check customer connectivity and rollout separately.
+
+### What to distribute
+
+| Capability | Existing artifact | Boundary |
+| --- | --- | --- |
+| Identity | pg-identity | Go authentication gateway. PostgreSQL is a separate customer dependency. |
+| Billing | pg-billing | Payment and credit ledger API. No data directory or customer books. |
+| Commerce | commerce-api | Install only for commerce operations. |
+| Bifurcate | Collector wheel or chart | The bundled chart uses the public Python runtime. The collector image is an alternative. |
+| Catalog | Service, price version and price component definitions | Export schema only. Exclude registrations, tenant records, prices, history and client settings. |
+| Operations | credential-rotator | Optional operator job. Never include credentials in a distribution. |
+| Customer web | User Hub | Customer website hosted separately. An Identity install needs a configured callback, not a copy of this site. |
+
+A deployment inventory is not a list of products to build. For managed upgrades verify
+the selected deployment's dependencies before changing any workload. For distribution,
+keep the customer website, object-store avatar integration, and customer registry
+mirrors separate. Verify whether a compatible upstream Auth image can replace the
+mirror before shipping any new image. Do not omit checks on an installed dependency.
+
+Generate the three empty Catalog tables for inspection with
+`python3 operations/releases/catalog_schema.py > catalog-schema.sql`.
+Use an empty database. This file documents the registration and pricing model only.
+Production migrations also define authorization, triggers and ledger integration.
+The exporter reads only the reviewed source file and has no database connection.

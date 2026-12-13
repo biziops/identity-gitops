@@ -31,3 +31,11 @@ def test_failure_precedes_first_mutation():
     gate=workflow.index('customer_download.py bundle')
     assert gate < workflow.index('retire_legacy_runtime.py') < workflow.index('ssa_executor.py --apply-only')
     assert '|| exit 1' in workflow[gate:].splitlines()[0]
+
+
+def test_catalog_structure_only():
+    import re
+    from operations.releases.catalog_schema import schema
+    sql = schema().decode()
+    assert re.findall(r'create table billing\.(\w+)',sql)==['services','price_versions','price_components']
+    assert not re.search(r'(?im)^\s*(copy|insert|update|delete|grant|create function|alter role)\b',sql)
