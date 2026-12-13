@@ -11,7 +11,9 @@
     "functions/payment-registry-api/billing_credits.go",
     "functions/payment-registry-api/bifurcate_api.go",
     "functions/payment-registry-api/main.go",
-    "functions/commerce-api/main.go"
+    "functions/commerce-api/main.go",
+    "functions/payment-registry-api/occupancy.go",
+    "functions/payment-registry-api/billing_tokenreview.go"
   ],
   "structuralSources": {
     "sql/048_billing_credit_settlement.sql": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301",
@@ -38,7 +40,7 @@
     "sql/076_billing_internal_credit_units.sql": "12d5be1968a6b2e84087574bf53f50281ace276d1274ab41166dd54e863c5f88",
     "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
     "functions/payment-registry-api/bifurcate_api.go": "1bd694069b3c07ea8863d2d78ebd908935789a328236b2027e1a3b9e671c34fb",
-    "functions/payment-registry-api/main.go": "fd6ca130de482297a483367ce161aa04e38914da4da6871170ed8425e7c688cb",
+    "functions/payment-registry-api/main.go": "1f075d52be1e6206c5a707fc53c4cbb14cb5346fb83c443469a6e7bd3ab59995",
     "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572",
     "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",
     "sql/079_billing_exact_credit_rationals.sql": "2d504819a116b0d11644322f6ae10a1e38878fa5b970e184254ed9998d78ea46",
@@ -46,7 +48,10 @@
     "sql/081_billing_gnucash_schema.sql": "11ef2d469e480c177e68115fa485d9b3decf6af6ccdf9161011b5410bbddcde7",
     "sql/082_billing_gnucash_cutover.sql": "f84189f736844619eee0d63f1ff82e6522bd8d6ee3f27e605520b4b9cddd295b",
     "sql/083_billing_identity_wallet_projection.sql": "ac97325fb2e435bf2df592c9db9de26b0f28a8681dbb2d5454b1823e7981ca7f",
-    "sql/084_identity_native_wallet_projection.sql": "c3f2709c555d4530035c18b2b13ffd9fe914f0b267023a3573643e949ee36874"
+    "sql/084_identity_native_wallet_projection.sql": "c3f2709c555d4530035c18b2b13ffd9fe914f0b267023a3573643e949ee36874",
+    "functions/payment-registry-api/occupancy.go": "eb0c0bcc531ea7f7b2dd8fc82af99ca7cee2db23b21baa304906fbd2adf3ac5e",
+    "functions/payment-registry-api/billing_tokenreview.go": "8dae2eb116ce6f04db8967e5442164bd97186ea1b87c6a6d609caf50da6c1a43",
+    "sql/085_bifurcate_occupancy.sql": "b6a8d680b7f609412080269b9aa62a922114df319070cb55b278cf10ae1bd1c1"
   },
   "invariants": [
     {
@@ -210,7 +215,10 @@
         "sql/079_billing_exact_credit_rationals.sql",
         "sql/080_billing_pool_treasury.sql",
         "sql/081_billing_gnucash_schema.sql",
-        "sql/082_billing_gnucash_cutover.sql"
+        "sql/082_billing_gnucash_cutover.sql",
+        "functions/payment-registry-api/occupancy.go",
+        "functions/payment-registry-api/billing_tokenreview.go",
+        "sql/085_bifurcate_occupancy.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -582,6 +590,10 @@
     "sql/084_identity_native_wallet_projection.sql": {
       "scope": "billing-structural",
       "reason": "Read-only native wallet projection; PG Identity retains caller/active-organization authorization"
+    },
+    "sql/085_bifurcate_occupancy.sql": {
+      "scope": "billing-structural",
+      "reason": "Non-billable occupancy evidence, immutable replay and interval overlap isolation"
     }
   }
 }

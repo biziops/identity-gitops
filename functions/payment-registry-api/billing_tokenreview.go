@@ -33,6 +33,12 @@ func billingUsageAuthorized(provided string) bool {
 		subtle.ConstantTimeCompare([]byte(expected), []byte(provided)) == 1 {
 		return true
 	}
+	return usageCollectorAuthorized(provided)
+}
+
+// Observations require the bound collector identity even if legacy billing
+// routes still allow a static bearer.
+func usageCollectorAuthorized(provided string) bool {
 	if provided == "" {
 		return false
 	}
