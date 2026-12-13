@@ -9,7 +9,7 @@ from native_fixture import Identity, request
 def run(profile):
     identity = Identity(profile)
     checks = {}
-    api = profile.get('billing_api_url', 'https://api.re8ch.com/payment').rstrip('/')
+    api = profile.get('identity_rest_url','https://db-rw.re8ch.com/identity/rest/v1').rstrip('/')+'/rpc'
     if not api.startswith('https://'):
         raise ValueError('verified HTTPS required')
 
@@ -25,24 +25,25 @@ def run(profile):
         profile_url = 'https://db-ro.re8ch.com/identity/rest/v1/rpc/my_profile'
         call('POST', profile_url, {})
         checks['userhub_identity_read'] = True
-        wallet = call('POST', api+'/v1/credit-ledger/wallets', {'owner_kind':'personal','unit':'CREDITS'}, 201)
-        wallet_url = api+'/v1/credit-ledger/wallets/'+wallet['id']
-        position = call('GET', wallet_url)
-        assert position['owner_ref'] == identity.user and position['balance'] == '0'
-        inventory = call('GET', api+'/v1/credits/wallets')
+        def rpc(name, **args):
+            return call('POST',api+'/'+name,args)
+        wallet = rpc('credit_wallet_ensure',p_owner_kind='personal',p_owner_ref=identity.user,p_unit='CREDITS')
+        position = rpc('credit_wallet_read',p_wallet=wallet['id'])
+        assert position['owner_ref'] == identity.user and int(position['balance']) == 0
+        inventory = rpc('billing_wallets')
         assert wallet['id'] in [w['id'] for w in inventory['wallets']]
-        assert call('GET', wallet_url+'/reconciliation')['balanced'] is True
+        assert rpc('credit_reconcile',p_wallet=wallet['id'])['balanced'] is True
         checks['userhub_native_wallet_and_reconciliation'] = True
         projected=call('POST','https://db-ro.re8ch.com/identity/rest/v1/rpc/credits_wallets',{})
         assert any(w['id']==wallet['id'] and w['balance']=='0' and w['unit']=='CREDITS' for w in projected['wallets'])
         assert all(w['ownerKind']=='personal' and w['ownerRef']==identity.user for w in projected['wallets'])
         checks['identity_wallet_projection_matches_native_and_isolates_user'] = True
-        quotas = call('GET', api+'/v1/bifurcate/resource-quotas')
+        quotas = rpc('bifurcate_resource_quotas')
         assert quotas['items'] == []
         checks['bifurcate_quota_isolation'] = True
-        call('POST', api+'/v1/credit-ledger/wallets', {'owner_kind':'personal','owner_ref':'00000000-0000-4000-8000-000000000001','unit':'CREDITS'}, 403)
+        call('POST', api+'/credit_wallet_ensure', {'p_owner_kind':'personal','p_owner_ref':'00000000-0000-4000-8000-000000000001','p_unit':'CREDITS'}, 403)
         checks['forged_owner_denied'] = True
-        call('POST', api+'/v1/internal/bifurcate/resource-observations', {}, 401)
+        call('POST', api+'/bifurcate_resource_observe', {}, 404)
         checks['user_cannot_forge_platform_measurement'] = True
         code, session = request('POST', identity.url+'/token?grant_type=refresh_token', {'refresh_token':identity.refresh}, {'apikey':identity.anon})
         assert code == 200
@@ -50,8 +51,8 @@ def run(profile):
         user = call('GET', identity.url+'/user')
         assert user['id'] == identity.user
         call('POST', profile_url, {})
-        assert call('GET', wallet_url)['balance'] == '0'
-        assert call('GET', api+'/v1/bifurcate/resource-quotas')['items'] == []
+        assert int(rpc('credit_wallet_read',p_wallet=wallet['id'])['balance']) == 0
+        assert rpc('bifurcate_resource_quotas')['items'] == []
         checks['session_refresh_and_consumer_reconnect'] = True
         checks['charged_atoms_zero'] = True
     finally:
