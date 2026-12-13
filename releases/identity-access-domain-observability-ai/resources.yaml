@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/instance: birfucate-metering
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: birfucate-metering
-    app.kubernetes.io/version: 0.4.1
+    app.kubernetes.io/version: 0.4.2
   name: birfucate-metering
   namespace: observability-ai
 spec:
@@ -20,13 +20,13 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 54f9981a4751b6eab8939771fbeb769caa29acf6561a11d2dd479ef115a32915
+        checksum/collector: e167304e236496e2761ace4cc4a2d1188b3edd32821d1dc25518f7521fd6f6a9
         checksum/config: 2a9776d6c3f24ca9690c84c2e2c9a29196155d6da92a66311b82b226ba022521
       labels:
         app.kubernetes.io/instance: birfucate-metering
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: birfucate-metering
-        app.kubernetes.io/version: 0.4.1
+        app.kubernetes.io/version: 0.4.2
     spec:
       affinity: {}
       automountServiceAccountToken: false
@@ -570,35 +570,46 @@ data:
     \ * 1000)), headers={\"Content-Type\": \"text/plain\"}, method=\"POST\")\n   \
     \ with urllib.request.urlopen(request, timeout=int(prom[\"timeoutSeconds\"]))\
     \ as response:\n        if not 200 <= response.status < 300:\n            raise\
-    \ RuntimeError(\"VictoriaMetrics import failed\")\n\n\nclass Handler(BaseHTTPRequestHandler):\n\
+    \ RuntimeError(\"VictoriaMetrics import failed\")\n\n\ndef render_health_metrics()\
+    \ -> bytes:\n    \"\"\"Export only fixed, unlabeled gauges. The detailed registry\
+    \ contains tenant data.\"\"\"\n    with LOCK:\n        pending = METRICS.get((\"\
+    birfucate_outbox_pending_events\", ()), 0)\n    return (\n        \"# HELP bifurcate_collector_ready\
+    \ Whether the collector is ready.\\n\"\n        \"# TYPE bifurcate_collector_ready\
+    \ gauge\\n\"\n        f\"bifurcate_collector_ready {int(READY)}\\n\"\n       \
+    \ \"# HELP bifurcate_outbox_pending_events Pending events at the last outbox scan.\\\
+    n\"\n        \"# TYPE bifurcate_outbox_pending_events gauge\\n\"\n        f\"\
+    bifurcate_outbox_pending_events {pending}\\n\"\n    ).encode()\n\n\nclass Handler(BaseHTTPRequestHandler):\n\
     \    def do_GET(self) -> None:\n        parsed = urllib.parse.urlsplit(self.path)\n\
-    \        if parsed.path == \"/metrics\":\n            body, status, content_type\
-    \ = render_metrics(), 200, \"text/plain; version=0.0.4\"\n        elif parsed.path\
-    \ == \"/healthz\":\n            body, status, content_type = b'{\"status\":\"\
-    ok\"}', 200, \"application/json\"\n        elif parsed.path == \"/readyz\":\n\
-    \            body, status, content_type = (b'{\"status\":\"ready\"}', 200, \"\
-    application/json\") if READY else (b'{\"status\":\"not-ready\"}', 503, \"application/json\"\
-    )\n        elif parsed.path == \"/api/v1/browser/query\":\n            params\
-    \ = urllib.parse.parse_qs(parsed.query)\n            metric = (params.get(\"metric\"\
-    ) or [\"\"])[0]\n            try:\n                body = json.dumps(browser_query(load_config(),\
-    \ metric), separators=(\",\", \":\")).encode()\n                status, content_type\
-    \ = 200, \"application/json\"\n            except PermissionError as exc:\n  \
-    \              body, status, content_type = json.dumps({\"status\": \"error\"\
-    , \"error\": str(exc)}).encode(), 404, \"application/json\"\n            except\
-    \ ValueError as exc:\n                body, status, content_type = json.dumps({\"\
-    status\": \"error\", \"error\": str(exc)}).encode(), 400, \"application/json\"\
-    \n            except (OSError, RuntimeError, urllib.error.URLError) as exc:\n\
-    \                body, status, content_type = json.dumps({\"status\": \"error\"\
-    , \"error\": str(exc)}).encode(), 502, \"application/json\"\n        else:\n \
-    \           body, status, content_type = b'{\"error\":\"not_found\"}', 404, \"\
-    application/json\"\n        self.send_response(status); self.send_header(\"Content-Type\"\
-    , content_type); self.send_header(\"Content-Length\", str(len(body))); self.end_headers();\
-    \ self.wfile.write(body)\n\n    def log_message(self, fmt: str, *args: Any) ->\
-    \ None:\n        return\n\n\ndef loop(config: dict[str, Any], outbox: Outbox)\
-    \ -> None:\n    global READY, LAST_SUCCESS\n    interval = max(10, int(config.get(\"\
-    collectionIntervalSeconds\", 60)))\n    end = int(time.time())\n    while True:\n\
-    \        start, end = end, int(time.time())\n        if end <= start:\n      \
-    \      start = end - interval\n        try:\n            collect_once(config,\
+    \        health_only = os.getenv(\"BIFURCATE_HEALTH_ONLY\", \"0\") == \"1\"\n\
+    \        if parsed.path == \"/metrics/health\":\n            body, status, content_type\
+    \ = render_health_metrics(), 200, \"text/plain; version=0.0.4\"\n        elif\
+    \ parsed.path == \"/metrics\" and not health_only:\n            body, status,\
+    \ content_type = render_metrics(), 200, \"text/plain; version=0.0.4\"\n      \
+    \  elif parsed.path == \"/healthz\":\n            body, status, content_type =\
+    \ b'{\"status\":\"ok\"}', 200, \"application/json\"\n        elif parsed.path\
+    \ == \"/readyz\":\n            body, status, content_type = (b'{\"status\":\"\
+    ready\"}', 200, \"application/json\") if READY else (b'{\"status\":\"not-ready\"\
+    }', 503, \"application/json\")\n        elif parsed.path == \"/api/v1/browser/query\"\
+    \ and not health_only:\n            params = urllib.parse.parse_qs(parsed.query)\n\
+    \            metric = (params.get(\"metric\") or [\"\"])[0]\n            try:\n\
+    \                body = json.dumps(browser_query(load_config(), metric), separators=(\"\
+    ,\", \":\")).encode()\n                status, content_type = 200, \"application/json\"\
+    \n            except PermissionError as exc:\n                body, status, content_type\
+    \ = json.dumps({\"status\": \"error\", \"error\": str(exc)}).encode(), 404, \"\
+    application/json\"\n            except ValueError as exc:\n                body,\
+    \ status, content_type = json.dumps({\"status\": \"error\", \"error\": str(exc)}).encode(),\
+    \ 400, \"application/json\"\n            except (OSError, RuntimeError, urllib.error.URLError)\
+    \ as exc:\n                body, status, content_type = json.dumps({\"status\"\
+    : \"error\", \"error\": str(exc)}).encode(), 502, \"application/json\"\n     \
+    \   else:\n            body, status, content_type = b'{\"error\":\"not_found\"\
+    }', 404, \"application/json\"\n        self.send_response(status); self.send_header(\"\
+    Content-Type\", content_type); self.send_header(\"Content-Length\", str(len(body)));\
+    \ self.end_headers(); self.wfile.write(body)\n\n    def log_message(self, fmt:\
+    \ str, *args: Any) -> None:\n        return\n\n\ndef loop(config: dict[str, Any],\
+    \ outbox: Outbox) -> None:\n    global READY, LAST_SUCCESS\n    interval = max(10,\
+    \ int(config.get(\"collectionIntervalSeconds\", 60)))\n    end = int(time.time())\n\
+    \    while True:\n        start, end = end, int(time.time())\n        if end <=\
+    \ start:\n            start = end - interval\n        try:\n            collect_once(config,\
     \ outbox, start, end)\n            with outbox.connect() as db:\n            \
     \    pending = db.execute(\"SELECT count(*) FROM events WHERE delivered_at IS\
     \ NULL\").fetchone()[0]\n            set_metric(\"birfucate_outbox_pending_events\"\

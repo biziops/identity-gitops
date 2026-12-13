@@ -1,0 +1,22 @@
+receivers:
+  prometheus/biziops:
+    config:
+      scrape_configs:
+        - job_name: biziops-hotcheck
+          scrape_interval: 30s
+          scrape_timeout: 5s
+          static_configs:
+            - targets: ['127.0.0.1:9787']
+processors:
+  batch: {}
+exporters:
+  otlphttp/biziops:
+    endpoint: ${env:BIZIOPS_OTLP_ENDPOINT}
+    headers:
+      Authorization: ${env:BIZIOPS_OTLP_AUTHORIZATION}
+service:
+  pipelines:
+    metrics/biziops:
+      receivers: [prometheus/biziops]
+      processors: [batch]
+      exporters: [otlphttp/biziops]
