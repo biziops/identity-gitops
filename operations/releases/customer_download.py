@@ -31,13 +31,21 @@ def fetch(ref):
         config = Path(root)/'registries.conf'
         config.write_text('short-name-mode="disabled"\n')
         env['CONTAINERS_REGISTRIES_CONF'] = str(config)
-        name = ref if '/' in ref else 'docker.io/library/'+ref
+        # Kubernetes permits tag@digest. Transport clients require digest only.
+        repo, digest = ref.split('@')
+        repo = re.sub(r':[^/]+$', '', repo)
+        name = (repo if '/' in repo else 'docker.io/library/'+repo)+'@'+digest
         try:
             result = subprocess.run(['skopeo','--override-os','linux','--override-arch','amd64',
                                      'copy','--retry-times','2','--src-no-creds','docker://'+name,
                                      'dir:'+root+'/image'], env=env, capture_output=True, timeout=300)
         except subprocess.TimeoutExpired:
             return False
+        if result.returncode:
+            err = result.stderr.lower()
+            causes = (b'403', b'401', b'unauthorized', b'denied', b'manifest unknown',
+                      b'no such host', b'timeout', b'certificate', b'too many requests')
+            print(ref.split('@')[-1][:19], next((c.decode() for c in causes if c in err), 'transfer failed'))
         return result.returncode == 0
 
 
