@@ -72,6 +72,9 @@ def rates(catalog, probe):
             weights = {k:number(v) for k,v in n['allocationWeights'].items()}
             if sum(weights.values())!=1 or weights.get('gpu',0):
                 raise ValueError('unsupported allocation weights')
+            annual -= number(n.get('annualConnectivityCost', 0))
+            if annual < 0 or number(n.get('annualHardwareAmortization', annual)) != annual:
+                raise ValueError('inconsistent hardware contract')
             pool = annual * weights[resource] / 8760
             entry.update(pool=pool, status='priced' if cap else 'no_capacity')
             if not cap:

@@ -5,3 +5,18 @@ GET /catalog/v1/credits uses the verified Catalog identity and its live membersh
 The reporting codes follow [account-books/bifurcate-software 0.1.0](https://github.com/biziops/account-books/blob/41a1ffe5309befb611c29ef64b7fe7992329721c/books/bifurcate-software/book.json). Use usage income 4110 and contra-revenue 4910. Do not import demo balances or valuations. Fees net of fee refunds are separate. Net receipts equal gross settled allocations less refunds and retained fees. No cost allocation without service attribution. Public services include published catalog entries and independent active public app tariffs, grouped by organization and denomination. External users cannot see the organization's settlement figures.
 
 The existing Catalog relay has a 2 MiB ceiling. Show up to 3,000 latest personal splits, plus total count, full balances and running balance computed before truncation. New snapshots replace previous ones. Never cache private data across sessions. Run sql/tests/088_catalog_books.sql to compare both accounts and check tenant boundaries.
+
+The personal journal endpoint pages 20 splits via next, independent of the legacy preview.
+The latest 31 non-overlapping cost windows feed the management view. Run
+operations/occupancy/service_cost.py run(day,namespace,catalog_name,mapping,source)
+with the private customer's namespaces, pods and bucket service references. Omit source
+for a dry run. Preserve mapping and evidence digest privately. Each window begins at
+local midnight. An abbreviated window cannot be appended to or overwritten by this importer.
+
+5110/5120 consume hardware by CPU and working set against allocatable capacity.
+5160 allocates contracted connectivity by pod eth0 transmit share including internal
+traffic. Reclassify storage backend costs to 5130 by object pool bytes and requested
+Ceph PVC capacity. Retain idle and unmapped costs in shared overhead.
+CNY management margin uses opening purchase rates and settled postings. Missing prices
+or pending events prevent a final result. Allocations never debit a wallet.
+Balances cover organization Credit only. Cash flows require pool receipts.

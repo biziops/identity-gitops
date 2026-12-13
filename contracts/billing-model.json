@@ -55,7 +55,8 @@
     "sql/086_occupancy_cutover.sql": "0df24f2e6211ec94b3a21f1d4de7634198ea62f92e947f976d40c4c7ad7a8d21",
     "sql/087_service_metering.sql": "c823962817fd9bd6eeba7e163098e39b11b429d1e8483901df28d740e92b2b8f",
     "sql/088_catalog_books.sql": "2fdc0eeea39ff72ec21e820815f0c9a3eab8533bf75e3df707b72abd6e67273c",
-    "sql/089_personal_journal.sql": "fcba9eacaeca33483e3ad261f6523ad9f4b2018d0557a2930de0d435e8381b56"
+    "sql/089_personal_journal.sql": "fcba9eacaeca33483e3ad261f6523ad9f4b2018d0557a2930de0d435e8381b56",
+    "sql/090_service_statements.sql": "df21ca2592ddb7331c46b779cd521b3d57d1b82e71b8b8ded83ac2b14973eea7"
   },
   "invariants": [
     {
@@ -226,7 +227,8 @@
         "sql/086_occupancy_cutover.sql",
         "sql/087_service_metering.sql",
         "sql/088_catalog_books.sql",
-        "sql/089_personal_journal.sql"
+        "sql/089_personal_journal.sql",
+        "sql/090_service_statements.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -618,6 +620,10 @@
     "sql/089_personal_journal.sql": {
       "scope": "billing-structural",
       "reason": "Personal split history keyset query"
+    },
+    "sql/090_service_statements.sql": {
+      "scope": "billing-structural",
+      "reason": "Scoped service statements and allocation evidence"
     }
   }
 }
