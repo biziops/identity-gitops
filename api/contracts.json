@@ -620,8 +620,8 @@
           "operationId": "bifurcateOccupancyObserve"
         }
       ],
-      "sha256": "45f913ab7d142704ba9bbc8cd7da5dfefbbc400a78f1d3d122666e49ee996289",
-      "projectionSha256": "45f913ab7d142704ba9bbc8cd7da5dfefbbc400a78f1d3d122666e49ee996289"
+      "sha256": "0782f1c03410df09f54e738105bfce73e77396cad91eab7b654e405a3f13d8fe",
+      "projectionSha256": "0782f1c03410df09f54e738105bfce73e77396cad91eab7b654e405a3f13d8fe"
     }
   ]
 }
