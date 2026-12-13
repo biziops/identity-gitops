@@ -26,6 +26,30 @@ end$$;
 select 1/((api.bifurcate_quota_reconcile(:'quota')->>'balanced')::boolean::int);
 select 1/((api.my_journal(:'buyer_wallet')->>'count')::int>0)::int;
 commit;
+insert into core.organizations values ('a','active','Example');
+insert into core.organization_members values ('00000000-0000-4000-8000-000000000001','a','active','member');
+set request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000001","session_id":"10000000-0000-4000-8000-000000000001"}';
+select set_config('test.org_wallet',:'org_wallet',false) is not null;
+set role authenticated;
+select 1/((api.my_journal(:'org_wallet')->>'count')::int>=0)::int;
+do $$begin
+ begin
+ perform api.bifurcate_model_register(current_setting('test.org_wallet')::uuid,'Meter','1','app.test','call',1,1,true);
+ raise exception 'member wrote a tariff';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+reset role;
+update core.organization_members set status='suspended';
+set role authenticated;
+do $$begin
+ begin
+ perform api.my_journal(current_setting('test.org_wallet')::uuid);
+ raise exception 'suspended member read ledger';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+reset role;
 delete from auth.sessions;
 set role authenticated;
 set request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000001","session_id":"10000000-0000-4000-8000-000000000001"}';

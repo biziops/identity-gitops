@@ -60,7 +60,9 @@
     "sql/091_billing_native_positions.sql": "7eec0a225ddbe143a46cc9f05a17fc16353fd6f24e227cf1c0aa030d4b0e3edb",
     "sql/092_identity_native_reads.sql": "afc53e5d5245725caae6194719eb41a121259849f90a1add7411ae5b7b267028",
     "sql/093_billing_split.sql": "d6139ac811dd9c1255e0c7ef9c8020563013f98343ba153d04d981d3e85e108a",
-    "sql/094_identity_split.sql": "9714c6d5f0c1851436b38a20b6a815750239303c4e55c7296eaf658aae8dd880"
+    "sql/094_identity_split.sql": "9714c6d5f0c1851436b38a20b6a815750239303c4e55c7296eaf658aae8dd880",
+    "sql/095_billing_native_books.sql": "e6496d75fa37e04b81acfae2adad4fc2c9270d73a5a8ea098b8aabc83e871ea5",
+    "sql/096_identity_native_books.sql": "fae13282bc5c9c8a88d7b41315b21f17fc535b03a81e925e78fde3c10296d13b"
   },
   "invariants": [
     {
@@ -644,6 +646,14 @@
     "sql/094_identity_split.sql": {
       "scope": "billing-structural",
       "reason": "Bind personal ledger operations to live GoTrue sessions with serializable isolation"
+    },
+    "sql/095_billing_native_books.sql": {
+      "scope": "billing-structural",
+      "reason": "Scoped GnuCash journal, organization books, treasury and disjoint occupancy reads"
+    },
+    "sql/096_identity_native_books.sql": {
+      "scope": "billing-structural",
+      "reason": "Live membership and role resolution for split books, pools, exchange and usage"
     }
   }
 }
