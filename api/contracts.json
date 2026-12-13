@@ -627,6 +627,56 @@
       ],
       "sha256": "7770be501c8ac1f9935a143c21b02e1007598ee1e7bdd75c8d3069c851debd53",
       "projectionSha256": "7770be501c8ac1f9935a143c21b02e1007598ee1e7bdd75c8d3069c851debd53"
+    },
+    {
+      "id": "native-catalog",
+      "source": "openapi/native-catalog.yaml",
+      "owner": "billing",
+      "server": "https://db-rw.re8ch.com/identity/rest/v1/rpc",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/catalog_services",
+          "operationId": "catalog_services"
+        },
+        {
+          "method": "POST",
+          "path": "/catalog_subscriptions",
+          "operationId": "catalog_subscriptions"
+        },
+        {
+          "method": "POST",
+          "path": "/catalog_usage",
+          "operationId": "catalog_usage"
+        },
+        {
+          "method": "POST",
+          "path": "/catalog_earnings",
+          "operationId": "catalog_earnings"
+        },
+        {
+          "method": "POST",
+          "path": "/catalog_orders",
+          "operationId": "catalog_orders"
+        },
+        {
+          "method": "POST",
+          "path": "/catalog_order",
+          "operationId": "catalog_order"
+        },
+        {
+          "method": "POST",
+          "path": "/catalog_reserve",
+          "operationId": "catalog_reserve"
+        },
+        {
+          "method": "POST",
+          "path": "/catalog_confirm",
+          "operationId": "catalog_confirm"
+        }
+      ],
+      "sha256": "89548d35911041238f6998c14c4871db91dcf84098c7da0784f41271f95e6b48",
+      "projectionSha256": "2e8851197153d3b44f5266cf7a3202a889d70686a78411b8b1106a3f318dec5e"
     }
   ]
 }
