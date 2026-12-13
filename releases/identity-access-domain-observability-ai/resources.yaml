@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/instance: birfucate-metering
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: birfucate-metering
-    app.kubernetes.io/version: 0.4.2
+    app.kubernetes.io/version: 0.4.4
   name: birfucate-metering
   namespace: observability-ai
 spec:
@@ -20,13 +20,13 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: e167304e236496e2761ace4cc4a2d1188b3edd32821d1dc25518f7521fd6f6a9
-        checksum/config: 2a9776d6c3f24ca9690c84c2e2c9a29196155d6da92a66311b82b226ba022521
+        checksum/collector: 3da3b1256ea88c4d5534c1a3eb5ef342ff30e34f67e8039f924723b392d9d583
+        checksum/config: 6bc0b2c79731816a728b3b70d4d6781420440b98aeca03adddc823ef9d629f07
       labels:
         app.kubernetes.io/instance: birfucate-metering
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: birfucate-metering
-        app.kubernetes.io/version: 0.4.2
+        app.kubernetes.io/version: 0.4.4
     spec:
       affinity: {}
       automountServiceAccountToken: false
@@ -215,18 +215,18 @@ apiVersion: v1
 data:
   collector.py: "#!/usr/bin/env python3\n\"\"\"Prometheus-backed Occupancy and Bifurcation\
     \ usage collector.\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\n\
-    from decimal import Decimal, InvalidOperation, localcontext\nfrom datetime import\
-    \ datetime, timezone\nimport json\nimport math\nimport os\nimport re\nimport sqlite3\n\
-    import threading\nimport time\nimport urllib.error\nimport urllib.parse\nimport\
-    \ urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
-    from pathlib import Path\nfrom typing import Any\n\nCONFIG_PATH = Path(os.getenv(\"\
-    BIRFUCATE_CONFIG\", \"/etc/birfucate/config.json\"))\nOUTBOX_PATH = Path(os.getenv(\"\
-    BIRFUCATE_OUTBOX\", \"/var/lib/birfucate/outbox.db\"))\nUSAGE_TOKEN_PATH = Path(os.getenv(\"\
-    BIRFUCATE_USAGE_TOKEN_PATH\", \"/var/run/secrets/re8ch-usage/token\"))\nLOCK =\
-    \ threading.Lock()\nMETRICS: dict[tuple[str, tuple[tuple[str, str], ...]], float]\
-    \ = {}\nREADY = False\nLAST_SUCCESS = 0.0\nBROWSER_METRICS = frozenset({\n   \
-    \ \"birfucate_occupancy_current\",\n    \"birfucate_occupancy_units_total\",\n\
-    \    \"birfucate_usage_total\",\n    \"birfucate_bifurcation_occurrences_total\"\
+    from http.client import HTTPException\nfrom decimal import Decimal, InvalidOperation,\
+    \ localcontext\nfrom datetime import datetime, timezone\nimport json\nimport math\n\
+    import os\nimport re\nimport sqlite3\nimport threading\nimport time\nimport urllib.error\n\
+    import urllib.parse\nimport urllib.request\nfrom http.server import BaseHTTPRequestHandler,\
+    \ ThreadingHTTPServer\nfrom pathlib import Path\nfrom typing import Any\n\nCONFIG_PATH\
+    \ = Path(os.getenv(\"BIRFUCATE_CONFIG\", \"/etc/birfucate/config.json\"))\nOUTBOX_PATH\
+    \ = Path(os.getenv(\"BIRFUCATE_OUTBOX\", \"/var/lib/birfucate/outbox.db\"))\n\
+    USAGE_TOKEN_PATH = Path(os.getenv(\"BIRFUCATE_USAGE_TOKEN_PATH\", \"/var/run/secrets/re8ch-usage/token\"\
+    ))\nLOCK = threading.Lock()\nMETRICS: dict[tuple[str, tuple[tuple[str, str], ...]],\
+    \ float] = {}\nREADY = False\nLAST_SUCCESS = 0.0\nBROWSER_METRICS = frozenset({\n\
+    \    \"birfucate_occupancy_current\",\n    \"birfucate_occupancy_units_total\"\
+    ,\n    \"birfucate_usage_total\",\n    \"birfucate_bifurcation_occurrences_total\"\
     ,\n    \"birfucate_bifurcation_intensity\",\n    \"birfucate_bifurcation_fanout\"\
     ,\n    \"birfucate_bifurcation_score_total\",\n    \"birfucate_metered_cost_total\"\
     ,\n    \"birfucate_tenant_cost_total\",\n    \"birfucate_unallocated_cost_total\"\
@@ -271,17 +271,30 @@ data:
     \    with LOCK:\n        METRICS[key] = METRICS.get(key, 0.0) + float(value)\n\
     \n\ndef event_id(parts: list[Any]) -> str:\n    raw = json.dumps(parts, sort_keys=True,\
     \ separators=(\",\", \":\")).encode()\n    return \"ue_\" + hashlib.sha256(raw).hexdigest()[:32]\n\
-    \n\nclass Outbox:\n    def __init__(self, path: Path):\n        path.parent.mkdir(parents=True,\
-    \ exist_ok=True)\n        self.path = path\n        with self.connect() as db:\n\
-    \            db.execute(\"PRAGMA journal_mode=WAL\")\n            db.execute(\"\
-    CREATE TABLE IF NOT EXISTS events(event_id TEXT PRIMARY KEY,event_json TEXT NOT\
-    \ NULL,created_at INTEGER NOT NULL,delivered_at INTEGER,kind TEXT NOT NULL DEFAULT\
-    \ 'usage')\")\n            if \"kind\" not in {row[1] for row in db.execute(\"\
-    PRAGMA table_info(events)\")}:\n                db.execute(\"ALTER TABLE events\
-    \ ADD COLUMN kind TEXT NOT NULL DEFAULT 'usage'\")\n                for key,raw\
-    \ in db.execute(\"SELECT event_id,event_json FROM events\"):\n               \
-    \     if json.loads(raw).get(\"kind\")==\"resource-quota-observation\":\n    \
-    \                    db.execute(\"UPDATE events SET kind=? WHERE event_id=?\"\
+    \n\nOCCUPANCY_UNITS = {\n    f\"occupancy.tenant-{scope}-{resource}-{stat}\":\
+    \ unit\n    for scope, stat in ((\"namespace\", \"request\"), (\"claim\", \"request\"\
+    ), (\"workload\", \"used\"))\n    for resource, unit in ((\"cpu\", \"core-second\"\
+    ), (\"memory\", \"GiB-second\"))\n}\n\n\ndef occupancy_allowed(event: dict[str,\
+    \ Any], sink: dict[str, Any]) -> bool:\n    allowed = sink.get(\"allowedTenants\"\
+    )\n    quantity = event.get(\"quantity\")\n    return (\n        sink.get(\"enabled\"\
+    ) is True and bool(sink.get(\"url\"))\n        and isinstance(allowed, list) and\
+    \ event.get(\"tenantRef\") in allowed\n        and event.get(\"serviceClass\"\
+    ) == \"compute.workload.v1\"\n        and event.get(\"meter\") in OCCUPANCY_UNITS\n\
+    \        and event.get(\"unit\") == OCCUPANCY_UNITS[event[\"meter\"]]\n      \
+    \  and type(quantity) in (int, float) and math.isfinite(quantity) and quantity\
+    \ >= 0\n        and event.get(\"pricingApplied\") is False and event.get(\"accountingPosted\"\
+    ) is False\n        and not any(key in event for key in (\"cost\", \"currency\"\
+    , \"costAllocated\"))\n    )\n\n\nclass Outbox:\n    def __init__(self, path:\
+    \ Path):\n        path.parent.mkdir(parents=True, exist_ok=True)\n        self.path\
+    \ = path\n        with self.connect() as db:\n            db.execute(\"PRAGMA\
+    \ journal_mode=WAL\")\n            db.execute(\"CREATE TABLE IF NOT EXISTS events(event_id\
+    \ TEXT PRIMARY KEY,event_json TEXT NOT NULL,created_at INTEGER NOT NULL,delivered_at\
+    \ INTEGER,kind TEXT NOT NULL DEFAULT 'usage')\")\n            if \"kind\" not\
+    \ in {row[1] for row in db.execute(\"PRAGMA table_info(events)\")}:\n        \
+    \        db.execute(\"ALTER TABLE events ADD COLUMN kind TEXT NOT NULL DEFAULT\
+    \ 'usage'\")\n                for key,raw in db.execute(\"SELECT event_id,event_json\
+    \ FROM events\"):\n                    if json.loads(raw).get(\"kind\")==\"resource-quota-observation\"\
+    :\n                        db.execute(\"UPDATE events SET kind=? WHERE event_id=?\"\
     ,(\"resource-quota-observation\",key))\n            db.execute(\"CREATE INDEX\
     \ IF NOT EXISTS events_delivery_kind ON events(kind,delivered_at,created_at)\"\
     )\n\n    def connect(self):\n        return sqlite3.connect(self.path)\n\n   \
@@ -297,10 +310,34 @@ data:
     \ db:\n            rows = db.execute(\"SELECT event_id,event_json FROM events\
     \ WHERE delivered_at IS NULL AND (? IS NULL OR kind=?) ORDER BY created_at,event_id\
     \ LIMIT ?\", (kind,kind,limit)).fetchall()\n        return [(row[0], json.loads(row[1]))\
-    \ for row in rows]\n\n    def delivered(self, event_id_value: str) -> None:\n\
-    \        with self.connect() as db:\n            db.execute(\"UPDATE events SET\
-    \ delivered_at=? WHERE event_id=?\", (int(time.time()), event_id_value))\n\n \
-    \   def prune(self, retention_days: int) -> None:\n        cutoff = int(time.time())\
+    \ for row in rows]\n\n    def restart_start(self, now: int, interval: int) ->\
+    \ int:\n        # Both pending and acknowledged records establish a watermark.\
+    \ A long\n        # outage is not evidence of continuous consumption.\n      \
+    \  with self.connect() as db:\n            latest, = db.execute(\n           \
+    \     \"SELECT max(json_extract(event_json,'$.periodEnd')) FROM events \"\n  \
+    \              \"WHERE kind='usage' AND json_extract(event_json,'$.meter') LIKE\
+    \ 'occupancy.%'\"\n            ).fetchone()\n        if latest is None:\n    \
+    \        return now - interval\n        previous = int(datetime.fromisoformat(latest.replace(\"\
+    Z\", \"+00:00\")).timestamp())\n        return max(previous, now - interval)\n\
+    \n    def occupancy_rows(self, sink: dict[str, Any], limit: int) -> list[dict[str,\
+    \ Any]]:\n        # Previously queued records keep their original IDs. Never acknowledge\
+    \ a\n        # different tenant's events, or let them hide eligible rows behind\
+    \ them.\n        batch = []\n        with self.connect() as db:\n            for\
+    \ key, raw in db.execute(\n                \"SELECT event_id,event_json FROM events\
+    \ WHERE delivered_at IS NULL \"\n                \"AND kind='usage' ORDER BY created_at,event_id\"\
+    \n            ):\n                event = json.loads(raw)\n                if\
+    \ key == event.get(\"eventId\") and occupancy_allowed(event, sink):\n        \
+    \            batch.append(event)\n                    if len(batch) == limit:\n\
+    \                        break\n        return batch\n\n    def acknowledge_occupancy(self,\
+    \ ids: list[str]) -> None:\n        with self.connect() as db:\n            changed\
+    \ = db.execute(\n                \"UPDATE events SET delivered_at=? WHERE delivered_at\
+    \ IS NULL AND kind='usage' \"\n                f\"AND event_id IN ({','.join('?'\
+    \ for _ in ids)})\",\n                (int(time.time()), *ids),\n            ).rowcount\n\
+    \            if changed != len(ids):\n                raise RuntimeError(\"occupancy\
+    \ batch changed before acknowledgement\")\n\n    def delivered(self, event_id_value:\
+    \ str) -> None:\n        with self.connect() as db:\n            db.execute(\"\
+    UPDATE events SET delivered_at=? WHERE event_id=?\", (int(time.time()), event_id_value))\n\
+    \n    def prune(self, retention_days: int) -> None:\n        cutoff = int(time.time())\
     \ - retention_days * 86400\n        with self.connect() as db:\n            db.execute(\"\
     DELETE FROM events WHERE delivered_at IS NOT NULL AND delivered_at < ?\", (cutoff,))\n\
     \n\ndef price(config: dict[str, Any], meter: dict[str, Any], quantity: float)\
@@ -415,29 +452,30 @@ data:
     ,\", \":\")).encode()).hexdigest()\n        body.update(event_id=\"resource-quota:\"\
     +digest,evidence=digest)\n        outbox.put({\"eventId\":body[\"event_id\"],\"\
     kind\":\"resource-quota-observation\",\"body\":body})\n\n\ndef collect_once(config:\
-    \ dict[str, Any], outbox: Outbox, start: int, end: int) -> None:\n    collect_resource_quotas(config,\
-    \ outbox)\n    interval = max(1, end - start)\n    allowed_tenants = set((config.get(\"\
-    usageSink\") or {}).get(\"allowedTenants\") or [])\n    def queue(event: dict[str,\
-    \ Any]) -> None:\n        if not allowed_tenants or event[\"tenantRef\"] in allowed_tenants:\n\
-    \            outbox.put(event)\n    prom = config[\"prometheus\"]\n    query_base_url\
-    \ = prom.get(\"queryBaseURL\") or prom[\"baseURL\"]\n    tenant_label = config[\"\
-    tenantLabels\"][\"tenant\"]\n    resource_label = config[\"tenantLabels\"][\"\
-    resource\"]\n    tenant_resources: set[tuple[str, str, str]] = set()\n    tenant_costs:\
-    \ dict[tuple[str, str], float] = {}\n    set_metric(\"birfucate_dependency_up\"\
-    , {\"dependency\": \"prometheus\"}, 1)\n    opencost = config.get(\"opencost\"\
-    ) or {}\n    if opencost.get(\"enabled\"):\n        request = urllib.request.Request(opencost[\"\
-    baseURL\"].rstrip(\"/\") + opencost[\"allocationPath\"], headers={\"Accept\":\
-    \ \"application/json\"})\n        try:\n            with urllib.request.urlopen(request,\
-    \ timeout=int(prom[\"timeoutSeconds\"])) as response:\n                set_metric(\"\
-    birfucate_dependency_up\", {\"dependency\": \"opencost\"}, 1 if response.status\
-    \ == 200 else 0)\n        except urllib.error.URLError:\n            set_metric(\"\
-    birfucate_dependency_up\", {\"dependency\": \"opencost\"}, 0)\n    try:\n    \
-    \    collect_node_cost_allocation(config, start, end, queue, tenant_resources,\
-    \ tenant_costs)\n        set_metric(\"birfucate_dependency_up\", {\"dependency\"\
-    : \"node-cost-allocation\"}, 1)\n    except (KeyError, OSError, RuntimeError,\
-    \ urllib.error.URLError):\n        # Cost enrichment must not suppress raw occupancy\
-    \ and bifurcation facts\n        # while its upstream metrics are rolling out\
-    \ or temporarily unavailable.\n        set_metric(\"birfucate_dependency_up\"\
+    \ dict[str, Any], outbox: Outbox, start: int, end: int) -> None:\n    try:\n \
+    \       collect_resource_quotas(config, outbox)\n    finally:\n        collect_meters(config,\
+    \ outbox, start, end)\n\n\ndef collect_meters(config: dict[str, Any], outbox:\
+    \ Outbox, start: int, end: int) -> None:\n    interval = max(1, end - start)\n\
+    \    sink = config.get(\"occupancySink\") or {}\n    def queue(event: dict[str,\
+    \ Any]) -> None:\n        if occupancy_allowed(event, sink):\n            outbox.put(event)\n\
+    \    prom = config[\"prometheus\"]\n    query_base_url = prom.get(\"queryBaseURL\"\
+    ) or prom[\"baseURL\"]\n    tenant_label = config[\"tenantLabels\"][\"tenant\"\
+    ]\n    resource_label = config[\"tenantLabels\"][\"resource\"]\n    tenant_resources:\
+    \ set[tuple[str, str, str]] = set()\n    tenant_costs: dict[tuple[str, str], float]\
+    \ = {}\n    set_metric(\"birfucate_dependency_up\", {\"dependency\": \"prometheus\"\
+    }, 1)\n    opencost = config.get(\"opencost\") or {}\n    if opencost.get(\"enabled\"\
+    ):\n        request = urllib.request.Request(opencost[\"baseURL\"].rstrip(\"/\"\
+    ) + opencost[\"allocationPath\"], headers={\"Accept\": \"application/json\"})\n\
+    \        try:\n            with urllib.request.urlopen(request, timeout=int(prom[\"\
+    timeoutSeconds\"])) as response:\n                set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"opencost\"}, 1 if response.status == 200 else 0)\n      \
+    \  except urllib.error.URLError:\n            set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"opencost\"}, 0)\n    try:\n        collect_node_cost_allocation(config,\
+    \ start, end, queue, tenant_resources, tenant_costs)\n        set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"node-cost-allocation\"}, 1)\n    except (KeyError, OSError,\
+    \ RuntimeError, urllib.error.URLError):\n        # Cost enrichment must not suppress\
+    \ raw occupancy and bifurcation facts\n        # while its upstream metrics are\
+    \ rolling out or temporarily unavailable.\n        set_metric(\"birfucate_dependency_up\"\
     , {\"dependency\": \"node-cost-allocation\"}, 0)\n    for meter in config[\"meters\"\
     ].get(\"occupancy\", []):\n        values = vector(prometheus_query(query_base_url,\
     \ meter[\"query\"], int(prom[\"timeoutSeconds\"])), meter.get(\"tenantLabel\"\
@@ -527,33 +565,42 @@ data:
     :\"resource-quota-sink\"},0)\n                    return\n            outbox.delivered(key)\n\
     \            set_metric(\"birfucate_dependency_up\",{\"dependency\":\"resource-quota-sink\"\
     },1)\n        except urllib.error.URLError:\n            set_metric(\"birfucate_dependency_up\"\
-    ,{\"dependency\":\"resource-quota-sink\"},0)\n            return\n\n\ndef deliver(config:\
-    \ dict[str, Any], outbox: Outbox) -> None:\n    sink = config.get(\"usageSink\"\
-    ) or {}\n    if not sink.get(\"enabled\") and not (config.get(\"resourceQuotaSink\"\
-    ) or {}).get(\"enabled\"):\n        return\n    headers = {\"Content-Type\": \"\
-    application/json\"}\n    token = USAGE_TOKEN_PATH.read_text().strip()\n    if\
-    \ not token:\n        raise RuntimeError(\"usage service account token is empty\"\
-    )\n    headers[\"Authorization\"] = \"Bearer \" + token\n    deliver_resource_observations(config,outbox,headers)\n\
-    \    if not sink.get(\"enabled\"):\n        return\n    for key, event in outbox.pending(kind=\"\
-    usage\"):\n        if event.get(\"pricingApplied\"):\n            raise RuntimeError(\"\
-    priced events cannot be delivered to the raw usage ledger\")\n        headers[\"\
-    Idempotency-Key\"] = key\n        request = urllib.request.Request(sink[\"url\"\
-    ], data=json.dumps(event).encode(), headers=headers, method=\"POST\")\n      \
-    \  try:\n            with urllib.request.urlopen(request, timeout=int(sink.get(\"\
-    timeoutSeconds\", 10))) as response:\n                if not 200 <= response.status\
-    \ < 300:\n                    break\n            billing = config.get(\"billingSink\"\
-    ) or {}\n            if billing.get(\"enabled\"):\n                mapping = next((item\
-    \ for item in billing.get(\"mappings\", [])\n                    if item[\"serviceClass\"\
-    ] == event[\"serviceClass\"] and item[\"meter\"] == event[\"meter\"]), None)\n\
-    \                if mapping is None:\n                    raise RuntimeError(\"\
-    Catalog billing mapping missing for UsageEvent\")\n                rated = {\"\
-    event\": event, \"service_ref\": mapping[\"serviceRef\"], \"meter_code\": mapping[\"\
-    meterCode\"]}\n                billing_request = urllib.request.Request(billing[\"\
-    url\"], data=json.dumps(rated).encode(), headers=headers, method=\"POST\")\n \
-    \               with urllib.request.urlopen(billing_request, timeout=int(billing.get(\"\
-    timeoutSeconds\", 10))) as response:\n                    if not 200 <= response.status\
-    \ < 300:\n                        break\n            outbox.delivered(key)\n \
-    \       except urllib.error.URLError:\n            break\n\n\ndef render_metrics(timestamp_ms:\
+    ,{\"dependency\":\"resource-quota-sink\"},0)\n            return\n\n\ndef deliver_occupancy(sink:\
+    \ dict[str, Any], outbox: Outbox, headers: dict[str, str]) -> None:\n    size\
+    \ = max(1, min(100, int(sink.get(\"batchSize\", 100))))\n    batches = max(1,\
+    \ min(100, int(sink.get(\"maxBatchesPerCycle\", 100))))\n    events = outbox.occupancy_rows(sink,\
+    \ size * batches)\n    for start in range(0, len(events), size):\n        batch\
+    \ = events[start:start + size]\n        ids = [event[\"eventId\"] for event in\
+    \ batch]\n        request = urllib.request.Request(\n            sink[\"url\"\
+    ], data=json.dumps({\"events\": batch}, allow_nan=False).encode(),\n         \
+    \   headers=headers, method=\"POST\",\n        )\n        with urllib.request.urlopen(request,\
+    \ timeout=int(sink.get(\"timeoutSeconds\", 10))) as response:\n            if\
+    \ response.status != 201:\n                raise ValueError(\"unexpected occupancy\
+    \ status\")\n            receipt = json.loads(response.read(65537))\n        #\
+    \ Retry the same IDs on partial, duplicate, malformed or foreign receipts.\n \
+    \       accepted = receipt.get(\"accepted\") if isinstance(receipt, dict) else\
+    \ None\n        if (not isinstance(accepted, list) or not all(isinstance(key,\
+    \ str) for key in accepted)\n                or len(accepted) != len(ids) or set(accepted)\
+    \ != set(ids)):\n            raise ValueError(\"incomplete occupancy acknowledgement\"\
+    )\n        outbox.acknowledge_occupancy(ids)\n        set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"occupancy-sink\"}, 1)\n\n\ndef deliver(config: dict[str,\
+    \ Any], outbox: Outbox) -> None:\n    sink = config.get(\"occupancySink\") or\
+    \ {}\n    if not sink.get(\"enabled\") and not (config.get(\"resourceQuotaSink\"\
+    ) or {}).get(\"enabled\"):\n        return\n    token = USAGE_TOKEN_PATH.read_text().strip()\n\
+    \    if not token:\n        raise RuntimeError(\"usage service account token is\
+    \ empty\")\n    headers = {\"Content-Type\": \"application/json\", \"Authorization\"\
+    : \"Bearer \" + token}\n    try:\n        deliver_resource_observations(config,\
+    \ outbox, headers)\n    except (OSError, HTTPException, ValueError, KeyError):\n\
+    \        set_metric(\"birfucate_dependency_up\", {\"dependency\": \"resource-quota-sink\"\
+    }, 0)\n    if sink.get(\"enabled\"):\n        try:\n            deliver_occupancy(sink,\
+    \ outbox, headers)\n        except (OSError, HTTPException, ValueError, KeyError):\n\
+    \            set_metric(\"birfucate_dependency_up\", {\"dependency\": \"occupancy-sink\"\
+    }, 0)\n\n\ndef scan_outbox(outbox: Outbox) -> None:\n    with outbox.connect()\
+    \ as db:\n        counts = dict(db.execute(\"SELECT kind,count(*) FROM events\
+    \ WHERE delivered_at IS NULL GROUP BY kind\"))\n    set_metric(\"birfucate_outbox_pending_events\"\
+    , {}, sum(counts.values()))\n    set_metric(\"bifurcate_occupancy_pending_events\"\
+    , {}, counts.get(\"usage\", 0))\n    set_metric(\"bifurcate_resource_quota_pending_events\"\
+    , {}, counts.get(\"resource-quota-observation\", 0))\n\n\ndef render_metrics(timestamp_ms:\
     \ int | None = None) -> bytes:\n    suffix = f\" {timestamp_ms}\" if timestamp_ms\
     \ is not None else \"\"\n    lines = [\"# HELP birfucate_up Whether the last collection\
     \ completed.\", \"# TYPE birfucate_up gauge\", f\"birfucate_up {1 if READY else\
@@ -573,12 +620,17 @@ data:
     \ RuntimeError(\"VictoriaMetrics import failed\")\n\n\ndef render_health_metrics()\
     \ -> bytes:\n    \"\"\"Export only fixed, unlabeled gauges. The detailed registry\
     \ contains tenant data.\"\"\"\n    with LOCK:\n        pending = METRICS.get((\"\
-    birfucate_outbox_pending_events\", ()), 0)\n    return (\n        \"# HELP bifurcate_collector_ready\
-    \ Whether the collector is ready.\\n\"\n        \"# TYPE bifurcate_collector_ready\
-    \ gauge\\n\"\n        f\"bifurcate_collector_ready {int(READY)}\\n\"\n       \
-    \ \"# HELP bifurcate_outbox_pending_events Pending events at the last outbox scan.\\\
-    n\"\n        \"# TYPE bifurcate_outbox_pending_events gauge\\n\"\n        f\"\
-    bifurcate_outbox_pending_events {pending}\\n\"\n    ).encode()\n\n\nclass Handler(BaseHTTPRequestHandler):\n\
+    birfucate_outbox_pending_events\", ()), 0)\n        usage = METRICS.get((\"bifurcate_occupancy_pending_events\"\
+    , ()), 0)\n        quotas = METRICS.get((\"bifurcate_resource_quota_pending_events\"\
+    , ()), 0)\n    return (\n        \"# HELP bifurcate_collector_ready Whether the\
+    \ collector is ready.\\n\"\n        \"# TYPE bifurcate_collector_ready gauge\\\
+    n\"\n        f\"bifurcate_collector_ready {int(READY)}\\n\"\n        \"# HELP\
+    \ bifurcate_outbox_pending_events Pending events at the last outbox scan.\\n\"\
+    \n        \"# TYPE bifurcate_outbox_pending_events gauge\\n\"\n        f\"bifurcate_outbox_pending_events\
+    \ {pending}\\n\"\n        \"# TYPE bifurcate_occupancy_pending_events gauge\\\
+    n\"\n        f\"bifurcate_occupancy_pending_events {usage}\\n\"\n        \"# TYPE\
+    \ bifurcate_resource_quota_pending_events gauge\\n\"\n        f\"bifurcate_resource_quota_pending_events\
+    \ {quotas}\\n\"\n    ).encode()\n\n\nclass Handler(BaseHTTPRequestHandler):\n\
     \    def do_GET(self) -> None:\n        parsed = urllib.parse.urlsplit(self.path)\n\
     \        health_only = os.getenv(\"BIFURCATE_HEALTH_ONLY\", \"0\") == \"1\"\n\
     \        if parsed.path == \"/metrics/health\":\n            body, status, content_type\
@@ -607,22 +659,22 @@ data:
     \ self.end_headers(); self.wfile.write(body)\n\n    def log_message(self, fmt:\
     \ str, *args: Any) -> None:\n        return\n\n\ndef loop(config: dict[str, Any],\
     \ outbox: Outbox) -> None:\n    global READY, LAST_SUCCESS\n    interval = max(10,\
-    \ int(config.get(\"collectionIntervalSeconds\", 60)))\n    end = int(time.time())\n\
-    \    while True:\n        start, end = end, int(time.time())\n        if end <=\
-    \ start:\n            start = end - interval\n        try:\n            collect_once(config,\
-    \ outbox, start, end)\n            with outbox.connect() as db:\n            \
-    \    pending = db.execute(\"SELECT count(*) FROM events WHERE delivered_at IS\
-    \ NULL\").fetchone()[0]\n            set_metric(\"birfucate_outbox_pending_events\"\
-    , {}, pending)\n            READY, LAST_SUCCESS = True, time.time()\n        \
-    \    publish_metrics(config)\n            deliver(config, outbox)\n          \
-    \  outbox.prune(int(config.get(\"outbox\", {}).get(\"retentionDays\", 30)))\n\
-    \        except Exception as exc:\n            READY = False\n            print(json.dumps({\"\
-    level\": \"error\", \"event\": \"collection_failed\", \"error\": str(exc)}), flush=True)\n\
-    \        time.sleep(interval)\n\n\ndef main() -> None:\n    import argparse\n\
-    \    parser = argparse.ArgumentParser(description=\"Collect Prometheus usage with\
-    \ a durable outbox.\")\n    parser.add_argument(\"--config\", type=Path, default=CONFIG_PATH)\n\
-    \    parser.add_argument(\"--outbox\", type=Path, default=OUTBOX_PATH)\n    args\
-    \ = parser.parse_args()\n    config, outbox = json.loads(args.config.read_text()),\
+    \ int(config.get(\"collectionIntervalSeconds\", 60)))\n    start = outbox.restart_start(int(time.time()),\
+    \ interval)\n    while True:\n        end = int(time.time())\n        if end <=\
+    \ start:\n            time.sleep(interval)\n            continue\n        try:\n\
+    \            try:\n                collect_once(config, outbox, start, end)\n\
+    \                READY, LAST_SUCCESS = True, time.time()\n            finally:\n\
+    \                # Pending events must still drain when a fresh scrape fails.\n\
+    \                deliver(config, outbox)\n                scan_outbox(outbox)\n\
+    \            publish_metrics(config)\n            outbox.prune(int(config.get(\"\
+    outbox\", {}).get(\"retentionDays\", 30)))\n        except Exception as exc:\n\
+    \            READY = False\n            print(json.dumps({\"level\": \"error\"\
+    , \"event\": \"collection_failed\", \"error\": str(exc)}), flush=True)\n     \
+    \   start = end\n        time.sleep(interval)\n\n\ndef main() -> None:\n    import\
+    \ argparse\n    parser = argparse.ArgumentParser(description=\"Collect Prometheus\
+    \ usage with a durable outbox.\")\n    parser.add_argument(\"--config\", type=Path,\
+    \ default=CONFIG_PATH)\n    parser.add_argument(\"--outbox\", type=Path, default=OUTBOX_PATH)\n\
+    \    args = parser.parse_args()\n    config, outbox = json.loads(args.config.read_text()),\
     \ Outbox(args.outbox)\n    threading.Thread(target=loop, args=(config, outbox),\
     \ daemon=True).start()\n    ThreadingHTTPServer((\"0.0.0.0\", 9791), Handler).serve_forever()\n\
     \n\nif __name__ == \"__main__\":\n    main()\n"
@@ -867,9 +919,10 @@ data:
     \    \"queryBaseURL\": \"http://vmselect-re8ch-metrics.observability-system.svc.cluster.local:8481/select/0/prometheus\"\
     ,\n    \"timeoutSeconds\": 15,\n    \"writePath\": \"/api/v1/import/prometheus\"\
     \n  },\n  \"tenantLabels\": {\n    \"resource\": \"resource_ref\",\n    \"tenant\"\
-    : \"tenant\"\n  },\n  \"usageSink\": {\n    \"allowedTenants\": [\n      \"re8ch\"\
-    \n    ],\n    \"enabled\": false\n  },\n  \"resourceQuotaSink\": {\n    \"enabled\"\
-    : true,\n    \"url\": \"http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/resource-observations\"\
+    : \"tenant\"\n  },\n  \"occupancySink\": {\n    \"enabled\": true,\n    \"allowedTenants\"\
+    : [\"re8ch\"],\n    \"batchSize\": 100,\n    \"maxBatchesPerCycle\": 100,\n  \
+    \  \"timeoutSeconds\": 20,\n    \"url\": \"http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/occupancy-observations\"\
+    \n  },\n  \"resourceQuotaSink\": {\n    \"enabled\": true,\n    \"url\": \"http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/resource-observations\"\
     ,\n    \"query\": \"kube_resourcequota\",\n    \"timeoutSeconds\": 10,\n    \"\
     namespaceTenants\": {},\n    \"clusterRef\": \"re8ch\",\n    \"namespaceLabel\"\
     : \"exported_namespace\"\n  }\n}\n"
@@ -1181,6 +1234,71 @@ data:
   discovery.json: '{"classifications":{"evaluation-only":["cube-trial","mitos-trial","symphony-trial"],"internal-control-plane":["ai-operations","auth","cert-manager","dex","edge-devices","flux-system","function-routing","headlamp","image","kube-system","mcp-registry","opentelemetry-operator","ops","synthetic-monitoring","toolhive-system"],"shared-infrastructure-product":["among-clusters","egress-fabric","harbor","llm-gateway","netbird-access","observable","observability-ai","opencost","opensandbox-system","pigsty-external","qianwen-ops","regional-routing","rook-ceph","storage-fabric","supabase-pg-re8ch"],"tenant-facing-product":["agent-collab","ai-gateway","anycam","anysite","codex-app-server","codex-platform","comfy-agent","compocv","cosyvoice","dataspace","default","fleet","ledger","neo4j","nuclio","qwen","voice-observability"]},"clusterRef":"re8ch","intervalSeconds":120,"regionRef":"multi-region"}
 
     '
+  metrics-README.md: "# Private metrics \xB7 \u5BA2\u6237\u89C2\u6D4B\u63A5\u5165\n\
+    \nUse one scraper per signal and destination. These files are examples only.\n\
+    No credentials, remote destinations or running collectors are provisioned by copying\
+    \ them.\n\n| Files | Run the scraper here | Signals |\n| --- | --- | --- |\n|\
+    \ metrics-bifurcate-vmagent.yaml, metrics-bifurcate-otel.yaml | Inside the customer\
+    \ cluster | Collector readiness and pending events on /metrics/health |\n| metrics-biziops-vmagent.yaml,\
+    \ metrics-biziops-otel.yaml | On the customer operator host | HOT CHECK business\
+    \ results, age and available durations on loopback /metrics |\n\nThe pending count\
+    \ is a queue depth across channels, not a billable quantity.\nPoll delivery and\
+    \ business acceptance separately. Never send tenant detail metrics to public endpoints.\n\
+    \n## Copy a single example\n\nAn authorized cluster operator can extract one key\
+    \ and give **only that file** to the monitoring administrator.\nDo not share the\
+    \ entire ConfigMap or grant a monitoring device cluster credentials.\nThe API\
+    \ reads the full ConfigMap even when kubectl displays a single key.\n\n```sh\n\
+    kubectl -n observability-ai get configmap birfucate-metering -o go-template='{{index\
+    \ .data \"metrics-bifurcate-vmagent.yaml\"}}' > scrape.yaml\ntest -s scrape.yaml\
+    \ && vmagent -promscrape.config=scrape.yaml -promscrape.config.dryRun\n```\n\n\
+    For OpenTelemetry Collector Contrib extract the matching otel.yaml example.\n\
+    Set BIZIOPS_OTLP_ENDPOINT to an approved HTTPS base URL. Supply BIZIOPS_OTLP_AUTHORIZATION\n\
+    as a complete authorization header from the customer's secret store. Run\n`otelcol-contrib\
+    \ validate --config=scrape.yaml` on the extracted OpenTelemetry configuration.\n\
+    For vmagent configure a customer-specific authenticated HTTPS remote-write URL\
+    \ separately.\n\n## Remote access \xB7 \u5916\u90E8\u8BBE\u5907\u63A5\u5165\n\n\
+    Keep scraping inside the trusted network. Use a private, authenticated outbound\n\
+    OTLP or remote-write connection to the approved receiver, with certificate verification.\n\
+    Restrict scraping to authorized workloads with network policy. Service DNS requires\
+    \ cluster DNS.\nKeep the operator listener on 127.0.0.1. A scraper Pod's loopback\
+    \ points at the Pod itself.\nFor temporary operator access, use an authorized\
+    \ SSH tunnel bound to local loopback only.\n\n\u96C6\u7FA4\u5185\u91C7\u96C6\u5668\
+    \u7528 Bifurcate \u793A\u4F8B\uFF0C\u53EA\u6293\u53D6\u5065\u5EB7\u6307\u6807\u3002\
+    biziops \u793A\u4F8B\u5728\u5BA2\u6237\u8FD0\u7EF4\u4E3B\u673A\u672C\u673A\u8FD0\
+    \u884C\uFF0C\n\u8BFB\u53D6\u6700\u8FD1\u4E00\u6B21\u4E1A\u52A1\u9A8C\u6536\u7ED3\
+    \u679C\u3002\u961F\u5217\u6DF1\u5EA6\u6DB5\u76D6\u4E0D\u540C\u901A\u9053\uFF0C\
+    \u4E0D\u80FD\u636E\u6B64\u63A8\u7B97\u5E94\u6536\u91D1\u989D\u3002\n\u5BA2\u6237\
+    \u7BA1\u7406\u5458\u53EA\u5206\u53D1\u6240\u9700\u914D\u7F6E\u7247\u6BB5\u3002\
+    \u82E5\u59D4\u6258\u5916\u90E8\u76D1\u63A7\uFF0C\u4F18\u5148\u7531\u5BA2\u6237\
+    \u5185\u7F51\u91C7\u96C6\u540E\u901A\u8FC7\u8BA4\u8BC1\u7684\u52A0\u5BC6\u8FDE\
+    \u63A5\n\u4E3B\u52A8\u63A8\u9001\uFF0C\u6309\u5BA2\u6237\u9694\u79BB\u63A5\u6536\
+    \u6743\u9650\u3002\u4E0D\u8981\u516C\u5F00\u670D\u52A1\u7AEF\u53E3\u3001\u8F6C\
+    \u53D1\u79DF\u6237\u660E\u7EC6\u6216\u628A\u51ED\u636E\u5199\u5165 ConfigMap\u3002\
+    \n"
+  metrics-bifurcate-otel.yaml: "receivers:\n  prometheus/biziops:\n    config:\n \
+    \     scrape_configs:\n      - job_name: bifurcate-health\n        scrape_interval:\
+    \ 30s\n        scrape_timeout: 5s\n        static_configs:\n        - targets:\n\
+    \          - birfucate-metering.observability-ai.svc:9791\n        metrics_path:\
+    \ /metrics/health\n        follow_redirects: false\nprocessors:\n  batch: {}\n\
+    exporters:\n  otlphttp/biziops:\n    endpoint: ${env:BIZIOPS_OTLP_ENDPOINT}\n\
+    \    headers:\n      Authorization: ${env:BIZIOPS_OTLP_AUTHORIZATION}\nservice:\n\
+    \  pipelines:\n    metrics/biziops:\n      receivers:\n      - prometheus/biziops\n\
+    \      processors:\n      - batch\n      exporters:\n      - otlphttp/biziops\n"
+  metrics-bifurcate-vmagent.yaml: "scrape_configs:\n- job_name: bifurcate-health\n\
+    \  scrape_interval: 30s\n  scrape_timeout: 5s\n  static_configs:\n  - targets:\n\
+    \    - birfucate-metering.observability-ai.svc:9791\n  metrics_path: /metrics/health\n\
+    \  follow_redirects: false\n"
+  metrics-biziops-otel.yaml: "receivers:\n  prometheus/biziops:\n    config:\n   \
+    \   scrape_configs:\n        - job_name: biziops-hotcheck\n          scrape_interval:\
+    \ 30s\n          scrape_timeout: 5s\n          static_configs:\n            -\
+    \ targets: ['127.0.0.1:9787']\nprocessors:\n  batch: {}\nexporters:\n  otlphttp/biziops:\n\
+    \    endpoint: ${env:BIZIOPS_OTLP_ENDPOINT}\n    headers:\n      Authorization:\
+    \ ${env:BIZIOPS_OTLP_AUTHORIZATION}\nservice:\n  pipelines:\n    metrics/biziops:\n\
+    \      receivers: [prometheus/biziops]\n      processors: [batch]\n      exporters:\
+    \ [otlphttp/biziops]\n"
+  metrics-biziops-vmagent.yaml: "scrape_configs:\n  - job_name: biziops-hotcheck\n\
+    \    scrape_interval: 30s\n    scrape_timeout: 5s\n    static_configs:\n     \
+    \ - targets: ['127.0.0.1:9787']\n"
 kind: ConfigMap
 metadata:
   labels:

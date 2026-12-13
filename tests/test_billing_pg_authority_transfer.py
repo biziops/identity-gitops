@@ -51,7 +51,7 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
             import copy
             expected_object = copy.deepcopy(original)
             expected_object["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"] = "/v1/healthz"
-            expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:9469f92c263c141c8af293bde5e60051c4a74ffcbd6c1041920eb295c27603a0"
+            expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:b968f7ae3ee479dd14a7d32e11050e6e6e056e9e2f2a94f8329acf9b5a214524"
             expected_object["spec"]["template"]["spec"]["imagePullSecrets"].insert(0, {"name":"ghcr-re8ch"})
             for c in expected_object['spec']['template']['spec']['containers']:c['env']=[e for e in c.get('env',[]) if not e['name'].startswith('HYPERSWITCH_')]
             assert current == expected_object
