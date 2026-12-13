@@ -8,7 +8,7 @@ build, client package, old ledger, cluster grant or customer configuration is ne
 | --- | --- | --- |
 | [identity.sql](identity.sql) | Supabase auth.users, auth.uid(), anon, authenticated | Organization membership, row policies and my_organizations |
 | [billing.sql](billing.sql) | Empty PostgreSQL 15+ database | Native GnuCash schema and chart, internal Credit accounts, service registration and price tables, Bifurcate measurements, settlement, refunds, reconciliation and journal |
-| [self_service.sql](self_service.sql) | Both scripts in the same database under the same owner | my_wallets and my_journal using the signed-in subject |
+| [self_service.sql](self_service.sql) | Both scripts in the same database under the same owner | Personal wallets, journals, model registration, quota, settlement and provider refunds using auth.uid() |
 
 Run only the modules you need, with a non-superuser schema owner in a database
 with private default privileges. For identity grant the owner USAGE on auth,
@@ -33,3 +33,9 @@ before accepting quotas. No customer records, opening funds or fee rate are seed
 Maintainers run bash postgres/tests/check.sh with PostgreSQL binaries on PATH.
 compose.py is a maintenance check on the SQL already in Git. It is not used during
 installation. Keep historical migrations unchanged.
+
+Signed-in callers can use the api.bifurcate_* functions for their own personal
+wallets. The optional SQL interface always supplies an empty organization list.
+The trusted owner provisions wallets and sets the fee schedule. For HTTP writes
+configure PostgREST to honor serializable transaction isolation. Never accept
+actor or membership claims from request parameters.

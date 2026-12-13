@@ -27,6 +27,7 @@ unset PGOPTIONS
 sql -f tests/check.sql
 PGOPTIONS="-c role=installer" sql -f self_service.sql
 sql -f tests/self_service.sql
+sql -f tests/member.sql
 pg_dump -Fc -f "$tmp/db.dump"
 createdb recovered
 pg_restore --exit-on-error -d recovered "$tmp/db.dump"
