@@ -2,15 +2,13 @@ name: Install stable service version
 on:
   push:
     tags: ['auth-v*', 'supabase-identity-v*', 'supabase-billing-v*', 'payments-v*', 'observability-ai-v*']
-  release:
-    types: [published]
-permissions: {contents: write, actions: write}
+permissions: {contents: read, actions: write}
 concurrency:
   group: version-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   dispatch:
-    if: github.repository == 'biziops/identity-gitops' && !github.event.deleted && !github.event.release.prerelease
+    if: github.repository == 'biziops/identity-gitops' && !github.event.deleted
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

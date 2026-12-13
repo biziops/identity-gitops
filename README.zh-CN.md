@@ -1,5 +1,7 @@
 # biziops Identity GitOps
 
+[新数据库纯 SQL 安装](postgres/) · 无需构建应用镜像。
+
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 <!-- gitops-status:start -->

@@ -76,8 +76,7 @@ def request(url, method='GET', body=None, token=None, expected=200):
     return data
 
 
-def main():
-    global process
+def start_auth():
     run('docker', 'network', 'create', PREFIX, stdout=subprocess.DEVNULL)
     docker('pg', 'postgres:15', env={'POSTGRES_PASSWORD': 'test-only'})
     # Docker initdb briefly starts a socket-only server, then restarts it.
@@ -105,6 +104,12 @@ def main():
         'GOTRUE_RATE_LIMIT_EMAIL_SENT': '10000',
     })
     wait(auth + '/health')
+    return auth
+
+
+def main():
+    global process
+    auth = start_auth()
     key = jwt({'role': 'service_role'})
     admin = request(auth + '/admin/users', 'POST', {'email': 'harry@re8ch.com', 'password': 'Disposable-admin-only-42!', 'email_confirm': True, 'role': 'authenticated'}, key)
     migrations = ['025_supabase_identity_core', '026_identity_unified_org_authority',
