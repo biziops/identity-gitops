@@ -1,4 +1,12 @@
-# Resource cost and service revenue
+# Reconcile occupancy
+
+Apply 085 through the Billing migration operator, then the installation-specific source grant under the database owner. Only the reviewed Kubernetes collector identity may submit observations. Use one source per installation. The receiver checks canonical IDs, quantities, origin and units. It has no settlement path. Keep the original receiver history read-only.
+
+Run audit.py on the operator to compare the durable queue with customer legacy receipts, rated usage, charge IDs, native measurements and physical quota snapshots. Use --after to compare persisted JSON and read classification totals. Acknowledged SQLite rows may age out. PostgreSQL facts remain.
+
+Use occupancy_reconciliation by tenant, resource, meter and period. Separate namespace and claim requests, which can describe the same reservations at different scopes. Workload usage is an independent integral, not a second charge for a reservation. Any partially overlapping window requires review before aggregation. No estimated fill for gaps, guessed price, retroactive authorization or automatic conversion to commercial Measurements. To bill going forward, require an explicit model, customer authorization, active quota and unique measurement identity.
+
+## Resource cost and service revenue
 
 The operator can run `sudo python3 -I price_nodes.py NAMESPACE CONFIGMAP` on a customer control plane with k3s, Python and PyYAML. The output contains tenant-level information and belongs in customer custody. Append the authorized occupancy source reference to persist the report in the operator's billing database instead of printing it. Use only a source bound to this cluster. This is an on-demand snapshot. Compare the observation timestamp with the intended reporting period.
 
