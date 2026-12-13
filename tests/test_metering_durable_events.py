@@ -103,3 +103,13 @@ def test_main_collection_cycle_queues_physical_facts_with_node_allocation_enable
     samples[0]['metric']['cluster']='foreign'
     with pytest.raises(ValueError,match='cluster mismatch'):
         metering.collect_once(config,box,1700000060,1700000120)
+
+
+def test_occupancy_replay_memory_budget():
+    docs = list(yaml.safe_load_all((ROOT / "clusters/re8ch/metering-runtime.yaml").read_text()))
+    config = next(d["data"]["config.json"] for d in docs if "collector.py" in d.get("data", {}))
+    sink = json.loads(config)["occupancySink"]
+    assert 0 < sink["batchSize"] * sink["maxBatchesPerCycle"] <= 1000
+    template = next(d["spec"]["template"] for d in docs if d["kind"] == "Deployment"
+                    and d["metadata"]["name"] == "birfucate-metering")
+    assert template["metadata"]["annotations"]["checksum/config"] == hashlib.sha256(config.encode()).hexdigest()
