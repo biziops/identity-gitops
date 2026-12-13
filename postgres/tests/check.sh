@@ -80,4 +80,17 @@ reset role;
 SQL
 buyer=$(sql -Atc "select id from billing.accounts where owner_ref='00000000-0000-4000-8000-000000000001' and unit='CREDITS'")
 seller=$(sql -Atc "select id from billing.accounts where owner_ref='00000000-0000-4000-8000-000000000002' and unit='CREDITS'")
-sql -d native_identity -v buyer_wallet="$buyer" -v seller_wallet="$seller" -f tests/split.sql
+PGOPTIONS="-c role=installer" sql -f ../sql/095_billing_native_books.sql
+sql -d native_identity <<'SQL'
+set role installer;
+create schema core;
+create table core.organizations(tenant_ref text primary key,status text,display_name text);
+create table core.organization_members(user_id uuid,tenant_ref text,status text,role text);
+create table core.user_active_organizations(user_id uuid,tenant_ref text);
+create function core.can_access_tenant_resources(uid uuid,org text) returns boolean language sql as $$
+ select exists(select from core.user_active_organizations where user_id=uid and tenant_ref=org)
+$$;
+\ir ../sql/096_identity_native_books.sql
+SQL
+org_wallet=$(sql -Atc "select id from billing.accounts where owner_kind='organization' and owner_ref='a' and unit='CREDITS'")
+sql -d native_identity -v org_wallet="$org_wallet" -v buyer_wallet="$buyer" -v seller_wallet="$seller" -f tests/split.sql
