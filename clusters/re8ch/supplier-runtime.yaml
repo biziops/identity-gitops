@@ -1293,8 +1293,8 @@ spec:
       app: payment-registry-api
   strategy:
     rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
+      maxSurge: 1
+      maxUnavailable: 0
     type: RollingUpdate
   template:
     metadata:
@@ -1379,7 +1379,7 @@ spec:
         envFrom:
         - secretRef:
             name: payment-registry-secrets
-        image: ghcr.io/biziops/pg-billing@sha256:b968f7ae3ee479dd14a7d32e11050e6e6e056e9e2f2a94f8329acf9b5a214524
+        image: ghcr.io/biziops/pg-billing@sha256:9469f92c263c141c8af293bde5e60051c4a74ffcbd6c1041920eb295c27603a0
         livenessProbe:
           httpGet:
             path: /v1/healthz
