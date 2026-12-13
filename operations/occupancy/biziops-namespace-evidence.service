@@ -1,0 +1,13 @@
+[Unit]
+Description=Correlate current tenant namespace ownership and OpenCost coverage
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+ExecStart=/usr/bin/python3 -IB /etc/biziops-live/namespace_evidence.py
+TimeoutStartSec=90
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
