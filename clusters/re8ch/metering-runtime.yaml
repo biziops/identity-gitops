@@ -6,7 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: birfucate-metering
     app.kubernetes.io/instance: birfucate-metering
-    app.kubernetes.io/version: 0.4.1
+    app.kubernetes.io/version: 0.4.2
     app.kubernetes.io/managed-by: Helm
   namespace: observability-ai
 spec:
@@ -20,12 +20,12 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 54f9981a4751b6eab8939771fbeb769caa29acf6561a11d2dd479ef115a32915
+        checksum/collector: e167304e236496e2761ace4cc4a2d1188b3edd32821d1dc25518f7521fd6f6a9
         checksum/config: 2a9776d6c3f24ca9690c84c2e2c9a29196155d6da92a66311b82b226ba022521
       labels:
         app.kubernetes.io/name: birfucate-metering
         app.kubernetes.io/instance: birfucate-metering
-        app.kubernetes.io/version: 0.4.1
+        app.kubernetes.io/version: 0.4.2
         app.kubernetes.io/managed-by: Helm
     spec:
       serviceAccountName: birfucate-metering
@@ -1071,16 +1071,33 @@ data:
                 raise RuntimeError("VictoriaMetrics import failed")
 
 
+    def render_health_metrics() -> bytes:
+        """Export only fixed, unlabeled gauges. The detailed registry contains tenant data."""
+        with LOCK:
+            pending = METRICS.get(("birfucate_outbox_pending_events", ()), 0)
+        return (
+            "# HELP bifurcate_collector_ready Whether the collector is ready.\n"
+            "# TYPE bifurcate_collector_ready gauge\n"
+            f"bifurcate_collector_ready {int(READY)}\n"
+            "# HELP bifurcate_outbox_pending_events Pending events at the last outbox scan.\n"
+            "# TYPE bifurcate_outbox_pending_events gauge\n"
+            f"bifurcate_outbox_pending_events {pending}\n"
+        ).encode()
+
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             parsed = urllib.parse.urlsplit(self.path)
-            if parsed.path == "/metrics":
+            health_only = os.getenv("BIFURCATE_HEALTH_ONLY", "0") == "1"
+            if parsed.path == "/metrics/health":
+                body, status, content_type = render_health_metrics(), 200, "text/plain; version=0.0.4"
+            elif parsed.path == "/metrics" and not health_only:
                 body, status, content_type = render_metrics(), 200, "text/plain; version=0.0.4"
             elif parsed.path == "/healthz":
                 body, status, content_type = b'{"status":"ok"}', 200, "application/json"
             elif parsed.path == "/readyz":
                 body, status, content_type = (b'{"status":"ready"}', 200, "application/json") if READY else (b'{"status":"not-ready"}', 503, "application/json")
-            elif parsed.path == "/api/v1/browser/query":
+            elif parsed.path == "/api/v1/browser/query" and not health_only:
                 params = urllib.parse.parse_qs(parsed.query)
                 metric = (params.get("metric") or [""])[0]
                 try:

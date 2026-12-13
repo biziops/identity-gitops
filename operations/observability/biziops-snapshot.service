@@ -1,0 +1,20 @@
+[Unit]
+Description=Read local HOT CHECK summary in a read-only transaction
+
+[Service]
+Type=oneshot
+User=postgres
+Group=biziops-observability
+LoadCredential=metrics.py:/etc/biziops-live/metrics.py
+ExecStart=/usr/bin/python3 -IB %d/metrics.py snapshot
+RuntimeDirectory=biziops-observability
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=25
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
