@@ -34,6 +34,15 @@ def jwt(claims):
     return data + '.' + signature
 
 
+def upstream(repository):
+    import re
+    images = (ROOT / 'postgres/upstream.images').read_text().splitlines()
+    image, = [i for i in images if i.startswith('docker.io/' + repository + ':')]
+    if not re.fullmatch(r'docker\.io/[a-z0-9/.-]+:[\w.-]+@sha256:[0-9a-f]{64}', image):
+        raise ValueError('Publisher digest required')
+    return image
+
+
 def docker(name, image, port=None, env=None):
     name = PREFIX + '-' + name
     args = ['docker', 'run', '-d', '--name', name, '--network', PREFIX]
@@ -78,7 +87,7 @@ def request(url, method='GET', body=None, token=None, expected=200):
 
 def start_auth():
     run('docker', 'network', 'create', PREFIX, stdout=subprocess.DEVNULL)
-    docker('pg', 'postgres:15', env={'POSTGRES_PASSWORD': 'test-only'})
+    docker('pg', upstream('library/postgres'), env={'POSTGRES_PASSWORD': 'test-only'})
     # Docker initdb briefly starts a socket-only server, then restarts it.
     # TCP readiness waits for the final server, avoiding a CI startup race.
     for _ in range(60):
@@ -95,7 +104,7 @@ def start_auth():
       alter role supabase_auth_admin set search_path=auth,public;
       grant create on database postgres to supabase_auth_admin;
       create extension if not exists pgcrypto;""")
-    auth = docker('auth', 'supabase/gotrue:v2.196.0', 9999, {
+    auth = docker('auth', upstream('supabase/gotrue'), 9999, {
         'GOTRUE_API_HOST': '0.0.0.0', 'GOTRUE_API_PORT': '9999', 'PORT': '9999', 'API_EXTERNAL_URL': 'http://localhost:9999',
         'GOTRUE_SITE_URL': 'http://localhost:9999', 'GOTRUE_DB_DRIVER': 'postgres',
         'GOTRUE_DB_DATABASE_URL': f'postgres://supabase_auth_admin:test-only@{PREFIX}-pg:5432/postgres?sslmode=disable',
@@ -126,7 +135,7 @@ def main():
     sql(f"insert into core.organization_members(tenant_ref,user_id,role,status) values('admin','{uuid.UUID(admin['id'])}','owner','active') on conflict (tenant_ref,user_id) do update set role='owner',status='active';")
     token = request(auth + '/token?grant_type=password', 'POST', {'email': 'harry@re8ch.com', 'password': 'Disposable-admin-only-42!'})['access_token']
     member = request(auth + '/token?grant_type=password', 'POST', {'email': 'ordinary@example.com', 'password': 'Disposable-member-only-42!'})['access_token']
-    rest = docker('rest', 'postgrest/postgrest:v14.12', 3000, {
+    rest = docker('rest', upstream('postgrest/postgrest'), 3000, {
       'PGRST_DB_URI': f'postgres://authenticator:test-only@{PREFIX}-pg:5432/postgres',
       'PGRST_DB_SCHEMAS': 'api', 'PGRST_DB_ANON_ROLE': 'anon', 'PGRST_JWT_SECRET': SECRET})
     wait(rest + '/')

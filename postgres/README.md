@@ -42,3 +42,15 @@ wallets. The optional SQL interface always supplies an empty organization list.
 The trusted owner provisions wallets and sets the fee schedule. For HTTP writes
 configure PostgREST to honor serializable transaction isolation. Never accept
 actor or membership claims from request parameters.
+
+## Verified SQL releases / SQL 版本校验
+
+Use the four SQL files and SHA256SUMS from a single reviewed Git commit.
+Run `shasum -a 256 -c SHA256SUMS` inside postgres before opening a database
+connection. Stop on any missing file or mismatch. Keep the previous revision.
+The upstream.images file pins the publisher images exercised by the fresh
+installation tests. Existing installations need no image pull for SQL updates.
+
+从同一已审核提交下载四个 SQL 文件和 SHA256SUMS。连接数据库前在 postgres
+目录执行上述校验，缺失或不匹配就停止并保留旧版。upstream.images 记录新装
+验收使用的上游原始镜像。已有数据库更新 SQL 无需重新下载镜像。

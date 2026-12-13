@@ -3,7 +3,7 @@ import subprocess
 import urllib.request
 import uuid
 from identity_users_live_contract import (ROOT, SECRET, PREFIX, containers, docker, jwt,
-                                          request, sql, start_auth, wait)
+                                          request, sql, start_auth, wait, upstream)
 
 try:
     auth = start_auth()
@@ -12,7 +12,7 @@ try:
         "\\set installer installer\n"+(ROOT/'postgres/session.sql').read_text())
     for module in ('identity','billing','self_service'):
         sql('set role installer;\n'+(ROOT/'postgres'/f'{module}.sql').read_text())
-    rest = docker('rest', 'postgrest/postgrest:v14.12',3000,{
+    rest = docker('rest', upstream('postgrest/postgrest'),3000,{
         'PGRST_DB_URI': f'postgres://authenticator:test-only@{PREFIX}-pg:5432/postgres',
         'PGRST_DB_SCHEMAS':'api','PGRST_DB_ANON_ROLE':'anon','PGRST_JWT_SECRET':SECRET})
     wait(rest+'/')
