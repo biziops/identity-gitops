@@ -58,7 +58,9 @@
     "sql/089_personal_journal.sql": "fcba9eacaeca33483e3ad261f6523ad9f4b2018d0557a2930de0d435e8381b56",
     "sql/090_service_statements.sql": "df21ca2592ddb7331c46b779cd521b3d57d1b82e71b8b8ded83ac2b14973eea7",
     "sql/091_billing_native_positions.sql": "7eec0a225ddbe143a46cc9f05a17fc16353fd6f24e227cf1c0aa030d4b0e3edb",
-    "sql/092_identity_native_reads.sql": "afc53e5d5245725caae6194719eb41a121259849f90a1add7411ae5b7b267028"
+    "sql/092_identity_native_reads.sql": "afc53e5d5245725caae6194719eb41a121259849f90a1add7411ae5b7b267028",
+    "sql/093_billing_split.sql": "d6139ac811dd9c1255e0c7ef9c8020563013f98343ba153d04d981d3e85e108a",
+    "sql/094_identity_split.sql": "9714c6d5f0c1851436b38a20b6a815750239303c4e55c7296eaf658aae8dd880"
   },
   "invariants": [
     {
@@ -634,6 +636,14 @@
     "sql/092_identity_native_reads.sql": {
       "scope": "billing-structural",
       "reason": "Caller-filtered native wallet read and side-effect-free steady-state membership lookup"
+    },
+    "sql/093_billing_split.sql": {
+      "scope": "billing-structural",
+      "reason": "Restrict split ledger operations to typed personal-account calls"
+    },
+    "sql/094_identity_split.sql": {
+      "scope": "billing-structural",
+      "reason": "Bind personal ledger operations to live GoTrue sessions with serializable isolation"
     }
   }
 }

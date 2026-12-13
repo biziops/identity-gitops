@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+(cd .. && python3 -c 'from formal.billing.check import verify; verify()')
 python3 compose.py
 python3 - <<'CHECK'
 from hashlib import sha256

@@ -108,6 +108,12 @@ def request(contract_path: Path, metadata_path: Path, state_dir: Path, reference
     if state:
         operation["previousApprovedDigest"] = state["appliedDigest"]
     if force_objects:
+        namespace = contract["spec"]["target"]["namespace"]
+        if namespace in {"supabase-identity", "supabase-billing"}:
+            auth = f"apps/Deployment/{namespace}/{namespace}-auth"
+            if auth not in force_objects:
+                raise ValueError("Supabase takeover requires an explicit Auth deployment")
+            force_objects = [auth]
         operation["forceConflictObjects"] = sorted(force_objects)
     validate_schema(operation, "release-operation.schema.json")
     output.write_text(compact(operation))
