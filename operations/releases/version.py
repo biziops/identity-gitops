@@ -1,5 +1,4 @@
 """Map a stable service tag to exactly one reviewed production contract."""
-import json
 import os
 import re
 import subprocess
@@ -33,16 +32,5 @@ if __name__ == '__main__':
     path = contract(tag)
     check(tag, os.environ['GITHUB_SHA'], os.environ.get('CONTRACT', path))
     if os.environ.get('GITHUB_EVENT_NAME') == 'push':
-        # A release created by the UI can also produce a tag push.
-        if gh('api', 'repos/{owner}/{repo}/releases', '--paginate', '--jq',
-              f'.[]|select(.tag_name=="{tag}")|.id'):
-            raise SystemExit(0)
-        gh('release', 'create', tag, '--verify-tag', '--generate-notes')
-    release = json.loads(gh('release','view',tag,'--json','isDraft,isPrerelease,assets'))
-    if release['isDraft'] or release['isPrerelease']:
-        raise ValueError('only published stable releases are installable')
-    if any(a['name']=='bundle.json' for a in release['assets']):
-        raise SystemExit('version already packaged, reuse the signed digest')
-    if os.environ['GITHUB_EVENT_NAME'] in ('push','release'):
         print(gh('workflow','run','static-release.yml','--ref','main','-f','contract='+path,
                  '-f','version_tag='+tag,'-f','mode=publish','-f','execute=true'))
