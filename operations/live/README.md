@@ -76,3 +76,11 @@ All calls including reads require POST on the write endpoint. PostgreSQL
 serializable transactions are required for GnuCash posting. Retry a conflict
 with unchanged measurement and refund keys. No cross-database writes to
 Identity business data occur in the same request.
+
+Run treasury.py from the same private stage for native organization and pool
+acceptance. The billing release operator requires the native_treasury result.
+Only the new disposable user's personal organization owns the FX fixture.
+The two permanently inactive internal units HC_FXA and HC_FXB are barred from
+quotes with other units. The existing HOTCHECK pool prohibition remains intact.
+The operator recovers interrupted test balances under the financial lock.
+There is no cash conversion. Postings and reconciliation evidence remain in PG.

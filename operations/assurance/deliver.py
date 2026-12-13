@@ -64,6 +64,12 @@ def probe(service, revision, cfg):
         require(native.splitlines()[-1] == 'accepted 11 native RPCs, denials, replay, balanced cleanup',
                 'missing split database acceptance')
 
+    if service == 'billing':
+        command = shlex.join(['sudo', '-n', 'python3', '-EsB', '/etc/biziops-live/treasury.py'])
+        receipt = output('ssh', '-o', 'BatchMode=yes', '--', cfg['host'], command)
+        require(receipt.splitlines()[-1] == 'accepted organization books, internal FX, pools and usage',
+                'missing native treasury acceptance')
+
 
 def main():
     parser = argparse.ArgumentParser()
