@@ -71,7 +71,7 @@ def test_disabled_legacy_sink_cannot_starve_physical_observations(tmp_path,monke
     def send(request,**kwargs):
         seen.append(request.full_url);return Response()
     monkeypatch.setattr(metering.urllib.request,'urlopen',send)
-    metering.deliver({'usageSink':{'enabled':False},'resourceQuotaSink':{'enabled':True,'url':'https://example.invalid/observations'}},box)
+    metering.deliver({'occupancySink':{'enabled':False},'resourceQuotaSink':{'enabled':True,'url':'https://example.invalid/observations'}},box)
     assert seen==['https://example.invalid/observations']*299
     assert box.pending(kind='resource-quota-observation')==[]
     assert len(box.pending(limit=1000,kind='usage'))==150
