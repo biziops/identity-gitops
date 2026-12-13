@@ -1,5 +1,7 @@
 # biziops Identity GitOps
 
+[SQL installation for fresh databases](postgres/) · No application image build required.
+
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 <!-- gitops-status:start -->

@@ -1,10 +1,13 @@
 # Versioned installation · 版本安装
 
+For new databases use the [SQL modules](../postgres/). These do not publish a container or trigger a customer rollout.
+
+## Existing managed deployments only
+
 Publish a stable GitHub Release on validated main, or push one new stable tag after validation.
 Use one of auth, supabase-identity, supabase-billing, payments, observability-ai followed by
 `-vMAJOR.MINOR.PATCH`. Example: `auth-v1.0.0`. Never move an existing version.
-The version describes a deployment bundle. To change application code first run
-product-release, verify the signed image and review its pinned digest in the release source.
+The version describes a deployment bundle. Keep existing runtime digests pinned until their callers have migrated. Independent image publishing is retired.
 
 在主分支验证通过后，为一个服务推送正式标签或发布 GitHub Release。版本对应部署包。
 更新应用程序需先构建产品镜像，再通过代码审查固定镜像摘要。
