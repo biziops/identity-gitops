@@ -11,6 +11,9 @@ def test_agreement_required():
     def rows():
         return list(memberships([tenant],[ns],['a']))
     assert rows()[0]['tenant_ref']=='a'
+    other = dict(tenant, metadata=dict(name='b', generation=3))
+    assert not list(memberships([tenant,other,tenant],[ns],['a','b']))
+    assert list(memberships([tenant,tenant],[ns],['a']))==rows()
     status['observedGeneration']=2
     assert not rows()
     status['observedGeneration']=3

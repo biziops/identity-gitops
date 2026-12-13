@@ -20,9 +20,8 @@ def memberships(tenants, namespaces, active):
             or not any(x['type']=='Ready' and x['status']=='True' for x in status.get('conditions',[]))):
             continue
         for name in status.get('managedNamespaces',[]):
-            if name in confirmed:
-                raise ValueError('ambiguous tenant')
-            confirmed[name] = org
+            # A contested namespace cannot suppress evidence for other tenants.
+            confirmed[name] = org if confirmed.get(name,org)==org else None
     for row in namespaces:
         meta = row['metadata']
         name, labels = meta['name'], meta.get('labels',{})
