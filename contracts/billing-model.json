@@ -39,7 +39,7 @@
     "functions/payment-registry-api/billing_credits.go": "6616c8fda373025ade157fd0cde52b04660cc17a89d60364a766edcfa55ba1d1",
     "sql/076_billing_internal_credit_units.sql": "12d5be1968a6b2e84087574bf53f50281ace276d1274ab41166dd54e863c5f88",
     "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
-    "functions/payment-registry-api/bifurcate_api.go": "1bd694069b3c07ea8863d2d78ebd908935789a328236b2027e1a3b9e671c34fb",
+    "functions/payment-registry-api/bifurcate_api.go": "bc01984b4a0c51b586751ba5b88ee81011edae63d9f73a16d501e105b5b8085e",
     "functions/payment-registry-api/main.go": "1f075d52be1e6206c5a707fc53c4cbb14cb5346fb83c443469a6e7bd3ab59995",
     "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572",
     "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",
@@ -54,7 +54,8 @@
     "sql/085_bifurcate_occupancy.sql": "b6a8d680b7f609412080269b9aa62a922114df319070cb55b278cf10ae1bd1c1",
     "sql/086_occupancy_cutover.sql": "0df24f2e6211ec94b3a21f1d4de7634198ea62f92e947f976d40c4c7ad7a8d21",
     "sql/087_service_metering.sql": "c823962817fd9bd6eeba7e163098e39b11b429d1e8483901df28d740e92b2b8f",
-    "sql/088_catalog_books.sql": "2fdc0eeea39ff72ec21e820815f0c9a3eab8533bf75e3df707b72abd6e67273c"
+    "sql/088_catalog_books.sql": "2fdc0eeea39ff72ec21e820815f0c9a3eab8533bf75e3df707b72abd6e67273c",
+    "sql/089_personal_journal.sql": "fcba9eacaeca33483e3ad261f6523ad9f4b2018d0557a2930de0d435e8381b56"
   },
   "invariants": [
     {
@@ -224,7 +225,8 @@
         "sql/085_bifurcate_occupancy.sql",
         "sql/086_occupancy_cutover.sql",
         "sql/087_service_metering.sql",
-        "sql/088_catalog_books.sql"
+        "sql/088_catalog_books.sql",
+        "sql/089_personal_journal.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -612,6 +614,10 @@
     "sql/088_catalog_books.sql": {
       "scope": "billing-structural",
       "reason": "Personal native journal and scoped public service statements"
+    },
+    "sql/089_personal_journal.sql": {
+      "scope": "billing-structural",
+      "reason": "Personal split history keyset query"
     }
   }
 }
