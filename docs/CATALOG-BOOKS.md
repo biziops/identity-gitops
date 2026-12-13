@@ -1,0 +1,7 @@
+# Catalog financial read model
+
+GET /catalog/v1/credits uses the verified Catalog identity and its live membership list. A local organization selection cannot grant access. Do not accept an actor or a tenant list in browser inputs. The GnuCash SQL book is the only journal authority. Retain both wallet and quota escrow splits for transfers between them. No FX conversion. Values in atoms are strings with a separate commodity scale.
+
+The reporting codes follow [account-books/bifurcate-software 0.1.0](https://github.com/biziops/account-books/blob/41a1ffe5309befb611c29ef64b7fe7992329721c/books/bifurcate-software/book.json). Use usage income 4110 and contra-revenue 4910. Do not import demo balances or valuations. Fees net of fee refunds are separate. Net receipts equal gross settled allocations less refunds and retained fees. No cost allocation without service attribution. Public services include published catalog entries and independent active public app tariffs, grouped by organization and denomination. External users cannot see the organization's settlement figures.
+
+The existing Catalog relay has a 2 MiB ceiling. Show up to 3,000 latest personal splits, plus total count, full balances and running balance computed before truncation. New snapshots replace previous ones. Never cache private data across sessions. Run sql/tests/088_catalog_books.sql to compare both accounts and check tenant boundaries.
