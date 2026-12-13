@@ -63,7 +63,9 @@
     "sql/094_identity_split.sql": "9714c6d5f0c1851436b38a20b6a815750239303c4e55c7296eaf658aae8dd880",
     "sql/095_billing_native_books.sql": "e6496d75fa37e04b81acfae2adad4fc2c9270d73a5a8ea098b8aabc83e871ea5",
     "sql/096_identity_native_books.sql": "fae13282bc5c9c8a88d7b41315b21f17fc535b03a81e925e78fde3c10296d13b",
-    "sql/097_billing_quota_scope.sql": "30e20ca4d467615b68f099647599ee268d775707c274e6426bb0917b60cf9471"
+    "sql/097_billing_quota_scope.sql": "30e20ca4d467615b68f099647599ee268d775707c274e6426bb0917b60cf9471",
+    "sql/098_billing_market.sql": "f87c679fb44a7d0e6ba33279a77c3d993c7e3b8410fc3da79cbae5af85f8a934",
+    "sql/099_identity_market.sql": "48f15c1d56ff8897b82280bec0f87aafb36c16403bd6f3f7bd2dcc4eb850f4ca"
   },
   "invariants": [
     {
@@ -659,6 +661,14 @@
     "sql/097_billing_quota_scope.sql": {
       "scope": "billing-structural",
       "reason": "Time-bounded tenant ownership joins on immutable quota evidence, no monetary posting"
+    },
+    "sql/098_billing_market.sql": {
+      "scope": "billing-structural",
+      "reason": "Session-bound service orders and subscriptions across separate Identity and Billing databases."
+    },
+    "sql/099_identity_market.sql": {
+      "scope": "billing-structural",
+      "reason": "Session-bound service orders and subscriptions across separate Identity and Billing databases."
     }
   }
 }
