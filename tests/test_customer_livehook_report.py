@@ -85,8 +85,66 @@ def test_any_number_of_customers_render(tmp_path):
 def test_livehook_grant_is_read_only_and_exact():
     for path in (ROOT / 'customers/livehook/deploy').glob('*.yaml'):
         for doc in yaml.safe_load_all(path.read_text()):
-            for rule in doc.get('rules', []):
+            if not doc or doc.get('kind') not in {'Role', 'ClusterRole'}:
+                continue
+            for rule in doc['rules']:
+                if rule.get('resources') == ['secrets']:
+                    # Only its own signing seed, only in its own namespace.
+                    assert doc['kind'] == 'Role' and doc['metadata']['namespace'] == 'biziops-livehook'
+                    assert rule['verbs'] == ['create'] or (
+                        rule['verbs'] == ['get'] and rule['resourceNames'] == ['livehook-signing-key'])
+                    continue
                 assert set(rule['verbs']) <= {'get', 'list'}
-                assert 'secrets' not in rule.get('resources', [])
                 if rule.get('resources') == ['configmaps']:
                     assert rule['verbs'] == ['get'] and rule['resourceNames'][0].startswith('ssa-state-')
+
+
+RFC8032_SEED = bytes.fromhex('9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60')
+RFC8032_PUBLIC = 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a'
+RFC8032_SIGNATURE = ('e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155'
+                     '5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b')
+
+
+def test_stdlib_signer_matches_rfc8032_and_cryptography():
+    import ed25519
+    key = ed25519.SigningKey(RFC8032_SEED)
+    assert key.public_bytes.hex() == RFC8032_PUBLIC
+    assert key.sign(b'').hex() == RFC8032_SIGNATURE
+    seed = bytes(range(32))
+    reference = Ed25519PrivateKey.from_private_bytes(seed)
+    ours = ed25519.SigningKey(seed)
+    assert ours.public_bytes == reference.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    assert ours.sign(b'biziops') == reference.sign(b'biziops')
+    envelope = report.sign(sample(), ours)
+    public = base64.b64encode(ours.public_bytes).decode()
+    assert report.verify(envelope, 'acme', public, NOW, 24)['customer'] == 'acme'
+
+
+def test_livehook_runs_on_stock_python():
+    import ast
+    stdlib = set(sys.stdlib_module_names) | {'__future__', 'ed25519', 'report'}
+    for name in ('livehook.py', 'ed25519.py', 'report.py'):
+        tree = ast.parse((ROOT / 'customers/livehook' / name).read_text())
+        top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+        for node in top:
+            modules = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module]
+            assert all(m.split('.')[0] in stdlib for m in modules), (name, modules)
+
+
+def test_livehook_manifests_are_rendered_and_hardened():
+    import subprocess
+    subprocess.run([sys.executable, str(ROOT / 'customers/livehook/render.py'), '--check'], check=True)
+    docs = [d for d in yaml.safe_load_all((ROOT / 'customers/livehook/install/re8ch.yaml').read_text()) if d]
+    code = next(d for d in docs if d['metadata']['name'] == 'livehook-code')
+    assert set(code['data']) == {'ed25519.py', 'report.py', 'livehook.py'}
+    assert not any(d['kind'] == 'Secret' for d in docs)
+    deployment = next(d for d in docs if d['kind'] == 'Deployment')
+    pod = deployment['spec']['template']['spec']
+    container = pod['containers'][0]
+    assert '@sha256:' in container['image']
+    assert pod['securityContext']['runAsNonRoot'] is True
+    assert container['securityContext']['readOnlyRootFilesystem'] is True
+    assert container['securityContext']['capabilities'] == {'drop': ['ALL']}
+    route = next(d for d in docs if d['kind'] == 'HTTPRoute')
+    assert all(m['method'] == 'GET' and m['path']['type'] == 'Exact'
+               for rule in route['spec']['rules'] for m in rule['matches'])

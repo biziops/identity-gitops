@@ -1,6 +1,7 @@
 # Customer status reporting (livehook)
 
-Status: **proposed, reporting off for every customer**. Any number of customers
+Status: **RE8CH onboarding** (install bundle `customers/livehook/install/re8ch.yaml`);
+reporting is off for every customer until its key is pinned. Any number of customers
 can opt in; each one is a single entry in `customers.json` and appears
 automatically in the README and site table. The badges follow the
 [pillars-infra network-gitops](https://github.com/pillars-infra/network-gitops/blob/main/docs/delivery.md)
@@ -15,7 +16,12 @@ layout: *Last successful native apply* and *Usage*.
    reduces them **in memory** to the allowlist below, signs the result with the
    customer's own Ed25519 key and serves it at `GET /status.json`. It never logs
    requests or raw objects, holds no biziops credential and makes no outbound
-   connection.
+   connection. It runs the stock pinned `python:3.13-alpine` image with its
+   stdlib-only code mounted from ConfigMap `livehook-code`, so there is no
+   vendor image to trust or pull.
+   On first start it creates its own 32-byte Ed25519 seed in Secret
+   `biziops-livehook/livehook-signing-key`; the private half never leaves the
+   cluster. `GET /public-key` returns the public half for pinning.
 2. **The customer publishes that one path** through its existing ingress, for
    example `https://status.<customer-domain>/biziops/status.json`. Nothing else
    in the cluster is exposed.
@@ -46,11 +52,16 @@ mappings, logs, metrics or events.
 
 ## Opt in (customer admin)
 
-1. Generate a signing key in the cluster and keep the private half there:
-   a 32-byte Ed25519 seed in Secret `biziops-livehook/livehook-signing-key`.
-2. Apply `customers/livehook/deploy/` (ServiceAccount, read-only RBAC) and the
-   livehook Deployment and Service (published as a pinned image after approval).
-3. Route the single `/status.json` path through the customer's ingress.
+1. Add `customers/livehook/install/<id>.json` (customer id, the releases
+   granted in `deploy/state-reader.yaml`, optional `nodeSelector` and route) and
+   run `python3 customers/livehook/render.py`. The rendered
+   `install/<id>.yaml` holds everything: namespace, ServiceAccount, RBAC,
+   config, code, Deployment, Service and optional HTTPRoute. It has no Secret.
+2. As the customer's cluster admin, apply that one file at a reviewed commit:
+   `kubectl apply --server-side --field-manager=biziops-livehook -f https://raw.githubusercontent.com/biziops/identity-gitops/<commit>/customers/livehook/install/<id>.yaml`.
+3. Read the public key from inside the cluster
+   (`kubectl get --raw /api/v1/namespaces/biziops-livehook/services/livehook:8080/proxy/public-key`)
+   and check the route returns the same key.
 4. Open a pull request adding to the customer's `reporting` entry in
    `customers.json`: `statusUrl` and `publicKey` (base64 raw public key), and
    optionally `usageStaleAfterHours`.
