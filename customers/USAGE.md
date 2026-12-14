@@ -1,7 +1,8 @@
 # Customer status reporting (livehook)
 
-Status: **RE8CH onboarding** (install bundle `customers/livehook/install/re8ch.yaml`);
-reporting is off for every customer until its key is pinned. Any number of customers
+Status: **RE8CH reporting** since 2026-12-14 (install bundle
+`customers/livehook/install/re8ch.yaml`, key pinned in `customers.json`); every
+other customer stays `reporting off` until it opts in. Any number of customers
 can opt in; each one is a single entry in `customers.json` and appears
 automatically in the README and site table. The badges follow the
 [pillars-infra network-gitops](https://github.com/pillars-infra/network-gitops/blob/main/docs/delivery.md)

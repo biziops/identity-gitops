@@ -29,7 +29,10 @@ def test_native_and_usage_endpoints(tmp_path):
     native = json.loads((tmp_path / 're8ch-native.json').read_text())
     usage = json.loads((tmp_path / 're8ch-usage.json').read_text())
     assert (native['label'], native['message'], native['color']) == ('RE8CH', 'native reconcile applied', 'brightgreen')
-    assert (usage['label'], usage['message'], usage['color']) == ('RE8CH usage', 'reporting off', 'lightgrey')
+    # RE8CH is opted in; without a fetched, verified report it must not claim usage.
+    assert (usage['label'], usage['message'], usage['color']) == ('RE8CH usage', 'not reporting', 'lightgrey')
+    opted_out = dict(REGISTRY['customers'][0], reporting={'nativeStaleAfterHours': 336})
+    assert badges.usage(opted_out)['message'] == 'reporting off'
     index = json.loads((tmp_path / 'index.json').read_text())
     assert len(index['receipts']) == len(list(badges.receipts(REGISTRY)))
 
