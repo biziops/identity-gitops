@@ -1,11 +1,11 @@
 """Render customer status badges (pillars-infra network-gitops style).
 
-Per customer: a native badge for the last successful delivery and a usage
-badge for the opt-in platform summary. Native state comes from the verified,
-dated receipts in customers.json; it turns "stale" past the declared window and
-never implies workload readiness. Usage stays "reporting off" until the
-customer opts in (see customers/USAGE.md); a missing report never becomes
-success. Public output carries no topology, identities or precise times.
+Per customer: a native badge for the last successful apply and a usage badge.
+A customer that opted in publishes a signed report from its livehook
+(customers/USAGE.md); Pages fetches it, verifies the signature against the
+declared public key and re-validates the allowlist. Without reporting, native
+state comes from the verified dated receipts and usage stays "reporting off".
+Missing or invalid evidence never becomes success; old success turns stale.
 """
 from __future__ import annotations
 
@@ -14,7 +14,9 @@ import datetime as dt
 import html
 import json
 import re
+import sys
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +29,9 @@ HEADERS = {'en': ('Customer', 'Last successful native apply', 'Usage'),
            'zh': ('客户', '最近一次成功的原生交付', '用量')}
 READMES = {'en': ROOT / 'README.md', 'zh': ROOT / 'README.zh-CN.md'}
 PAGES = {'en': ROOT / 'site/index.html', 'zh': ROOT / 'site/zh-CN/index.html'}
+sys.path.insert(0, str(ROOT / 'customers/livehook'))
+import report as status_report  # noqa: E402
+
 USAGE_DOC = 'https://github.com/biziops/identity-gitops/blob/main/customers/USAGE.md'
 
 
@@ -56,9 +61,18 @@ def endpoint(label: str, message: str, color: str) -> dict:
     return {'schemaVersion': 1, 'label': label, 'message': message, 'color': color, 'cacheSeconds': 1800}
 
 
-def native(customer: dict, today: dt.date) -> dict:
-    dates = [dt.date.fromisoformat(r['date']) for d in customer['deployments'].values() for r in d['receipts']]
+def native(customer: dict, today: dt.date, report: dict | None = None) -> dict:
     window = dt.timedelta(hours=customer['reporting']['nativeStaleAfterHours'])
+    if report:
+        outcome, applied = report['native']['outcome'], report['native']['appliedHour']
+        if outcome != 'applied':
+            return endpoint(customer['name'], outcome, 'red' if outcome == 'blocked' else 'yellow')
+        if not applied:
+            return endpoint(customer['name'], 'not reporting', 'lightgrey')
+        if today - dt.date.fromisoformat(applied[:10]) > window:
+            return endpoint(customer['name'], 'stale', 'lightgrey')
+        return endpoint(customer['name'], 'native reconcile applied', 'brightgreen')
+    dates = [dt.date.fromisoformat(r['date']) for d in customer['deployments'].values() for r in d['receipts']]
     if not dates:
         return endpoint(customer['name'], 'not reporting', 'lightgrey')
     if today - max(dates) > window:
@@ -66,11 +80,30 @@ def native(customer: dict, today: dt.date) -> dict:
     return endpoint(customer['name'], 'native reconcile applied', 'brightgreen')
 
 
-def usage(customer: dict) -> dict:
+def usage(customer: dict, report: dict | None = None) -> dict:
     label = customer['name'] + ' usage'
-    if 'usage' not in customer:
+    if not customer['reporting'].get('statusUrl'):
         return endpoint(label, 'reporting off', 'lightgrey')
-    return endpoint(label, 'not reporting', 'lightgrey')
+    if not report:
+        return endpoint(label, 'not reporting', 'lightgrey')
+    return endpoint(label, status_report.usage_message(report), 'blue')
+
+
+def fetch_report(customer: dict, now: dt.datetime) -> dict | None:
+    """Fetch and verify an opted-in customer's signed livehook report."""
+    reporting = customer['reporting']
+    url = reporting.get('statusUrl', '')
+    if not url.startswith('https://') or not reporting.get('publicKey'):
+        return None
+    try:
+        request = urllib.request.Request(url, headers={'User-Agent': 'biziops-status-pages'})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            envelope = json.loads(response.read(65536))
+        return status_report.verify(envelope, customer['id'], reporting['publicKey'], now,
+                                    reporting.get('usageStaleAfterHours', 24))
+    except Exception as error:  # a broken report degrades to "not reporting", never fails Pages
+        print(f"::warning::{customer['id']} status report rejected: {type(error).__name__}")
+        return None
 
 
 def shields(customer: dict, kind: str) -> str:
@@ -78,13 +111,17 @@ def shields(customer: dict, kind: str) -> str:
     return f'https://img.shields.io/endpoint?url={target}'
 
 
-def render(out: Path, registry: dict | None = None, today: dt.date | None = None) -> list[Path]:
+def render(out: Path, registry: dict | None = None, today: dt.date | None = None, reports: dict | None = None) -> list[Path]:
     registry = registry or json.loads(REGISTRY.read_text())
-    today = today or dt.datetime.now(dt.timezone.utc).date()
+    now = dt.datetime.now(dt.timezone.utc)
+    today = today or now.date()
+    if reports is None:
+        reports = {c['id']: fetch_report(c, now) for c in registry['customers']}
     out.mkdir(parents=True, exist_ok=True)
     written, index = [], {'schemaVersion': 1, 'customers': [], 'receipts': []}
     for customer in registry['customers']:
-        badges = {'native': native(customer, today), 'usage': usage(customer)}
+        report = reports.get(customer['id'])
+        badges = {'native': native(customer, today, report), 'usage': usage(customer, report)}
         for kind, value in badges.items():
             path = out / f"{customer['id']}-{kind}.json"
             path.write_text(json.dumps(value, indent=2) + '\n')

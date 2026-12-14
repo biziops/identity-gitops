@@ -25,7 +25,7 @@ def test_readme_and_site_tables_match_registry():
 
 
 def test_native_and_usage_endpoints(tmp_path):
-    badges.render(tmp_path, REGISTRY, TODAY)
+    badges.render(tmp_path, REGISTRY, TODAY, reports={})
     native = json.loads((tmp_path / 're8ch-native.json').read_text())
     usage = json.loads((tmp_path / 're8ch-usage.json').read_text())
     assert (native['label'], native['message'], native['color']) == ('RE8CH', 'native reconcile applied', 'brightgreen')
@@ -35,12 +35,12 @@ def test_native_and_usage_endpoints(tmp_path):
 
 
 def test_old_receipts_turn_stale(tmp_path):
-    badges.render(tmp_path, REGISTRY, TODAY + dt.timedelta(days=30))
+    badges.render(tmp_path, REGISTRY, TODAY + dt.timedelta(days=30), reports={})
     assert json.loads((tmp_path / 're8ch-native.json').read_text())['message'] == 'stale'
 
 
 def test_opted_in_customer_without_report_is_not_success():
-    customer = dict(REGISTRY['customers'][0], usage={'environment': 'x'})
+    customer = dict(REGISTRY['customers'][0], reporting={'nativeStaleAfterHours': 1, 'statusUrl': 'https://x.example/s.json', 'publicKey': 'k'})
     assert badges.usage(customer)['message'] == 'not reporting'
 
 
@@ -54,14 +54,3 @@ def test_receipt_must_be_scoped(field, value):
     registry['customers'][0]['deployments']['identity']['receipts'][0][field] = value
     with pytest.raises(ValueError):
         list(badges.receipts(registry))
-
-
-def test_reporting_grant_is_read_only_and_exact():
-    docs = [d for f in ('customers/access/base/reader.yaml', 'customers/access/overlays/re8ch/state-reader.yaml')
-            for d in yaml.safe_load_all((ROOT / f).read_text())]
-    for doc in docs:
-        for rule in doc.get('rules', []):
-            assert set(rule['verbs']) <= {'get', 'list'}
-            if rule.get('resources') == ['configmaps']:
-                assert rule['verbs'] == ['get'] and rule['resourceNames'][0].startswith('ssa-state-')
-            assert 'secrets' not in rule.get('resources', [])

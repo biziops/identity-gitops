@@ -1,0 +1,80 @@
+# One exact accepted-state ConfigMap per declared release, get only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-livehook-state, namespace: auth}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-auth]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-livehook-state, namespace: auth}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-livehook-state}
+subjects:
+  - {kind: ServiceAccount, name: livehook, namespace: biziops-livehook}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-livehook-state, namespace: observability-ai}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-observability-ai]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-livehook-state, namespace: observability-ai}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-livehook-state}
+subjects:
+  - {kind: ServiceAccount, name: livehook, namespace: biziops-livehook}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-livehook-state, namespace: payments}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-payments]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-livehook-state, namespace: payments}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-livehook-state}
+subjects:
+  - {kind: ServiceAccount, name: livehook, namespace: biziops-livehook}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-livehook-state, namespace: supabase-billing}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-supabase-billing]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-livehook-state, namespace: supabase-billing}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-livehook-state}
+subjects:
+  - {kind: ServiceAccount, name: livehook, namespace: biziops-livehook}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-livehook-state, namespace: supabase-identity}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-supabase-identity]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-livehook-state, namespace: supabase-identity}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-livehook-state}
+subjects:
+  - {kind: ServiceAccount, name: livehook, namespace: biziops-livehook}
