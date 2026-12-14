@@ -63,7 +63,7 @@ jobs:
       - name: Preserve workflow failure evidence
         if: failure()
         run: |
-          printf '{"outcome":"failed","runId":"%s","operation":"publish-identity-image"}\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/workflow-failure.json"
+          printf '{"outcome":"failed","runId":"%s","operation":"publish-identity-image","job":"image","health":{"status":"unknown"}}\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/workflow-failure.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: failure()
         with:
