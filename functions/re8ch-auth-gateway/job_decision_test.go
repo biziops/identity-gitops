@@ -27,7 +27,7 @@ func TestJobDelegation(t *testing.T) {
 func TestRepositoryWorkload(t *testing.T) {
 	now := time.Now()
 	g := jobGrant{"vendor/runtime", "42", "33", "task.yml", "agent", "*", "*", "customer", "customer/project", "*", "456", "reply", time.Time{}}
-	e := jobEvidence{"vendor/runtime", "42", "33", "vendor/runtime/.github/workflows/task.yml@refs/heads/main", strings.Repeat("a", 40), "agent", "refs/heads/main", "dispatcher", "7", "88", "workflow_dispatch", "github-hosted"}
+	e := jobEvidence{"vendor/runtime", "42", "33", "vendor/runtime/.github/workflows/task.yml@refs/heads/main", strings.Repeat("a", 40), "agent", "refs/heads/main", strings.Repeat("a", 40), "dispatcher", "7", "88", "workflow_dispatch", "github-hosted"}
 	if !g.matches(e, now.AddDate(5, 0, 0)) {
 		t.Fatal("ongoing delegation failed")
 	}
