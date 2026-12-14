@@ -23,3 +23,25 @@ func TestJobDelegation(t *testing.T) {
 		}
 	}
 }
+
+func TestRepositoryWorkload(t *testing.T) {
+	now := time.Now()
+	g := jobGrant{"vendor/runtime", "42", "33", "task.yml", "agent", "*", "*", "customer", "customer/project", "*", "456", "reply", time.Time{}}
+	e := jobEvidence{"vendor/runtime", "42", "33", "vendor/runtime/.github/workflows/task.yml@refs/heads/main", strings.Repeat("a", 40), "agent", "refs/heads/main", "dispatcher", "7", "88", "workflow_dispatch", "github-hosted"}
+	if !g.matches(e, now.AddDate(5, 0, 0)) {
+		t.Fatal("ongoing delegation failed")
+	}
+	for _, change := range []func(*jobGrant){
+		func(v *jobGrant) { v.IssueID = "123" },
+		func(v *jobGrant) { v.RepositoryTarget = "other/project" },
+		func(v *jobGrant) { v.ExpiresAt = now },
+		func(v *jobGrant) { v.ActorID = "8" },
+		func(v *jobGrant) { v.Environment = "other" },
+	} {
+		bad := g
+		change(&bad)
+		if bad.matches(e, now) {
+			t.Fatal("unbound workload")
+		}
+	}
+}

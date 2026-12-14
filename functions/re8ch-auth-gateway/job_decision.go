@@ -40,7 +40,17 @@ func (g jobGrant) matches(e jobEvidence, now time.Time) bool {
 			return false
 		}
 	}
-	return now.Before(g.ExpiresAt) && e.Repository == g.Repository && e.RepositoryID == g.RepositoryID && e.OwnerID == g.OwnerID && e.Workflow == g.Repository+"/.github/workflows/"+g.Workflow+"@refs/heads/main" && e.Ref == "refs/heads/main" && e.Environment == g.Environment && e.Actor == g.Actor && e.ActorID == g.ActorID && e.Runner == "github-hosted" && e.Event == "workflow_dispatch" && len(e.SHA) == 40 && e.WorkflowSHA == e.SHA
+	repositoryScope := g.IssueID == "*" && strings.HasPrefix(g.RepositoryTarget, g.Consumer+"/") && strings.Count(g.RepositoryTarget, "/") == 1 && len(g.RepositoryTarget) > len(g.Consumer)+1
+	if g.IssueID == "*" && !repositoryScope {
+		return false
+	}
+	active := now.Before(g.ExpiresAt) || (repositoryScope && g.ExpiresAt.IsZero())
+	caller := e.Actor == g.Actor && e.ActorID == g.ActorID
+	if repositoryScope && g.Actor == "*" && g.ActorID == "*" {
+		// Dispatch authority is managed by the registered GitHub workflow and its environment.
+		caller = e.Actor != "" && e.ActorID != ""
+	}
+	return active && e.Repository == g.Repository && e.RepositoryID == g.RepositoryID && e.OwnerID == g.OwnerID && e.Workflow == g.Repository+"/.github/workflows/"+g.Workflow+"@refs/heads/main" && e.Ref == "refs/heads/main" && e.Environment == g.Environment && caller && e.Runner == "github-hosted" && e.Event == "workflow_dispatch" && len(e.SHA) == 40 && e.WorkflowSHA == e.SHA
 }
 
 func jobDecisionHandler() http.HandlerFunc {
