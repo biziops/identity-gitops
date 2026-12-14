@@ -1,6 +1,7 @@
-# Livehook read grant: coarse node/version reads plus exact accepted-state
-# ConfigMaps. No list of ConfigMaps, no Secrets/Pods, no writes. Applied once by
-# the customer's admin; delete this namespace and the cluster objects to opt out.
+# Livehook grant: coarse node/version reads, exact accepted-state ConfigMaps
+# (state-reader.yaml) and its own signing-key Secret in its own namespace. No
+# list of ConfigMaps, no other Secrets or Pods. Applied once by the customer's
+# admin; delete this namespace and the cluster objects to opt out.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -27,5 +28,27 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata: {name: biziops-livehook}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: biziops-livehook}
+subjects:
+  - {kind: ServiceAccount, name: livehook, namespace: biziops-livehook}
+---
+# The livehook creates its own Ed25519 seed on first start so the private key
+# never leaves the cluster. `create` cannot be limited by name; this namespace
+# holds nothing else, and reads are limited to the one Secret.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: livehook-signing-key, namespace: biziops-livehook}
+rules:
+  - apiGroups: ['']
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: ['']
+    resources: [secrets]
+    resourceNames: [livehook-signing-key]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: livehook-signing-key, namespace: biziops-livehook}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: livehook-signing-key}
 subjects:
   - {kind: ServiceAccount, name: livehook, namespace: biziops-livehook}

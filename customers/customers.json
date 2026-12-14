@@ -7,7 +7,10 @@
       "name": "RE8CH",
       "homepage": "https://re8ch.com/",
       "reporting": {
-        "nativeStaleAfterHours": 336
+        "nativeStaleAfterHours": 336,
+        "statusUrl": "https://open.service.re8ch.com/.well-known/biziops-livehook/status.json",
+        "publicKey": "pQQifdBriUu9VOBEnVRzBqIFmd7+bCB+hg1h5ik6j3U=",
+        "usageStaleAfterHours": 24
       },
       "services": [
         "identity",
