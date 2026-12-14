@@ -4,6 +4,7 @@ import argparse
 import shutil
 import hashlib
 import json
+import sys
 ROOT = Path(__file__).resolve().parents[2]
 
 def build(output):
@@ -12,6 +13,9 @@ def build(output):
         raise ValueError('output must be absent')
     shutil.copytree(ROOT / 'site', output)
     shutil.copytree(ROOT / 'api', output / 'api')
+    sys.path.insert(0, str(ROOT / 'operations/customers'))
+    from deployment_badges import render
+    render(output / 'customer-status')
     inventory = json.loads((ROOT / 'api/contracts.json').read_text())
     for contract in inventory['contracts']:
         raw = (ROOT / contract['source']).read_bytes()

@@ -15,11 +15,13 @@ biziops maintains PG Identity and PG Billing. Bifurcate meters authorized usage 
 
 ## Customer deployments
 
-| Customer | Identity deployment | Billing deployment | Bifurcate deployment |
+<!-- customer-deployments:start -->
+| Customer | Identity | Billing | Bifurcate |
 | --- | --- | --- | --- |
-| RE8CH | [Gateway / OAuth](https://github.com/biziops/identity-gitops/actions/runs/48908387281) · [database APIs / Studio](https://github.com/biziops/identity-gitops/actions/runs/49017738941) | [Billing](https://github.com/biziops/identity-gitops/actions/runs/49017497480) · [native payments](https://github.com/biziops/identity-gitops/actions/runs/48977982009) | [Usage / integration runtime](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
+| RE8CH | [![identity-auth](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-auth-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48908387281)<br>[![identity-data](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-data-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017738941) | [![billing](https://biziops.github.io/identity-gitops/customer-status/re8ch-billing-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017497480)<br>[![payments](https://biziops.github.io/identity-gitops/customer-status/re8ch-payments-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48977982009) | [![metering](https://biziops.github.io/identity-gitops/customer-status/re8ch-metering-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
+<!-- customer-deployments:end -->
 
-Badges track contract checks on main. Each table cell links to independent delivery receipts. See [customer snapshots](customers/customers.json) for historical observations and [live acceptance](operations/live/README.md) for business verification.
+The status badges above track contract checks on main. Each deployment badge shows one service's receipt date and its last published runtime snapshot, and links to that delivery run; it is not live monitoring. See [customer snapshots](customers/customers.json) for historical observations and [live acceptance](operations/live/README.md) for business verification.
 
 [Data boundary](docs/SUPPLIER-BOUNDARY.md) · [API inventory](api/contracts.json) · [Domain ownership](docs/DOMAIN-OWNERSHIP.md) · [Bifurcate checks](hotcheck/bifurcate.arazzo.yaml)
 

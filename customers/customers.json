@@ -4,6 +4,7 @@
   "customers": [
     {
       "id": "re8ch",
+      "name": "RE8CH",
       "services": [
         "identity",
         "billing",
@@ -23,6 +24,7 @@
               "service": "identity-auth",
               "sourceRevision": "69c0fc00e1ad8bdb7d33f3d9a265abee36af08ef",
               "run": "https://github.com/biziops/identity-gitops/actions/runs/48908387281",
+              "date": "2026-12-12",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
                 "date": "2026-12-12",
@@ -34,6 +36,7 @@
               "service": "identity-data",
               "sourceRevision": "727dc0eab05348364f86e5c3bf2adc34203dc28c",
               "run": "https://github.com/biziops/identity-gitops/actions/runs/49017738941",
+              "date": "2026-12-12",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
                 "status": "not published",
@@ -49,6 +52,7 @@
               "service": "billing",
               "sourceRevision": "727dc0eab05348364f86e5c3bf2adc34203dc28c",
               "run": "https://github.com/biziops/identity-gitops/actions/runs/49017497480",
+              "date": "2026-12-12",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
                 "status": "not published",
@@ -59,6 +63,7 @@
               "service": "payments",
               "sourceRevision": "b53c4cdafad6c5f393fab8bca5f8588cf5619be5",
               "run": "https://github.com/biziops/identity-gitops/actions/runs/48977982009",
+              "date": "2026-12-12",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
                 "status": "not published",
@@ -76,6 +81,7 @@
               "service": "metering",
               "sourceRevision": "2ebbc1f63196d2f2b4023455c4b794683ef52e70",
               "run": "https://github.com/biziops/identity-gitops/actions/runs/48974242629",
+              "date": "2026-12-12",
               "meaning": "scoped execution receipt; independent from peer services",
               "runtimeObservation": {
                 "status": "not published",
