@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ["site/**", "api/**", "customers/**", "operations/customers/**", "operations/api/build_site.py", ".github/workflows/pages.yml"]
+  schedule:
+    - cron: '41 3 * * *'  # re-render dated customer badges so old receipts turn stale
   workflow_dispatch:
 permissions:
   contents: read

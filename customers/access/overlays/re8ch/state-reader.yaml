@@ -1,0 +1,80 @@
+# Exact accepted-state reads only: one named ConfigMap per release, get only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-state-reader, namespace: auth}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-auth]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-state-reader, namespace: auth}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-state-reader}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: biziops-customer-report:re8ch}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-state-reader, namespace: observability-ai}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-observability-ai]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-state-reader, namespace: observability-ai}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-state-reader}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: biziops-customer-report:re8ch}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-state-reader, namespace: payments}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-payments]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-state-reader, namespace: payments}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-state-reader}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: biziops-customer-report:re8ch}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-state-reader, namespace: supabase-billing}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-supabase-billing]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-state-reader, namespace: supabase-billing}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-state-reader}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: biziops-customer-report:re8ch}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-state-reader, namespace: supabase-identity}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-identity-access-domain-supabase-identity]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-state-reader, namespace: supabase-identity}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-state-reader}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: biziops-customer-report:re8ch}
