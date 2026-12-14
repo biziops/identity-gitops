@@ -1,8 +1,11 @@
-"""Render customer deployment badges and README tables from customers.json.
+"""Render customer status badges (pillars-infra network-gitops style).
 
-A badge states one scoped receipt: its workflow run date and the last
-published runtime snapshot. It never aggregates services or implies live
-health; unpublished runtime evidence stays "unpublished".
+Per customer: a native badge for the last successful apply and a usage badge.
+A customer that opted in publishes a signed report from its livehook
+(customers/USAGE.md); Pages fetches it, verifies the signature against the
+declared public key and re-validates the allowlist. Without reporting, native
+state comes from the verified dated receipts and usage stays "reporting off".
+Missing or invalid evidence never becomes success; old success turns stale.
 """
 from __future__ import annotations
 
@@ -11,19 +14,25 @@ import datetime as dt
 import html
 import json
 import re
+import sys
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / 'customers/customers.json'
-SITE = 'https://biziops.github.io/identity-gitops/customer-status/'
+SITE = 'https://biziops.github.io/identity-gitops/'
+STATUS = SITE + 'customer-status/'
 RUNS = 'https://github.com/biziops/identity-gitops/actions/runs/'
 START, END = '<!-- customer-deployments:start -->', '<!-- customer-deployments:end -->'
-HEADERS = {'en': ('Customer', 'Product', 'Deployment receipt'), 'zh': ('客户', '产品', '交付记录')}
-PRODUCTS = {'identity': 'Identity', 'billing': 'Billing', 'bifurcate': 'Bifurcate'}
+HEADERS = {'en': ('Customer', 'Last successful native apply', 'Usage'),
+           'zh': ('客户', '最近一次成功的原生交付', '用量')}
 READMES = {'en': ROOT / 'README.md', 'zh': ROOT / 'README.zh-CN.md'}
-PAGES = {'en': (ROOT / 'site/index.html', ''), 'zh': (ROOT / 'site/zh-CN/index.html', '../')}
-SITE_START, SITE_END = '<!-- customer-deployments:start -->', '<!-- customer-deployments:end -->'
-COLORS = {'blue': '#0969da', 'lightgrey': '#57606a'}
+PAGES = {'en': ROOT / 'site/index.html', 'zh': ROOT / 'site/zh-CN/index.html'}
+sys.path.insert(0, str(ROOT / 'customers/livehook'))
+import report as status_report  # noqa: E402
+
+USAGE_DOC = 'https://github.com/biziops/identity-gitops/blob/main/customers/USAGE.md'
 
 
 def receipts(registry: dict):
@@ -48,79 +57,102 @@ def health(receipt: dict) -> str:
     return 'unpublished'
 
 
-def badge(receipt: dict) -> dict:
-    state = health(receipt)
-    return {'schemaVersion': 1, 'label': receipt['service'],
-            'message': f"{receipt['date']} · {state}",
-            'color': 'blue' if state == 'healthy' else 'lightgrey', 'cacheSeconds': 1800}
+def endpoint(label: str, message: str, color: str) -> dict:
+    return {'schemaVersion': 1, 'label': label, 'message': message, 'color': color, 'cacheSeconds': 1800}
 
 
-def svg(value: dict) -> str:
-    label, message = html.escape(value['label']), html.escape(value['message'])
-    left, right = 12 + round(6.5 * len(value['label'])), 12 + round(6.5 * len(value['message']))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{left + right}" height="20" role="img" '
-            f'aria-label="{label}: {message}"><title>{label}: {message}</title>'
-            f'<rect width="{left + right}" height="20" rx="3" fill="{COLORS[value["color"]]}"/>'
-            f'<path d="M3 0h{left - 3}v20H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z" fill="#30363d"/>'
-            f'<g fill="white" text-anchor="middle" font-family="Verdana,sans-serif" font-size="11">'
-            f'<text x="{left / 2}" y="14">{label}</text>'
-            f'<text x="{left + right / 2}" y="14">{message}</text></g></svg>\n')
+def native(customer: dict, today: dt.date, report: dict | None = None) -> dict:
+    window = dt.timedelta(hours=customer['reporting']['nativeStaleAfterHours'])
+    if report:
+        outcome, applied = report['native']['outcome'], report['native']['appliedHour']
+        if outcome != 'applied':
+            return endpoint(customer['name'], outcome, 'red' if outcome == 'blocked' else 'yellow')
+        if not applied:
+            return endpoint(customer['name'], 'not reporting', 'lightgrey')
+        if today - dt.date.fromisoformat(applied[:10]) > window:
+            return endpoint(customer['name'], 'stale', 'lightgrey')
+        return endpoint(customer['name'], 'native reconcile applied', 'brightgreen')
+    dates = [dt.date.fromisoformat(r['date']) for d in customer['deployments'].values() for r in d['receipts']]
+    if not dates:
+        return endpoint(customer['name'], 'not reporting', 'lightgrey')
+    if today - max(dates) > window:
+        return endpoint(customer['name'], 'stale', 'lightgrey')
+    return endpoint(customer['name'], 'native reconcile applied', 'brightgreen')
 
 
-def name(customer: dict, receipt: dict) -> str:
-    return f"{customer['id']}-{receipt['service']}-deployment"
+def usage(customer: dict, report: dict | None = None) -> dict:
+    label = customer['name'] + ' usage'
+    if not customer['reporting'].get('statusUrl'):
+        return endpoint(label, 'reporting off', 'lightgrey')
+    if not report:
+        return endpoint(label, 'not reporting', 'lightgrey')
+    return endpoint(label, status_report.usage_message(report), 'blue')
 
 
-def render(out: Path, registry: dict | None = None) -> list[Path]:
+def fetch_report(customer: dict, now: dt.datetime) -> dict | None:
+    """Fetch and verify an opted-in customer's signed livehook report."""
+    reporting = customer['reporting']
+    url = reporting.get('statusUrl', '')
+    if not url.startswith('https://') or not reporting.get('publicKey'):
+        return None
+    try:
+        request = urllib.request.Request(url, headers={'User-Agent': 'biziops-status-pages'})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            envelope = json.loads(response.read(65536))
+        return status_report.verify(envelope, customer['id'], reporting['publicKey'], now,
+                                    reporting.get('usageStaleAfterHours', 24))
+    except Exception as error:  # a broken report degrades to "not reporting", never fails Pages
+        print(f"::warning::{customer['id']} status report rejected: {type(error).__name__}")
+        return None
+
+
+def shields(customer: dict, kind: str) -> str:
+    target = urllib.parse.quote(f"{STATUS}{customer['id']}-{kind}.json", safe='')
+    return f'https://img.shields.io/endpoint?url={target}'
+
+
+def render(out: Path, registry: dict | None = None, today: dt.date | None = None, reports: dict | None = None) -> list[Path]:
     registry = registry or json.loads(REGISTRY.read_text())
+    now = dt.datetime.now(dt.timezone.utc)
+    today = today or now.date()
+    if reports is None:
+        reports = {c['id']: fetch_report(c, now) for c in registry['customers']}
     out.mkdir(parents=True, exist_ok=True)
-    written, index = [], []
+    written, index = [], {'schemaVersion': 1, 'customers': [], 'receipts': []}
+    for customer in registry['customers']:
+        report = reports.get(customer['id'])
+        badges = {'native': native(customer, today, report), 'usage': usage(customer, report)}
+        for kind, value in badges.items():
+            path = out / f"{customer['id']}-{kind}.json"
+            path.write_text(json.dumps(value, indent=2) + '\n')
+            written.append(path)
+        index['customers'].append({'id': customer['id'], 'name': customer['name'],
+                                   'native': badges['native']['message'], 'usage': badges['usage']['message']})
     for customer, product, receipt in receipts(registry):
-        value = badge(receipt)
-        index.append({'customer': customer['id'], 'product': product, 'service': receipt['service'],
-                      'date': receipt['date'], 'health': health(receipt), 'run': receipt['run'],
-                      'badge': name(customer, receipt) + '.svg', 'endpoint': name(customer, receipt) + '.json'})
-        base = out / name(customer, receipt)
-        base.with_suffix('.json').write_text(json.dumps(value, indent=2) + '\n')
-        base.with_suffix('.svg').write_text(svg(value))
-        written += [base.with_suffix('.json'), base.with_suffix('.svg')]
-    (out / 'index.json').write_text(json.dumps({'schemaVersion': 1, 'receipts': index}, indent=2) + '\n')
+        index['receipts'].append({'customer': customer['id'], 'product': product, 'service': receipt['service'],
+                                  'date': receipt['date'], 'health': health(receipt), 'run': receipt['run']})
+    (out / 'index.json').write_text(json.dumps(index, indent=2) + '\n')
     return written + [out / 'index.json']
 
 
 def table(registry: dict, lang: str) -> str:
-    """One row per product so each badge keeps its natural width on GitHub."""
     rows = [START, '| ' + ' | '.join(HEADERS[lang]) + ' |', '| --- | --- | --- |']
-    cells: dict[tuple[str, str], list[str]] = {}
-    labels = {}
-    for customer, product, receipt in receipts(registry):
-        labels[customer['id']] = customer.get('name', customer['id'].upper())
-        cells.setdefault((customer['id'], product), []).append(
-            f"[![{receipt['service']}]({SITE}{name(customer, receipt)}.svg)]({receipt['run']})")
-    for (customer_id, product), badges in cells.items():
-        rows.append(f"| {labels[customer_id]} | {PRODUCTS.get(product, product)} | {' '.join(badges)} |")
+    for c in registry['customers']:
+        name = c['name'].replace('|', '\\|')
+        rows.append(f"| {name} | [![{name} native receipt]({shields(c, 'native')})]({SITE}#customers) "
+                    f"| [![{name} usage]({shields(c, 'usage')})](customers/USAGE.md) |")
     return '\n'.join(rows + [END])
 
 
-def site_table(registry: dict, lang: str, prefix: str) -> str:
-    customer_head, product_head, receipt_head = HEADERS[lang]
-    rows = [SITE_START, f'<table><thead><tr><th>{customer_head}</th><th>{product_head}</th><th>{receipt_head}</th></tr></thead><tbody>']
-    cells: dict[tuple[str, str], list[str]] = {}
-    labels = {}
-    for customer, product, receipt in receipts(registry):
-        label = html.escape(customer.get('name', customer['id'].upper()))
-        if customer.get('homepage', '').startswith('https://'):
-            label = f'<a href="{html.escape(customer["homepage"])}">{label}</a>'
-        labels[customer['id']] = label
-        value = badge(receipt)
-        alt = html.escape(f"{value['label']}: {value['message']}")
-        cells.setdefault((customer['id'], product), []).append(
-            f'<a href="{receipt["run"]}"><img alt="{alt}" height="20" '
-            f'src="{prefix}customer-status/{name(customer, receipt)}.svg"></a>')
-    for (customer_id, product), images in cells.items():
-        rows.append(f'<tr><th scope="row">{labels[customer_id]}</th>'
-                    f'<td>{html.escape(PRODUCTS.get(product, product))}</td><td><div class="badges">{"".join(images)}</div></td></tr>')
-    return '\n'.join(rows + ['</tbody></table>', SITE_END])
+def site_table(registry: dict, lang: str) -> str:
+    rows = [START, '<table><thead><tr>' + ''.join(f'<th>{h}</th>' for h in HEADERS[lang]) + '</tr></thead><tbody>']
+    for c in registry['customers']:
+        name = html.escape(c['name'])
+        label = f'<a href="{html.escape(c["homepage"])}">{name}</a>' if c.get('homepage', '').startswith('https://') else name
+        cells = [f'<a href="{SITE}customer-status/index.json"><img alt="{name} native receipt" height="20" src="{html.escape(shields(c, "native"))}"></a>',
+                 f'<a href="{USAGE_DOC}"><img alt="{name} usage" height="20" src="{html.escape(shields(c, "usage"))}"></a>']
+        rows.append(f'<tr><th scope="row">{label}</th>' + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>')
+    return '\n'.join(rows + ['</tbody></table>', END])
 
 
 def replace(text: str, block: str) -> str:
@@ -138,16 +170,10 @@ def main() -> None:
         render(args.out, registry)
     if args.readme:
         stale = []
-        for lang, path in READMES.items():
+        targets = [(p, table(registry, l)) for l, p in READMES.items()] + [(p, site_table(registry, l)) for l, p in PAGES.items()]
+        for path, block in targets:
             current = path.read_text()
-            wanted = replace(current, table(registry, lang))
-            if wanted != current:
-                stale.append(path.name)
-                if args.readme == 'write':
-                    path.write_text(wanted)
-        for lang, (path, prefix) in PAGES.items():
-            current = path.read_text()
-            wanted = replace(current, site_table(registry, lang, prefix))
+            wanted = replace(current, block)
             if wanted != current:
                 stale.append(str(path.relative_to(ROOT)))
                 if args.readme == 'write':

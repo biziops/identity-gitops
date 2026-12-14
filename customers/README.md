@@ -7,8 +7,9 @@ RE8CH is currently the only Identity customer. No logical biziops tenant is used
 Each service receipt links to its own immutable workflow run and source revision.
 A peer build or documentation change cannot refresh that result. Runtime health
 is a separately observed, dated snapshot; badges are not a live monitoring feed.
-`operations/customers/deployment_badges.py` renders the README deployment table
-and the Pages badges from this file; run it with `--readme write` after editing.
+`operations/customers/deployment_badges.py` renders the README/site customer table
+and the Pages badge endpoints from this file; run it with `--readme write` after
+editing. Opt-in livehook status reporting is described in [USAGE.md](USAGE.md).
 There is no aggregate installation success condition.
 
 Reconcile, runtime health and real-customer API acceptance remain independent.

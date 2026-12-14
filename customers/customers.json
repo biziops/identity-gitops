@@ -6,6 +6,9 @@
       "id": "re8ch",
       "name": "RE8CH",
       "homepage": "https://re8ch.com/",
+      "reporting": {
+        "nativeStaleAfterHours": 336
+      },
       "services": [
         "identity",
         "billing",

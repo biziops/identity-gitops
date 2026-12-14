@@ -16,14 +16,12 @@ biziops 维护 PG Identity 和 PG Billing。Bifurcate 按授权配额记录用�
 ## 客户部署
 
 <!-- customer-deployments:start -->
-| 客户 | 产品 | 交付记录 |
+| 客户 | 最近一次成功的原生交付 | 用量 |
 | --- | --- | --- |
-| RE8CH | Identity | [![identity-auth](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-auth-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48908387281) [![identity-data](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-data-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017738941) |
-| RE8CH | Billing | [![billing](https://biziops.github.io/identity-gitops/customer-status/re8ch-billing-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017497480) [![payments](https://biziops.github.io/identity-gitops/customer-status/re8ch-payments-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48977982009) |
-| RE8CH | Bifurcate | [![metering](https://biziops.github.io/identity-gitops/customer-status/re8ch-metering-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
+| RE8CH | [![RE8CH native receipt](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-native.json)](https://biziops.github.io/identity-gitops/#customers) | [![RE8CH usage](https://img.shields.io/endpoint?url=https%3A%2F%2Fbiziops.github.io%2Fidentity-gitops%2Fcustomer-status%2Fre8ch-usage.json)](customers/USAGE.md) |
 <!-- customer-deployments:end -->
 
-上方状态徽章显示主分支契约测试结果。每个部署徽章显示单个服务的交付日期和最近一次公开的运行快照，并链接到该次交付记录，不是实时监控。查看[客户快照](customers/customers.json)了解历史状态，查看[线上验收](operations/live/README.md)了解业务验证方式。
+上方状态徽章显示主分支契约测试结果。原生交付列记录最近一次成功的原生交付，超过声明的时限后显示 stale，不代表之后的交付结果或工作负载健康。用量列是客户自愿开启的粗粒度平台摘要（[采集方式](customers/USAGE.md)）。各服务的交付记录见 [customer-status/index.json](https://biziops.github.io/identity-gitops/customer-status/index.json)。查看[客户快照](customers/customers.json)了解历史状态，查看[线上验收](operations/live/README.md)了解业务验证方式。
 
 [数据边界](docs/SUPPLIER-BOUNDARY.md) · [接口清单](api/contracts.json) · [职责划分](docs/DOMAIN-OWNERSHIP.md) · [Bifurcate 验收流程](hotcheck/bifurcate.arazzo.yaml)
 
