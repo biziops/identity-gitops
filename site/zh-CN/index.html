@@ -42,9 +42,14 @@
 </div>
 <section>
 <div class="row"><h2>客户部署</h2><div class="badges"><a href="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-identity.yml"><img alt="Identity 契约测试" src="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-identity.yml/badge.svg?branch=main"></a><a href="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-billing.yml"><img alt="Billing 契约测试" src="https://github.com/biziops/identity-gitops/actions/workflows/hotcheck-billing.yml/badge.svg?branch=main"></a></div></div>
-<table><thead><tr><th>客户</th><th>Identity</th><th>Billing</th><th>Bifurcate</th></tr></thead>
-<tbody><tr><th scope="row"><a href="https://re8ch.com/">RE8CH</a></th><td><a href="https://github.com/biziops/identity-gitops/actions/runs/48908387281">OAuth</a> · <a href="https://github.com/biziops/identity-gitops/actions/runs/49017738941">Studio</a></td><td><a href="https://github.com/biziops/identity-gitops/actions/runs/49017497480">Billing</a> · <a href="https://github.com/biziops/identity-gitops/actions/runs/48977982009">支付</a></td><td><a href="https://github.com/biziops/identity-gitops/actions/runs/48974242629">用量</a></td></tr></tbody></table>
-<small>徽章展示主分支契约测试，表格链接到各自的部署记录。当前健康状态需单独巡检。</small>
+<!-- customer-deployments:start -->
+<table><thead><tr><th>客户</th><th>产品</th><th>交付记录</th></tr></thead><tbody>
+<tr><th scope="row"><a href="https://re8ch.com/">RE8CH</a></th><td>Identity</td><td><div class="badges"><a href="https://github.com/biziops/identity-gitops/actions/runs/48908387281"><img alt="identity-auth: 2026-12-12 · healthy" height="20" src="../customer-status/re8ch-identity-auth-deployment.svg"></a><a href="https://github.com/biziops/identity-gitops/actions/runs/49017738941"><img alt="identity-data: 2026-12-12 · unpublished" height="20" src="../customer-status/re8ch-identity-data-deployment.svg"></a></div></td></tr>
+<tr><th scope="row"><a href="https://re8ch.com/">RE8CH</a></th><td>Billing</td><td><div class="badges"><a href="https://github.com/biziops/identity-gitops/actions/runs/49017497480"><img alt="billing: 2026-12-12 · unpublished" height="20" src="../customer-status/re8ch-billing-deployment.svg"></a><a href="https://github.com/biziops/identity-gitops/actions/runs/48977982009"><img alt="payments: 2026-12-12 · unpublished" height="20" src="../customer-status/re8ch-payments-deployment.svg"></a></div></td></tr>
+<tr><th scope="row"><a href="https://re8ch.com/">RE8CH</a></th><td>Bifurcate</td><td><div class="badges"><a href="https://github.com/biziops/identity-gitops/actions/runs/48974242629"><img alt="metering: 2026-12-12 · unpublished" height="20" src="../customer-status/re8ch-metering-deployment.svg"></a></div></td></tr>
+</tbody></table>
+<!-- customer-deployments:end -->
+<small>每个部署徽章显示单个服务的交付日期和最近一次公开的运行快照，点击打开该次交付记录，不是实时监控。</small>
 <a href="https://github.com/biziops/identity-gitops/blob/main/customers/customers.json">客户部署快照</a> · <a href="https://github.com/biziops/identity-gitops/blob/main/operations/live/README.md">线上验收</a>
 </section></main>
 <footer><a href="../api/contracts.json">接口清单</a><a href="../api/ownership.json">职责清单</a><a href="../llms.txt">llms.txt</a><a href="https://github.com/biziops/identity-gitops/issues">问题跟踪</a></footer>

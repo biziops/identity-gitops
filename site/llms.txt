@@ -14,5 +14,6 @@
 
 - [Releases](https://github.com/biziops/identity-gitops/releases)
 - [Customer snapshots](https://github.com/biziops/identity-gitops/blob/main/customers/customers.json): Historical evidence for each deployment. Check current health separately.
+- [Customer deployment receipts](https://biziops.github.io/identity-gitops/customer-status/index.json): One entry per service with receipt date, published health snapshot, run link and Shields-compatible badge endpoint.
 - [Live acceptance](https://github.com/biziops/identity-gitops/blob/main/operations/live/README.md): Customer-local verification.
 - [简体中文](https://biziops.github.io/identity-gitops/zh-CN/)

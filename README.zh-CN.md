@@ -16,9 +16,11 @@ biziops 维护 PG Identity 和 PG Billing。Bifurcate 按授权配额记录用�
 ## 客户部署
 
 <!-- customer-deployments:start -->
-| 客户 | Identity | Billing | Bifurcate |
-| --- | --- | --- | --- |
-| RE8CH | [![identity-auth](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-auth-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48908387281)<br>[![identity-data](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-data-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017738941) | [![billing](https://biziops.github.io/identity-gitops/customer-status/re8ch-billing-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017497480)<br>[![payments](https://biziops.github.io/identity-gitops/customer-status/re8ch-payments-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48977982009) | [![metering](https://biziops.github.io/identity-gitops/customer-status/re8ch-metering-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
+| 客户 | 产品 | 交付记录 |
+| --- | --- | --- |
+| RE8CH | Identity | [![identity-auth](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-auth-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48908387281) [![identity-data](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-data-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017738941) |
+| RE8CH | Billing | [![billing](https://biziops.github.io/identity-gitops/customer-status/re8ch-billing-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017497480) [![payments](https://biziops.github.io/identity-gitops/customer-status/re8ch-payments-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48977982009) |
+| RE8CH | Bifurcate | [![metering](https://biziops.github.io/identity-gitops/customer-status/re8ch-metering-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
 <!-- customer-deployments:end -->
 
 上方状态徽章显示主分支契约测试结果。每个部署徽章显示单个服务的交付日期和最近一次公开的运行快照，并链接到该次交付记录，不是实时监控。查看[客户快照](customers/customers.json)了解历史状态，查看[线上验收](operations/live/README.md)了解业务验证方式。
