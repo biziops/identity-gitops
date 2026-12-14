@@ -93,6 +93,7 @@ spec:
   template:
     metadata:
       annotations:
+        identity.biziops.com/installation: '{"Organization":"re8ch","Installation":"eighti-runtime","Namespace":"tenant-infrastructure","Account":"eighti-runtime","AccountUID":"1342d85b-a955-4065-a00d-83b72437ec96","Audience":"urn:8i:re8ch:publicedge:service-register","TargetUID":"a1b5db4d-708a-4398-81eb-e9df35ae0407","Domain":"eighti.service.re8ch.com","Service":"eighti-service","Class":"service-pilot","ProbePath":"/readyz","ExpiresAt":"2027-01-14T00:00:00Z"}'
         scheduling.re8ch.com/placement-class: service-core-r640
       labels:
         app.kubernetes.io/component: gateway
@@ -103,8 +104,35 @@ spec:
         saas.re8ch.com/product: re8ch-auth
         saas.re8ch.com/tenant: auth
     spec:
+      serviceAccountName: biziops-installation-reviewer
+      automountServiceAccountToken: false
+      volumes:
+      - name: reviewer
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 600
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+              - key: ca.crt
+                path: ca.crt
+          - downwardAPI:
+              items:
+              - path: installation.json
+                fieldRef:
+                  fieldPath: metadata.annotations['identity.biziops.com/installation']
       containers:
-      - env:
+      - volumeMounts:
+        - name: reviewer
+          readOnly: true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        env:
+        - name: INSTALLATION_GRANT_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/installation.json
+        - name: IDENTITY_JOB_GRANTS
+          value: '[{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"8i-issue-collaboration.yml","Environment":"8i-pulsar","Actor":"Woomou","ActorID":"61690719","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"6836746671","AppID":"6197629","Operation":"wake","ExpiresAt":"2027-01-14T00:00:00Z"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"agent-town-task.yml","Environment":"8i-pulsar","Actor":"re8ch-enterprise-delivery[bot]","ActorID":"354557845","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"6836746671","AppID":"6197629","Operation":"reply","ExpiresAt":"2027-01-14T00:00:00Z"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"agent-town-task.yml","Environment":"8i-redshift","Actor":"re8ch-enterprise-delivery[bot]","ActorID":"354557845","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"6836746671","AppID":"6197635","Operation":"reply","ExpiresAt":"2027-01-14T00:00:00Z"}]'
         - name: IDENTITY_AUTH_INTERNAL_URL
           value: http://supabase-identity-auth.supabase-identity.svc.cluster.local:9999
         - name: PLATFORM_ORG_DEPENDENCIES_URL
@@ -496,7 +524,7 @@ spec:
             secretKeyRef:
               key: token
               name: agent-session-custody-client
-        image: ghcr.io/biziops/pg-identity@sha256:3fa1b9a75927f2876a89afb1c819dc3d4750e7e1c807bace53cd804c464c8c85
+        image: ghcr.io/biziops/pg-identity@sha256:539263fe865abfbc6a31c3a6f99ec47627c0d54aa64ab84c82b1c0333e06397e
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -686,6 +714,18 @@ spec:
     namespace: kube-system
     sectionName: auth-origin-https
   rules:
+  - backendRefs:
+    - name: re8ch-auth-gateway
+      port: 8080
+    matches:
+    - method: POST
+      path:
+        type: Exact
+        value: /auth/v1/job-decision
+    - method: POST
+      path:
+        type: Exact
+        value: /internal/v1/installation/decision
   - backendRefs:
     - name: re8ch-auth-gateway
       port: 8080
@@ -968,6 +1008,18 @@ spec:
     namespace: kube-system
     sectionName: auth-https
   rules:
+  - backendRefs:
+    - name: re8ch-auth-gateway
+      port: 8080
+    matches:
+    - method: POST
+      path:
+        type: Exact
+        value: /auth/v1/job-decision
+    - method: POST
+      path:
+        type: Exact
+        value: /internal/v1/installation/decision
   - backendRefs:
     - name: re8ch-auth-gateway
       port: 8080
