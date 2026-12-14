@@ -16,9 +16,11 @@ biziops maintains PG Identity and PG Billing. Bifurcate meters authorized usage 
 ## Customer deployments
 
 <!-- customer-deployments:start -->
-| Customer | Identity | Billing | Bifurcate |
-| --- | --- | --- | --- |
-| RE8CH | [![identity-auth](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-auth-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48908387281)<br>[![identity-data](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-data-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017738941) | [![billing](https://biziops.github.io/identity-gitops/customer-status/re8ch-billing-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017497480)<br>[![payments](https://biziops.github.io/identity-gitops/customer-status/re8ch-payments-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48977982009) | [![metering](https://biziops.github.io/identity-gitops/customer-status/re8ch-metering-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
+| Customer | Product | Deployment receipt |
+| --- | --- | --- |
+| RE8CH | Identity | [![identity-auth](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-auth-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48908387281) [![identity-data](https://biziops.github.io/identity-gitops/customer-status/re8ch-identity-data-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017738941) |
+| RE8CH | Billing | [![billing](https://biziops.github.io/identity-gitops/customer-status/re8ch-billing-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/49017497480) [![payments](https://biziops.github.io/identity-gitops/customer-status/re8ch-payments-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48977982009) |
+| RE8CH | Bifurcate | [![metering](https://biziops.github.io/identity-gitops/customer-status/re8ch-metering-deployment.svg)](https://github.com/biziops/identity-gitops/actions/runs/48974242629) |
 <!-- customer-deployments:end -->
 
 The status badges above track contract checks on main. Each deployment badge shows one service's receipt date and its last published runtime snapshot, and links to that delivery run; it is not live monitoring. See [customer snapshots](customers/customers.json) for historical observations and [live acceptance](operations/live/README.md) for business verification.
