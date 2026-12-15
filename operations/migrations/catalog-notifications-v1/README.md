@@ -1,7 +1,7 @@
 # Catalog commit notifications
 
-Apply `migration.sql` once to `re8ch_billing` through the existing reviewed
-`postgres_admin_sql` migration workflow. `resources.yaml` carries the identical
+Apply `migration.sql` once to `re8ch_billing` through the reviewed BiziOps
+billing delivery. `resources.yaml` carries the identical
 SQL for the existing bounded delivery path. No table columns, credentials,
 identity grants, OAuth registrations or per-tool migrations are added.
 

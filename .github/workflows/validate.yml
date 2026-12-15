@@ -29,6 +29,11 @@ jobs:
           export PATH="$(pg_config --bindir):$PATH"
           bash postgres/tests/check.sh
           python3 tests/native_sql_live.py
+      - name: Verify public Catalog activation and revocation
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- operations/migrations/catalog-* operations/releases/legacy-installation/inputs/billing-runtime-authority-migrations.yaml; then exit 0; fi
+          python3 operations/migrations/catalog-public-v1/verify_local.py
       - id: delta
         if: github.event_name != 'pull_request'
         env:

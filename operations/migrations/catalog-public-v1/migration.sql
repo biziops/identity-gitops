@@ -87,8 +87,18 @@ begin
       'revisionRef',revision_id,'activationSequence',reply.activation_sequence);
   elsif p_action='status' then
     select revision_ref into active_id from bifurcate.mcp_active_revisions where server_ref=server_id and owner_org_ref=p_owner;
+    if active_id=revision_id and exists (
+      select from bifurcate.mcp_revision_tools rt join bifurcate.mcp_tools t using(tool_ref,server_ref,owner_org_ref)
+      where rt.revision_ref=revision_id and left(t.tool_name,4)='oas_'
+    ) then
+      if to_regprocedure('bifurcate_api.openapi_revision_ready(text,text)') is null then
+        active_id:=null;
+      elsif not bifurcate_api.openapi_revision_ready(p_owner,revision_id) then
+        active_id:=null;
+      end if;
+    end if;
     return jsonb_build_object('registrationRef',registration_id,'serverRef',server_id,
-      'revisionRef',revision_id,'state',reg.state,'active',coalesce(reg.state='published' and active_id=revision_id,false));
+      'revisionRef',revision_id,'state',reg.state,'active',coalesce(binding.enabled and reg.state='published' and active_id=revision_id,false));
   end if;
   target:=case p_action when 'validate' then 'validated' when 'approve' then 'approved'
     when 'publish' then 'published' when 'withdraw' then
