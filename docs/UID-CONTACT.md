@@ -12,7 +12,13 @@ An installation with phone signup and a working SMS provider can accept a phone-
 
 The pinned [GoTrue admin create handler](https://github.com/supabase/auth/blob/v2.196.0/internal/api/admin.go#L404) requires an email or a phone. Anonymous accounts are disabled in the installation profile. There is no credential-free UID creation operation here. The administrative email-only API and phone self-registration are separate flows.
 
-## Add an optional address
+## Save an optional unverified address
+
+Use a current bearer session with the [identity RPC API](../api/identity/identity-organization.yaml). POST `{"p_email":"contact@example.invalid"}` to `/rpc/set_my_unverified_email` and read it with POST `{}` to `/rpc/my_unverified_email`. Use `{"p_email":null}` to clear it. The private value persists on the existing profile until changed or cleared. The response always reports `verified: false`. No message is sent, no address is reserved, and neither the current login nor recovery address changes. Do not route notifications or authentication to this field. It is independent of pending challenges and verified contacts.
+
+The [migration](../sql/100_identity_optional_email.sql) requires the session guard from migration 049. Run the [contact regression](../sql/tests/035_identity_contact.sql) only in an isolated test database after installing the new RPCs.
+
+## Verify an address separately
 
 Use the same authenticated subject throughout. Complete any required MFA step first.
 

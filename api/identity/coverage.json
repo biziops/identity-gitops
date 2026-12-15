@@ -65,6 +65,16 @@
           "operationId": "setMyAvatarSource"
         },
         {
+          "path": "/rpc/my_unverified_email",
+          "method": "POST",
+          "operationId": "myUnverifiedEmail"
+        },
+        {
+          "path": "/rpc/set_my_unverified_email",
+          "method": "POST",
+          "operationId": "setMyUnverifiedEmail"
+        },
+        {
           "path": "/rpc/begin_contact_verification",
           "method": "POST",
           "operationId": "beginContactVerification"
