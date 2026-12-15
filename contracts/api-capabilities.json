@@ -1246,6 +1246,26 @@
         "concurrent-duplicate"
       ],
       "evidence": []
+    },
+    {
+      "key": "commerce:bifurcate_catalog_action",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:bifurcate_catalog_mcp",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [

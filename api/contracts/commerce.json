@@ -16,6 +16,126 @@
     }
   ],
   "paths": {
+    "/v1/catalog/tools": {
+      "post": {
+        "operationId": "bifurcate_catalog_action",
+        "summary": "Manage an organization-scoped MCP tool registration",
+        "description": "Bearer only. Active organization owner or admin required. For submit use the\nsealed revision payload with serverRef, slug, displayName, serviceInstanceRef,\nrevisionRef, revisionNumber, definition, definitionSha256, audienceOrgRefs\nand tools. The sole audience must be the active organization. The platform\nmust bind the exact service and upstream before submission.\nRequest takes registrationRef, serverRef, revisionRef, operationKey,\nrequestSha256 and oauthClientRef. Other actions take registrationRef.\nApproval and publication require a different manager. Include the previous\nexpectedActiveRevisionRef when replacing a revision and reason for withdraw.\nOn uncertain writes read status before retrying.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "input"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "submit",
+                      "request",
+                      "validate",
+                      "approve",
+                      "publish",
+                      "activate",
+                      "status",
+                      "withdraw"
+                    ]
+                  },
+                  "input": {
+                    "type": "object",
+                    "minProperties": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped registration result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Missing or invalid bearer"
+          },
+          "403": {
+            "description": "Active manager required"
+          },
+          "415": {
+            "description": "JSON required"
+          },
+          "502": {
+            "description": "Catalog operation failed"
+          }
+        }
+      }
+    },
+    "/v1/catalog/mcp": {
+      "post": {
+        "operationId": "bifurcate_catalog_mcp",
+        "summary": "Stateless MCP JSON-RPC endpoint for bifurcate_catalog_action",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "jsonrpc",
+                  "method"
+                ],
+                "properties": {
+                  "jsonrpc": {
+                    "type": "string",
+                    "enum": [
+                      "2.0"
+                    ]
+                  },
+                  "method": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC result or error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Initialized notification accepted"
+          },
+          "401": {
+            "description": "Missing or invalid bearer"
+          },
+          "403": {
+            "description": "Active manager required"
+          }
+        }
+      }
+    },
     "/v1/healthz": {
       "get": {
         "operationId": "commerceHealth",

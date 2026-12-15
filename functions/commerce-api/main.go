@@ -79,6 +79,7 @@ type catalogIdentityContext struct {
 	Memberships     []struct {
 		TenantRef string `json:"tenantRef"`
 		Status    string `json:"status"`
+		Role      string `json:"role"`
 	} `json:"memberships"`
 }
 
@@ -122,6 +123,9 @@ func activeTenant(event nuclio.Event, subject string) (string, error) {
 }
 
 func activeTenantHeaders(bearer, cookie, subject string) (string, error) {
+	return resolveTenant(bearer, cookie, subject, false)
+}
+func resolveTenant(bearer, cookie, subject string, manage bool) (string, error) {
 	base := strings.TrimSuffix(env("RE8CH_AUTH_BASE_URL", "https://api.re8ch.com/auth"), "/")
 	req, _ := http.NewRequest("GET", base+"/v2/catalog-context", nil)
 	req.Header.Set("Authorization", bearer)
@@ -138,6 +142,9 @@ func activeTenantHeaders(bearer, cookie, subject string) (string, error) {
 	}
 	for _, membership := range ctx.Memberships {
 		if membership.TenantRef == ctx.ActiveTenantRef && membership.Status == "active" {
+			if manage && (ctx.ActiveTenantRef == "admin" || (membership.Role != "owner" && membership.Role != "admin")) {
+				return "", errors.New("tenant manager required")
+			}
 			return ctx.ActiveTenantRef, nil
 		}
 	}
@@ -274,6 +281,9 @@ func route(event nuclio.Event) nuclio.Response {
 			return response(503, map[string]any{"error": "commerce_unavailable"}, origin)
 		}
 		return response(200, map[string]any{"items": items}, origin)
+	}
+	if path == catalogPath || path == mcpPath {
+		return catalogRoute(event, path, origin)
 	}
 	id, err := authenticate(event)
 	if err != nil {

@@ -391,10 +391,20 @@
     {
       "id": "commerce",
       "source": "functions/commerce-api/openapi.yaml",
-      "sha256": "12289d7a9d23de71ca2223edf0b37979dfb97615a9240526a429b85b889e48e2",
+      "sha256": "a0c87fe5840a4eb04573e113028607ff6e4375f211a769153cd49803aa92c4b5",
       "owner": "billing",
       "server": "https://api.re8ch.com/commerce",
       "operations": [
+        {
+          "method": "POST",
+          "path": "/v1/catalog/tools",
+          "operationId": "bifurcate_catalog_action"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/catalog/mcp",
+          "operationId": "bifurcate_catalog_mcp"
+        },
         {
           "method": "GET",
           "path": "/v1/healthz",
@@ -451,7 +461,7 @@
           "operationId": "getCommerceOrder"
         }
       ],
-      "projectionSha256": "1df8d17b05beee1b823aaa881e2b780bcc470f5ce66764c7891f903e375e6adf"
+      "projectionSha256": "2797deaf58653f0a9c8fc072b3fa236eb5886d574ff9b2f1f81506ad8a58fb1f"
     },
     {
       "id": "tenant-native",

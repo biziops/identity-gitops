@@ -8,6 +8,53 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /v1/catalog/tools:
+    post:
+      operationId: bifurcate_catalog_action
+      summary: Manage an organization-scoped MCP tool registration
+      description: |
+        Bearer only. Active organization owner or admin required. For submit use the
+        sealed revision payload with serverRef, slug, displayName, serviceInstanceRef,
+        revisionRef, revisionNumber, definition, definitionSha256, audienceOrgRefs
+        and tools. The sole audience must be the active organization. The platform
+        must bind the exact service and upstream before submission.
+        Request takes registrationRef, serverRef, revisionRef, operationKey,
+        requestSha256 and oauthClientRef. Other actions take registrationRef.
+        Approval and publication require a different manager. Include the previous
+        expectedActiveRevisionRef when replacing a revision and reason for withdraw.
+        On uncertain writes read status before retrying.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, input]
+              properties:
+                action: {type: string, enum: [submit, request, validate, approve, publish, activate, status, withdraw]}
+                input: {type: object, minProperties: 1}
+      responses:
+        '200': {description: Scoped registration result, content: {application/json: {schema: {type: object}}}}
+        '400': {description: Invalid input}
+        '401': {description: Missing or invalid bearer}
+        '403': {description: Active manager required}
+        '415': {description: JSON required}
+        '502': {description: Catalog operation failed}
+  /v1/catalog/mcp:
+    post:
+      operationId: bifurcate_catalog_mcp
+      summary: Stateless MCP JSON-RPC endpoint for bifurcate_catalog_action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [jsonrpc, method], properties: {jsonrpc: {type: string, enum: ['2.0']}, method: {type: string}}}
+      responses:
+        '200': {description: JSON-RPC result or error, content: {application/json: {schema: {type: object}}}}
+        '202': {description: Initialized notification accepted}
+        '401': {description: Missing or invalid bearer}
+        '403': {description: Active manager required}
   /v1/healthz:
     get:
       operationId: commerceHealth
