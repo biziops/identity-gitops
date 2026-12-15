@@ -67,6 +67,17 @@
       "evidence": []
     },
     {
+      "key": "identity-users:bindManagedUserEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
       "key": "identity-users:setUserPassword",
       "requires": [
         "schema",

@@ -106,6 +106,9 @@ func v2Users(event nuclio.Event, path string) nuclio.Response {
 	if json.Unmarshal(grant.Body, &session) != nil || !session.Admin {
 		return errorResp(403, "forbidden", "Platform admin session required", origin)
 	}
+	if strings.HasSuffix(path, "/bind-managed-email") {
+		return bindManagedUserEmail(event, path, session.Subject, origin)
+	}
 	method := event.GetMethod()
 	id := strings.TrimPrefix(path, "/v2/users")
 	confirmEmail := false
