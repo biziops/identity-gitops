@@ -111,6 +111,28 @@
       "evidence": []
     },
     {
+      "key": "identity-organizations-rpc:myUnverifiedEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:setMyUnverifiedEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
       "key": "identity-organizations-rpc:beginContactVerification",
       "requires": [
         "schema",

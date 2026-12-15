@@ -51,7 +51,7 @@
     {
       "id": "identity-organizations-rpc",
       "source": "openapi/identity-organization.yaml",
-      "sha256": "31e6d0412d223a1b44acaaeb0366b5ffde8b7b09dd245b6c9579e54800088a0f",
+      "sha256": "25b7287a8620bca06f89c7d1e52da161a5735c885cc5cd71289290c460b556d8",
       "owner": "identity",
       "server": "https://db-rw.re8ch.com/identity/rest/v1",
       "operations": [
@@ -69,6 +69,16 @@
           "method": "POST",
           "path": "/rpc/set_my_avatar_source",
           "operationId": "setMyAvatarSource"
+        },
+        {
+          "method": "POST",
+          "path": "/rpc/my_unverified_email",
+          "operationId": "myUnverifiedEmail"
+        },
+        {
+          "method": "POST",
+          "path": "/rpc/set_my_unverified_email",
+          "operationId": "setMyUnverifiedEmail"
         },
         {
           "method": "POST",
@@ -136,7 +146,7 @@
           "operationId": "archiveOrganization"
         }
       ],
-      "projectionSha256": "1b2b1a8798955133696072aeec089e86b5098e0f8fd21f8e39174c1640e4b288"
+      "projectionSha256": "3f6cd94b53353788e670843461baa675a9345d31f7f6eabc55b500eff0dfd173"
     },
     {
       "id": "identity-privacy",

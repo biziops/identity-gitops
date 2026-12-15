@@ -673,6 +673,10 @@
     "sql/099_identity_market.sql": {
       "scope": "billing-structural",
       "reason": "Session-bound service orders and subscriptions across separate Identity and Billing databases."
+    },
+    "sql/100_identity_optional_email.sql": {
+      "scope": "outside-billing",
+      "reason": "Private unverified identity profile attribute and caller-scoped contact RPCs only. No billing data or commercial decisions."
     }
   }
 }

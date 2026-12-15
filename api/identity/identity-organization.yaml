@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: RE8CH identity organization management
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Browser-facing PostgREST RPC contract. Organization authority is derived
     from the single core.organization_members grant table and parent_ref tree.
@@ -69,6 +69,44 @@ paths:
                 p_source: {type: string, enum: [generated, google, apple]}
       responses:
         '200': {description: Updated profile}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/my_unverified_email:
+    post:
+      operationId: myUnverifiedEmail
+      summary: Read the caller's private unverified address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, maxProperties: 0}
+      responses:
+        '200':
+          description: Optional address with no login or recovery authority
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnverifiedEmail'}
+        default: {$ref: '#/components/responses/Error'}
+  /rpc/set_my_unverified_email:
+    post:
+      operationId: setMyUnverifiedEmail
+      summary: Save a private optional address without sending a challenge
+      description: Pass null to clear. This does not reserve an address or change any verified contact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_email]
+              properties:
+                p_email: {type: string, format: email, maxLength: 254, nullable: true}
+      responses:
+        '200':
+          description: Saved optional address
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnverifiedEmail'}
         default: {$ref: '#/components/responses/Error'}
   /rpc/begin_contact_verification:
     post:
@@ -388,6 +426,13 @@ components:
               parentRef: {type: string, nullable: true, minLength: 1, maxLength: 80}
               displayName: {type: string}
   schemas:
+    UnverifiedEmail:
+      type: object
+      required: [email, verified]
+      additionalProperties: false
+      properties:
+        email: {type: string, format: email, nullable: true}
+        verified: {type: boolean, enum: [false]}
     OrgRef: {type: string, minLength: 1, maxLength: 80}
     MemberRole: {type: string, enum: [owner, admin, member, billing]}
     ScopedPermission:
