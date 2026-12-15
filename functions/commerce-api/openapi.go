@@ -25,7 +25,7 @@ func commerceOpenAPIMethodAllowed(path, method string) (bool, bool, string) {
 		allowed = map[string]bool{"GET": true}
 	case path == "/v1/orders":
 		allowed = map[string]bool{"GET": true, "POST": true}
-	case path == "/v1/service-orders" || path == "/v1/mini/service-orders":
+	case path == catalogPath || path == mcpPath || path == "/v1/service-orders" || path == "/v1/mini/service-orders":
 		allowed = map[string]bool{"POST": true}
 	case path == "/v1/admin/channels":
 		allowed = map[string]bool{"GET": true}
