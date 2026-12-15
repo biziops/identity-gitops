@@ -502,7 +502,7 @@ spec:
           value: '[{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"8i-issue-collaboration.yml","Environment":"8i-pulsar","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197629","Operation":"reply"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"agent-town-task.yml","Environment":"8i-pulsar","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197629","Operation":"reply"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"8i-issue-collaboration.yml","Environment":"8i-redshift","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197635","Operation":"reply"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"agent-town-task.yml","Environment":"8i-redshift","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197635","Operation":"reply"}]'
         - name: INSTALLATION_GRANT_FILE
           value: /var/run/secrets/kubernetes.io/serviceaccount/installation.json
-        image: ghcr.io/biziops/pg-identity@sha256:180a3fb5c67ca32eefe54738a60a3250a9de06ef555f908bebaf6823e0dcbc98
+        image: ghcr.io/biziops/pg-identity@sha256:ffb27655798e40a61ea17e17e9a2cb4764028cf9525580a018eef88ad975d4e6
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
