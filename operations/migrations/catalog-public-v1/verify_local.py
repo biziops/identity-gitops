@@ -1,5 +1,6 @@
 """Exercise the catalog chain in a private, disposable PostgreSQL cluster."""
 import os
+import yaml
 from pathlib import Path
 import subprocess
 import tempfile
@@ -37,10 +38,17 @@ def main():
         run("pg_ctl", "-D", data, "-l", Path(work) / "server.log",
             "-o", f"-k {work} -c listen_addresses=''", "-w", "start")
         try:
-            run("psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-c", SETUP,
+            source = HERE.parents[1] / "releases/legacy-installation/inputs/billing-runtime-authority-migrations.yaml"
+            with source.open() as stream:
+                authority, = [doc["data"]["migration.sql"] for doc in yaml.safe_load_all(stream)
+                              if "bifurcate.tool_publications" in doc.get("data", {}).get("migration.sql", "")]
+            run("psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-c", SETUP, "-c", "create extension pgcrypto", "-c", authority,
                 "-f", "../catalog-audience-v3/migration.sql",
                 "-f", "../catalog-notifications-v1/migration.sql",
-                "-f", "migration.sql", "-f", "migration.sql", "-f", "test.sql")
+                "-f", "migration.sql", "-f", "migration.sql", "-f", "test.sql",
+                "-f", "../catalog-openapi-v1/migration.sql",
+                "-f", "../catalog-openapi-v1/migration.sql",
+                "-f", "../catalog-openapi-v1/test.sql")
         finally:
             run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
     print("PASS: isolated catalog audience, notifications and public lifecycle")
