@@ -20,7 +20,7 @@
       "post": {
         "operationId": "bifurcate_catalog_action",
         "summary": "Manage an organization-scoped MCP tool registration",
-        "description": "Bearer only. Active organization owner or admin required. For submit use the\nsealed revision payload with serverRef, slug, displayName, serviceInstanceRef,\nrevisionRef, revisionNumber, definition, definitionSha256, audienceOrgRefs\nand tools. The sole audience must be the active organization. The platform\nmust bind the exact service and upstream before submission.\nRequest takes registrationRef, serverRef, revisionRef, operationKey,\nrequestSha256 and oauthClientRef. Other actions take registrationRef.\nApproval and publication require a different manager. Include the previous\nexpectedActiveRevisionRef when replacing a revision and reason for withdraw.\nOn uncertain writes read status before retrying.\n",
+        "description": "Bearer only. Active organization owner or admin required. For register supply\nname (enabled service slug), operationKey (unique within the organization),\nrevisionNumber (positive integer) and tools (1 to 256 objects containing\nname, inputSchema and optional description). The server resolves the bound\nservice and submits a revision and review request in one transaction.\nAn identical replay by the same actor returns the original references and\ncurrent state. Use a fresh key for a changed revision. For submit use the\nsealed revision payload with serverRef, slug, displayName, serviceInstanceRef,\nrevisionRef, revisionNumber, definition, definitionSha256, audienceOrgRefs\nand tools. The sole audience must be the active organization. The platform\nmust bind the exact service and upstream before submission.\nRequest takes registrationRef, serverRef, revisionRef, operationKey,\nrequestSha256 and oauthClientRef. Other actions take registrationRef.\nApproval and publication require a different manager. Include the previous\nexpectedActiveRevisionRef when replacing a revision and reason for withdraw.\nOn uncertain writes read status before retrying.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -36,6 +36,7 @@
                   "action": {
                     "type": "string",
                     "enum": [
+                      "register",
                       "submit",
                       "request",
                       "validate",

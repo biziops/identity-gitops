@@ -13,7 +13,13 @@ paths:
       operationId: bifurcate_catalog_action
       summary: Manage an organization-scoped MCP tool registration
       description: |
-        Bearer only. Active organization owner or admin required. For submit use the
+        Bearer only. Active organization owner or admin required. For register supply
+        name (enabled service slug), operationKey (unique within the organization),
+        revisionNumber (positive integer) and tools (1 to 256 objects containing
+        name, inputSchema and optional description). The server resolves the bound
+        service and submits a revision and review request in one transaction.
+        An identical replay by the same actor returns the original references and
+        current state. Use a fresh key for a changed revision. For submit use the
         sealed revision payload with serverRef, slug, displayName, serviceInstanceRef,
         revisionRef, revisionNumber, definition, definitionSha256, audienceOrgRefs
         and tools. The sole audience must be the active organization. The platform
@@ -32,7 +38,7 @@ paths:
               additionalProperties: false
               required: [action, input]
               properties:
-                action: {type: string, enum: [submit, request, validate, approve, publish, activate, status, withdraw]}
+                action: {type: string, enum: [register, submit, request, validate, approve, publish, activate, status, withdraw]}
                 input: {type: object, minProperties: 1}
       responses:
         '200': {description: Scoped registration result, content: {application/json: {schema: {type: object}}}}

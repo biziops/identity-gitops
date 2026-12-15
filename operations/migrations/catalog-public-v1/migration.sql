@@ -31,13 +31,80 @@ declare
   reply record;
   target text;
   active_id text;
+  operation text;
+  fingerprint text;
+  tool jsonb;
+  sealed_tools jsonb := '[]';
+  descriptor jsonb;
+  tool_id text;
 begin
   if p_owner is null or p_owner='admin' or p_actor is null or p_action is null
-     or p_action not in ('submit','request','validate','approve','publish','activate','withdraw','status')
+     or p_action not in ('register','submit','request','validate','approve','publish','activate','withdraw','status')
      or jsonb_typeof(p_input) is distinct from 'object' or octet_length(p_input::text)>1048576 then
     raise exception 'invalid catalog action' using errcode='22023';
   end if;
-  if p_action not in ('submit','request') then
+  if p_action='register' then
+    if not p_input ?& array['name','operationKey','revisionNumber','tools']
+       or p_input - array['name','operationKey','revisionNumber','tools'] <> '{}'
+       or jsonb_typeof(p_input->'name') <> 'string'
+       or jsonb_typeof(p_input->'operationKey') <> 'string'
+       or length(btrim(p_input->>'operationKey')) not between 1 and 200
+       or jsonb_typeof(p_input->'revisionNumber') <> 'number'
+       or p_input->>'revisionNumber' !~ '^[1-9][0-9]{0,8}$'
+       or jsonb_typeof(p_input->'tools') <> 'array'
+       or jsonb_array_length(p_input->'tools') not between 1 and 256 then
+      raise exception 'invalid registration input' using errcode='22023';
+    end if;
+    -- Lock the tenant binding through both writes. The caller never selects a URL or audience.
+    select * into strict binding from bifurcate.mcp_public_bindings
+      where owner_org_ref=p_owner and slug=p_input->>'name' and enabled for update;
+    server_id:=binding.server_ref;
+    operation:=p_input->>'operationKey';
+    fingerprint:=bifurcate.mcp_json_sha256(jsonb_build_array(p_input,server_id,
+        binding.service_instance_ref,binding.definition));
+    select * into reg from bifurcate.mcp_catalog_registrations
+      where owner_org_ref=p_owner and operation_key=operation;
+    if found then
+      if reg.requested_by_subject<>p_actor or reg.request_sha256<>fingerprint
+         or reg.server_ref<>server_id or reg.registration_ref<>'mcpreg_'||left(fingerprint,32) then
+        raise exception 'operation key conflict' using errcode='23505';
+      end if;
+      return jsonb_build_object('serverRef',server_id,'revisionRef',reg.revision_ref,
+        'registrationRef',reg.registration_ref,'state',reg.state,'idempotentReplay',true);
+    end if;
+    registration_id:='mcpreg_'||left(fingerprint,32);
+    revision_id:='mcprev_'||left(fingerprint,32);
+    for tool in select value from jsonb_array_elements(p_input->'tools') loop
+      if jsonb_typeof(tool)<>'object' or not tool ?& array['name','inputSchema']
+         or tool-array['name','inputSchema','description'] <> '{}'
+         or jsonb_typeof(tool->'name') <> 'string'
+         or tool->>'name' !~ '^[A-Za-z0-9_.:-]{1,128}$'
+         or jsonb_typeof(tool->'inputSchema') <> 'object'
+         or (tool ? 'description' and jsonb_typeof(tool->'description') <> 'string') then
+        raise exception 'invalid tool descriptor' using errcode='22023';
+      end if;
+      select tool_ref into tool_id from bifurcate.mcp_tools
+        where server_ref=server_id and tool_name=tool->>'name' and owner_org_ref=p_owner;
+      descriptor:=jsonb_build_object('upstreamName',tool->>'name','description',coalesce(tool->>'description',''));
+      sealed_tools:=sealed_tools||jsonb_build_array(jsonb_build_object(
+        'toolRef',coalesce(tool_id,'mcptool_'||replace(gen_random_uuid()::text,'-','')),
+        'name',tool->>'name','inputSchema',tool->'inputSchema','toolDefinition',descriptor,
+        'schemaSha256',bifurcate.mcp_json_sha256(tool->'inputSchema'),
+        'toolDefinitionSha256',bifurcate.mcp_json_sha256(descriptor)));
+    end loop;
+    perform bifurcate_api.submit_mcp_server_revision(p_owner,p_actor,jsonb_build_object(
+      'serverRef',server_id,'slug',binding.slug,'displayName',coalesce(
+        (select display_name from bifurcate.mcp_servers where server_ref=server_id and owner_org_ref=p_owner),binding.slug),
+      'serviceInstanceRef',binding.service_instance_ref,'revisionRef',revision_id,
+      'revisionNumber',p_input->'revisionNumber','definition',binding.definition,
+      'definitionSha256',bifurcate.mcp_json_sha256(binding.definition),
+      'audienceOrgRefs',jsonb_build_array(p_owner),'tools',sealed_tools));
+    select * into strict reply from bifurcate_api.request_mcp_catalog_registration(
+      registration_id,p_owner,server_id,revision_id,p_actor,operation,fingerprint,binding.definition->>'bindingRef');
+    return jsonb_build_object('serverRef',server_id,'revisionRef',revision_id,
+      'registrationRef',registration_id,'state',reply.state,'idempotentReplay',reply.idempotent_replay);
+  end if;
+  if p_action not in ('register','submit','request') then
     if p_input - array['registrationRef','expectedActiveRevisionRef','reason'] <> '{}' then
       raise exception 'unexpected parameters' using errcode='22023';
     end if;
