@@ -6,7 +6,7 @@
     {
       "id": "identity-users",
       "source": "openapi/identity-users.yaml",
-      "sha256": "e88d667e337eff7001058b8f7235449db538a49ef956775e1e2c5195cf423b1f",
+      "sha256": "d7b981824463d783c4a7642cf891b29d9ae1b644ab95d31b2057f5e6f111b9f0",
       "owner": "identity",
       "server": "https://api.re8ch.com/auth",
       "operations": [
@@ -42,11 +42,16 @@
         },
         {
           "method": "POST",
+          "path": "/v2/users/{userId}/bind-managed-email",
+          "operationId": "bindManagedUserEmail"
+        },
+        {
+          "method": "POST",
           "path": "/v2/users/{userId}/set-password",
           "operationId": "setUserPassword"
         }
       ],
-      "projectionSha256": "0d9f33f9a3a7f3dc4ddf4d830663354e7790043f07452fbd728ac79f28f07862"
+      "projectionSha256": "9105f281c566e206e609ad267eea69b5dad6c1712e8b06400c4e6e4e129369c7"
     },
     {
       "id": "identity-organizations-rpc",

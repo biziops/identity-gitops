@@ -36,6 +36,11 @@
           "operationId": "confirmUserEmail"
         },
         {
+          "path": "/v2/users/{userId}/bind-managed-email",
+          "method": "POST",
+          "operationId": "bindManagedUserEmail"
+        },
+        {
           "path": "/v2/users/{userId}/set-password",
           "method": "POST",
           "operationId": "setUserPassword"

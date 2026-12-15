@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: RE8CH platform identity user administration
-  version: 1.1.0
+  version: 1.2.0
   description: Admin login session required. User creation is unverified by default;
     an administrator may explicitly confirm a single created user. Existing-user
     confirmation requires an exact UUID and expected email. Confirmation does not
@@ -245,6 +245,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '405': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v2/users/{userId}/bind-managed-email:
+    parameters:
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: bindManagedUserEmail
+      description: >-
+        A platform administrator attests to a mailbox allocated to this UID.
+        Verify the account reference, domain and address with the mail provider
+        before calling. The identity server never forwards the bearer to the mail
+        provider. The reference is audited by digest. This operation sets or
+        confirms the GoTrue email and never sets passwords. A different existing
+        address conflicts. Serialize changes per UID across writers because the
+        upstream admin API does not accept revision preconditions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedEmail, mailboxRef]
+              properties:
+                expectedEmail:
+                  type: string
+                  format: email
+                  maxLength: 254
+                mailboxRef:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+      responses:
+        '200':
+          description: Confirmed login address verified by GoTrue readback
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [userId, email, mailboxRef, bound, verified]
+                properties:
+                  userId: {type: string, format: uuid}
+                  email: {type: string, format: email}
+                  mailboxRef: {type: string}
+                  bound: {type: boolean, enum: [true]}
+                  verified: {type: boolean, enum: [true]}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
