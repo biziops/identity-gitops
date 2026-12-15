@@ -111,7 +111,7 @@ spec:
         - name: HTTP_PROXY
           value: http://mihomos-node-cn-local.egress-fabric.svc.cluster.local:17891
         - name: NO_PROXY
-          value: localhost,127.0.0.1,::1,.svc,.cluster.local,id.re8ch.com,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+          value: localhost,127.0.0.1,::1,.svc,.cluster.local,id.re8ch.com,api.re8ch.com,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
         - name: GOTRUE_DB_DRIVER
           value: postgres
         - name: GOTRUE_DB_DATABASE_URL
