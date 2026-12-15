@@ -13,7 +13,9 @@
     "functions/payment-registry-api/main.go",
     "functions/commerce-api/main.go",
     "functions/payment-registry-api/occupancy.go",
-    "functions/payment-registry-api/billing_tokenreview.go"
+    "functions/payment-registry-api/billing_tokenreview.go",
+    "functions/commerce-api/catalog.go",
+    "operations/migrations/catalog-public-v1/migration.sql"
   ],
   "structuralSources": {
     "sql/048_billing_credit_settlement.sql": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301",
@@ -41,7 +43,7 @@
     "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
     "functions/payment-registry-api/bifurcate_api.go": "bc01984b4a0c51b586751ba5b88ee81011edae63d9f73a16d501e105b5b8085e",
     "functions/payment-registry-api/main.go": "1f075d52be1e6206c5a707fc53c4cbb14cb5346fb83c443469a6e7bd3ab59995",
-    "functions/commerce-api/main.go": "5b468f0e4366f90222d223e5de4de00e71a44f246de2b8853b23e1b2e6b29572",
+    "functions/commerce-api/main.go": "71d3b3717c5ef9d9dc7f2951c6e3c127197cc40e7c85f4e832c49fa38b94b542",
     "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",
     "sql/079_billing_exact_credit_rationals.sql": "2d504819a116b0d11644322f6ae10a1e38878fa5b970e184254ed9998d78ea46",
     "sql/080_billing_pool_treasury.sql": "6122c143130953233825a09871e16d69d12f1e8c63a747ee59819508e960ed79",
@@ -65,7 +67,9 @@
     "sql/096_identity_native_books.sql": "fae13282bc5c9c8a88d7b41315b21f17fc535b03a81e925e78fde3c10296d13b",
     "sql/097_billing_quota_scope.sql": "30e20ca4d467615b68f099647599ee268d775707c274e6426bb0917b60cf9471",
     "sql/098_billing_market.sql": "f87c679fb44a7d0e6ba33279a77c3d993c7e3b8410fc3da79cbae5af85f8a934",
-    "sql/099_identity_market.sql": "48f15c1d56ff8897b82280bec0f87aafb36c16403bd6f3f7bd2dcc4eb850f4ca"
+    "sql/099_identity_market.sql": "48f15c1d56ff8897b82280bec0f87aafb36c16403bd6f3f7bd2dcc4eb850f4ca",
+    "functions/commerce-api/catalog.go": "fe256c064930d1c7fdcc5b8163b6944ba1d3a940fe0e41ff0523c23c9c408ed5",
+    "operations/migrations/catalog-public-v1/migration.sql": "b40a2b38784a29c687d9226da45b0e994240f3f38d74615b08f296dfa97fee50"
   },
   "invariants": [
     {

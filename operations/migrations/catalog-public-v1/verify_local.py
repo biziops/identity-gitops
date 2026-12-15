@@ -1,0 +1,50 @@
+"""Exercise the catalog chain in a private, disposable PostgreSQL cluster."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+SETUP = """
+CREATE ROLE re8ch_billing_owner;
+CREATE ROLE re8ch_billing_migrator;
+CREATE ROLE billing_commerce_runtime;
+GRANT re8ch_billing_owner TO re8ch_billing_migrator;
+GRANT billing_commerce_runtime TO re8ch_billing_migrator WITH ADMIN OPTION;
+ALTER DATABASE postgres OWNER TO re8ch_billing_owner;
+CREATE SCHEMA commerce_api AUTHORIZATION re8ch_billing_migrator;
+GRANT USAGE ON SCHEMA commerce_api TO billing_commerce_runtime;
+"""
+
+
+def main():
+    pg = Path(subprocess.check_output(
+        [os.getenv("PG_CONFIG", "pg_config"), "--bindir"], text=True
+    ).strip())
+    # Do not inherit libpq connection/service options or user psql profiles.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
+    with tempfile.TemporaryDirectory(prefix="catalog-hc-", dir="/tmp") as work:
+        data = Path(work) / "data"
+        env.update(PGHOST=work, PGDATABASE="postgres", PGUSER="postgres",
+                   PGOPTIONS="-c client_min_messages=warning")
+
+        def run(binary, *args, **kwargs):
+            subprocess.run([pg / binary, *args], cwd=HERE, env=env,
+                           check=True, text=True, **kwargs)
+
+        run("initdb", "-D", data, "--no-locale", "-E", "UTF8", "-U", "postgres",
+            "--auth-local=trust", "--auth-host=reject", stdout=subprocess.DEVNULL)
+        run("pg_ctl", "-D", data, "-l", Path(work) / "server.log",
+            "-o", f"-k {work} -c listen_addresses=''", "-w", "start")
+        try:
+            run("psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-c", SETUP,
+                "-f", "../catalog-audience-v3/migration.sql",
+                "-f", "../catalog-notifications-v1/migration.sql",
+                "-f", "migration.sql", "-f", "migration.sql", "-f", "test.sql")
+        finally:
+            run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
+    print("PASS: isolated catalog audience, notifications and public lifecycle")
+
+
+if __name__ == "__main__":
+    main()
