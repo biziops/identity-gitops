@@ -9,6 +9,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/mail"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -99,12 +101,19 @@ func identityServiceAuth() string {
 	return "Bearer " + input + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
+var signupCode = regexp.MustCompile("^[0-9]{6,10}$")
+var signupSubject = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")
+
 func v2SendEmailHook(event nuclio.Event) nuclio.Response {
 	if err := verifyIdentityEmailHook(event); err != nil {
 		return errorResp(401, "invalid_hook", err.Error(), "")
 	}
 	var payload struct {
 		User struct {
+			EmailConfirmedAt *string `json:"email_confirmed_at"`
+			Metadata         struct {
+				Provider string `json:"provider"`
+			} `json:"app_metadata"`
 			ID       string `json:"id"`
 			Email    string `json:"email"`
 			NewEmail string `json:"new_email"`
@@ -130,12 +139,22 @@ func v2SendEmailHook(event nuclio.Event) nuclio.Response {
 	if to == "" || code == "" {
 		return errorResp(400, "invalid_payload", "Email destination or code missing", "")
 	}
-	allowed, err := emailHookAuthorized(payload.User.ID, to, action)
-	if err != nil {
-		return errorResp(503, "contact_authority_unavailable", "Contact authority unavailable", "")
-	}
-	if !allowed {
-		return errorResp(403, "email_not_verified", "Email is not a verified contact", "")
+	if action == "signup" {
+		// GoTrue sends this signed challenge before the signup transaction commits.
+		// Delivery proves no ownership and grants no contact or login privileges.
+		addr, err := mail.ParseAddress(to)
+		if payload.User.Metadata.Provider != "email" || payload.User.EmailConfirmedAt != nil || payload.User.NewEmail != "" || payload.EmailData.TokenNew != "" ||
+			!signupSubject.MatchString(payload.User.ID) || err != nil || addr.Address != to || len(to) > 254 || !signupCode.MatchString(code) {
+			return errorResp(403, "invalid_signup", "Expected an initial email signup challenge", "")
+		}
+	} else {
+		allowed, err := emailHookAuthorized(payload.User.ID, to, action)
+		if err != nil {
+			return errorResp(503, "contact_authority_unavailable", "Contact authority unavailable", "")
+		}
+		if !allowed {
+			return errorResp(403, "email_not_verified", "Email is not a verified contact", "")
+		}
 	}
 	if err := sendOTP(otpMail{To: to, Code: code, Service: "RE8CH Auth", ExpiresAt: time.Now().Add(10 * time.Minute)}); err != nil {
 		return errorResp(503, "email_delivery_failed", "Email delivery failed", "")
