@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -138,7 +139,8 @@ func v2CatalogContext(event nuclio.Event) nuclio.Response {
 		Role      string `json:"tenant_role"`
 		Active    bool   `json:"is_active"`
 	}
-	if err := v2GetJSON(identityROURL+"/rpc/my_tenant_runtime_contexts", auth, &contexts); err != nil {
+	// This VOLATILE RPC persists the first active organization under a lock.
+	if err := agentBootstrapJSON(context.Background(), identityRWURL+"/rpc/my_tenant_runtime_contexts", auth, struct{}{}, &contexts); err != nil {
 		return errorResp(503, "identity_projection_unavailable", "Identity organization context is unavailable", origin)
 	}
 	memberships := make([]map[string]any, 0, len(contexts))
