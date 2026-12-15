@@ -57,6 +57,12 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "Select an active organization"
+          },
+          "503": {
+            "description": "Catalog identity context unavailable"
+          },
           "200": {
             "description": "Scoped registration result",
             "content": {
@@ -115,6 +121,12 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "Select an active organization"
+          },
+          "503": {
+            "description": "Catalog identity context unavailable"
+          },
           "200": {
             "description": "JSON-RPC result or error",
             "content": {

@@ -391,7 +391,7 @@
     {
       "id": "commerce",
       "source": "functions/commerce-api/openapi.yaml",
-      "sha256": "e19f8611484833e979717468ca792e3fa8086be66eec62fc9b40d8e9475897c0",
+      "sha256": "70603e73b056b77102791030fc204fc864af723ea6bee8046c5e2ab72ce901e3",
       "owner": "billing",
       "server": "https://api.re8ch.com/commerce",
       "operations": [
@@ -461,7 +461,7 @@
           "operationId": "getCommerceOrder"
         }
       ],
-      "projectionSha256": "871ad8f68f77ff4763e71d7cb5d93a26a02da31d7a4907e838802d2d6e144097"
+      "projectionSha256": "6c40c00d65c6de7219386b21fbdcb5cbbb958800e31e83f36e8aba2f1bf7ab3c"
     },
     {
       "id": "tenant-native",

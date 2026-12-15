@@ -22,6 +22,17 @@ func TestPublicCatalog(t *testing.T) {
 		case "/v2/me":
 			fmt.Fprintf(w, `{"identity":{"subject":%q}}`, subject)
 		case "/v2/catalog-context":
+			switch r.Header.Get("Authorization") {
+			case "Bearer unavailable":
+				w.WriteHeader(503)
+				return
+			case "Bearer unselected":
+				w.WriteHeader(409)
+				return
+			case "Bearer expired":
+				w.WriteHeader(401)
+				return
+			}
 			role := "owner"
 			if r.Header.Get("Authorization") == "Bearer viewer" {
 				role = "member"
@@ -62,6 +73,11 @@ func TestPublicCatalog(t *testing.T) {
 		}
 	}
 	const args = `{"action":"status","input":{"registrationRef":"mcpreg_44444444444444444444444444444444"}}`
+	for _, endpoint := range []string{catalogPath, mcpPath} {
+		send(endpoint, "Bearer unavailable", args, 503, "catalog_context_unavailable")
+		send(endpoint, "Bearer unselected", args, 409, "active_organization_required")
+		send(endpoint, "Bearer expired", args, 401, "unauthorized")
+	}
 	send(catalogPath, "", args, 401, "bearer_required")
 	send(catalogPath, "Bearer viewer", args, 403, "tenant_manager_required")
 	send(catalogPath, "Bearer owner", `{"owner":"other","action":"submit","input":{"x":1}}`, 400, "invalid_catalog_input")

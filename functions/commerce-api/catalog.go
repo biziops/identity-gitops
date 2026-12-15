@@ -45,7 +45,16 @@ func catalogRoute(event nuclio.Event, path, origin string) nuclio.Response {
 	}
 	owner, err := resolveTenant(bearer, "", id.Subject, true)
 	if err != nil {
-		return fail(403, "tenant_manager_required")
+		switch err {
+		case errCatalogUnavailable:
+			return fail(503, "catalog_context_unavailable")
+		case errCatalogSelection:
+			return fail(409, "active_organization_required")
+		case errCatalogSession:
+			return fail(401, "unauthorized")
+		default:
+			return fail(403, "tenant_manager_required")
+		}
 	}
 	var rpcID json.RawMessage
 	reply := func(key string, value any) nuclio.Response {

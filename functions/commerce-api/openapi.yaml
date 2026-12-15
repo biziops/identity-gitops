@@ -41,6 +41,8 @@ paths:
                 action: {type: string, enum: [register, submit, request, validate, approve, publish, activate, status, withdraw]}
                 input: {type: object, minProperties: 1}
       responses:
+        '409': {description: Select an active organization}
+        '503': {description: Catalog identity context unavailable}
         '200': {description: Scoped registration result, content: {application/json: {schema: {type: object}}}}
         '400': {description: Invalid input}
         '401': {description: Missing or invalid bearer}
@@ -57,6 +59,8 @@ paths:
           application/json:
             schema: {type: object, required: [jsonrpc, method], properties: {jsonrpc: {type: string, enum: ['2.0']}, method: {type: string}}}
       responses:
+        '409': {description: Select an active organization}
+        '503': {description: Catalog identity context unavailable}
         '200': {description: JSON-RPC result or error, content: {application/json: {schema: {type: object}}}}
         '202': {description: Initialized notification accepted}
         '401': {description: Missing or invalid bearer}

@@ -125,6 +125,13 @@ func activeTenant(event nuclio.Event, subject string) (string, error) {
 func activeTenantHeaders(bearer, cookie, subject string) (string, error) {
 	return resolveTenant(bearer, cookie, subject, false)
 }
+
+var (
+	errCatalogUnavailable = errors.New("catalog identity context unavailable")
+	errCatalogSelection   = errors.New("active organization required")
+	errCatalogSession     = errors.New("catalog session rejected")
+)
+
 func resolveTenant(bearer, cookie, subject string, manage bool) (string, error) {
 	base := strings.TrimSuffix(env("RE8CH_AUTH_BASE_URL", "https://api.re8ch.com/auth"), "/")
 	req, _ := http.NewRequest("GET", base+"/v2/catalog-context", nil)
@@ -132,13 +139,21 @@ func resolveTenant(bearer, cookie, subject string, manage bool) (string, error) 
 	req.Header.Set("Cookie", cookie)
 	res, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", errCatalogUnavailable
 	}
 	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusUnauthorized:
+		return "", errCatalogSession
+	case http.StatusConflict:
+		return "", errCatalogSelection
+	case http.StatusForbidden:
+		return "", errors.New("catalog context forbidden")
+	}
 	var ctx catalogIdentityContext
 	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&ctx) != nil ||
 		ctx.UserID != subject || ctx.ActiveTenantRef == "" {
-		return "", errors.New("invalid catalog identity context")
+		return "", errCatalogUnavailable
 	}
 	for _, membership := range ctx.Memberships {
 		if membership.TenantRef == ctx.ActiveTenantRef && membership.Status == "active" {
