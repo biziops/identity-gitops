@@ -32,6 +32,9 @@ ACTIVE_RELEASES = frozenset({
 })
 
 
+PUBLISHABLE_RELEASES = ACTIVE_RELEASES | {"identity-access-domain-supabase-pg-re8ch"}
+
+
 def sha256(path: Path) -> str:
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -40,11 +43,11 @@ def validate_contract(path: Path) -> dict[str, str]:
     resolved = path.resolve()
     if CONTRACT_ROOT.resolve() not in resolved.parents or resolved.suffix not in {".yaml", ".yml"}:
         raise ValueError("contract must be a YAML file under contracts")
-    if resolved.stem not in ACTIVE_RELEASES:
+    if resolved.stem not in PUBLISHABLE_RELEASES:
         raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
     contract = yaml.safe_load(resolved.read_text())
     spec = contract["spec"]
-    if contract["metadata"]["name"] not in ACTIVE_RELEASES:
+    if contract["metadata"]["name"] not in PUBLISHABLE_RELEASES:
         raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
     if spec["target"].get("cluster") != "re8ch":
         raise ValueError("identity profile requires the exact RE8CH cluster")
