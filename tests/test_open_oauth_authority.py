@@ -135,3 +135,18 @@ def test_helper_guards_are_bound_to_reviewed_function_bodies():
         assert hashlib.sha256(definition.split('$$')[1].encode()).hexdigest() in definition
         assert "has_function_privilege(current_user" in definition and "aclexplode" in definition
     assert 'ttlSecondsAfterFinished' not in job['spec']
+
+
+def test_oauth_client_type_upgrade_matches_fresh_install():
+    cluster = ROOT / "clusters/re8ch"
+    baseline, _ = yaml.safe_load_all((cluster / "oauth-application-runtime.yaml").read_text())
+    config, job = yaml.safe_load_all((cluster / "oauth-client-type.yaml").read_text())
+    sql = config["data"]["migration.sql"]
+    body = sql.removeprefix("begin;\n").removesuffix("\nnotify pgrst, 'reload schema';\ncommit;\n")
+    assert body.startswith("create or replace function api.create_oauth_application(")
+    assert body in baseline["data"]["migration.sql"]
+    assert body.count("p_client_type::auth.oauth_client_type") == 1
+    assert "v_id, v_hash, 'dynamic', p_client_type::auth.oauth_client_type," in body
+    assert "p_client_uri, p_client_type, true," in body
+    assert config["metadata"]["name"] == job["metadata"]["name"] == "supabase-oauth-client-type-v1"
+    assert job["spec"]["template"]["spec"]["volumes"][0]["configMap"]["name"] == config["metadata"]["name"]

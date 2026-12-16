@@ -6,6 +6,7 @@ resources:
 - auth-gateway-runtime.yaml
 - user-hub-runtime.yaml
 - oauth-application-runtime.yaml
+- oauth-client-type.yaml
 - gitops-cli-native-oauth.yaml
 - tenant-agent-grants.yaml
 - tenant-agent-directory.yaml
