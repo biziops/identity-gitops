@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAME = 'billing-eighti-meta-v1'
+MIGRATION_NAMES = ['billing-catalog-provider-v1', 'billing-eighti-meta-v1']
 
 
 def test_active_root_contains_only_owned_products():
@@ -15,7 +15,7 @@ def test_active_root_contains_only_owned_products():
         ['kubectl', 'kustomize', str(ROOT / 'clusters/re8ch')], text=True)) if d]
     migration = [d for d in items if d['metadata'].get('namespace') == MIGRATION_NS]
     assert sorted((d['apiVersion'], d['kind'], d['metadata']['name']) for d in migration) == [
-        ('batch/v1', 'Job', MIGRATION_NAME), ('v1', 'ConfigMap', MIGRATION_NAME)]
+        (api, kind, name) for api, kind in [('batch/v1', 'Job'), ('v1', 'ConfigMap')] for name in MIGRATION_NAMES]
     assert {d['metadata'].get('namespace') for d in items if d not in migration} == {
         'auth', 'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'}
     assert not any(d['metadata']['name'] in {'re8ch-catalog', 're8ch-catalog-public'} for d in items)
@@ -28,7 +28,7 @@ def test_only_reviewed_billing_migration_can_target_customer_database():
     contracts = [yaml.safe_load(p.read_text()) for p in (ROOT / 'contracts').glob('identity-access-domain-*.yaml')]
     migration, = [c for c in contracts if c['spec']['target']['namespace'] == MIGRATION_NS]
     auth = migration['spec']['authorization']
-    assert auth['objectNames'] == [MIGRATION_NAME]
+    assert auth['objectNames'] == MIGRATION_NAMES
     assert sorted(auth['resources']) == ['batch/Job', 'core/ConfigMap']
     assert auth['allowClusterScoped'] is False
     assert migration['spec']['lifecycle']['prune'] is False
@@ -45,3 +45,12 @@ def test_supplier_reconciler_contains_no_agent_runtime_special_cases():
     text = (ROOT / "operations/releases/receipt_reconcile.py").read_text()
     assert "toolhive" not in text.lower()
     assert "agent-runtime-domain" not in text
+
+
+def test_provider_migration_uses_exact_supplier_sql_and_existing_billing_pod():
+    cm, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-provider.yaml').read_text())
+    _, reviewed = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
+    assert cm['immutable'] is True
+    assert cm['data'] == {'migration.sql': (ROOT / 'operations/migrations/catalog-provider-v1/migration.sql').read_text()}
+    reviewed['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
+    assert job['spec'] == reviewed['spec']
