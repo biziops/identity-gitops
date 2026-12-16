@@ -46,12 +46,32 @@ begin
   assert result->>'audienceState'='pending_approval';
   assert result=bifurcate.eighti_meta_publication('example',u,s,b,d,'apply',h);
   begin
-    perform bifurcate.eighti_meta_publication('example',u,s,b,d,'approve',h);
-    raise exception 'accepted self approval';
+    perform bifurcate.eighti_meta_publication('admin',u,s,b,d,'approve',h);
+    raise exception 'accepted admin approval';
   exception when insufficient_privilege then null; end;
   result:=bifurcate.eighti_meta_publication('example',v,s,b,d,'approve',h);
   assert result->>'audienceState'='active';
   assert result=bifurcate.eighti_meta_publication('example',v,s,b,d,'approve',h);
   assert not exists(select 1 from bifurcate.ready_tool_bindings where binding_ref=result->>'bindingRef');
+  assert exists(select from bifurcate.tool_audiences where publication_ref=result->>'publicationRef'
+    and approved_by_subject=v and approved_at is not null and requested_by_subject=u);
+  begin
+    perform bifurcate.eighti_meta_publication('example',u,s,b,d,'approve',h);
+    raise exception 'replaced the recorded approver';
+  exception when insufficient_privilege then null; end;
+
+  h:=bifurcate.eighti_meta_publication('other',u,s,b,d,'plan')->>'planSha256';
+  result:=bifurcate.eighti_meta_publication('other',u,s,b,d,'apply',h);
+  assert result->>'audienceState'='pending_approval';
+  begin
+    perform bifurcate.eighti_meta_publication('example',u,s,b,d,'approve',h);
+    raise exception 'accepted cross-organization seal';
+  exception when insufficient_privilege then null; end;
+  result:=bifurcate.eighti_meta_publication('other',u,s,b,d,'approve',h);
+  assert result->>'audienceState'='active' and result->>'bindingState'='pending';
+  assert result=bifurcate.eighti_meta_publication('other',u,s,b,d,'approve',h);
+  assert exists(select from bifurcate.tool_audiences where publication_ref=result->>'publicationRef'
+    and audience_kind='organization' and target_org_ref='other'
+    and approved_by_subject=u and approved_at is not null and requested_by_subject=u);
 end $$;
 rollback;

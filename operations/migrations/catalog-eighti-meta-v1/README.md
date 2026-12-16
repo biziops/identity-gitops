@@ -15,7 +15,7 @@ accept a caller-supplied identity or use the directory binding for this tool.
 
 1. Call plan with the reviewed definition and inspect the seal and binding reference.
 2. Revalidate the same requester and call apply with that seal.
-3. Revalidate both managers and call approve with the second manager and same seal.
+3. Revalidate the approving manager in the same organization and explicitly call approve with the original seal. For this organization-only audience, the requester may approve. The recorded approver cannot be replaced. Admin audiences are excluded.
 
 Approval affects only the audience. Publication and revision remain drafts.
 Installation and binding remain pending. Verify actual delegation and denial

@@ -29,9 +29,6 @@ begin
   if action='approve' then
     select created_by_subject into strict requester from bifurcate.tool_publications
       where owner_org_ref=active_org and slug='eighti-meta';
-    if requester=manager then
-      raise exception 'distinct manager required' using errcode='42501';
-    end if;
   else
     requester:=manager;
   end if;
