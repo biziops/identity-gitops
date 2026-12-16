@@ -4,7 +4,7 @@
   "files": {
     "identity-organization.yaml": "25b7287a8620bca06f89c7d1e52da161a5735c885cc5cd71289290c460b556d8",
     "identity-privacy.yaml": "5fadfe867d399b415274d4ec4f80021512ad98c0302513e9ee40743cc9540d1b",
-    "identity-users.yaml": "d7b981824463d783c4a7642cf891b29d9ae1b644ab95d31b2057f5e6f111b9f0"
+    "identity-users.yaml": "66818267f0f93f1afca9a3549f6b2462b9d09ffd71de21539e94a08fa83dc1f4"
   },
   "mode": "byte-exact projections of supplier-owned openapi source",
   "importedFrom": {
