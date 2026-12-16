@@ -48,7 +48,7 @@ RETIREMENTS = {
     },
 }
 PUBLISHABLE_ONE_SHOT_JOBS = {
-    "batch/Job/supabase-pg-re8ch/billing-catalog-openapi-v2",
+    "batch/Job/supabase-pg-re8ch/billing-eighti-meta-v1",
     "batch/Job/supabase-billing/biziops-invocation-rotation-verify-v2",
     'batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1',
     'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2',

@@ -5,7 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
-  name: billing-catalog-openapi-v2
+  name: billing-eighti-meta-v1
   namespace: supabase-pg-re8ch
 spec:
   activeDeadlineSeconds: 180
@@ -72,182 +72,128 @@ spec:
         value: pg-re8ch
       volumes:
       - configMap:
-          name: billing-catalog-openapi-v2
+          name: billing-eighti-meta-v1
         name: sql
 ---
 apiVersion: v1
 data:
-  migration.sql: "begin isolation level serializable;\nset local lock_timeout='5s';\n\
-    set local statement_timeout='90s';\ndo $$begin\n if current_database()<>'re8ch_billing'\
-    \ or pg_is_in_recovery() then raise exception 'wrong target'; end if;\n if (select\
-    \ relowner from pg_class where oid='bifurcate.mcp_servers'::regclass) <> 're8ch_catalog_owner'::regrole\
-    \ then raise exception 'unexpected catalog owner'; end if;\n if pg_has_role('re8ch_catalog_owner','SET')\
-    \ or\n    has_schema_privilege('re8ch_catalog_owner','commerce_api','CREATE')\
-    \ or\n    has_schema_privilege('re8ch_catalog_owner','bifurcate','CREATE') or\n\
-    \    has_schema_privilege('re8ch_catalog_owner','bifurcate_api','CREATE') or\n\
-    \    has_table_privilege('re8ch_catalog_owner','bifurcate.tool_bindings','TRIGGER')\n\
-    \ then raise exception 'unexpected pre-existing grant'; end if;\nend$$;\ngrant\
-    \ create on schema bifurcate,bifurcate_api,commerce_api to re8ch_catalog_owner;\n\
-    grant usage on schema commerce_api to re8ch_catalog_owner;\ngrant select on bifurcate.ready_tool_bindings\
-    \ to re8ch_catalog_owner;\ngrant select (revision_ref,definition,definition_sha256)\
-    \ on bifurcate.tool_revisions to re8ch_catalog_owner;\ngrant trigger on bifurcate.tool_bindings\
-    \ to re8ch_catalog_owner;\ngrant re8ch_catalog_owner to current_user with set\
-    \ true;\nset local role re8ch_catalog_owner;\n\n\n-- Provisioned only by the platform\
-    \ after verifying endpoint ownership and OAuth audience.\ncreate table if not\
-    \ exists bifurcate.mcp_public_bindings (\n  owner_org_ref bifurcate.identity_organization_ref\
-    \ not null check(owner_org_ref <> 'admin'),\n  server_ref text primary key check(server_ref\
-    \ ~ '^mcpsrv_[a-f0-9]{32}$'),\n  service_instance_ref text not null,\n  slug text\
-    \ not null check(slug ~ '^[a-z][a-z0-9-]{0,62}$'),\n  definition jsonb not null\
-    \ check(bifurcate.valid_mcp_upstream_definition(definition) is true\n    and bifurcate.mcp_payload_has_no_sensitive_keys(definition)\n\
-    \    and not coalesce((definition->>'shared')::boolean,false)),\n  enabled boolean\
-    \ not null default false,\n  unique(owner_org_ref,slug)\n);\nrevoke all on bifurcate.mcp_public_bindings\
-    \ from public,billing_commerce_runtime;\n\n-- Only the authenticated service resolves\
-    \ p_owner and p_actor. No caller SQL or arbitrary URL.\ncreate or replace function\
-    \ commerce_api.mcp_catalog_action(\n  p_owner text,p_actor uuid,p_action text,p_input\
-    \ jsonb\n) returns jsonb language plpgsql security definer\nset search_path =\
-    \ pg_catalog, pg_temp\nas $$\ndeclare\n  reg bifurcate.mcp_catalog_registrations%rowtype;\n\
-    \  server_id text := p_input->>'serverRef';\n  revision_id text := p_input->>'revisionRef';\n\
-    \  registration_id text := p_input->>'registrationRef';\n  binding bifurcate.mcp_public_bindings%rowtype;\n\
-    \  reply record;\n  target text;\n  active_id text;\nbegin\n  if p_owner is null\
-    \ or p_owner='admin' or p_actor is null or p_action is null\n     or p_action\
-    \ not in ('submit','request','validate','approve','publish','activate','withdraw','status')\n\
-    \     or jsonb_typeof(p_input) is distinct from 'object' or octet_length(p_input::text)>1048576\
-    \ then\n    raise exception 'invalid catalog action' using errcode='22023';\n\
-    \  end if;\n  if p_action not in ('submit','request') then\n    if p_input - array['registrationRef','expectedActiveRevisionRef','reason']\
-    \ <> '{}' then\n      raise exception 'unexpected parameters' using errcode='22023';\n\
-    \    end if;\n    select * into reg from bifurcate.mcp_catalog_registrations\n\
-    \      where owner_org_ref=p_owner and registration_ref=registration_id for update;\n\
-    \    if not found then raise exception 'registration unavailable' using errcode='42501';\
-    \ end if;\n    server_id:=reg.server_ref;\n    revision_id:=reg.revision_ref;\n\
-    \  end if;\n  select * into binding from bifurcate.mcp_public_bindings\n    where\
-    \ server_ref=server_id and owner_org_ref=p_owner for share;\n  if not found or\
-    \ (not binding.enabled and p_action not in ('status','withdraw')) then\n    raise\
-    \ exception 'binding unavailable' using errcode='42501';\n  end if;\n  if p_action='submit'\
-    \ then\n    if p_input->'audienceOrgRefs' is distinct from jsonb_build_array(p_owner)\n\
-    \       or p_input->'definition' is distinct from binding.definition\n       or\
-    \ p_input->>'slug' is distinct from binding.slug\n       or p_input->>'serviceInstanceRef'\
-    \ is distinct from binding.service_instance_ref then\n      raise exception 'outside\
-    \ binding' using errcode='42501';\n    end if;\n    select * into strict reply\
-    \ from bifurcate_api.submit_mcp_server_revision(p_owner,p_actor,p_input);\n  \
-    \  return jsonb_build_object('serverRef',server_id,'revisionRef',revision_id,'state',reply.state);\n\
-    \  end if;\n  if p_action not in ('status','withdraw') and not exists (\n    select\
-    \ 1 from bifurcate.mcp_server_revisions r join bifurcate.mcp_servers s using(server_ref,owner_org_ref)\n\
-    \    where r.revision_ref=revision_id and r.server_ref=server_id and r.owner_org_ref=p_owner\n\
-    \      and r.state='sealed' and s.slug=binding.slug and s.service_instance_ref=binding.service_instance_ref\n\
-    \      and r.definition=binding.definition\n      and r.created_by_subject=case\
-    \ when p_action='request' then p_actor else reg.requested_by_subject end\n   \
-    \   and (select array_agg(a.audience_org_ref::text) from bifurcate.mcp_revision_audiences\
-    \ a\n           where a.revision_ref=revision_id)=array[p_owner]\n  ) then raise\
-    \ exception 'revision unavailable' using errcode='42501'; end if;\n  if p_action='request'\
-    \ then\n    if p_input - array['registrationRef','serverRef','revisionRef','operationKey','requestSha256','oauthClientRef']\
-    \ <> '{}'\n      or p_input->>'oauthClientRef' is distinct from binding.definition->>'bindingRef'\
-    \ then\n      raise exception 'invalid request' using errcode='22023';\n    end\
-    \ if;\n    select * into strict reply from bifurcate_api.request_mcp_catalog_registration(\n\
-    \      registration_id,p_owner,server_id,revision_id,p_actor,p_input->>'operationKey',\n\
-    \      p_input->>'requestSha256',p_input->>'oauthClientRef');\n    return jsonb_build_object('registrationRef',registration_id,'state',reply.state,'idempotentReplay',reply.idempotent_replay);\n\
-    \  elsif p_action='activate' then\n    select * into strict reply from bifurcate_api.activate_mcp_catalog_revision(\n\
-    \      registration_id,p_actor,p_input->>'expectedActiveRevisionRef');\n    return\
-    \ jsonb_build_object('registrationRef',registration_id,'serverRef',server_id,\n\
-    \      'revisionRef',revision_id,'activationSequence',reply.activation_sequence);\n\
-    \  elsif p_action='status' then\n    select revision_ref into active_id from bifurcate.mcp_active_revisions\
-    \ where server_ref=server_id and owner_org_ref=p_owner;\n    if active_id=revision_id\
-    \ and exists (\n      select from bifurcate.mcp_revision_tools rt join bifurcate.mcp_tools\
-    \ t using(tool_ref,server_ref,owner_org_ref)\n      where rt.revision_ref=revision_id\
-    \ and left(t.tool_name,4)='oas_'\n    ) then\n      if to_regprocedure('bifurcate_api.openapi_revision_ready(text,text)')\
-    \ is null then\n        active_id:=null;\n      elsif not bifurcate_api.openapi_revision_ready(p_owner,revision_id)\
-    \ then\n        active_id:=null;\n      end if;\n    end if;\n    return jsonb_build_object('registrationRef',registration_id,'serverRef',server_id,\n\
-    \      'revisionRef',revision_id,'state',reg.state,'active',coalesce(binding.enabled\
-    \ and reg.state='published' and active_id=revision_id,false));\n  end if;\n  target:=case\
-    \ p_action when 'validate' then 'validated' when 'approve' then 'approved'\n \
-    \   when 'publish' then 'published' when 'withdraw' then\n      case when reg.state\
-    \ in ('requested','validated') then 'rejected' else 'revoked' end end;\n  select\
-    \ * into strict reply from bifurcate_api.transition_mcp_catalog_registration(\n\
-    \    registration_id,reg.state,target,p_actor,nullif(btrim(p_input->>'reason'),''));\n\
-    \  return jsonb_build_object('registrationRef',registration_id,'state',reply.state);\n\
-    end $$;\nrevoke all on function commerce_api.mcp_catalog_action(text,uuid,text,jsonb)\
-    \ from public;\ngrant execute on function commerce_api.mcp_catalog_action(text,uuid,text,jsonb)\
-    \ to billing_commerce_runtime;\nnotify pgrst,'reload schema';\n\n\n\ncreate or\
-    \ replace function bifurcate_api.active_openapi_operations(org text)\nreturns\
-    \ table (binding_ref text, revision_ref text, owner_org_ref text, tool_ref text,\n\
-    \  audience text, scopes jsonb, operation_id text, method text, path text,\n \
-    \ description text, input_schema jsonb, definition_sha256 text)\nlanguage sql\
-    \ stable security definer set search_path=pg_catalog,pg_temp as $$\n  with candidates\
-    \ as (\n    select b.binding_ref,b.revision_ref,b.owner_org_ref,b.tool_ref,b.provider_audience,\n\
-    \      b.allowed_scopes,substr(a.tool_name,5) operation_id,m.method,p.path,r.definition_sha256,\n\
-    \      r.definition->'openapi' doc,a.input_schema approved_schema\n    from bifurcate.ready_tool_bindings\
-    \ b\n    join bifurcate.tool_revisions r using(revision_ref)\n    join bifurcate.active_mcp_catalog\
-    \ a on a.audience_org_ref=b.active_org_ref\n      and a.owner_org_ref=b.active_org_ref\
-    \ and a.service_instance_ref=b.service_instance_ref\n      and a.revision_definition->>'upstreamRevision'='sha256:'||r.definition_sha256\n\
-    \    join bifurcate.mcp_public_bindings pb on pb.server_ref=a.server_ref\n   \
-    \   and pb.enabled and pb.owner_org_ref=a.owner_org_ref and pb.slug=a.slug\n \
-    \     and pb.service_instance_ref=a.service_instance_ref and pb.definition=a.revision_definition\n\
-    \    cross join lateral jsonb_each(case when jsonb_typeof(r.definition#>'{openapi,paths}')='object'\n\
-    \      then r.definition#>'{openapi,paths}' else '{}'::jsonb end) p(path,item)\n\
-    \    cross join (values ('get'),('post')) m(method)\n    where b.active_org_ref=org\
-    \ and b.provider_kind='openapi'\n      and a.revision_definition->>'endpoint'='https://tools.service.re8ch.com/tenant-plugin/mcp'\n\
-    \      and a.tool_name ~ '^oas_[a-z][a-z0-9_]{0,58}$'\n      and p.item->m.method->>'operationId'=substr(a.tool_name,5)\n\
-    \      and r.definition_sha256=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex')\n\
-    \  ), ops as (\n    select *, doc->'paths'->path->method op, count(*) over(partition\
-    \ by operation_id) copies\n    from candidates\n  )\n  select binding_ref,revision_ref,owner_org_ref,tool_ref,provider_audience,op->'x-re8ch-scopes',\n\
-    \    operation_id,method,path,coalesce(op->>'summary',operation_id),\n    case\
-    \ when method='get' then '{\"type\":\"object\",\"additionalProperties\":false}'::jsonb\n\
-    \      else op #> '{requestBody,content,application/json,schema}' end, definition_sha256\n\
-    \  from ops where copies=1 and doc->>'openapi' like '3.1.%'\n    and path ~ '^(/[a-zA-Z0-9_-]+)+$'\n\
-    \    and approved_schema=case when method='get' then '{\"type\":\"object\",\"\
-    additionalProperties\":false}'::jsonb\n      else op #> '{requestBody,content,application/json,schema}'\
-    \ end\n    and tool_ref ~ '^[a-z][a-z0-9+.-]*://[^[:space:]]+$' and length(substr(tool_ref,strpos(tool_ref,'://')+3))<=512\n\
-    \    and (select count(*) between 1 and 16 and bool_and(jsonb_typeof(v)='string'\n\
-    \      and v#>>'{}' ~ '^[a-z][a-z0-9:._/-]{0,127}$')\n      from jsonb_array_elements(case\
-    \ when jsonb_typeof(op->'x-re8ch-scopes')='array'\n        then op->'x-re8ch-scopes'\
-    \ else '[]'::jsonb end) v)\n    and doc->'servers'=jsonb_build_array(jsonb_build_object('url',provider_audience))\n\
-    \    and provider_audience ~ '^https://(api|[a-z0-9][a-z0-9-]*[.]service)[.]re8ch[.]com$'\n\
-    \    and op->>'operationId'=operation_id\n    and jsonb_typeof(op->'x-re8ch-scopes')='array'\n\
-    \    and op->'x-re8ch-scopes' <> '[]'::jsonb\n    and allowed_scopes @> (op->'x-re8ch-scopes')\n\
-    \    and not (op ?| array['parameters','servers','$ref'])\n    and not ((doc->'paths'->path)\
-    \ ?| array['parameters','servers','$ref'])\n    and ((method='get' and not op\
-    \ ? 'requestBody') or\n      (method='post' and op #>> '{requestBody,content,application/json,schema,type}'='object'))\n\
-    \  order by operation_id;\n$$;\n\nrevoke all on function bifurcate_api.active_openapi_operations(text)\
-    \ from public;\ngrant execute on function bifurcate_api.active_openapi_operations(text)\
-    \ to billing_commerce_runtime;\ncreate or replace function bifurcate_api.openapi_revision_ready(tenant\
-    \ text,rev text)\nreturns boolean language sql stable security definer set search_path=pg_catalog,pg_temp\
-    \ as $$\n  select not exists (\n    select from bifurcate.mcp_revision_tools rt\
-    \ join bifurcate.mcp_tools t using(tool_ref,server_ref,owner_org_ref)\n    where\
-    \ rt.revision_ref=rev and rt.owner_org_ref=tenant and left(t.tool_name,4)='oas_'\n\
-    \      and not exists (\n        select from bifurcate.active_mcp_catalog a\n\
-    \        join bifurcate_api.active_openapi_operations(tenant) o\n          on\
-    \ 'oas_'||o.operation_id=a.tool_name\n          and 'sha256:'||o.definition_sha256=a.revision_definition->>'upstreamRevision'\n\
-    \          and o.input_schema=a.input_schema\n        where a.revision_ref=rev\
-    \ and a.audience_org_ref=tenant and a.tool_ref=t.tool_ref\n          and a.revision_definition->>'endpoint'='https://tools.service.re8ch.com/tenant-plugin/mcp'\n\
-    \      )\n  );\n$$;\nrevoke all on function bifurcate_api.openapi_revision_ready(text,text)\
-    \ from public;\n\n-- Activation writes the pointer before setting lifecycle, even\
-    \ on replacement.\ncreate or replace function bifurcate.check_openapi_activation()\
-    \ returns trigger\nlanguage plpgsql security definer set search_path=pg_catalog,pg_temp\
-    \ as $$\nbegin\n  if exists (select from bifurcate.mcp_active_revisions a where\
-    \ a.server_ref=new.server_ref\n    and not bifurcate_api.openapi_revision_ready(a.owner_org_ref,a.revision_ref))\
-    \ then\n    raise exception 'OpenAPI operation missing, mismatched or ambiguous'\
-    \ using errcode='23514';\n  end if;\n  return new;\nend $$;\nrevoke all on function\
-    \ bifurcate.check_openapi_activation() from public;\ncreate or replace trigger\
-    \ check_openapi_activation after update of lifecycle on bifurcate.mcp_servers\n\
-    for each row when (new.lifecycle='active') execute function bifurcate.check_openapi_activation();\n\
-    create or replace trigger public_binding_notify after insert or update or delete\n\
-    on bifurcate.mcp_public_bindings for each row execute function bifurcate.notify_mcp_catalog_change();\n\
-    \ncreate or replace function bifurcate.notify_openapi_binding() returns trigger\n\
-    language plpgsql security definer set search_path=pg_catalog,pg_temp as $$\nbegin\n\
-    \  if tg_op <> 'INSERT' and old.provider_kind='openapi' then\n    perform pg_notify('re8ch_mcp_catalog',encode(sha256(convert_to(old.owner_org_ref,'UTF8')),'hex'));\n\
-    \  end if;\n  if tg_op <> 'DELETE' and new.provider_kind='openapi' then\n    perform\
-    \ pg_notify('re8ch_mcp_catalog',encode(sha256(convert_to(new.owner_org_ref,'UTF8')),'hex'));\n\
-    \  end if;\n  return null;\nend $$;\nrevoke all on function bifurcate.notify_openapi_binding()\
-    \ from public;\ncreate or replace trigger openapi_binding_notify after insert\
-    \ or update or delete\non bifurcate.tool_bindings for each row execute function\
-    \ bifurcate.notify_openapi_binding();\n\nreset role;\ngrant re8ch_catalog_owner\
-    \ to current_user with set false;\nrevoke create on schema bifurcate,bifurcate_api,commerce_api\
-    \ from re8ch_catalog_owner;\nrevoke trigger on bifurcate.tool_bindings from re8ch_catalog_owner;\n\
-    grant execute on function bifurcate_api.active_openapi_operations(text) to mcp_catalog_runtime;\n\
-    select has_function_privilege('mcp_catalog_runtime','bifurcate_api.active_openapi_operations(text)','EXECUTE');\n\
-    select count(*) from bifurcate_api.active_openapi_operations('re8ch');\nreset\
-    \ role;\nnotify pgrst,'reload schema';\ncommit;"
+  migration.sql: "BEGIN ISOLATION LEVEL SERIALIZABLE;\n-- 8iops/agent-gitops@6c7b9dcd24e0686f4e6bc6df4b3c1e25a90ad60b\
+    \ migration 004\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout =\
+    \ '30s';\nSELECT pg_advisory_xact_lock(732846103);\nDO $gate$\nBEGIN\n IF current_database()<>'re8ch_billing'\
+    \ OR (current_user NOT IN ('supabase_admin','postgres') OR pg_is_in_recovery())\
+    \ THEN RAISE EXCEPTION 'unexpected target'; END IF;\n IF (SELECT count(*) FROM\
+    \ pg_tables WHERE schemaname='eighti' AND tableowner='eighti_owner')<>8 OR\n \
+    \   (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON a.attrelid=c.oid JOIN\
+    \ pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='eighti' AND c.relname='agent_sessions'\
+    \ AND a.attname IN ('reported_state','status_started_at') AND NOT a.attisdropped\
+    \ AND a.attnotnull)<>2 THEN RAISE EXCEPTION 'baseline differs'; END IF;\n IF to_regrole('eighti_migrator')\
+    \ IS NULL OR NOT pg_has_role('mcp_catalog_runtime','eighti_runtime','MEMBER')\
+    \ THEN RAISE EXCEPTION 'missing runtime grant'; END IF;\nEND $gate$;\nDO $guard$\n\
+    DECLARE item text; executor oid := current_user::regrole;\nBEGIN\n IF current_database()<>'re8ch_billing'\
+    \ OR current_user NOT IN ('supabase_admin','postgres') THEN RAISE EXCEPTION 'unreviewed\
+    \ database/executor'; END IF;\n IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='mcp_catalog_runtime'\
+    \ AND rolcanlogin AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication\
+    \ OR rolbypassrls)) THEN RAISE EXCEPTION 'unexpected transitional runtime identity';\
+    \ END IF;\n FOREACH item IN ARRAY ARRAY['eighti_owner','eighti_migrator','eighti_runtime']\
+    \ LOOP\n  IF EXISTS(SELECT FROM pg_roles WHERE rolname=item AND (rolcanlogin OR\
+    \ rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls))\
+    \ THEN RAISE EXCEPTION 'elevated product role %',item; END IF;\n END LOOP;\n IF\
+    \ EXISTS(SELECT FROM pg_auth_members WHERE roleid IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  (member=executor AND grantor=10 AND admin_option AND NOT inherit_option\
+    \ AND NOT set_option)\n  OR (roleid='eighti_owner'::regrole AND member='eighti_migrator'::regrole\
+    \ AND grantor=executor AND NOT admin_option AND NOT inherit_option AND set_option)\n\
+    \  OR (roleid='eighti_runtime'::regrole AND member='mcp_catalog_runtime'::regrole\
+    \ AND grantor=executor AND NOT admin_option AND inherit_option AND NOT set_option)))\n\
+    \  OR EXISTS(SELECT FROM pg_auth_members WHERE member IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(roleid='eighti_owner'::regrole AND member='eighti_migrator'::regrole))\
+    \ THEN RAISE EXCEPTION 'unexpected product role membership'; END IF;\n IF EXISTS(SELECT\
+    \ FROM pg_namespace WHERE nspname='eighti' AND nspowner<>'eighti_owner'::regrole)\n\
+    \ OR EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\
+    \ WHERE n.nspname='eighti' AND (c.relowner<>'eighti_owner'::regrole OR (c.relkind='r'\
+    \ AND c.relname NOT IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))))\
+    \ THEN RAISE EXCEPTION 'foreign product schema or relation'; END IF;\n IF pg_has_role('mcp_catalog_runtime','eighti_owner','MEMBER')\
+    \ OR pg_has_role('mcp_catalog_runtime','eighti_migrator','MEMBER')\n OR (to_regnamespace('eighti')\
+    \ IS NOT NULL AND has_schema_privilege('mcp_catalog_runtime',to_regnamespace('eighti'),'CREATE'))\
+    \ THEN RAISE EXCEPTION 'transitional login has migration authority'; END IF;\n\
+    \ -- Only exact product tables and their PostgreSQL-owned index/TOAST closure\
+    \ exist.\n IF EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\n\
+    \   WHERE n.nspname='eighti' AND NOT (\n    (c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))\n\
+    \    OR (c.relkind='i' AND EXISTS(SELECT FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid\
+    \ WHERE i.indexrelid=c.oid AND t.relnamespace=n.oid AND t.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))))\n\
+    \ OR EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace\
+    \ WHERE n.nspname='eighti')\n OR EXISTS(SELECT FROM pg_type t JOIN pg_namespace\
+    \ n ON n.oid=t.typnamespace WHERE n.nspname='eighti' AND NOT (\n   (t.typtype='c'\
+    \ AND EXISTS(SELECT FROM pg_class c WHERE c.oid=t.typrelid AND c.relnamespace=n.oid\
+    \ AND c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))\n\
+    \   OR (t.typelem<>0 AND EXISTS(SELECT FROM pg_type b JOIN pg_class c ON c.oid=b.typrelid\
+    \ WHERE b.oid=t.typelem AND b.typarray=t.oid AND c.relnamespace=n.oid AND c.relkind='r'\
+    \ AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))))\
+    \ THEN RAISE EXCEPTION 'unknown product object'; END IF;\n IF EXISTS(SELECT FROM\
+    \ pg_class c WHERE c.relowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  c.relowner='eighti_owner'::regrole AND (\n   (c.relnamespace=to_regnamespace('eighti')\
+    \ AND c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))\n\
+    \   OR EXISTS(SELECT FROM pg_class t WHERE t.relnamespace=to_regnamespace('eighti')\
+    \ AND t.relkind='r' AND t.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')\
+    \ AND (\n    c.oid=t.reltoastrelid OR EXISTS(SELECT FROM pg_index i WHERE i.indexrelid=c.oid\
+    \ AND i.indrelid IN (t.oid,t.reltoastrelid)))))))\n OR EXISTS(SELECT FROM pg_namespace\
+    \ WHERE nspowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(nspname='eighti' AND nspowner='eighti_owner'::regrole))\n OR EXISTS(SELECT\
+    \ FROM pg_proc WHERE proowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_database WHERE datdba IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE\
+    \ a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  c.relnamespace=to_regnamespace('eighti') AND c.relkind='r' AND\
+    \ c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')\
+    \ AND (\n   a.grantee='eighti_owner'::regrole OR (a.grantee='eighti_runtime'::regrole\
+    \ AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE') AND NOT a.is_grantable))))\n\
+    \ OR EXISTS(SELECT FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl)\
+    \ a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(n.nspname='eighti' AND (a.grantee='eighti_owner'::regrole OR (a.grantee='eighti_runtime'::regrole\
+    \ AND a.privilege_type='USAGE' AND NOT a.is_grantable))))\n OR EXISTS(SELECT FROM\
+    \ pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl)\
+    \ x WHERE x.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_type t WHERE t.typowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(t.typowner='eighti_owner'::regrole AND t.typnamespace=to_regnamespace('eighti')\
+    \ AND (t.typrelid<>0 OR t.typelem<>0)))\n OR EXISTS(SELECT FROM pg_default_acl\
+    \ d CROSS JOIN LATERAL aclexplode(d.defaclacl) a WHERE d.defaclrole IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ OR a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl)\
+    \ a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\
+    \ THEN RAISE EXCEPTION 'foreign role ownership or ACL'; END IF;\n IF NOT (SELECT\
+    \ rolsuper FROM pg_roles WHERE oid=executor) THEN GRANT eighti_owner TO CURRENT_USER\
+    \ WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY CURRENT_USER; END IF;\n\
+    \ IF has_database_privilege('eighti_owner',current_database(),'CREATE') THEN RAISE\
+    \ EXCEPTION 'unexpected product database CREATE'; END IF;\nEND $guard$;\nSET LOCAL\
+    \ ROLE eighti_owner;\n-- Only the installation authority supplies instance identity\
+    \ and its Catalog owner.\nCREATE TABLE eighti.meta_instances (\n tenant text PRIMARY\
+    \ KEY, instance_ref text NOT NULL, service_subject text NOT NULL,\n owner_org\
+    \ text NOT NULL, server_ref text NOT NULL,\n UNIQUE (tenant,instance_ref)\n);\n\
+    CREATE TABLE eighti.meta_objects (\n tenant text NOT NULL, instance_ref text NOT\
+    \ NULL,\n kind text NOT NULL CHECK(kind IN ('instance','agent','grant','binding','account')),\n\
+    \ ref text NOT NULL, subject text, revision bigint NOT NULL DEFAULT 1,\n definition\
+    \ jsonb NOT NULL CHECK(jsonb_typeof(definition)='object'),\n expires_at timestamptz,\
+    \ revoked boolean NOT NULL DEFAULT false,\n PRIMARY KEY(tenant,instance_ref,kind,ref),\n\
+    \ FOREIGN KEY(tenant,instance_ref) REFERENCES eighti.meta_instances(tenant,instance_ref)\n\
+    );\nCREATE UNIQUE INDEX meta_agent_owner ON eighti.meta_objects(tenant,instance_ref,subject)\n\
+    \ WHERE kind='agent' AND NOT revoked;\n\nGRANT SELECT ON eighti.meta_instances\
+    \ TO eighti_runtime;\nGRANT SELECT,INSERT,UPDATE ON eighti.meta_objects TO eighti_runtime;\n\
+    RESET ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\n\
+    DO $post$\nBEGIN\n IF NOT (has_table_privilege('mcp_catalog_runtime',(SELECT oid\
+    \ FROM pg_class WHERE relnamespace='eighti'::regnamespace AND relname='meta_instances'),'SELECT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'SELECT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'INSERT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'UPDATE'))\n\
+    \ THEN RAISE EXCEPTION 'missing runtime permissions'; END IF;\n IF has_table_privilege('mcp_catalog_runtime',(SELECT\
+    \ c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='eighti'\
+    \ AND c.relname='meta_instances'),'INSERT,UPDATE,DELETE') OR\n    pg_has_role('mcp_catalog_runtime','eighti_owner','MEMBER')\
+    \ OR has_schema_privilege('mcp_catalog_runtime','eighti','CREATE')\n THEN RAISE\
+    \ EXCEPTION 'unexpected runtime authority'; END IF;\nEND $post$;\nCOMMIT;\n"
 immutable: true
 kind: ConfigMap
 metadata:
-  name: billing-catalog-openapi-v2
+  name: billing-eighti-meta-v1
   namespace: supabase-pg-re8ch

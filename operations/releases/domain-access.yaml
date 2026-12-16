@@ -829,7 +829,7 @@ rules:
   resources:
   - jobs
   resourceNames:
-  - billing-catalog-openapi-v2
+  - billing-eighti-meta-v1
   verbs:
   - get
   - patch
@@ -845,7 +845,7 @@ rules:
   resources:
   - configmaps
   resourceNames:
-  - billing-catalog-openapi-v2
+  - billing-eighti-meta-v1
   - ssa-state-identity-access-domain-supabase-pg-re8ch
   verbs:
   - get
