@@ -56,7 +56,11 @@ def main():
                 "-f", "../catalog-publication-v1/migration.sql",
                 "-f", "../catalog-publication-v1/migration.sql",
                 "-v", "document=" + (HERE.parent / "catalog-publication-v1/directory.json").read_text(),
-                "-f", "../catalog-publication-v1/test.sql")
+                "-f", "../catalog-publication-v1/test.sql",
+                "-f", "../catalog-eighti-meta-v1/migration.sql",
+                "-f", "../catalog-eighti-meta-v1/migration.sql",
+                "-v", "meta_document=" + (HERE.parent / "catalog-eighti-meta-v1/meta.json").read_text(),
+                "-f", "../catalog-eighti-meta-v1/test.sql")
         finally:
             run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
     print("PASS: isolated catalog audience, notifications and public lifecycle")

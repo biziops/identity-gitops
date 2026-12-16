@@ -5,6 +5,11 @@ from revision import PATH, revision
 
 def contract():
     schemas = {"Target": {"oneOf": [{"const": "self"}, {"type": "object"}]}}
+    schemas["MetaOperation"] = {"required": ["toolName"], "additionalProperties": False,
+                                "properties": {"toolName": {"type": "string"}}}
+    schemas["Define"] = {"additionalProperties": False, "properties": {
+        key: {} for key in ("displayName", "instructionRef", "modelRef", "bindingRefs")}}
+    schemas["Grant"] = {"properties": {"lifetime": {}}}
     refs = []
     for name in ("Describe", "Plan", "Apply"):
         props = {"phase": {"const": name.lower()}}
@@ -12,6 +17,10 @@ def contract():
             props.update(planHash={}, idempotencyKey={}, approvalRef={})
         else:
             props["target"] = {"$ref": "#/components/schemas/Target"}
+        if name == "Plan":
+            props["operation"] = {"$ref": "#/components/schemas/MetaOperation"}
+            props["arguments"] = {"anyOf": [{"$ref": "#/components/schemas/" + ref}
+                                            for ref in ("Define", "Grant")]}
         schemas[name] = {"type": "object", "additionalProperties": False,
                          "properties": props, "required": sorted(set(props) - {"approvalRef"})}
         refs.append({"$ref": "#/components/schemas/" + name})
@@ -29,6 +38,19 @@ class RevisionTest(unittest.TestCase):
         for schema in branches[:2]:
             self.assertEqual(schema["properties"]["target"], {"const": "self"})
         self.assertNotIn("target", branches[2]["properties"])
+
+    def test_definition_only(self):
+        source = contract()
+        before = revision(source)
+        source["components"]["schemas"]["Grant"]["properties"].clear()
+        self.assertEqual(before, revision(source))
+        body = before["openapi"]["paths"][PATH]["post"]["requestBody"]
+        plan = body["content"]["application/json"]["schema"]["oneOf"][1]["properties"]
+        self.assertEqual(plan["operation"]["properties"]["toolName"]["const"], "definition.update")
+        self.assertEqual(plan["arguments"], source["components"]["schemas"]["Define"])
+        source["components"]["schemas"]["Define"]["properties"]["grant"] = {}
+        with self.assertRaises(ValueError):
+            revision(source)
 
     def test_rejects_drift(self):
         for name in ("servers", "parameters", "$ref"):

@@ -36,7 +36,16 @@ def revision(source):
 
     branches = []
     for phase in phases:
-        schema = inline(schemas[phase])
+        branch = schemas[phase]
+        if phase == "Plan":
+            fields = branch["properties"]
+            define = {"$ref": "#/components/schemas/Define"}
+            if (define not in fields["arguments"]["anyOf"]
+                    or not {"operation", "arguments"} <= set(branch["required"])
+                    or fields["operation"] != {"$ref": "#/components/schemas/MetaOperation"}):
+                raise ValueError("unexpected plan contract")
+            branch = {**branch, "properties": {**fields, "arguments": define}}
+        schema = inline(branch)
         props = schema["properties"]
         if (schema["type"] != "object" or schema["additionalProperties"] is not False
                 or props["phase"] != {"const": phase.lower()} or "phase" not in schema["required"]):
@@ -47,6 +56,15 @@ def revision(source):
             props["target"] = {"const": "self"}
         elif set(props) != {"phase", "planHash", "idempotencyKey", "approvalRef"} or set(schema["required"]) != set(props) - {"approvalRef"}:
             raise ValueError("unexpected apply shape")
+        if phase == "Plan":
+            operation = props["operation"]
+            arguments = props["arguments"]
+            if ("toolName" not in operation["required"]
+                    or operation["additionalProperties"] is not False
+                    or arguments["additionalProperties"] is not False
+                    or set(arguments["properties"]) != {"displayName", "instructionRef", "modelRef", "bindingRefs"}):
+                raise ValueError("unexpected self definition")
+            operation["properties"]["toolName"]["const"] = "definition.update"
         branches.append(schema)
 
     op = {"operationId": OP, "summary": "Describe, plan or apply changes to the calling Agent",
