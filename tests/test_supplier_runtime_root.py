@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAMES = ['billing-catalog-provider-v1', 'billing-eighti-meta-v1']
+MIGRATION_NAMES = ['billing-catalog-eighti-meta-v1', 'billing-catalog-provider-v1', 'billing-eighti-meta-v1']
 
 
 def test_active_root_contains_only_owned_products():
@@ -47,10 +47,11 @@ def test_supplier_reconciler_contains_no_agent_runtime_special_cases():
     assert "agent-runtime-domain" not in text
 
 
-def test_provider_migration_uses_exact_supplier_sql_and_existing_billing_pod():
-    cm, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-provider.yaml').read_text())
-    _, reviewed = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
-    assert cm['immutable'] is True
-    assert cm['data'] == {'migration.sql': (ROOT / 'operations/migrations/catalog-provider-v1/migration.sql').read_text()}
-    reviewed['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
-    assert job['spec'] == reviewed['spec']
+def test_catalog_migration_uses_exact_supplier_sql_and_existing_billing_pod():
+    for module in ('catalog-provider', 'catalog-eighti-meta'):
+        cm, job = yaml.safe_load_all((ROOT / f'clusters/re8ch/{module}.yaml').read_text())
+        _, reviewed = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
+        assert cm['immutable'] is True
+        assert cm['data'] == {'migration.sql': (ROOT / f'operations/migrations/{module}-v1/migration.sql').read_text()}
+        reviewed['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
+        assert job['spec'] == reviewed['spec']

@@ -837,6 +837,7 @@ rules:
   resources:
   - jobs
   resourceNames:
+  - billing-catalog-eighti-meta-v1
   - billing-catalog-provider-v1
   - billing-eighti-meta-v1
   verbs:
@@ -854,6 +855,7 @@ rules:
   resources:
   - configmaps
   resourceNames:
+  - billing-catalog-eighti-meta-v1
   - billing-catalog-provider-v1
   - billing-eighti-meta-v1
   - ssa-state-identity-access-domain-supabase-pg-re8ch
