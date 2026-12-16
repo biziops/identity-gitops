@@ -59,6 +59,7 @@ spec:
     - supabase-oauth-client-gitops-cli-v1
     - supabase-oauth-client-type-v1
     - supabase-platform-admin-api-v5
+    - supabase-tenant-agent-channel-v1
     - supabase-tenant-agent-directory-v1
     - supabase-tenant-agent-grants-v1
     - supabase-tenant-runtime-contexts-v4
@@ -77,6 +78,7 @@ spec:
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - batch/Job/supabase-identity/supabase-oauth-client-type-v1
+    - batch/Job/supabase-identity/supabase-tenant-agent-channel-v1
     - batch/Job/supabase-identity/supabase-tenant-agent-directory-v1
     - batch/Job/supabase-identity/supabase-tenant-agent-grants-v1
     - core/ConfigMap/supabase-identity/supabase-identity-broker-groups-v2
@@ -88,6 +90,7 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-client-type-v1
     - core/ConfigMap/supabase-identity/supabase-platform-admin-api-v5
+    - core/ConfigMap/supabase-identity/supabase-tenant-agent-channel-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-agent-directory-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-agent-grants-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-runtime-contexts-v4
@@ -110,7 +113,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:df191d2084271bfcd148bfbb9224d436f766ac6ae72571cd88e1a44805f13e39
+    digest: sha256:3ae55929de8ededbf21a34cd911192c46395178ca81ff7554d66fd95325d8afd
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

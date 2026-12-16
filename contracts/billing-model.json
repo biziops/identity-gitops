@@ -685,6 +685,10 @@
     "sql/102_identity_tenant_directory.sql": {
       "scope": "outside-billing",
       "reason": "Read-only tenant public agent directory. No billing decisions."
+    },
+    "sql/103_tenant_agent_channel.sql": {
+      "scope": "outside-billing",
+      "reason": "Dedicated queue ownership for verified tenant grants only. No billing decisions."
     }
   }
 }
