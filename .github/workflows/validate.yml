@@ -27,6 +27,8 @@ jobs:
         run: |
           if git diff --quiet HEAD^ HEAD -- postgres/ tests/native_sql_live.py tests/identity_users_live_contract.py tests/test_sql_install.py sql/; then exit 0; fi
           export PATH="$(pg_config --bindir):$PATH"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
           bash postgres/tests/check.sh
           python3 tests/native_sql_live.py
       - name: Verify public Catalog activation and revocation
@@ -50,7 +52,10 @@ jobs:
       - run: kubectl kustomize clusters/re8ch >/dev/null
       - run: kubectl kustomize releases/identity-access-domain-auth >/dev/null
       - run: python3 policies/validate.py
-      - run: python -m pytest -q
+      - run: |
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
+          python -m pytest -q
       - run: |
           kubectl kustomize releases/identity-access-domain-auth > "$RUNNER_TEMP/rendered.yaml"
           python operations/releases/unified_bundle.py \
@@ -102,7 +107,10 @@ jobs:
       - name: Disposable PostgreSQL bootstrap CAS and RLS
         run: RE8CH_TEST_POSTGRES_BIN="$(pg_config --bindir)" python tests/agent_bootstrap_migration.py
       - name: Disposable real PostgreSQL GoTrue PostgREST CRUD and Schemathesis
-        run: python tests/identity_users_live_contract.py
+        run: |
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
+          python tests/identity_users_live_contract.py
   contracts:
     needs: integrity
     if: needs.integrity.outputs.active == 'true'

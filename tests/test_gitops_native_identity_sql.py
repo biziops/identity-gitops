@@ -16,7 +16,7 @@ SUB='11111111-1111-4111-8111-111111111111'
 SESSION='22222222-2222-4222-8222-222222222222'
 CLIENT='2892bd14-c8f5-5c34-8eff-dddc446e55f5'
 RESOURCE='https://operate.tools.re8ch.com/v1/gitops'
-IMAGE='postgres:16.9-alpine@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7'
+IMAGE='public.ecr.aws/docker/library/postgres:16.9-alpine@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7'
 
 @pytest.fixture(scope='module')
 def database():
