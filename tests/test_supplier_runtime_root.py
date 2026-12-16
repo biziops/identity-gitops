@@ -75,3 +75,13 @@ def test_installation_only_projects_reviewed_nonsecret_inputs():
     assert all(t['upstreamName'] == t['name'] for t in tools)
     data = json.dumps(tools, separators=(',', ':'), ensure_ascii=False)
     assert cm['data'] == {'migration.sql': (base / 'migration.sql').read_text().replace('@TOOLS@', data)}
+
+
+def test_local_display_names_use_a_portable_null_guard():
+    import re
+    tools = json.loads((ROOT / 'operations/migrations/eighti-install-v1/tools.json').read_text())
+    by_name = {t['name']: t['inputSchema'].get('properties') for t in tools}
+    for properties in (by_name['definition.update'], by_name['agent.register']['definition']['properties']):
+        pattern = properties['displayName']['pattern']
+        assert pattern == r'^[^\x00]*$'  # Supported by the Go and ECMAScript regex engines.
+        assert re.fullmatch(pattern, 'Agent') and not re.fullmatch(pattern, 'A\x00B')

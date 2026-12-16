@@ -27,13 +27,13 @@ data:
     \ principal text;\n server_id constant text := 'eighti-meta';\n tool_list constant\
     \ text := $tools$[{\"name\":\"definition.update\",\"upstreamName\":\"definition.update\"\
     ,\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"displayName\"\
-    :{\"maxLength\":80,\"minLength\":1,\"pattern\":\"^[^\\\\u0000]*$\",\"type\":\"\
-    string\"}},\"required\":[\"displayName\"],\"type\":\"object\"}},{\"name\":\"agent.register\"\
+    :{\"maxLength\":80,\"minLength\":1,\"pattern\":\"^[^\\\\x00]*$\",\"type\":\"string\"\
+    }},\"required\":[\"displayName\"],\"type\":\"object\"}},{\"name\":\"agent.register\"\
     ,\"upstreamName\":\"agent.register\",\"inputSchema\":{\"additionalProperties\"\
     :false,\"properties\":{\"accountRef\":{\"maxLength\":256,\"minLength\":1,\"pattern\"\
     :\"^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"},\"definition\":{\"additionalProperties\"\
     :false,\"properties\":{\"displayName\":{\"maxLength\":80,\"minLength\":1,\"pattern\"\
-    :\"^[^\\\\u0000]*$\",\"type\":\"string\"}},\"required\":[\"displayName\"],\"type\"\
+    :\"^[^\\\\x00]*$\",\"type\":\"string\"}},\"required\":[\"displayName\"],\"type\"\
     :\"object\"},\"runtimeRef\":{\"maxLength\":256,\"minLength\":1,\"pattern\":\"\
     ^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"}},\"required\":[\"accountRef\"\
     ,\"runtimeRef\",\"definition\"],\"type\":\"object\"}},{\"name\":\"access.grant\"\
