@@ -52,7 +52,11 @@ def main():
                 "-f", "../catalog-openapi-v1/test.sql",
                 "-f", "../catalog-provider-v1/migration.sql",
                 "-f", "../catalog-provider-v1/migration.sql",
-                "-f", "../catalog-provider-v1/test.sql")
+                "-f", "../catalog-provider-v1/test.sql",
+                "-f", "../catalog-publication-v1/migration.sql",
+                "-f", "../catalog-publication-v1/migration.sql",
+                "-v", "document=" + (HERE.parent / "catalog-publication-v1/directory.json").read_text(),
+                "-f", "../catalog-publication-v1/test.sql")
         finally:
             run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
     print("PASS: isolated catalog audience, notifications and public lifecycle")
