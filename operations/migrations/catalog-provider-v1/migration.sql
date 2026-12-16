@@ -18,7 +18,7 @@ begin
     'health','ready','meters',jsonb_build_object('requests','request'),'shared',false)
   into strict upstream
   from bifurcate.ready_tool_bindings b
-  join bifurcate.tool_revisions r using(publication_ref,revision_ref)
+  join bifurcate.tool_revisions r using(revision_ref)
   where b.active_org_ref=tenant and b.binding_ref=ready_binding
     and b.provider_kind='openapi' and b.service_instance_ref=service_ref
     and b.service_binding_ref=resolver_ref and resolver_ref like 'binding://%'
@@ -26,8 +26,7 @@ begin
     and expected_audience ~ '^https://[a-z0-9][a-z0-9-]*[.]service[.]re8ch[.]com$'
     and r.definition#>'{openapi,servers}'=jsonb_build_array(jsonb_build_object('url',expected_audience))
     and r.definition_sha256=revision_digest
-    and revision_digest=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex')
-  for share;
+    and revision_digest=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex');
 
   insert into bifurcate.mcp_public_bindings
     (owner_org_ref,server_ref,service_instance_ref,slug,definition,enabled)
@@ -44,4 +43,6 @@ exception when no_data_found or too_many_rows then
 end $$;
 revoke all on function bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)
   from public,billing_commerce_runtime;
+grant execute on function bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)
+  to re8ch_catalog_migrator;
 commit;

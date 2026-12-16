@@ -8,6 +8,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 SETUP = """
 CREATE ROLE re8ch_billing_owner;
+CREATE ROLE re8ch_catalog_migrator;
 CREATE ROLE re8ch_billing_migrator;
 CREATE ROLE billing_commerce_runtime;
 GRANT re8ch_billing_owner TO re8ch_billing_migrator;

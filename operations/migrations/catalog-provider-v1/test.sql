@@ -1,6 +1,11 @@
 begin;
 \ir ../catalog-openapi-v1/publish.sql
-set local role re8ch_billing_migrator;
+grant usage on schema bifurcate to re8ch_catalog_migrator;
+grant execute on function bifurcate.valid_mcp_upstream_definition(jsonb), bifurcate.mcp_payload_has_no_sensitive_keys(jsonb) to re8ch_catalog_migrator;
+grant select on bifurcate.ready_tool_bindings to re8ch_catalog_migrator;
+grant select (revision_ref,definition,definition_sha256) on bifurcate.tool_revisions to re8ch_catalog_migrator;
+grant select,insert,update on bifurcate.mcp_public_bindings to re8ch_catalog_migrator;
+set local role re8ch_catalog_migrator;
 do $$
 declare
   srv text := 'mcpsrv_'||repeat('9',32);
