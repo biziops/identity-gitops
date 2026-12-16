@@ -1,6 +1,11 @@
 import unittest
 
-from revision import PATH, revision
+from pathlib import Path
+from runpy import run_path
+
+_eighti = run_path(str(Path(__file__).with_name("revision.py")))
+PATH = _eighti["PATH"]
+revision = _eighti["revision"]
 
 
 def contract():
