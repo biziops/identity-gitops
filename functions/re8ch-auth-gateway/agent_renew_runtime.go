@@ -22,6 +22,9 @@ func sameAgentReceiptTime(a, b string) bool {
 }
 func agentRenewCustody(ctx context.Context, endpoint, auth, action string, in agentBootstrapInput, receipt agentBootstrapReceipt, session *v2TokenResponse) (agentBootstrapReceipt, error) {
 	var result agentBootstrapReceipt
+	if in.independent {
+		ctx = context.WithValue(ctx, independentCallback{}, true)
+	}
 	payload := map[string]any{"action": action, "target": in, "receipt": receipt}
 	if session != nil {
 		payload["session"] = session
