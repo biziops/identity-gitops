@@ -48,7 +48,10 @@ def main():
                 "-f", "migration.sql", "-f", "migration.sql", "-f", "test.sql",
                 "-f", "../catalog-openapi-v1/migration.sql",
                 "-f", "../catalog-openapi-v1/migration.sql",
-                "-f", "../catalog-openapi-v1/test.sql")
+                "-f", "../catalog-openapi-v1/test.sql",
+                "-f", "../catalog-provider-v1/migration.sql",
+                "-f", "../catalog-provider-v1/migration.sql",
+                "-f", "../catalog-provider-v1/test.sql")
         finally:
             run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
     print("PASS: isolated catalog audience, notifications and public lifecycle")
