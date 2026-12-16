@@ -48,6 +48,7 @@ RETIREMENTS = {
     },
 }
 PUBLISHABLE_ONE_SHOT_JOBS = {
+    "batch/Job/supabase-identity/supabase-oauth-client-type-v1",
     "batch/Job/supabase-identity/supabase-tenant-agent-grants-v1",
     "batch/Job/supabase-identity/supabase-tenant-agent-directory-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-meta-v1",
