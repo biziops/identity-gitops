@@ -22,6 +22,17 @@ func TestPublicCatalog(t *testing.T) {
 		case "/v2/me":
 			fmt.Fprintf(w, `{"identity":{"subject":%q}}`, subject)
 		case "/v2/catalog-context":
+			switch r.Header.Get("Authorization") {
+			case "Bearer unavailable":
+				w.WriteHeader(503)
+				return
+			case "Bearer unselected":
+				w.WriteHeader(409)
+				return
+			case "Bearer expired":
+				w.WriteHeader(401)
+				return
+			}
 			role := "owner"
 			if r.Header.Get("Authorization") == "Bearer viewer" {
 				role = "member"
@@ -33,8 +44,12 @@ func TestPublicCatalog(t *testing.T) {
 				t.Error("invalid RPC identity")
 			}
 			var in object
-			if json.NewDecoder(r.Body).Decode(&in) != nil || in["p_actor"] != subject || in["p_owner"] != "org_one" || in["p_action"] != "status" {
+			if json.NewDecoder(r.Body).Decode(&in) != nil || in["p_actor"] != subject || in["p_owner"] != "org_one" || (in["p_action"] != "status" && in["p_action"] != "register") {
 				t.Error("unexpected rpc")
+			}
+			if in["p_action"] == "register" {
+				fmt.Fprint(w, `{"state":"requested"}`)
+				return
 			}
 			fmt.Fprint(w, `{"state":"published"}`)
 		default:
@@ -58,6 +73,11 @@ func TestPublicCatalog(t *testing.T) {
 		}
 	}
 	const args = `{"action":"status","input":{"registrationRef":"mcpreg_44444444444444444444444444444444"}}`
+	for _, endpoint := range []string{catalogPath, mcpPath} {
+		send(endpoint, "Bearer unavailable", args, 503, "catalog_context_unavailable")
+		send(endpoint, "Bearer unselected", args, 409, "active_organization_required")
+		send(endpoint, "Bearer expired", args, 401, "unauthorized")
+	}
 	send(catalogPath, "", args, 401, "bearer_required")
 	send(catalogPath, "Bearer viewer", args, 403, "tenant_manager_required")
 	send(catalogPath, "Bearer owner", `{"owner":"other","action":"submit","input":{"x":1}}`, 400, "invalid_catalog_input")
@@ -66,7 +86,11 @@ func TestPublicCatalog(t *testing.T) {
 	send(mcpPath, "Bearer owner", `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, 200, catalogTool)
 	send(mcpPath, "Bearer owner", `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"invalid","arguments":`+args+`}}`, 200, "Unknown tool")
 	send(mcpPath, "Bearer owner", `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"bifurcate_catalog_action","arguments":`+args+`}}`, 200, "published")
-	if writes.Load() != 2 {
+	registration := `{"action":"register","input":{"name":"demo","operationKey":"demo-1","revisionNumber":1,"tools":[{"name":"echo","inputSchema":{"type":"object"}}]}}`
+	send(catalogPath, "Bearer viewer", registration, 403, "tenant_manager_required")
+	send(catalogPath, "Bearer owner", registration, 200, "requested")
+	send(mcpPath, "Bearer owner", `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"bifurcate_catalog_action","arguments":`+registration+`}}`, 200, "requested")
+	if writes.Load() != 4 {
 		t.Fatal("unexpected RPC count")
 	}
 }

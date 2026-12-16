@@ -11,7 +11,7 @@ const catalogPath = "/v1/catalog/tools"
 const mcpPath = "/v1/catalog/mcp"
 const catalogTool = "bifurcate_catalog_action"
 
-var catalogActions = []string{"submit", "request", "validate", "approve", "publish", "activate", "status", "withdraw"}
+var catalogActions = []string{"register", "submit", "request", "validate", "approve", "publish", "activate", "status", "withdraw"}
 
 type object = map[string]any
 
@@ -45,7 +45,16 @@ func catalogRoute(event nuclio.Event, path, origin string) nuclio.Response {
 	}
 	owner, err := resolveTenant(bearer, "", id.Subject, true)
 	if err != nil {
-		return fail(403, "tenant_manager_required")
+		switch err {
+		case errCatalogUnavailable:
+			return fail(503, "catalog_context_unavailable")
+		case errCatalogSelection:
+			return fail(409, "active_organization_required")
+		case errCatalogSession:
+			return fail(401, "unauthorized")
+		default:
+			return fail(403, "tenant_manager_required")
+		}
 	}
 	var rpcID json.RawMessage
 	reply := func(key string, value any) nuclio.Response {
@@ -85,7 +94,7 @@ func catalogRoute(event nuclio.Event, path, origin string) nuclio.Response {
 		case "ping":
 			return reply("result", object{})
 		case "tools/list":
-			return reply("result", object{"tools": []object{{"name": catalogTool, "description": "Manage a prebound MCP revision in the active organization. Approval and publication require a second manager.", "inputSchema": catalogSchema()}}})
+			return reply("result", object{"tools": []object{{"name": catalogTool, "description": "For a bound service, register takes name, operationKey, revisionNumber and tools (name, inputSchema, optional description). It submits a revision and requests review atomically. Approval and publication require a second manager.", "inputSchema": catalogSchema()}}})
 		case "tools/call":
 			if msg.Params.Name != catalogTool {
 				return invalid(-32602, "Unknown tool")
