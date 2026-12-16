@@ -1,8 +1,10 @@
 # 8i Agent self-management publication
 
 The provider definition comes from 8iops/agent-gitops at
-d4a3e67a587d3e0f50fc1179a955701180779cc7, runtime/8i/openapi.json,
+812a4701fab56046816514a27840ad778eb39542, runtime/8i/openapi.json,
 through operations/catalog-eighti/revision.py and jq -S. The migration
+also matches the projection from cdd452cb288e0e424d2c69005acc2112a07a92a4.
+Only definition.update with Define arguments is exposed for self plans. The migration
 pins its PostgreSQL jsonb digest. A change requires another reviewed revision.
 
 After the native tool authority, deliver this migration through the Billing

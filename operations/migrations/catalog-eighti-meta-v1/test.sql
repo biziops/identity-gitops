@@ -22,6 +22,12 @@ begin
       jsonb_set(d,'{allowedScopes,0}','"agents.admin"'),'plan');
     raise exception 'accepted scope change';
   exception when insufficient_privilege then null; end;
+  begin
+    perform bifurcate.eighti_meta_publication('example',u,s,b,
+      jsonb_set(d,'{openapi,paths,/v1/meta/operations,post,requestBody,content,application/json,schema,oneOf,1,properties,operation,properties,toolName,const}',
+                '"access.grant"'),'plan');
+    raise exception 'accepted authority expansion';
+  exception when insufficient_privilege then null; end;
   h:=bifurcate.eighti_meta_publication('example',u,s,b,d,'plan')->>'planSha256';
   assert h is not null;
   begin

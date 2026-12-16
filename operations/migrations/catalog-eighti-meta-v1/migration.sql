@@ -9,7 +9,7 @@ create or replace function bifurcate.eighti_meta_publication(
 ) returns jsonb language plpgsql security invoker
 set search_path = pg_catalog, pg_temp as $$
 declare
-  digest constant text := 'bfdc32bb91f9c8f4ad7433ff181b0f0f3a56502360524a5fa9e898fd8ff3e3b9';
+  digest constant text := 'fe96ad95faf74e8989e0111a3ab3601fdb4a165739060fae04b53f528ed42e04';
   plan jsonb;
   seal text;
   id text;

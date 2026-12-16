@@ -46,312 +46,40 @@
                       "additionalProperties": false,
                       "properties": {
                         "arguments": {
-                          "anyOf": [
-                            {
-                              "additionalProperties": false,
-                              "description": "A partial update. Omitted fields remain unchanged. No identity or policy mutation.",
-                              "minProperties": 1,
-                              "properties": {
-                                "bindingRefs": {
-                                  "items": {
-                                    "maxLength": 256,
-                                    "minLength": 1,
-                                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                    "type": "string"
-                                  },
-                                  "maxItems": 64,
-                                  "type": "array",
-                                  "uniqueItems": true
-                                },
-                                "displayName": {
-                                  "maxLength": 80,
-                                  "minLength": 1,
-                                  "pattern": "^[^\\u0000]*$",
-                                  "type": "string"
-                                },
-                                "instructionRef": {
-                                  "maxLength": 256,
-                                  "minLength": 1,
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                  "type": "string"
-                                },
-                                "modelRef": {
-                                  "maxLength": 256,
-                                  "minLength": 1,
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                  "type": "string"
-                                }
+                          "additionalProperties": false,
+                          "description": "A partial update. Omitted fields remain unchanged. No identity or policy mutation.",
+                          "minProperties": 1,
+                          "properties": {
+                            "bindingRefs": {
+                              "items": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                "type": "string"
                               },
-                              "type": "object"
+                              "maxItems": 64,
+                              "type": "array",
+                              "uniqueItems": true
                             },
-                            {
-                              "additionalProperties": false,
-                              "properties": {
-                                "accountRef": {
-                                  "maxLength": 256,
-                                  "minLength": 1,
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                  "type": "string"
-                                },
-                                "definition": {
-                                  "additionalProperties": false,
-                                  "description": "A partial update. Omitted fields remain unchanged. No identity or policy mutation.",
-                                  "minProperties": 1,
-                                  "properties": {
-                                    "bindingRefs": {
-                                      "items": {
-                                        "maxLength": 256,
-                                        "minLength": 1,
-                                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                        "type": "string"
-                                      },
-                                      "maxItems": 64,
-                                      "type": "array",
-                                      "uniqueItems": true
-                                    },
-                                    "displayName": {
-                                      "maxLength": 80,
-                                      "minLength": 1,
-                                      "pattern": "^[^\\u0000]*$",
-                                      "type": "string"
-                                    },
-                                    "instructionRef": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    },
-                                    "modelRef": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    }
-                                  },
-                                  "type": "object"
-                                },
-                                "runtimeRef": {
-                                  "maxLength": 256,
-                                  "minLength": 1,
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "accountRef",
-                                "runtimeRef",
-                                "definition"
-                              ],
-                              "type": "object"
+                            "displayName": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[^\\u0000]*$",
+                              "type": "string"
                             },
-                            {
-                              "additionalProperties": false,
-                              "properties": {
-                                "delegable": {
-                                  "default": false,
-                                  "type": "boolean"
-                                },
-                                "expiresAt": {
-                                  "format": "date-time",
-                                  "type": "string"
-                                },
-                                "grantee": {
-                                  "additionalProperties": false,
-                                  "properties": {
-                                    "kind": {
-                                      "enum": [
-                                        "instance",
-                                        "agent",
-                                        "account",
-                                        "grant",
-                                        "binding"
-                                      ]
-                                    },
-                                    "ref": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "kind",
-                                    "ref"
-                                  ],
-                                  "type": "object"
-                                },
-                                "operation": {
-                                  "additionalProperties": false,
-                                  "properties": {
-                                    "revisionRef": {
-                                      "maxLength": 68,
-                                      "pattern": "^rev_[a-f0-9]{64}$",
-                                      "type": "string"
-                                    },
-                                    "serverRef": {
-                                      "pattern": "^[a-z][a-z0-9-]{1,63}$",
-                                      "type": "string"
-                                    },
-                                    "toolName": {
-                                      "pattern": "^[A-Za-z0-9_.-]{1,128}$",
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "serverRef",
-                                    "revisionRef",
-                                    "toolName"
-                                  ],
-                                  "type": "object"
-                                },
-                                "resource": {
-                                  "additionalProperties": false,
-                                  "properties": {
-                                    "kind": {
-                                      "enum": [
-                                        "instance",
-                                        "agent",
-                                        "account",
-                                        "grant",
-                                        "binding"
-                                      ]
-                                    },
-                                    "ref": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "kind",
-                                    "ref"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              "required": [
-                                "grantee",
-                                "resource",
-                                "operation",
-                                "expiresAt"
-                              ],
-                              "type": "object"
+                            "instructionRef": {
+                              "maxLength": 256,
+                              "minLength": 1,
+                              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                              "type": "string"
                             },
-                            {
-                              "additionalProperties": false,
-                              "maxProperties": 0,
-                              "type": "object"
-                            },
-                            {
-                              "additionalProperties": false,
-                              "properties": {
-                                "displayName": {
-                                  "maxLength": 80,
-                                  "minLength": 1,
-                                  "pattern": "^[^\\u0000]*$",
-                                  "type": "string"
-                                },
-                                "identityProviderRef": {
-                                  "maxLength": 256,
-                                  "minLength": 1,
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "displayName",
-                                "identityProviderRef"
-                              ],
-                              "type": "object"
-                            },
-                            {
-                              "oneOf": [
-                                {
-                                  "additionalProperties": false,
-                                  "properties": {
-                                    "appRef": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    },
-                                    "installationRef": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    },
-                                    "provider": {
-                                      "const": "github"
-                                    },
-                                    "repositoryRef": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "provider",
-                                    "appRef",
-                                    "installationRef",
-                                    "repositoryRef"
-                                  ],
-                                  "type": "object"
-                                },
-                                {
-                                  "additionalProperties": false,
-                                  "properties": {
-                                    "connectionRef": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    },
-                                    "mailboxRef": {
-                                      "maxLength": 256,
-                                      "minLength": 1,
-                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
-                                      "type": "string"
-                                    },
-                                    "provider": {
-                                      "const": "mail"
-                                    }
-                                  },
-                                  "required": [
-                                    "provider",
-                                    "mailboxRef",
-                                    "connectionRef"
-                                  ],
-                                  "type": "object"
-                                }
-                              ]
-                            },
-                            {
-                              "additionalProperties": false,
-                              "properties": {
-                                "checks": {
-                                  "items": {
-                                    "enum": [
-                                      "directory",
-                                      "heartbeat",
-                                      "githubRead",
-                                      "mailRead"
-                                    ]
-                                  },
-                                  "minItems": 1,
-                                  "type": "array",
-                                  "uniqueItems": true
-                                }
-                              },
-                              "required": [
-                                "checks"
-                              ],
-                              "type": "object"
+                            "modelRef": {
+                              "maxLength": 256,
+                              "minLength": 1,
+                              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                              "type": "string"
                             }
-                          ],
-                          "description": "Validated against the discovered operation's closed input schema.",
+                          },
                           "type": "object"
                         },
                         "expectedRevision": {
@@ -373,6 +101,7 @@
                               "type": "string"
                             },
                             "toolName": {
+                              "const": "definition.update",
                               "pattern": "^[A-Za-z0-9_.-]{1,128}$",
                               "type": "string"
                             }
