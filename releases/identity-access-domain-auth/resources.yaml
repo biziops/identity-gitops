@@ -94,6 +94,7 @@ spec:
     metadata:
       annotations:
         identity.biziops.com/installation: '{"Organization":"re8ch","Installation":"eighti-runtime","Namespace":"tenant-infrastructure","Account":"eighti-runtime","AccountUID":"1342d85b-a955-4065-a00d-83b72437ec96","Audience":"urn:8i:re8ch:publicedge:service-register","TargetUID":"a1b5db4d-708a-4398-81eb-e9df35ae0407","Domain":"eighti.service.re8ch.com","Service":"eighti-service","Class":"service-pilot","ProbePath":"/readyz","ExpiresAt":"2027-01-14T00:00:00Z"}'
+        identity.biziops.com/workload: '{"Organization":"re8ch","Installation":"eighti-runtime","Namespace":"tenant-infrastructure","Account":"eighti-runtime","AccountUID":"1342d85b-a955-4065-a00d-83b72437ec96","Issuer":"https://kubernetes.default.svc.cluster.local"}'
         scheduling.re8ch.com/placement-class: service-core-r640
       labels:
         app.kubernetes.io/component: gateway
@@ -502,7 +503,9 @@ spec:
           value: '[{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"8i-issue-collaboration.yml","Environment":"8i-pulsar","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197629","Operation":"reply"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"agent-town-task.yml","Environment":"8i-pulsar","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197629","Operation":"reply"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"8i-issue-collaboration.yml","Environment":"8i-redshift","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197635","Operation":"reply"},{"Repository":"8iops/agent-gitops","RepositoryID":"1435935941","OwnerID":"334604670","Workflow":"agent-town-task.yml","Environment":"8i-redshift","Actor":"*","ActorID":"*","Consumer":"pillars-infra","RepositoryTarget":"pillars-infra/network-gitops","IssueID":"*","AppID":"6197635","Operation":"reply"}]'
         - name: INSTALLATION_GRANT_FILE
           value: /var/run/secrets/kubernetes.io/serviceaccount/installation.json
-        image: ghcr.io/biziops/pg-identity@sha256:ccbcc38f64e67f94ae3ec8fb7d1e05315eda967512a2126fd2da1a739f6a682a
+        - name: INSTALLATION_IDENTITY_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/workload.json
+        image: ghcr.io/biziops/pg-identity@sha256:d3a86dc3be1550ee408aa58135d16789cad812cc421d2a193ca864a8a2e6eb29
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -579,6 +582,9 @@ spec:
               - fieldRef:
                   fieldPath: metadata.annotations['identity.biziops.com/installation']
                 path: installation.json
+              - fieldRef:
+                  fieldPath: metadata.annotations['identity.biziops.com/workload']
+                path: workload.json
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -726,6 +732,10 @@ spec:
       path:
         type: Exact
         value: /internal/v1/installation/decision
+    - method: POST
+      path:
+        type: Exact
+        value: /internal/v1/installation/identity
   - backendRefs:
     - name: re8ch-auth-gateway
       port: 8080
@@ -1020,6 +1030,10 @@ spec:
       path:
         type: Exact
         value: /internal/v1/installation/decision
+    - method: POST
+      path:
+        type: Exact
+        value: /internal/v1/installation/identity
   - backendRefs:
     - name: re8ch-auth-gateway
       port: 8080
