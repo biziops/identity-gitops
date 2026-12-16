@@ -1,0 +1,143 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supabase-tenant-agent-grants-v1
+  namespace: supabase-identity
+data:
+  admin-owner.sql: "begin;\n-- Ordinary tenant grants are distinct from SQL073 platform\
+    \ administrator grants.\ncreate table core.tenant_agent_grants (\n id uuid primary\
+    \ key default gen_random_uuid(),\n subject_id uuid not null references auth.users(id),\n\
+    \ owner_id uuid not null references auth.users(id),\n owner_session uuid not null,\n\
+    \ owner_decision timestamptz not null,\n owner_generation timestamptz not null,\n\
+    \ member_generation timestamptz not null,\n seal_generation timestamptz not null,\n\
+    \ runtime_uid uuid not null,\n sandbox_id text not null,\n tenant_ref text not\
+    \ null check (tenant_ref <> 'admin'),\n issued_at timestamptz not null default\
+    \ clock_timestamp(),\n valid_until timestamptz not null,\n revoked_at timestamptz,\n\
+    \ check (subject_id <> owner_id and issued_at < valid_until)\n);\ncreate unique\
+    \ index tenant_agent_grant_subject on core.tenant_agent_grants(subject_id) where\
+    \ revoked_at is null;\ncreate unique index tenant_agent_grant_runtime on core.tenant_agent_grants(runtime_uid)\
+    \ where revoked_at is null;\ncreate unique index tenant_agent_grant_sandbox on\
+    \ core.tenant_agent_grants(sandbox_id) where revoked_at is null;\nalter table\
+    \ core.tenant_agent_grants owner to supabase_admin;\nalter table core.tenant_agent_grants\
+    \ enable row level security;\nrevoke all on core.tenant_agent_grants from public,anon,authenticated,service_role;\n\
+    \n-- A permit is valid only alongside a current sealed receipt. Renewing the receipt\n\
+    -- can advance its expiry but cannot move this grant to a new owner or runtime.\n\
+    create function api.tenant_agent_session_permit(p_id uuid, p_subject uuid, p_runtime\
+    \ uuid, p_sandbox text, p_tenant text)\nreturns jsonb language sql volatile security\
+    \ definer set search_path=pg_catalog,pg_temp as $$\n select jsonb_build_object('authorizationId',g.id,'userId',g.subject_id,'runtimeUID',g.runtime_uid,\n\
+    \ 'providerSandboxId',g.sandbox_id,'organizationRef',g.tenant_ref,'standingGrantUntil',g.valid_until,\n\
+    \ 'expiresAt',least(g.valid_until,b.expires_at),'purpose','tenant-agent')\n from\
+    \ core.tenant_agent_grants g\n join core.agent_session_bootstraps b on b.user_id=g.subject_id\
+    \ and b.actor_id=g.owner_id\n  and b.created_at=g.seal_generation and b.state='sealed'\
+    \ and b.expires_at>clock_timestamp()\n  and b.custody_ref='credential://agent-session/'||g.runtime_uid::text\n\
+    \ join auth.users u on u.id=g.subject_id and u.deleted_at is null and u.email_confirmed_at\
+    \ is not null\n join auth.users h on h.id=g.owner_id and h.deleted_at is null\
+    \ and h.email_confirmed_at is not null\n join core.organization_members m on m.user_id=u.id\
+    \ and m.tenant_ref=g.tenant_ref\n  and m.status='active' and m.updated_at=g.member_generation\n\
+    \ join core.organization_members o on o.user_id=h.id and o.tenant_ref='admin'\
+    \ and o.role='owner'\n  and o.status='active' and o.updated_at=g.owner_generation\n\
+    \ join core.platform_session_entitlements e on e.session_id=g.owner_session and\
+    \ e.user_id=h.id\n  and e.allowed and e.decided_at=g.owner_decision\n where g.id=p_id\
+    \ and g.subject_id=p_subject and g.runtime_uid=p_runtime and g.sandbox_id=p_sandbox\n\
+    \  and g.tenant_ref=p_tenant and g.revoked_at is null and g.valid_until>clock_timestamp()\n\
+    \  and b.target @> jsonb_build_object('userId',u.id,'expectedEmail',u.email,'runtimeUID',p_runtime,\n\
+    \   'providerSandboxId',p_sandbox,'organizationRef',p_tenant,'agentManaged',true)\n\
+    \  and not exists(select from core.organization_members where user_id=u.id and\
+    \ tenant_ref='admin' and status='active')\n  and not exists(select from core.managed_admin_agent_targets\
+    \ where user_id in (u.id,h.id))\n$$;\n\ncreate function api.tenant_agent_authorize(p_subject\
+    \ uuid,p_runtime uuid,p_sandbox text,p_tenant text,p_until timestamptz)\nreturns\
+    \ jsonb language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare\n h uuid:=api.current_user_id(); jwt jsonb:=current_setting('request.jwt.claims',true)::jsonb;\n\
+    \ sid uuid:=(jwt->>'session_id')::uuid; item uuid; result jsonb;\nbegin\n if jwt->>'role'\
+    \ is distinct from 'authenticated' or h is null or sid is null or h=p_subject\n\
+    \ or jwt->>'sub' is distinct from h::text or core.has_platform_session(h) is not\
+    \ true\n or p_until is null or p_until<=clock_timestamp() or p_until>clock_timestamp()+interval\
+    \ '7 days'\n or p_tenant is null or p_tenant='admin' or nullif(p_sandbox,'') is\
+    \ null then\n  raise exception 'owner approval and bounded tenant scope required'\
+    \ using errcode='42501';\n end if;\n perform pg_advisory_xact_lock(hashtextextended(p_subject::text,0));\n\
+    \ update core.tenant_agent_grants set revoked_at=clock_timestamp()\n where subject_id=p_subject\
+    \ and owner_id=h and revoked_at is null and valid_until<=clock_timestamp();\n\
+    \ select id into item from core.tenant_agent_grants where subject_id=p_subject\
+    \ and owner_id=h\n  and owner_session=sid and valid_until=p_until and revoked_at\
+    \ is null;\n if item is null then\n  insert into core.tenant_agent_grants(subject_id,owner_id,owner_session,owner_decision,owner_generation,\n\
+    \   member_generation,seal_generation,runtime_uid,sandbox_id,tenant_ref,valid_until)\n\
+    \  select b.user_id,h,sid,e.decided_at,o.updated_at,m.updated_at,b.created_at,p_runtime,p_sandbox,p_tenant,p_until\n\
+    \  from core.agent_session_bootstraps b\n  join core.organization_members m on\
+    \ m.user_id=b.user_id and m.tenant_ref=p_tenant and m.status='active'\n  join\
+    \ core.organization_members o on o.user_id=h and o.tenant_ref='admin' and o.role='owner'\
+    \ and o.status='active'\n  join core.platform_session_entitlements e on e.user_id=h\
+    \ and e.session_id=sid and e.allowed\n  where b.user_id=p_subject and b.actor_id=h\
+    \ and b.state='sealed' returning id into item;\n end if;\n result:=api.tenant_agent_session_permit(item,p_subject,p_runtime,p_sandbox,p_tenant);\n\
+    \ if result is null then raise exception 'exact live seal required' using errcode='42501';\
+    \ end if;\n return result;\nend $$;\n\ncreate function api.tenant_agent_revoke(p_id\
+    \ uuid) returns boolean\nlanguage plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare h uuid:=api.current_user_id();\nbegin\n if core.has_platform_session(h)\
+    \ is not true then raise exception 'platform owner required' using errcode='42501';\
+    \ end if;\n update core.tenant_agent_grants set revoked_at=clock_timestamp()\n\
+    \ where id=p_id and owner_id=h and revoked_at is null;\n return found;\nend $$;\n\
+    alter function api.tenant_agent_session_permit(uuid,uuid,uuid,text,text) owner\
+    \ to supabase_admin;\nalter function api.tenant_agent_authorize(uuid,uuid,text,text,timestamptz)\
+    \ owner to supabase_admin;\nalter function api.tenant_agent_revoke(uuid) owner\
+    \ to supabase_admin;\nrevoke all on function api.tenant_agent_session_permit(uuid,uuid,uuid,text,text),\n\
+    \ api.tenant_agent_authorize(uuid,uuid,text,text,timestamptz),api.tenant_agent_revoke(uuid)\n\
+    \ from public,anon,authenticated,service_role;\ngrant execute on function api.tenant_agent_session_permit(uuid,uuid,uuid,text,text)\
+    \ to service_role;\ngrant execute on function api.tenant_agent_authorize(uuid,uuid,text,text,timestamptz),api.tenant_agent_revoke(uuid)\
+    \ to authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-tenant-agent-grants-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - key: dedicated
+        operator: Equal
+        value: pg-re8ch
+        effect: NoSchedule
+      containers:
+      - name: identity-owner
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        command:
+        - /bin/sh
+        - -ceu
+        args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_USER_READ_WRITE
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_PASSWORD
+        volumeMounts:
+        - name: sql
+          mountPath: /sql
+          readOnly: true
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+      volumes:
+      - name: sql
+        configMap:
+          name: supabase-tenant-agent-grants-v1

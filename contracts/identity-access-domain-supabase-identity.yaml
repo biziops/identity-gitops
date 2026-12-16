@@ -58,6 +58,7 @@ spec:
     - supabase-oauth-application-runtime-v2
     - supabase-oauth-client-gitops-cli-v1
     - supabase-platform-admin-api-v5
+    - supabase-tenant-agent-grants-v1
     - supabase-tenant-runtime-contexts-v4
     - supabase-tenant-runtime-memberships-v1
     allowClusterScoped: false
@@ -73,6 +74,7 @@ spec:
     - apps/Deployment/supabase-identity/supabase-identity-studio
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
+    - batch/Job/supabase-identity/supabase-tenant-agent-grants-v1
     - core/ConfigMap/supabase-identity/supabase-identity-broker-groups-v2
     - core/ConfigMap/supabase-identity/supabase-identity-env
     - core/ConfigMap/supabase-identity/supabase-identity-kong-config
@@ -81,6 +83,7 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v2
     - core/ConfigMap/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - core/ConfigMap/supabase-identity/supabase-platform-admin-api-v5
+    - core/ConfigMap/supabase-identity/supabase-tenant-agent-grants-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-runtime-contexts-v4
     - core/ConfigMap/supabase-identity/supabase-tenant-runtime-memberships-v1
     - core/ResourceQuota/supabase-identity/supabase-identity-quota
@@ -101,7 +104,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:e9e8d8e779848d755e03bfeac1f949f0fe530df46f63c4a29adb2199d56e600d
+    digest: sha256:a76d343613f28b8ed51dbd0b6af59f35bc6bf9c1eab1eaaa41d79d5fd0ee40a8
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
