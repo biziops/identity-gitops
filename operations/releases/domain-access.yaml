@@ -667,6 +667,7 @@ rules:
   - supabase-oauth-application-runtime-v2
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
+  - supabase-tenant-agent-channel-v1
   - supabase-tenant-agent-directory-v1
   - supabase-tenant-agent-grants-v1
   verbs:
@@ -694,6 +695,7 @@ rules:
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
   - supabase-platform-admin-api-v5
+  - supabase-tenant-agent-channel-v1
   - supabase-tenant-agent-directory-v1
   - supabase-tenant-agent-grants-v1
   - supabase-tenant-runtime-contexts-v4
