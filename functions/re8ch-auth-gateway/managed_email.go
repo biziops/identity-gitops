@@ -25,7 +25,9 @@ func bindManagedUserEmail(event nuclio.Event, path, actor, origin string) nuclio
 		return errorResp(status, code, "Managed mailbox assignment failed", origin)
 	}
 	if event.GetMethod() != http.MethodPost {
-		return fail(405, "method_not_allowed")
+		resp := fail(405, "method_not_allowed")
+		resp.Headers["Allow"] = "POST, OPTIONS"
+		return resp
 	}
 	id := strings.TrimSuffix(strings.TrimPrefix(path, "/v2/users/"), "/bind-managed-email")
 	if !orgUserID.MatchString(id) || !orgUserID.MatchString(actor) {

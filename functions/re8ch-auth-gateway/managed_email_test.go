@@ -94,3 +94,13 @@ func TestManagedMailboxAssignment(t *testing.T) {
 		})
 	}
 }
+
+func TestManagedMailboxUnsupportedMethods(t *testing.T) {
+	const path = "/v2/users/22222222-2222-4222-8222-222222222222/bind-managed-email"
+	for _, method := range []string{http.MethodTrace, http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodHead} {
+		resp := bindManagedUserEmail(&testEvent{method: method, path: path}, path, "11111111-1111-4111-8111-111111111111", "")
+		if resp.StatusCode != http.StatusMethodNotAllowed || resp.Headers["Allow"] != "POST, OPTIONS" {
+			t.Errorf("%s returned %d with Allow %v", method, resp.StatusCode, resp.Headers["Allow"])
+		}
+	}
+}
