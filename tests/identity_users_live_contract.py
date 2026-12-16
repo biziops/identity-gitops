@@ -40,6 +40,8 @@ def upstream(repository):
     image, = [i for i in images if i.startswith('docker.io/' + repository + ':')]
     if not re.fullmatch(r'docker\.io/[a-z0-9/.-]+:[\w.-]+@sha256:[0-9a-f]{64}', image):
         raise ValueError('Publisher digest required')
+    if repository == "library/postgres":
+        return image.replace("docker.io/", "public.ecr.aws/docker/", 1)
     return image
 
 
