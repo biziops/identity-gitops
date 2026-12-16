@@ -6,10 +6,17 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 
+MIGRATION_NS = 'supabase-pg-re8ch'
+MIGRATION_NAME = 'billing-eighti-meta-v1'
+
+
 def test_active_root_contains_only_owned_products():
     items = [d for d in yaml.safe_load_all(subprocess.check_output(
         ['kubectl', 'kustomize', str(ROOT / 'clusters/re8ch')], text=True)) if d]
-    assert {d['metadata'].get('namespace') for d in items} == {
+    migration = [d for d in items if d['metadata'].get('namespace') == MIGRATION_NS]
+    assert sorted((d['apiVersion'], d['kind'], d['metadata']['name']) for d in migration) == [
+        ('batch/v1', 'Job', MIGRATION_NAME), ('v1', 'ConfigMap', MIGRATION_NAME)]
+    assert {d['metadata'].get('namespace') for d in items if d not in migration} == {
         'auth', 'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'}
     assert not any(d['metadata']['name'] in {'re8ch-catalog', 're8ch-catalog-public'} for d in items)
     assert not any('toolhive' in d['metadata']['name'] for d in items)
@@ -17,8 +24,15 @@ def test_active_root_contains_only_owned_products():
     assert not any(d['metadata']['name'].startswith(('supabase-agent-', 'supabase-oauth-clients-')) for d in items)
 
 
-def test_customer_extensions_have_no_supplier_writer():
+def test_only_reviewed_billing_migration_can_target_customer_database():
     contracts = [yaml.safe_load(p.read_text()) for p in (ROOT / 'contracts').glob('identity-access-domain-*.yaml')]
+    migration, = [c for c in contracts if c['spec']['target']['namespace'] == MIGRATION_NS]
+    auth = migration['spec']['authorization']
+    assert auth['objectNames'] == [MIGRATION_NAME]
+    assert sorted(auth['resources']) == ['batch/Job', 'core/ConfigMap']
+    assert auth['allowClusterScoped'] is False
+    assert migration['spec']['lifecycle']['prune'] is False
+    contracts.remove(migration)
     assert len(contracts) == 5
     assert all(c['spec']['target']['namespace'] in {
         'auth', 'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'} for c in contracts)

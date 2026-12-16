@@ -7,12 +7,22 @@ import yaml
 root = Path(__file__).resolve().parents[1]
 policy = yaml.safe_load((root / "policies/domain.yaml").read_text())
 documents = [d for d in yaml.safe_load_all(subprocess.check_output(["kubectl", "kustomize", str(root / "clusters/re8ch")], text=True)) if d]
+# Only the reviewed migration pair may cross into the customer database namespace.
+migration = "identity-access-domain-supabase-pg-re8ch"
+contract = yaml.safe_load((root / "contracts" / (migration + ".yaml")).read_text())["spec"]
+namespace = contract["target"]["namespace"]
+name, = contract["authorization"]["objectNames"]
+expected = {("v1", "ConfigMap", namespace, name), ("batch/v1", "Job", namespace, name)}
+release = subprocess.check_output(["kubectl", "kustomize", str(root / "releases" / migration)], text=True)
+remaining = [doc for doc in yaml.safe_load_all(release) if doc]
 seen = set()
 errors = []
 for doc in documents:
     meta = doc.get("metadata", {})
     identity = (doc.get("apiVersion"), doc.get("kind"), meta.get("namespace", ""), meta.get("name"))
-    if meta.get("namespace") not in policy["allowedNamespaces"]:
+    if identity in expected and doc in remaining:
+        remaining.remove(doc)
+    elif meta.get("namespace") not in policy["allowedNamespaces"]:
         errors.append(f"outside supplier namespaces: {identity}")
     if doc.get("kind") in {"Namespace", "TenantNamespace", "ClusterRole", "ClusterRoleBinding"}:
         errors.append(f"cluster-scoped ownership belongs to the platform authority: {doc.get('kind')}/{meta.get('name')}")
@@ -21,6 +31,8 @@ for doc in documents:
     if identity in seen:
         errors.append(f"duplicate object: {identity}")
     seen.add(identity)
+if remaining or not expected.issubset(seen):
+    errors.append("billing migration must match the complete reviewed release")
 for item in policy.get("forbidden", []):
     identity = (item["apiVersion"], item["kind"], item.get("namespace", ""), item["name"])
     if identity in seen:

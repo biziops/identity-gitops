@@ -49,6 +49,20 @@ def validate_contract(path: Path) -> dict[str, str]:
     spec = contract["spec"]
     if contract["metadata"]["name"] not in PUBLISHABLE_RELEASES:
         raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
+    billing = "identity-access-domain-supabase-pg-re8ch"
+    if billing in (resolved.stem, contract["metadata"]["name"]) or spec["target"].get("namespace") == "supabase-pg-re8ch":
+        auth = spec.get("authorization", {})
+        if not (
+            resolved.stem == contract["metadata"]["name"] == billing
+            and spec["target"].get("namespace") == "supabase-pg-re8ch"
+            and spec["source"].get("path") == "releases/" + billing
+            and auth.get("objectNames") == ["billing-eighti-meta-v1"]
+            and sorted(auth.get("resources", [])) == ["batch/Job", "core/ConfigMap"]
+            and auth.get("allowClusterScoped") is False
+            and auth.get("forceConflictObjects") == []
+            and spec.get("lifecycle", {}).get("prune") is False
+        ):
+            raise ValueError("mixed-domain publication is frozen outside the billing migration")
     if spec["target"].get("cluster") != "re8ch":
         raise ValueError("identity profile requires the exact RE8CH cluster")
     if spec.get("authorityDomain") != "identity-access":
