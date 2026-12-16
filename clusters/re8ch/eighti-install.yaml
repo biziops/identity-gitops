@@ -1,0 +1,188 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-eighti-install-v1
+  namespace: supabase-pg-re8ch
+data:
+  migration.sql: "-- Customer-owned immutable projection of the reviewed workload\
+    \ binding.\n\\getenv org INSTALL_ORGANIZATION\n\\getenv installation INSTALL_INSTALLATION\n\
+    \\getenv account_uid INSTALL_ACCOUNTUID\n\\getenv issuer INSTALL_ISSUER\nBEGIN\
+    \ ISOLATION LEVEL SERIALIZABLE;\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout\
+    \ = '30s';\nSET LOCAL search_path = pg_catalog, pg_temp;\nSET LOCAL eighti.org\
+    \ = :'org';\nSET LOCAL eighti.installation = :'installation';\nSET LOCAL eighti.uid\
+    \ = :'account_uid';\nSET LOCAL eighti.issuer = :'issuer';\nDO $gate$\nBEGIN\n\
+    \ IF current_database()<>'re8ch_billing' OR current_user NOT IN ('supabase_admin','postgres')\
+    \ OR pg_is_in_recovery()\n OR EXISTS (SELECT FROM pg_roles WHERE rolname='eighti_owner'\
+    \ AND (rolsuper OR rolcanlogin OR rolcreaterole OR rolcreatedb OR rolbypassrls\
+    \ OR rolreplication))\n OR (SELECT count(*) FROM pg_tables WHERE schemaname='eighti'\
+    \ AND tableowner='eighti_owner'\n AND tablename IN ('meta_instances','meta_objects','catalog_revisions','catalog_heads','catalog_audiences'))<>5\n\
+    \ OR has_table_privilege('mcp_catalog_runtime','eighti.meta_instances','INSERT,UPDATE,DELETE')\n\
+    \ THEN RAISE EXCEPTION 'installation target mismatch'; END IF;\n IF NOT (SELECT\
+    \ rolsuper FROM pg_roles WHERE rolname=current_user) THEN\n  IF pg_has_role(current_user,'eighti_owner','SET')\
+    \ THEN RAISE EXCEPTION 'unexpected existing owner grant'; END IF;\n  GRANT eighti_owner\
+    \ TO CURRENT_USER WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY CURRENT_USER;\n\
+    \ END IF;\nEND $gate$;\nSET LOCAL ROLE eighti_owner;\nDO $install$\nDECLARE\n\
+    \ org text := current_setting('eighti.org');\n inst text := current_setting('eighti.installation');\n\
+    \ uid text := current_setting('eighti.uid');\n issuer text := current_setting('eighti.issuer');\n\
+    \ principal text;\n server_id constant text := 'eighti-meta';\n tool_list constant\
+    \ text := $tools$[{\"name\":\"definition.update\",\"upstreamName\":\"definition.update\"\
+    ,\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"displayName\"\
+    :{\"maxLength\":80,\"minLength\":1,\"pattern\":\"^[^\\\\u0000]*$\",\"type\":\"\
+    string\"}},\"required\":[\"displayName\"],\"type\":\"object\"}},{\"name\":\"agent.register\"\
+    ,\"upstreamName\":\"agent.register\",\"inputSchema\":{\"additionalProperties\"\
+    :false,\"properties\":{\"accountRef\":{\"maxLength\":256,\"minLength\":1,\"pattern\"\
+    :\"^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"},\"definition\":{\"additionalProperties\"\
+    :false,\"properties\":{\"displayName\":{\"maxLength\":80,\"minLength\":1,\"pattern\"\
+    :\"^[^\\\\u0000]*$\",\"type\":\"string\"}},\"required\":[\"displayName\"],\"type\"\
+    :\"object\"},\"runtimeRef\":{\"maxLength\":256,\"minLength\":1,\"pattern\":\"\
+    ^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"}},\"required\":[\"accountRef\"\
+    ,\"runtimeRef\",\"definition\"],\"type\":\"object\"}},{\"name\":\"access.grant\"\
+    ,\"upstreamName\":\"access.grant\",\"inputSchema\":{\"additionalProperties\":false,\"\
+    oneOf\":[{\"required\":[\"expiresAt\"]},{\"required\":[\"lifetime\"]}],\"properties\"\
+    :{\"delegable\":{\"const\":false},\"expiresAt\":{\"format\":\"date-time\",\"type\"\
+    :\"string\"},\"grantee\":{\"additionalProperties\":false,\"properties\":{\"kind\"\
+    :{\"enum\":[\"instance\",\"agent\",\"account\",\"grant\",\"binding\"]},\"ref\"\
+    :{\"maxLength\":256,\"minLength\":1,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9._:/-]*$\"\
+    ,\"type\":\"string\"}},\"required\":[\"kind\",\"ref\"],\"type\":\"object\"},\"\
+    lifetime\":{\"const\":\"untilRevoked\",\"description\":\"Explicit continuing permission\
+    \ for self-definition only, tied to this publication revision.\"},\"operation\"\
+    :{\"additionalProperties\":false,\"properties\":{\"revisionRef\":{\"maxLength\"\
+    :68,\"pattern\":\"^rev_[a-f0-9]{64}$\",\"type\":\"string\"},\"serverRef\":{\"\
+    pattern\":\"^[a-z][a-z0-9-]{1,63}$\",\"type\":\"string\"},\"toolName\":{\"pattern\"\
+    :\"^[A-Za-z0-9_.-]{1,128}$\",\"type\":\"string\"}},\"required\":[\"serverRef\"\
+    ,\"revisionRef\",\"toolName\"],\"type\":\"object\"},\"resource\":{\"additionalProperties\"\
+    :false,\"properties\":{\"kind\":{\"enum\":[\"instance\",\"agent\",\"account\"\
+    ,\"grant\",\"binding\"]},\"ref\":{\"maxLength\":256,\"minLength\":1,\"pattern\"\
+    :\"^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"}},\"required\":[\"kind\"\
+    ,\"ref\"],\"type\":\"object\"}},\"required\":[\"grantee\",\"resource\",\"operation\"\
+    ],\"type\":\"object\"}},{\"name\":\"access.revoke\",\"upstreamName\":\"access.revoke\"\
+    ,\"inputSchema\":{\"additionalProperties\":false,\"maxProperties\":0,\"type\"\
+    :\"object\"}}]$tools$;\n binding text;\n revision_id text;\nBEGIN\n IF org !~\
+    \ '^[a-z0-9][a-z0-9.-]{0,62}$' OR inst !~ '^[a-z][a-z0-9-]{1,62}$'\n OR uid !~\
+    \ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'\n OR issuer\
+    \ !~ '^https://[a-z0-9][a-z0-9.-]+$' THEN RAISE EXCEPTION 'invalid installation\
+    \ projection'; END IF;\n principal := 'svc:'||encode(sha256(convert_to(format('[\"\
+    %s\",\"%s\",\"%s\",\"%s\"]',issuer,org,inst,uid),'UTF8')),'hex');\n -- Match the\
+    \ catalogPublish struct field order and its compact JSON revision hash.\n binding\
+    \ := format('{\"class\":\"integration.mcp.meta\",\"endpoint\":\"/v1/meta/operations\"\
+    ,\"protocol\":\"local-openapi\",\"bindingRef\":\"%s\",\"authMode\":\"caller\"\
+    }',inst);\n revision_id := 'rev_'||encode(sha256(convert_to(format('[\"%s\",{\"\
+    serverRef\":\"%s\",\"definition\":%s,\"tools\":%s}]',org,server_id,binding,tool_list),'UTF8')),'hex');\n\
+    \ PERFORM pg_advisory_xact_lock(732846103);\n IF NOT EXISTS(SELECT FROM eighti.meta_instances\
+    \ WHERE tenant=org) THEN\n  INSERT INTO eighti.meta_instances(tenant,instance_ref,service_subject,owner_org,server_ref)\
+    \ VALUES(org,inst,principal,org,server_id);\n  INSERT INTO eighti.meta_objects(tenant,instance_ref,kind,ref,definition)\
+    \ VALUES(org,inst,'instance',inst,'{\"displayName\":\"8i\"}');\n  INSERT INTO\
+    \ eighti.catalog_revisions(owner_org,server_ref,revision_ref,definition,tools,created_by)\n\
+    \  VALUES(org,server_id,revision_id,binding::jsonb,tool_list::jsonb,current_user);\n\
+    \  INSERT INTO eighti.catalog_audiences(owner_org,server_ref,revision_ref,audience_org)\
+    \ VALUES(org,server_id,revision_id,org);\n  INSERT INTO eighti.catalog_heads(owner_org,server_ref,revision_ref,sequence,active)\
+    \ VALUES(org,server_id,revision_id,2,true);\n END IF;\n IF NOT EXISTS(SELECT FROM\
+    \ eighti.meta_instances i JOIN eighti.catalog_heads h USING(owner_org,server_ref)\n\
+    \ JOIN eighti.catalog_revisions r USING(owner_org,server_ref,revision_ref)\n JOIN\
+    \ eighti.catalog_audiences a USING(owner_org,server_ref,revision_ref)\n JOIN eighti.meta_objects\
+    \ m USING(tenant,instance_ref)\n WHERE i.tenant=org AND i.instance_ref=inst AND\
+    \ i.service_subject=principal AND i.owner_org=org\n AND i.server_ref=server_id\
+    \ AND a.audience_org=org AND h.active AND h.sequence=2 AND h.revision_ref=revision_id\n\
+    \ AND NOT r.revoked AND r.tools=tool_list::jsonb AND r.definition=binding::jsonb\n\
+    \ AND m.kind='instance' AND m.ref=inst AND NOT m.revoked)\n OR EXISTS(SELECT FROM\
+    \ eighti.catalog_audiences WHERE owner_org=org AND server_ref=server_id AND audience_org<>org)\n\
+    \ THEN RAISE EXCEPTION 'conflicting or inactive installation'; END IF;\nEND $install$;\n\
+    RESET ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\n\
+    COMMIT;\n"
+immutable: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-install-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        - name: INSTALL_ORGANIZATION
+          valueFrom:
+            configMapKeyRef:
+              name: billing-eighti-install-input-v1
+              key: organization
+        - name: INSTALL_INSTALLATION
+          valueFrom:
+            configMapKeyRef:
+              name: billing-eighti-install-input-v1
+              key: installation
+        - name: INSTALL_ACCOUNTUID
+          valueFrom:
+            configMapKeyRef:
+              name: billing-eighti-install-input-v1
+              key: accountUID
+        - name: INSTALL_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: billing-eighti-install-input-v1
+              key: issuer
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-install-v1
+        name: sql
+  activeDeadlineSeconds: 180

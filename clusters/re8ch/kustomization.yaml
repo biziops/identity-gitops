@@ -2,6 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
 - supplier-runtime.yaml
+- eighti-install.yaml
 - eighti-meta.yaml
 - catalog-provider.yaml
 - catalog-eighti-meta.yaml
