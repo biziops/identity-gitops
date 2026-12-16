@@ -689,6 +689,10 @@
     "sql/103_tenant_agent_channel.sql": {
       "scope": "outside-billing",
       "reason": "Dedicated queue ownership for verified tenant grants only. No billing decisions."
+    },
+    "sql/104_identity_harbor_membership.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity membership requests and Harbor approval receipts only. No billing decisions."
     }
   }
 }

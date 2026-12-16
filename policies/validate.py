@@ -7,12 +7,18 @@ import yaml
 root = Path(__file__).resolve().parents[1]
 policy = yaml.safe_load((root / "policies/domain.yaml").read_text())
 documents = [d for d in yaml.safe_load_all(subprocess.check_output(["kubectl", "kustomize", str(root / "clusters/re8ch")], text=True)) if d]
-# Only the reviewed migration pair may cross into the customer database namespace.
+# Only the reviewed migration pairs may cross into the customer database namespace.
 migration = "identity-access-domain-supabase-pg-re8ch"
 contract = yaml.safe_load((root / "contracts" / (migration + ".yaml")).read_text())["spec"]
 namespace = contract["target"]["namespace"]
-name, = contract["authorization"]["objectNames"]
-expected = {("v1", "ConfigMap", namespace, name), ("batch/v1", "Job", namespace, name)}
+names = contract["authorization"]["objectNames"]
+if namespace != "supabase-pg-re8ch" or sorted(names) != ["billing-catalog-eighti-meta-v1", "billing-catalog-provider-v1", "billing-eighti-meta-v1"]:
+    raise SystemExit("unexpected billing migration scope")
+expected = {
+    (api, kind, namespace, name)
+    for name in names
+    for api, kind in (("v1", "ConfigMap"), ("batch/v1", "Job"))
+}
 release = subprocess.check_output(["kubectl", "kustomize", str(root / "releases" / migration)], text=True)
 remaining = [doc for doc in yaml.safe_load_all(release) if doc]
 seen = set()
