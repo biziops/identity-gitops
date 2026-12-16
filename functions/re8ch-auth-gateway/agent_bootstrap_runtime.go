@@ -17,6 +17,7 @@ import (
 )
 
 type agentBootstrapInput struct {
+	independent       bool   // Determined by the authenticated route, never decoded from JSON.
 	LoginMethod       string `json:"loginMethod,omitempty"`
 	Action            string `json:"action,omitempty"`
 	UserID            string `json:"userId"`
@@ -53,6 +54,9 @@ func agentBootstrapCustodyJSON(ctx context.Context, endpoint, auth string, input
 	}
 	return agentBootstrapRequest(ctx, endpoint, auth, secret, input, output)
 }
+
+type independentCallback struct{}
+
 func agentBootstrapRequest(ctx context.Context, endpoint, auth, serviceSecret string, input, output any) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -67,6 +71,9 @@ func agentBootstrapRequest(ctx context.Context, endpoint, auth, serviceSecret st
 	req.Header.Set("Authorization", auth)
 	if serviceSecret != "" {
 		req.Header.Set("X-RE8CH-Custody-Service-Token", serviceSecret)
+		if ctx.Value(independentCallback{}) == true {
+			req.Header.Set("X-RE8CH-Enrollment-Receiver", "independent-v1")
+		}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	client := *httpClient
@@ -107,6 +114,9 @@ func agentBootstrapRPC(ctx context.Context, auth, action string, in agentBootstr
 
 func agentBootstrapCustody(ctx context.Context, endpoint, auth, action string, in agentBootstrapInput, receipt agentBootstrapReceipt, session *v2TokenResponse) (agentBootstrapReceipt, error) {
 	var result agentBootstrapReceipt
+	if in.independent {
+		ctx = context.WithValue(ctx, independentCallback{}, true)
+	}
 	payload := map[string]any{"action": action, "target": in, "receipt": receipt}
 	if session != nil {
 		payload["session"] = session
@@ -166,6 +176,10 @@ func revokeBootstrapSession(token v2TokenResponse) bool {
 }
 
 func v2AgentSessionBootstrap(event nuclio.Event) nuclio.Response {
+	return agentSessionBootstrap(event, false)
+}
+
+func agentSessionBootstrap(event nuclio.Event, independent bool) nuclio.Response {
 	origin := originOf(event)
 	grant := v2PlatformSession(event)
 	var actor struct {
@@ -191,6 +205,10 @@ func v2AgentSessionBootstrap(event nuclio.Event) nuclio.Response {
 		(in.Apply && (len(in.PlanHash) != 64)) {
 		return errorResp(400, "invalid_request", "Exact managed identity and runtime required", origin)
 	}
+	if independent && (in.LoginMethod != "one-time-link" || in.OrganizationRef != "re8ch" || !in.AgentManaged) {
+		return errorResp(400, "invalid_request", "Ordinary tenant session required", origin)
+	}
+	in.independent = independent
 	in.UserID = strings.ToLower(in.UserID)
 	in.RuntimeUID = strings.ToLower(in.RuntimeUID)
 	endpoint, err := agentCustodyURL()

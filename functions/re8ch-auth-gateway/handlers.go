@@ -266,6 +266,8 @@ func route(event nuclio.Event) nuclio.Response {
 		return v2Privacy(event, path)
 	case method == "POST" && path == "/v2/agent-session/authorize":
 		return v2ManagedAdminAgentSession(event)
+	case method == "POST" && path == "/v2/agent-session/independent-bootstrap":
+		return agentSessionBootstrap(event, true)
 	case method == "POST" && path == "/v2/agent-session/bootstrap":
 		return v2AgentSessionBootstrap(event)
 	case path == "/v2/users" || strings.HasPrefix(path, "/v2/users/"):

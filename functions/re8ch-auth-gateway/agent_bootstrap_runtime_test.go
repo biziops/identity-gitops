@@ -11,7 +11,7 @@ import (
 )
 
 func TestAgentBootstrapRuntimeLifecycle(t *testing.T) {
-	for _, scenario := range []string{"success", "not-admin", "identity-ineligible", "custody-unavailable", "seal-failure", "wrong-session-user", "wrong-runtime-ack", "replay", "cleanup-retry", "plan-correction", "one-time-link"} {
+	for _, scenario := range []string{"success", "not-admin", "identity-ineligible", "custody-unavailable", "seal-failure", "wrong-session-user", "wrong-runtime-ack", "replay", "cleanup-retry", "plan-correction", "one-time-link", "independent"} {
 		t.Run(scenario, func(t *testing.T) {
 			const actor = "11111111-1111-1111-1111-111111111111"
 			const subject = "22222222-2222-2222-2222-222222222222"
@@ -84,6 +84,13 @@ func TestAgentBootstrapRuntimeLifecycle(t *testing.T) {
 					}
 					json.NewEncoder(w).Encode(receipt(state))
 				case "/custody":
+					want := ""
+					if scenario == "independent" {
+						want = "independent-v1"
+					}
+					if r.Header.Get("X-RE8CH-Enrollment-Receiver") != want {
+						t.Error("wrong receiver")
+					}
 					if r.Header.Get("Authorization") != "Bearer human-admin" || r.Header.Get("X-RE8CH-Custody-Service-Token") != "custody-service-test" {
 						t.Error("custody requires both actor and service identity")
 					}
@@ -145,7 +152,7 @@ func TestAgentBootstrapRuntimeLifecycle(t *testing.T) {
 					}
 					json.NewEncoder(w).Encode(v2TokenResponse{AccessToken: bearer, RefreshToken: refresh, ExpiresIn: 3600})
 				case "/admin/users/" + subject:
-					if scenario == "one-time-link" {
+					if scenario == "one-time-link" || scenario == "independent" {
 						if r.Method != "GET" {
 							t.Error("existing password must remain untouched")
 						}
@@ -209,11 +216,11 @@ func TestAgentBootstrapRuntimeLifecycle(t *testing.T) {
 				in.Apply = false
 				in.ProviderSandboxID = "wrong-preview"
 			}
-			if scenario == "one-time-link" {
+			if scenario == "one-time-link" || scenario == "independent" {
 				in.LoginMethod = "one-time-link"
 			}
 			raw, _ := json.Marshal(in)
-			result := v2AgentSessionBootstrap(&testEvent{method: "POST", body: raw, headers: map[string]string{"Authorization": "Bearer human-admin"}})
+			result := agentSessionBootstrap(&testEvent{method: "POST", body: raw, headers: map[string]string{"Authorization": "Bearer human-admin", "X-RE8CH-Enrollment-Receiver": "independent-v1"}}, scenario == "independent")
 			for _, secret := range []string{bearer, refresh, "must-not-leak", "synthetic-link-never-return", generated} {
 				if secret != "" && strings.Contains(string(result.Body), secret) {
 					t.Fatal("secret leaked in response")
@@ -247,7 +254,7 @@ func TestAgentBootstrapRuntimeLifecycle(t *testing.T) {
 				if result.StatusCode != 200 || state != "revoked" || passwordWrites != 1 || seals != 1 || revokeAttempts != 2 {
 					t.Fatalf("bounded cleanup retry failed: status=%d state=%s writes=%d", result.StatusCode, state, passwordWrites)
 				}
-			case "one-time-link":
+			case "one-time-link", "independent":
 				if result.StatusCode != 200 || passwordWrites != 0 || seals != 1 || state != "sealed" {
 					t.Fatalf("one-time first session failed or reset password: status=%d writes=%d", result.StatusCode, passwordWrites)
 				}
