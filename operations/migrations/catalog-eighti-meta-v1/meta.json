@@ -1,0 +1,466 @@
+{
+  "allowedScopes": [
+    "agents.self.manage"
+  ],
+  "openapi": {
+    "components": {
+      "securitySchemes": {
+        "invocation": {
+          "bearerFormat": "JWT",
+          "scheme": "bearer",
+          "type": "http"
+        }
+      }
+    },
+    "info": {
+      "title": "8i Agent self-management",
+      "version": "1"
+    },
+    "openapi": "3.1.0",
+    "paths": {
+      "/v1/meta/operations": {
+        "post": {
+          "operationId": "eighti_agent_meta",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "phase": {
+                          "const": "describe"
+                        },
+                        "target": {
+                          "const": "self"
+                        }
+                      },
+                      "required": [
+                        "phase",
+                        "target"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "arguments": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "description": "A partial update. Omitted fields remain unchanged. No identity or policy mutation.",
+                              "minProperties": 1,
+                              "properties": {
+                                "bindingRefs": {
+                                  "items": {
+                                    "maxLength": 256,
+                                    "minLength": 1,
+                                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                    "type": "string"
+                                  },
+                                  "maxItems": 64,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "displayName": {
+                                  "maxLength": 80,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000]*$",
+                                  "type": "string"
+                                },
+                                "instructionRef": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                  "type": "string"
+                                },
+                                "modelRef": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "accountRef": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                  "type": "string"
+                                },
+                                "definition": {
+                                  "additionalProperties": false,
+                                  "description": "A partial update. Omitted fields remain unchanged. No identity or policy mutation.",
+                                  "minProperties": 1,
+                                  "properties": {
+                                    "bindingRefs": {
+                                      "items": {
+                                        "maxLength": 256,
+                                        "minLength": 1,
+                                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                        "type": "string"
+                                      },
+                                      "maxItems": 64,
+                                      "type": "array",
+                                      "uniqueItems": true
+                                    },
+                                    "displayName": {
+                                      "maxLength": 80,
+                                      "minLength": 1,
+                                      "pattern": "^[^\\u0000]*$",
+                                      "type": "string"
+                                    },
+                                    "instructionRef": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    },
+                                    "modelRef": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "object"
+                                },
+                                "runtimeRef": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "accountRef",
+                                "runtimeRef",
+                                "definition"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "delegable": {
+                                  "default": false,
+                                  "type": "boolean"
+                                },
+                                "expiresAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "grantee": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "kind": {
+                                      "enum": [
+                                        "instance",
+                                        "agent",
+                                        "account",
+                                        "grant",
+                                        "binding"
+                                      ]
+                                    },
+                                    "ref": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "ref"
+                                  ],
+                                  "type": "object"
+                                },
+                                "operation": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "revisionRef": {
+                                      "maxLength": 68,
+                                      "pattern": "^rev_[a-f0-9]{64}$",
+                                      "type": "string"
+                                    },
+                                    "serverRef": {
+                                      "pattern": "^[a-z][a-z0-9-]{1,63}$",
+                                      "type": "string"
+                                    },
+                                    "toolName": {
+                                      "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "serverRef",
+                                    "revisionRef",
+                                    "toolName"
+                                  ],
+                                  "type": "object"
+                                },
+                                "resource": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "kind": {
+                                      "enum": [
+                                        "instance",
+                                        "agent",
+                                        "account",
+                                        "grant",
+                                        "binding"
+                                      ]
+                                    },
+                                    "ref": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "ref"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "grantee",
+                                "resource",
+                                "operation",
+                                "expiresAt"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "maxProperties": 0,
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "displayName": {
+                                  "maxLength": 80,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000]*$",
+                                  "type": "string"
+                                },
+                                "identityProviderRef": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "displayName",
+                                "identityProviderRef"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "oneOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "appRef": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    },
+                                    "installationRef": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    },
+                                    "provider": {
+                                      "const": "github"
+                                    },
+                                    "repositoryRef": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "provider",
+                                    "appRef",
+                                    "installationRef",
+                                    "repositoryRef"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "connectionRef": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    },
+                                    "mailboxRef": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                                      "type": "string"
+                                    },
+                                    "provider": {
+                                      "const": "mail"
+                                    }
+                                  },
+                                  "required": [
+                                    "provider",
+                                    "mailboxRef",
+                                    "connectionRef"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "checks": {
+                                  "items": {
+                                    "enum": [
+                                      "directory",
+                                      "heartbeat",
+                                      "githubRead",
+                                      "mailRead"
+                                    ]
+                                  },
+                                  "minItems": 1,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                }
+                              },
+                              "required": [
+                                "checks"
+                              ],
+                              "type": "object"
+                            }
+                          ],
+                          "description": "Validated against the discovered operation's closed input schema.",
+                          "type": "object"
+                        },
+                        "expectedRevision": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                          "type": "string"
+                        },
+                        "operation": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "revisionRef": {
+                              "maxLength": 68,
+                              "pattern": "^rev_[a-f0-9]{64}$",
+                              "type": "string"
+                            },
+                            "serverRef": {
+                              "pattern": "^[a-z][a-z0-9-]{1,63}$",
+                              "type": "string"
+                            },
+                            "toolName": {
+                              "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "serverRef",
+                            "revisionRef",
+                            "toolName"
+                          ],
+                          "type": "object"
+                        },
+                        "phase": {
+                          "const": "plan"
+                        },
+                        "target": {
+                          "const": "self"
+                        }
+                      },
+                      "required": [
+                        "phase",
+                        "target",
+                        "expectedRevision",
+                        "operation",
+                        "arguments"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "approvalRef": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+                          "type": "string"
+                        },
+                        "idempotencyKey": {
+                          "maxLength": 128,
+                          "minLength": 8,
+                          "pattern": "^[A-Za-z0-9._-]+$",
+                          "type": "string"
+                        },
+                        "phase": {
+                          "const": "apply"
+                        },
+                        "planHash": {
+                          "maxLength": 64,
+                          "pattern": "^[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "phase",
+                        "planHash",
+                        "idempotencyKey"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Description, plan or receipt"
+            }
+          },
+          "security": [
+            {
+              "invocation": []
+            }
+          ],
+          "summary": "Describe, plan or apply changes to the calling Agent",
+          "x-re8ch-scopes": [
+            "agents.self.manage"
+          ]
+        }
+      }
+    },
+    "servers": [
+      {
+        "url": "https://eighti.service.re8ch.com"
+      }
+    ]
+  },
+  "providerAudience": "https://eighti.service.re8ch.com",
+  "toolRef": "tool://8iops/agent-meta"
+}

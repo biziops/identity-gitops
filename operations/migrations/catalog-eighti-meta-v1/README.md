@@ -1,0 +1,21 @@
+# 8i Agent self-management publication
+
+The provider definition comes from 8iops/agent-gitops at
+d4a3e67a587d3e0f50fc1179a955701180779cc7, runtime/8i/openapi.json,
+through operations/catalog-eighti/revision.py and jq -S. The migration
+pins its PostgreSQL jsonb digest. A change requires another reviewed revision.
+
+After the native tool authority, deliver this migration through the Billing
+supplier. Only re8ch_billing_migrator may run bifurcate.eighti_meta_publication.
+Use serializable transactions and freshly verified manager identity, active
+organization, installed service ownership and registered resolver. Never
+accept a caller-supplied identity or use the directory binding for this tool.
+
+1. Call plan with the reviewed definition and inspect the seal and binding reference.
+2. Revalidate the same requester and call apply with that seal.
+3. Revalidate both managers and call approve with the second manager and same seal.
+
+Approval affects only the audience. Publication and revision remain drafts.
+Installation and binding remain pending. Verify actual delegation and denial
+before supplier readiness and the separate catalog-provider-v1 and Commerce steps.
+Run operations/migrations/catalog-public-v1/verify_local.py for disposable tests.
