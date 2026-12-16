@@ -90,6 +90,9 @@ func main() {
 	if os.Getenv("IDENTITY_JOB_GRANTS") != "" {
 		mux.HandleFunc("POST /auth/v1/job-decision", jobDecisionHandler())
 	}
+	if os.Getenv("INSTALLATION_IDENTITY_FILE") != "" {
+		mux.HandleFunc("POST /internal/v1/installation/identity", installationIdentity)
+	}
 	if os.Getenv("INSTALLATION_GRANT_FILE") != "" {
 		mux.HandleFunc("POST /internal/v1/installation/decision", installationDecision)
 	}
