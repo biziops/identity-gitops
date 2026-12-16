@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://biziops.github.io/identity-gitops/</loc></url>
-  <url><loc>https://biziops.github.io/identity-gitops/zh-CN/</loc></url>
-  <url><loc>https://biziops.github.io/identity-gitops/api/</loc></url>
+  <url><loc>https://bzops.net/</loc></url>
+  <url><loc>https://bzops.net/zh-CN/</loc></url>
+  <url><loc>https://bzops.net/api/</loc></url>
 </urlset>

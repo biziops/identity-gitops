@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / 'customers/customers.json'
-SITE = 'https://biziops.github.io/identity-gitops/'
+SITE = 'https://bzops.net/'
 STATUS = SITE + 'customer-status/'
 RUNS = 'https://github.com/biziops/identity-gitops/actions/runs/'
 START, END = '<!-- customer-deployments:start -->', '<!-- customer-deployments:end -->'

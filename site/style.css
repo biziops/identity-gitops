@@ -1,7 +1,7 @@
 :root{--ink:#102520;--dim:#455d55;--line:#c9d4cf;--green:#10604d;--lime:#cffc7a}
 *{box-sizing:border-box}
 body{margin:0;background:#f6f8f2;color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
-body>*,main{width:min(1110px,92vw);margin:auto}
+body>footer,main{width:min(1110px,92vw);margin:auto}
 header,nav,footer,.links,.row,.badges{display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap}
 header,footer,.row{justify-content:space-between}
 header{padding:1.6rem 0}nav,footer,.links{font-size:.92rem;font-weight:550}
@@ -16,7 +16,7 @@ h1{font-size:clamp(2.35rem,5.3vw,4.5rem);line-height:1.04;letter-spacing:-.06em;
 :lang(zh-CN) h1{letter-spacing:0;line-height:1.23}
 .hero p{max-width:36rem;color:#cee0d8;font-size:1.06rem}
 .hero a{color:white}.links{margin-top:1.6rem}.links a:first-child{color:var(--ink);background:var(--lime);border-radius:.45rem;padding:.75rem 1.2rem;text-decoration:none}.links a:first-child:hover{background:white}
-svg{width:100%;max-width:385px;justify-self:center}
+main svg{width:100%;max-width:385px;justify-self:center}
 small{display:block;font-size:.88rem;color:var(--dim);margin:.8rem 0}
 .modules{display:grid;grid-template-columns:repeat(3,1fr);gap:1.7rem;margin:2.8rem 0}
 article{border-top:2px solid var(--ink);padding-top:.9rem}
@@ -29,6 +29,6 @@ th,td{padding:.9rem;border-bottom:1px solid var(--line)}thead{background:#e4ebe3
 footer{margin-top:3rem;border-top:1px solid var(--line);padding:1.5rem 0 2.5rem}
 @media(max-width:760px){
 .hero,.modules{grid-template-columns:1fr}.modules{gap:1.3rem;margin:2rem 0}
-svg{max-width:255px}nav,footer,header,.links{gap:1rem}
+main svg{max-width:255px}nav,footer,header,.links{gap:1rem}
 th,td{padding:.7rem .17rem;font-size:clamp(.7rem,3.2vw,.95rem)}
 }
