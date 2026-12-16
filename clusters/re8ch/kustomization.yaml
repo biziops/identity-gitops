@@ -8,6 +8,7 @@ resources:
 - oauth-application-runtime.yaml
 - gitops-cli-native-oauth.yaml
 - tenant-agent-grants.yaml
+- tenant-agent-directory.yaml
 - open-oauth-route.yaml
 - service-runtime-completion.yaml
 - metering-runtime.yaml
