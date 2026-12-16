@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - supplier-runtime.yaml
 - eighti-meta.yaml
+- catalog-provider.yaml
 - auth-gateway-runtime.yaml
 - user-hub-runtime.yaml
 - oauth-application-runtime.yaml

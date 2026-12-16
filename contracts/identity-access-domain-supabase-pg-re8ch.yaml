@@ -26,12 +26,13 @@ spec:
     - batch/Job
     - core/ConfigMap
     objectNames:
+    - billing-catalog-provider-v1
     - billing-eighti-meta-v1
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:7b299777544f131080b7804a79e1d49ce8c0501f8e3f073afd8d13695f72b438
+    digest: sha256:de4b9f568ffceb95b94c83fbd767ffd4dc2e3336be5bed176a2dab1073d344a5
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
