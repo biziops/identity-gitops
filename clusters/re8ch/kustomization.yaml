@@ -12,6 +12,7 @@ resources:
 - tenant-agent-grants.yaml
 - tenant-agent-directory.yaml
 - tenant-agent-channel.yaml
+- harbor-membership.yaml
 - open-oauth-route.yaml
 - service-runtime-completion.yaml
 - metering-runtime.yaml
