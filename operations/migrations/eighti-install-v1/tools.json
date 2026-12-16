@@ -1,0 +1,184 @@
+[
+  {
+    "name": "definition.update",
+    "upstreamName": "definition.update",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "displayName": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\u0000]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "displayName"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.register",
+    "upstreamName": "agent.register",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "accountRef": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+          "type": "string"
+        },
+        "definition": {
+          "additionalProperties": false,
+          "properties": {
+            "displayName": {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "^[^\\u0000]*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "displayName"
+          ],
+          "type": "object"
+        },
+        "runtimeRef": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "accountRef",
+        "runtimeRef",
+        "definition"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "access.grant",
+    "upstreamName": "access.grant",
+    "inputSchema": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "expiresAt"
+          ]
+        },
+        {
+          "required": [
+            "lifetime"
+          ]
+        }
+      ],
+      "properties": {
+        "delegable": {
+          "const": false
+        },
+        "expiresAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "grantee": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "instance",
+                "agent",
+                "account",
+                "grant",
+                "binding"
+              ]
+            },
+            "ref": {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "type": "object"
+        },
+        "lifetime": {
+          "const": "untilRevoked",
+          "description": "Explicit continuing permission for self-definition only, tied to this publication revision."
+        },
+        "operation": {
+          "additionalProperties": false,
+          "properties": {
+            "revisionRef": {
+              "maxLength": 68,
+              "pattern": "^rev_[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "serverRef": {
+              "pattern": "^[a-z][a-z0-9-]{1,63}$",
+              "type": "string"
+            },
+            "toolName": {
+              "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "serverRef",
+            "revisionRef",
+            "toolName"
+          ],
+          "type": "object"
+        },
+        "resource": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "instance",
+                "agent",
+                "account",
+                "grant",
+                "binding"
+              ]
+            },
+            "ref": {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "grantee",
+        "resource",
+        "operation"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "access.revoke",
+    "upstreamName": "access.revoke",
+    "inputSchema": {
+      "additionalProperties": false,
+      "maxProperties": 0,
+      "type": "object"
+    }
+  }
+]
