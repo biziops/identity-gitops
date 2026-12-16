@@ -27,6 +27,8 @@ jobs:
         run: |
           if git diff --quiet HEAD^ HEAD -- postgres/ tests/native_sql_live.py tests/identity_users_live_contract.py tests/test_sql_install.py sql/; then exit 0; fi
           export PATH="$(pg_config --bindir):$PATH"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
           bash postgres/tests/check.sh
           python3 tests/native_sql_live.py
       - name: Verify public Catalog activation and revocation
