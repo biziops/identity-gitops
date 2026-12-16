@@ -681,6 +681,10 @@
     "sql/101_identity_agent_authority.sql": {
       "scope": "outside-billing",
       "reason": "Tenant agent identity grants and expiry checks only. No billing or commercial decisions."
+    },
+    "sql/102_identity_tenant_directory.sql": {
+      "scope": "outside-billing",
+      "reason": "Read-only tenant public agent directory. No billing decisions."
     }
   }
 }
