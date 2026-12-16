@@ -69,7 +69,7 @@
     "sql/098_billing_market.sql": "f87c679fb44a7d0e6ba33279a77c3d993c7e3b8410fc3da79cbae5af85f8a934",
     "sql/099_identity_market.sql": "48f15c1d56ff8897b82280bec0f87aafb36c16403bd6f3f7bd2dcc4eb850f4ca",
     "functions/commerce-api/catalog.go": "fe256c064930d1c7fdcc5b8163b6944ba1d3a940fe0e41ff0523c23c9c408ed5",
-    "operations/migrations/catalog-public-v1/migration.sql": "b40a2b38784a29c687d9226da45b0e994240f3f38d74615b08f296dfa97fee50"
+    "operations/migrations/catalog-public-v1/migration.sql": "ad646dd617391df97186a31be393a2bdd6a71e6e5b22492a46edf19175b381a9"
   },
   "invariants": [
     {
@@ -677,6 +677,10 @@
     "sql/100_identity_optional_email.sql": {
       "scope": "outside-billing",
       "reason": "Private unverified identity profile attribute and caller-scoped contact RPCs only. No billing data or commercial decisions."
+    },
+    "sql/101_identity_agent_authority.sql": {
+      "scope": "outside-billing",
+      "reason": "Tenant agent identity grants and expiry checks only. No billing or commercial decisions."
     }
   }
 }
