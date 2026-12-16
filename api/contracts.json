@@ -6,7 +6,7 @@
     {
       "id": "identity-users",
       "source": "openapi/identity-users.yaml",
-      "sha256": "d7b981824463d783c4a7642cf891b29d9ae1b644ab95d31b2057f5e6f111b9f0",
+      "sha256": "66818267f0f93f1afca9a3549f6b2462b9d09ffd71de21539e94a08fa83dc1f4",
       "owner": "identity",
       "server": "https://api.re8ch.com/auth",
       "operations": [
@@ -51,7 +51,7 @@
           "operationId": "setUserPassword"
         }
       ],
-      "projectionSha256": "9105f281c566e206e609ad267eea69b5dad6c1712e8b06400c4e6e4e129369c7"
+      "projectionSha256": "00aa1bdb8e7a48156045f9b1ad8429a3af4530dda50db4ad56a3b117e07ba4c4"
     },
     {
       "id": "identity-organizations-rpc",
