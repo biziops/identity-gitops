@@ -14,14 +14,6 @@
   const day = 86400000;
   async function activity() {
     const today = Math.floor(Date.now()/day);
-    const key='project-activity:'+panel.dataset.repo;
-    try {
-      const cached=JSON.parse(localStorage.getItem(key));
-      if (cached?.end===today && cached.days?.length===14 && cached.days.every(n=>Number.isSafeInteger(n)&&n>=0)) {
-        renderDays(cached.days,today,cached.more);
-        if (Date.now()-cached.at<3600000) return;
-      }
-    } catch {}
     const since = new Date((today-13)*day).toISOString();
     const res = await fetch('https://api.github.com/repos/'+panel.dataset.repo+'/commits?per_page=100&since='+since,options());
     if (!res.ok) return;
@@ -32,7 +24,6 @@
       if (index>=0 && index<14) days[index]++;
     }
     const more=res.headers.get('link')?.includes('rel="next"');
-    try { localStorage.setItem(key,JSON.stringify({days,end:today,more,at:Date.now()})); } catch {}
     renderDays(days,today,more);
   }
   function renderDays(days,today,more) {
