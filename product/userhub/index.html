@@ -156,13 +156,13 @@
     <button id="refresh" style="color: #142538">刷新</button>
   </header>
   <main>
-    <h1>账号与订单</h1>
+    <h1>组织、账号与订单</h1>
     <p>
-      账号目录按管理权限返回，订单仅属于当前会话。下方数量仅统计本次返回的记录。
+      组织和账号按平台管理权限返回，订单仅属于当前会话。下方数量仅统计本次返回的记录。
     </p>
     <p id="status" role="status"></p>
     <div id="data" hidden>
-      <section id="stats" aria-label="集群汇总"></section>
+      <section id="stats" aria-label="当前返回记录"></section>
       <nav id="tabs" aria-label="对象类型"></nav>
       <article>
         <div class="panel">
@@ -227,16 +227,71 @@
         },
       ];
     }
-    async function read(path, key, project) {
+
+    function organization(o) {
+      if (!scalar(o.tenantRef)) throw Error();
+      return [
+        o.tenantRef,
+        "组织",
+        scalar(o.displayName) || o.tenantRef,
+        scalar(o.status) || "未返回",
+        {
+          上级组织: scalar(o.parentRef),
+          类型: scalar(o.kind),
+          活跃成员: scalar(o.memberCount),
+          创建时间: scalar(o.createdAt),
+        },
+      ];
+    }
+    // The platform API rejects ambient cookies. Only reuse the current Hub login
+    // on its original host. Refresh and sign-in remain with the login page.
+    function currentSession() {
+      if (location.origin !== "https://auth.re8ch.com") return null;
+      try {
+        const key = "re8ch.supabase.session";
+        const s = JSON.parse(
+          sessionStorage.getItem(key) || localStorage.getItem(key),
+        );
+        const now = Date.now() / 1000;
+        if (
+          typeof s?.access_token !== "string" ||
+          !s.access_token ||
+          !(s.expires_at > now) ||
+          (s.absolute_expires_at && s.absolute_expires_at <= now)
+        )
+          return null;
+        return s;
+      } catch {
+        return null;
+      }
+    }
+    async function request(path, session) {
+      const url = new URL(path, location.origin);
+      const identity =
+        url.origin === "https://auth.re8ch.com" &&
+        url.pathname.startsWith("/auth/v2/");
+      const commerce = url.href === "https://api.re8ch.com/commerce/v1/orders";
+      if (
+        (!identity && !commerce) ||
+        currentSession()?.access_token !== session.access_token
+      )
+        throw Error();
+      return fetch(url, {
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        signal: AbortSignal.timeout(12000),
+        headers: {
+          Accept: "application/json",
+          Authorization: "Bearer " + session.access_token,
+        },
+      });
+    }
+    async function read(path, key, project, session) {
       let response;
       try {
-        response = await fetch(path, {
-          credentials: "same-origin",
-          redirect: "error",
-          cache: "no-store",
-          signal: AbortSignal.timeout(12000),
-          headers: { Accept: "application/json" },
-        });
+        response = await request(path, session);
       } catch {
         return { error: "连接失败或超时" };
       }
@@ -255,6 +310,9 @@
       }
     }
     function clearData() {
+      tab = "全部";
+      page = 0;
+      selected = null;
       generation++;
       records = [];
       types = [];
@@ -264,34 +322,103 @@
       $("search").value = "";
       $("status").textContent = "未连接";
     }
+
+    const sources = [
+      [
+        "组织",
+        (page) => "/auth/v2/organizations?limit=100&offset=" + (page - 1) * 100,
+        "organizations",
+        organization,
+      ],
+      [
+        "个人",
+        (page) => "/auth/v2/users?perPage=100&page=" + page,
+        "users",
+        user,
+      ],
+      [
+        "订单",
+        () => "https://api.re8ch.com/commerce/v1/orders",
+        "items",
+        order,
+      ],
+    ];
+    let expiry;
+    async function directory(source, session, current) {
+      const [name, path, key, project] = source;
+      const items = [],
+        seen = new Set();
+      for (let n = 1; n <= 10000; n++) {
+        if (generation !== current) return;
+        const result = await read(path(n), key, project, session);
+        if (result.error) return result;
+        for (const row of result.items) {
+          if (seen.has(row[0])) return { error: "分页数据发生变化，请刷新" };
+          seen.add(row[0]);
+          items.push(row);
+        }
+        if (name === "订单" || result.items.length < 100) return { items };
+      }
+      return { error: "超出目录分页上限" };
+    }
     async function load() {
       clearData();
+      clearTimeout(expiry);
       const current = generation;
-      if (location.origin !== "https://api.re8ch.com") {
+      if (location.origin !== "https://auth.re8ch.com") {
         $("status").textContent =
-          "未连接。此页面需要在 api.re8ch.com 同源登录会话中打开。";
+          "未连接。请在 auth.re8ch.com 的 UserHub 登录环境使用。";
         return;
       }
-      $("status").textContent = "正在读取…";
-      const results = await Promise.all([
-        read("/auth/v2/users", "users", user),
-        read("/commerce/v1/orders", "items", order),
-      ]);
-      if (current !== generation) return;
-      $("status").textContent = results
-        .map((result, index) => {
-          const name = ["个人", "订单"][index];
-          if (result.error) return name + " · " + result.error;
-          types.push(name);
-          records.push(...result.items);
-          return name + " · 已返回 " + result.items.length + " 项";
-        })
-        .join("　");
-      if (types.length) {
-        $("data").hidden = false;
-        reset();
+      const session = currentSession();
+      if (!session) {
+        $("status").textContent = "请先在 UserHub 登录或刷新会话。";
+        return;
       }
+      expiry = setTimeout(
+        () => {
+          if (generation === current) {
+            clearData();
+            $("status").textContent = "会话已到期，请重新登录。";
+          }
+        },
+        Math.min(
+          2147483647,
+          1000 *
+            Math.min(
+              session.expires_at,
+              session.absolute_expires_at || Infinity,
+            ) -
+            Date.now(),
+        ),
+      );
+      const states = sources.map(([name]) => name + " · 正在读取…");
+      $("status").textContent = states.join("　");
+      await Promise.all(
+        sources.map(async (source, index) => {
+          const result = await directory(source, session, current);
+          if (current !== generation) return;
+          if (currentSession()?.access_token !== session.access_token) {
+            clearData();
+            return;
+          }
+          const name = source[0];
+          states[index] =
+            name +
+            " · " +
+            (result.error || "已返回 " + result.items.length + " 项");
+          $("status").textContent = states.join("　");
+          if (result.error) return;
+          types.push(name);
+          records = records.concat(result.items);
+          $("data").hidden = false;
+          render();
+        }),
+      );
     }
+    window.addEventListener("storage", (e) => {
+      if (!e.key || e.key === "re8ch.supabase.session") clearData();
+    });
     let tab = "全部",
       page = 0,
       selected;
