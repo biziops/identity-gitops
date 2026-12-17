@@ -848,6 +848,7 @@ rules:
   resources:
   - jobs
   resourceNames:
+  - billing-catalog-approval-v1
   - billing-catalog-eighti-meta-v1
   - billing-catalog-invocation-v1
   - billing-catalog-native-mcp-v1
@@ -869,6 +870,7 @@ rules:
   resources:
   - configmaps
   resourceNames:
+  - billing-catalog-approval-v1
   - billing-catalog-eighti-meta-v1
   - billing-catalog-invocation-v1
   - billing-catalog-native-mcp-v1

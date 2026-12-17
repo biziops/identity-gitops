@@ -5,6 +5,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-approval-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-approval-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-catalog-eighti-meta-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -474,6 +550,159 @@ spec:
       - configMap:
           name: billing-eighti-meta-v1
         name: sql
+---
+apiVersion: v1
+data:
+  migration.sql: "begin;\nset local role re8ch_billing_migrator;\n-- Tenant choice\
+    \ only. It conveys no membership, tool access or manager role.\ncreate table if\
+    \ not exists bifurcate.catalog_owner_review (\n  org_ref text primary key check(org_ref\
+    \ ~ '^[a-z0-9][a-z0-9_-]{0,127}$'),\n  configured_by uuid not null check(configured_by\
+    \ <> '00000000-0000-0000-0000-000000000000'),\n  configured_at timestamptz not\
+    \ null default now()\n);\nrevoke all on bifurcate.catalog_owner_review from public,billing_commerce_runtime;\n\
+    \n-- Supplier-only operation. The caller verifies the live organization manager.\n\
+    create or replace function bifurcate.configure_owner_review(tenant text, manager\
+    \ uuid)\nreturns void language sql security invoker set search_path=pg_catalog,pg_temp\
+    \ as $$\n  insert into bifurcate.catalog_owner_review(org_ref,configured_by)\n\
+    \    values(tenant,manager) on conflict(org_ref) do nothing;\n$$;\nrevoke all\
+    \ on function bifurcate.configure_owner_review(text,uuid) from public,billing_commerce_runtime;\n\
+    \n-- The admin insert trigger still starts requests pending. Bind each subsequent\n\
+    -- owner decision to the exact publication, target and requesting manager.\ncreate\
+    \ or replace function bifurcate.guard_admin_owner_review()\nreturns trigger language\
+    \ plpgsql security definer set search_path=pg_catalog,pg_temp as $$\nbegin\n \
+    \ if new.audience_kind='admin' and new.state='active'\n     and new.approved_by_subject=new.requested_by_subject\
+    \ and not exists (\n       select from bifurcate.tool_publications p join bifurcate.catalog_owner_review\
+    \ o\n         on o.org_ref=p.owner_org_ref\n        where p.publication_ref=new.publication_ref\
+    \ and p.owner_org_ref=new.target_org_ref\n          and new.target_org_ref='admin'\n\
+    \     ) then\n    raise exception 'admin owner review unavailable' using errcode='42501';\n\
+    \  end if;\n  return new;\nend $$;\nrevoke all on function bifurcate.guard_admin_owner_review()\
+    \ from public;\ncreate or replace trigger guard_admin_owner_review before insert\
+    \ or update on bifurcate.tool_audiences\nfor each row execute function bifurcate.guard_admin_owner_review();\n\
+    alter table bifurcate.tool_audiences drop constraint if exists tool_audiences_check1;\n\
+    \ncreate or replace function bifurcate.approve_own_audience(tenant text,manager\
+    \ uuid,publication text)\nreturns text language plpgsql security invoker set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare a bifurcate.tool_audiences%rowtype;\nbegin\n  select t.* into\
+    \ strict a from bifurcate.tool_audiences t\n    join bifurcate.tool_publications\
+    \ p using(publication_ref)\n    join bifurcate.catalog_owner_review o on o.org_ref=p.owner_org_ref\n\
+    \   where p.publication_ref=publication and p.owner_org_ref=tenant and t.target_org_ref=tenant\n\
+    \     and p.created_by_subject=manager and t.requested_by_subject=manager\n  \
+    \   and t.audience_kind=case when tenant='admin' then 'admin' else 'organization'\
+    \ end\n     and p.lifecycle in ('draft','published') and t.state in ('pending_approval','active')\n\
+    \     and (t.state='pending_approval' or t.approved_by_subject=manager) for update\
+    \ of t,p;\n  if a.state='pending_approval' then\n    update bifurcate.tool_audiences\
+    \ set state='active',approved_by_subject=manager,approved_at=now()\n      where\
+    \ audience_ref=a.audience_ref returning * into strict a;\n  end if;\n  return\
+    \ a.state;\nexception when no_data_found then\n  raise exception 'own audience\
+    \ unavailable' using errcode='42501';\nend $$;\nrevoke all on function bifurcate.approve_own_audience(text,uuid,text)\
+    \ from public,billing_commerce_runtime;\n\n-- Catalog ownership differs on new\
+    \ installations and upgraded clusters.\nreset role;\ndo $$\ndeclare owner_role\
+    \ regrole;\nbegin\n  select proowner::regrole into strict owner_role from pg_proc\
+    \ where oid=\n    'bifurcate_api.transition_mcp_catalog_registration(text,text,text,uuid,text)'::regprocedure;\n\
+    \  execute format('grant select on bifurcate.catalog_owner_review to %s',owner_role);\n\
+    end $$;\nalter table bifurcate.mcp_catalog_registrations drop constraint if exists\
+    \ mcp_catalog_registrations_check;\nalter table bifurcate.mcp_catalog_registrations\
+    \ drop constraint if exists catalog_reviewer_recorded;\nalter table bifurcate.mcp_catalog_registrations\
+    \ add constraint catalog_reviewer_recorded\n  check(state not in ('approved','published')\
+    \ or reviewed_by_subject is not null);\ncreate or replace function bifurcate_api.transition_mcp_catalog_registration(\n\
+    \  p_registration_ref text, p_expected_state text, p_next_state text,\n  p_actor_subject\
+    \ uuid, p_reason text default null\n) returns table(registration_ref text, state\
+    \ text)\nlanguage plpgsql security definer\nset search_path = bifurcate, pg_catalog,\
+    \ pg_temp\nas $$\ndeclare v_row bifurcate.mcp_catalog_registrations%rowtype;\n\
+    declare v_allowed boolean := false;\nbegin\n  select * into strict v_row from\
+    \ mcp_catalog_registrations\n   where mcp_catalog_registrations.registration_ref\
+    \ = p_registration_ref for update;\n  if v_row.state <> p_expected_state then\n\
+    \    raise exception 'registration state changed' using errcode = '40001';\n \
+    \ end if;\n  v_allowed := (v_row.state = 'requested' and p_next_state in ('validated','rejected'))\n\
+    \    or (v_row.state = 'validated' and p_next_state in ('approved','rejected'))\n\
+    \    or (v_row.state = 'approved' and p_next_state in ('published','revoked'))\n\
+    \    or (v_row.state = 'published' and p_next_state = 'revoked');\n  if not v_allowed\
+    \ then\n    raise exception 'invalid registration state transition' using errcode\
+    \ = '22023';\n  end if;\n  if p_next_state in ('approved','published') and p_actor_subject\
+    \ = v_row.requested_by_subject\n     and not exists (\n       select from bifurcate.catalog_owner_review\
+    \ o\n        where o.org_ref=v_row.owner_org_ref and\n          (select array_agg(a.audience_org_ref::text)\
+    \ from bifurcate.mcp_revision_audiences a\n            where a.revision_ref=v_row.revision_ref\
+    \ and a.server_ref=v_row.server_ref\n              and a.owner_org_ref=v_row.owner_org_ref)=array[o.org_ref]\n\
+    \     ) then\n    raise exception 'registration approval requires a different\
+    \ subject' using errcode = '42501';\n  end if;\n  if p_next_state in ('rejected','revoked')\
+    \ and p_reason is null then\n    raise exception 'rejection and revocation require\
+    \ a reason' using errcode = '22023';\n  end if;\n  if p_next_state = 'published'\
+    \ and not exists (\n    select 1 from mcp_server_revisions r where r.revision_ref\
+    \ = v_row.revision_ref\n      and r.server_ref = v_row.server_ref and r.owner_org_ref\
+    \ = v_row.owner_org_ref\n      and r.state = 'sealed') then\n    raise exception\
+    \ 'only a sealed revision can be published' using errcode = '55000';\n  end if;\n\
+    \  update mcp_catalog_registrations set state = p_next_state,\n    reviewed_by_subject\
+    \ = case when p_next_state in ('approved','published','rejected')\n      then\
+    \ p_actor_subject else reviewed_by_subject end,\n    review_reason = case when\
+    \ p_next_state in ('rejected','revoked') then p_reason else review_reason end,\n\
+    \    published_at = case when p_next_state = 'published' then now() else published_at\
+    \ end,\n    revoked_at = case when p_next_state = 'revoked' then now() else revoked_at\
+    \ end,\n    updated_at = now()\n  where mcp_catalog_registrations.registration_ref\
+    \ = p_registration_ref;\n  insert into mcp_catalog_outbox(aggregate_kind, aggregate_ref,\
+    \ event_type, payload,\n    deduplication_key)\n  values('registration', p_registration_ref,\
+    \ 'catalog.registration.' || p_next_state,\n    jsonb_build_object('registrationRef',\
+    \ p_registration_ref, 'ownerOrgRef', v_row.owner_org_ref,\n      'serverRef',\
+    \ v_row.server_ref, 'revisionRef', v_row.revision_ref,\n      'state', p_next_state),\n\
+    \    'catalog.registration.' || p_next_state || ':' || p_registration_ref);\n\
+    \  return query select p_registration_ref, p_next_state;\nend;\n$$;\n\nset local\
+    \ role re8ch_billing_migrator;\ncreate or replace function bifurcate.stage_native_mcp(\n\
+    \  tenant text, manager uuid, service_slug text, origin text,\n  image_digest\
+    \ text, required_scope text, resolver_ref text,\n  expected_plan text default\
+    \ null\n) returns jsonb language plpgsql security invoker\nset search_path = pg_catalog,\
+    \ pg_temp as $$\ndeclare\n  service_ref text := 'service://'||tenant||'/'||service_slug;\n\
+    \  doc jsonb;\n  digest text;\n  plan jsonb;\n  seal text;\n  id text;\nbegin\n\
+    \  if current_user <> 're8ch_billing_migrator' or manager is null\n     or manager='00000000-0000-0000-0000-000000000000'\n\
+    \     or coalesce(tenant,'') !~ '^[a-z0-9][a-z0-9-]{0,62}$' or tenant='admin'\n\
+    \     or coalesce(service_slug,'') !~ '^[a-z][a-z0-9-]{0,62}$'\n     or coalesce(origin,'')\
+    \ !~ '^https://[a-z0-9][a-z0-9-]{0,62}[.]apps[.]re8ch[.]com$'\n     or not starts_with(origin,'https://'||tenant||'-')\n\
+    \     or coalesce(image_digest,'') !~ '^sha256:[a-f0-9]{64}$'\n     or coalesce(required_scope,'')\
+    \ !~ '^[a-z][a-z0-9_.:-]{0,95}$'\n     or coalesce(resolver_ref,'') !~ '^binding://[a-z0-9-]+/[a-zA-Z0-9][a-zA-Z0-9_/.-]{0,191}$'\n\
+    \     or not starts_with(resolver_ref,'binding://'||tenant||'/') then\n    raise\
+    \ exception 'invalid native MCP plan' using errcode='42501';\n  end if;\n  doc:=jsonb_build_object('toolRef','tool://'||tenant||'/'||service_slug,\n\
+    \    'providerAudience',origin,'endpoint',origin||'/mcp',\n    'protocol','streamable-http','upstreamRevision',image_digest,\n\
+    \    'allowedScopes',jsonb_build_array(required_scope));\n  digest:=encode(sha256(convert_to(doc::text,'UTF8')),'hex');\n\
+    \  plan:=jsonb_build_object('owner',tenant,'service',service_ref,'resolver',resolver_ref,\n\
+    \    'definition',doc,'definitionSha256',digest,'expected','absent');\n  seal:=encode(sha256(convert_to((plan||jsonb_build_object('actor',manager))::text,'UTF8')),'hex');\n\
+    \  id:=left(seal,32);\n  plan:=plan||jsonb_build_object('planSha256',seal,'publicationRef','toolpub_'||id,\n\
+    \    'bindingRef','toolbind_'||id);\n  if expected_plan is null then\n    if exists(select\
+    \ from bifurcate.tool_publications where owner_org_ref=tenant and slug=service_slug)\
+    \ then\n      raise exception 'publication already exists' using errcode='23505';\n\
+    \    end if;\n    return plan;\n  end if;\n  if expected_plan<>seal then\n   \
+    \ raise exception 'stale native MCP plan' using errcode='42501';\n  end if;\n\n\
+    \  insert into bifurcate.tool_publications(publication_ref,owner_org_ref,slug,display_name,created_by_subject)\n\
+    \    values('toolpub_'||id,tenant,service_slug,service_slug,manager)\n    on conflict\
+    \ (owner_org_ref,slug) do nothing;\n  if found then\n    insert into bifurcate.tool_revisions(revision_ref,publication_ref,revision_number,definition,definition_sha256,created_by_subject)\n\
+    \      values('toolrev_'||id,'toolpub_'||id,1,doc,digest,manager);\n    insert\
+    \ into bifurcate.tool_audiences(audience_ref,publication_ref,target_org_ref,audience_kind,requested_by_subject)\n\
+    \      values('toolaud_'||id,'toolpub_'||id,tenant,'organization',manager);\n\
+    \    insert into bifurcate.tool_installations(installation_ref,audience_ref,publication_ref,installed_org_ref,revision_ref,installed_by_subject)\n\
+    \      values('toolins_'||id,'toolaud_'||id,'toolpub_'||id,tenant,'toolrev_'||id,manager);\n\
+    \    insert into bifurcate.tool_bindings(binding_ref,installation_ref,owner_org_ref,service_instance_ref,service_binding_ref,provider_kind)\n\
+    \      values('toolbind_'||id,'toolins_'||id,tenant,service_ref,resolver_ref,'mcp');\n\
+    \  end if;\n  perform from bifurcate.tool_publications p\n    join bifurcate.tool_revisions\
+    \ r using(publication_ref)\n    join bifurcate.tool_audiences a using(publication_ref)\n\
+    \    join bifurcate.tool_installations i using(publication_ref,revision_ref,audience_ref)\n\
+    \    join bifurcate.tool_bindings b using(installation_ref)\n    where p.owner_org_ref=tenant\
+    \ and p.slug=service_slug and p.publication_ref='toolpub_'||id\n      and p.created_by_subject=manager\
+    \ and p.lifecycle='draft'\n      and r.revision_ref='toolrev_'||id and r.definition=doc\
+    \ and r.definition_sha256=digest\n      and r.created_by_subject=manager and r.lifecycle='draft'\
+    \ and r.revision_number=1\n      and a.audience_ref='toolaud_'||id and a.target_org_ref=tenant\
+    \ and (a.state='pending_approval' or (a.state='active' and a.approved_by_subject=manager\n\
+    \        and exists(select from bifurcate.catalog_owner_review where org_ref=tenant)))\n\
+    \      and a.audience_kind='organization' and a.requested_by_subject=manager\n\
+    \      and i.installation_ref='toolins_'||id and i.installed_org_ref=tenant and\
+    \ i.state='pending'\n      and i.installed_by_subject=manager and b.binding_ref='toolbind_'||id\n\
+    \      and b.owner_org_ref=tenant and b.service_instance_ref=service_ref and b.service_binding_ref=resolver_ref\n\
+    \      and b.provider_kind='mcp' and b.state='pending' for update;\n  if not found\
+    \ then raise exception 'conflicting native MCP publication'; end if;\n  if exists(select\
+    \ from bifurcate.catalog_owner_review where org_ref=tenant) then\n    return plan||jsonb_build_object('bindingState','pending','audienceState',\n\
+    \      bifurcate.approve_own_audience(tenant,manager,'toolpub_'||id));\n  end\
+    \ if;\n  return plan||jsonb_build_object('bindingState','pending','audienceState','pending_approval');\n\
+    end $$;\nrevoke all on function bifurcate.stage_native_mcp(text,uuid,text,text,text,text,text,text)\n\
+    \  from public,billing_commerce_runtime;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-approval-v1
+  namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
 data:

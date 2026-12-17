@@ -5,6 +5,12 @@ select set_config('test.payload',(:payload)::text,true) is not null;
 insert into bifurcate.mcp_public_bindings
 select 'org_one',p->>'serverRef',p->>'serviceInstanceRef',p->>'slug',p->'definition',true
 from (select current_setting('test.payload')::jsonb p) t;
+select coalesce(current_setting('test.own_review',true)='yes',false) as own_review \gset
+\if :own_review
+set local role re8ch_billing_migrator;
+select bifurcate.configure_owner_review('org_one','11111111-1111-1111-1111-111111111111');
+select set_config('test.own_review','yes',true);
+\endif
 set local role billing_commerce_runtime;
 do $$
 declare
@@ -31,10 +37,14 @@ begin
   raise exception 'foreign access';
  exception when insufficient_privilege then null; end;
  perform commerce_api.mcp_catalog_action('org_one',a,'validate',r);
+ if current_setting('test.own_review',true)='yes' then
+  b:=a;
+ else
  begin
   perform commerce_api.mcp_catalog_action('org_one',a,'approve',r);
   raise exception 'self approval';
  exception when insufficient_privilege then null; end;
+ end if;
  perform commerce_api.mcp_catalog_action('org_one',b,'approve',r);
  perform commerce_api.mcp_catalog_action('org_one',b,'publish',r);
  perform commerce_api.mcp_catalog_action('org_one',b,'activate',r);

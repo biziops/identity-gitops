@@ -104,7 +104,10 @@ begin
     raise exception 'cross-organization binding accepted';
   exception when insufficient_privilege then null; end;
   reply:=bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:control',ref,seal);
-  assert reply->>'bindingState'='pending';
+  assert reply->>'bindingState'='pending' and reply->>'audienceState'='pending_approval';
+  perform bifurcate.configure_owner_review('re8ch',m);
+  reply:=bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:control',ref,seal);
+  assert reply->>'audienceState'='active' and reply->>'bindingState'='pending';
   assert reply=bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:control',ref,seal);
   assert not exists(select from bifurcate.ready_tool_bindings where binding_ref=reply->>'bindingRef');
   assert not exists(select from bifurcate.mcp_public_bindings where slug='mobile-device');
