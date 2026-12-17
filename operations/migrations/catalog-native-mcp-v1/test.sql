@@ -58,3 +58,36 @@ begin
   end;
 end $$;
 rollback;
+
+begin;
+set local role re8ch_billing_migrator;
+do $$
+declare
+  m uuid:=gen_random_uuid();
+  url text:='https://re8ch-mobile-control-gateway.apps.re8ch.com';
+  img text:='sha256:'||repeat('a',64);
+  ref text:='binding://re8ch/test-fixture';
+  plan jsonb;
+  seal text;
+  reply jsonb;
+begin
+  assert not has_function_privilege('billing_commerce_runtime',
+    'bifurcate.stage_native_mcp(text,uuid,text,text,text,text,text,text)','EXECUTE');
+  plan:=bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:control',ref);
+  seal:=plan->>'planSha256';
+  assert not exists(select from bifurcate.tool_publications where publication_ref=plan->>'publicationRef');
+  begin
+    perform bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:admin',ref,seal);
+    raise exception 'changed scope accepted';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:control','binding://other/ref');
+    raise exception 'cross-organization binding accepted';
+  exception when insufficient_privilege then null; end;
+  reply:=bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:control',ref,seal);
+  assert reply->>'bindingState'='pending';
+  assert reply=bifurcate.stage_native_mcp('re8ch',m,'mobile-device',url,img,'device:control',ref,seal);
+  assert not exists(select from bifurcate.ready_tool_bindings where binding_ref=reply->>'bindingRef');
+  assert not exists(select from bifurcate.mcp_public_bindings where slug='mobile-device');
+end $$;
+rollback;

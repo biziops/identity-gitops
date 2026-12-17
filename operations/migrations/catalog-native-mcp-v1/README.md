@@ -1,6 +1,15 @@
 # Organization-owned Streamable HTTP MCP
 
-The billing release installs the supplier function only. The registration
+The billing release installs two supplier functions without creating tenant data.
+For a new service the billing migrator calls stage_native_mcp with the
+verified tenant and manager, slug, managed origin, immutable image digest,
+required scope and the existing scoped resolver. Omit expected_plan for
+preview. Pass the exact returned planSha256 for application. An exact
+replay returns the same pending binding while all records remain pending.
+This does not approve an audience or mark an installation ready.
+
+After the supplier verifies installation and activation of the provider,
+use the separate prebinding step. The registration
 transaction runs under re8ch_catalog_migrator at serializable isolation.
 
 Before calling prebind_native_mcp, match the authenticated organization's
