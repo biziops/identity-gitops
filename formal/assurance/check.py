@@ -16,6 +16,12 @@ def generate():
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["lean", "-DwarningAsError=true", "-o", f"{tmp}/Delegation.olean",
                         "Delegation.lean"], cwd=HERE, check=True)
+        cases = Path(tmp) / "paths.jsonl"
+        with cases.open("w") as output:
+            subprocess.run(["lean", "-DwarningAsError=true", "--run", "Paths.lean"],
+                           cwd=HERE, env={**os.environ, "LEAN_PATH": tmp}, stdout=output, check=True)
+        subprocess.run(["go", "test", "-count=1", "./pkg/delegation"], cwd=HERE.parents[1],
+                       env={**os.environ, "LEAN_PATH_CASES": str(cases)}, check=True)
         subprocess.run(["lean", "-DwarningAsError=true", "Harbor.lean"], cwd=HERE,
                        env={**os.environ, "LEAN_PATH": tmp}, check=True)
         subprocess.run(["lean", "-DwarningAsError=true", "-o", f"{tmp}/Accounting.olean",

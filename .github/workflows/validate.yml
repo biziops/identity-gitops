@@ -37,6 +37,13 @@ jobs:
         run: |
           if git diff --quiet HEAD^ HEAD -- operations/migrations/catalog-* operations/releases/legacy-installation/inputs/billing-runtime-authority-migrations.yaml; then exit 0; fi
           python3 operations/migrations/catalog-public-v1/verify_local.py
+      - name: Verify delegation semantics on pull requests
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- formal/assurance/ pkg/delegation/ .github/workflows/validate.yml; then exit 0; fi
+          sudo apt-get update && sudo apt-get install -y elan
+          elan toolchain install leanprover/lean4:v4.19.0
+          python3 formal/assurance/check.py
       - id: delta
         if: github.event_name != 'pull_request'
         env:
