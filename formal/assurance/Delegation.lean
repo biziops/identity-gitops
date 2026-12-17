@@ -51,3 +51,50 @@ theorem wrongResource (r : api.Request) (h : api.scope r ≠ g.scope) :
 end NativeAPI
 
 end Delegation
+
+namespace Delegation.Chain
+
+structure Hop where
+  issuer : String
+  subject : String
+  scope : String
+  expires : Nat
+  enabled : Bool
+  operations : List String
+
+def Hop.grant (h : Hop) : Grant :=
+  ⟨h.scope, h.issuer, h.expires, h.enabled, fun op => op ∈ h.operations⟩
+
+def linked (target : String) (seen : List String) (current : String) : List Hop → Bool
+  | [] => current == target
+  | h :: rest => h.issuer == current && !(current :: seen).contains h.subject &&
+      linked target (current :: seen) h.subject rest
+
+/-- The provider supplies a trusted root and a resolved path in canonical scope. -/
+def evaluate (root target scope op : String) (now : Nat) (path : List Hop) : Bool :=
+  !path.isEmpty && linked target [] root path &&
+    path.all fun h => h.enabled && decide (now < h.expires) &&
+      scope == h.scope && h.operations.contains op
+
+theorem everyHop {root target scope op : String} {now : Nat} {path : List Hop}
+    (accepted : evaluate root target scope op now path = true)
+    (h : Hop) (member : h ∈ path) : permits h.grant now scope h.issuer op := by
+  simp only [evaluate, Bool.and_eq_true, List.all_eq_true] at accepted
+  have ok := accepted.2 h member
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.contains_iff_mem] at ok
+  exact ⟨ok.1.1.1, ok.1.1.2, ok.1.2, rfl, ok.2⟩
+
+private def first : Hop := ⟨"root", "team", "resource", 10, true, ["read"]⟩
+private def last : Hop := { first with issuer := "team", subject := "agent" }
+private def checkPath := evaluate "root" "agent" "resource" "read" 5
+#guard checkPath [first, last]
+#guard !checkPath []
+#guard !checkPath [last]
+#guard !checkPath [first]
+#guard !checkPath [first, { last with subject := "root" }, first, last]
+#guard !checkPath [{ first with enabled := false }, last]
+#guard !checkPath [first, { last with expires := 5 }]
+#guard !checkPath [first, { last with scope := "other" }]
+#guard !checkPath [{ first with operations := ["write"] }, last]
+
+end Delegation.Chain
