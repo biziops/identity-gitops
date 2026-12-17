@@ -4,16 +4,16 @@
 
 ## APIs
 
-- [OpenAPI inventory](https://biziops.github.io/identity-gitops/api/contracts.json): Contract IDs, owners, digests and operation IDs.
-- [Identity sessions](https://biziops.github.io/identity-gitops/api/contracts/identity-session.json)
-- [Bifurcate metering and PG Billing ledger](https://biziops.github.io/identity-gitops/api/contracts/bifurcate-credit-ledger.json)
-- [Credits](https://biziops.github.io/identity-gitops/api/contracts/payment-credits.json)
-- [API console](https://biziops.github.io/identity-gitops/api/): Sends real requests. Use only authorized credentials and actions.
+- [OpenAPI inventory](https://bzops.net/api/contracts.json): Contract IDs, owners, digests and operation IDs.
+- [Identity sessions](https://bzops.net/api/contracts/identity-session.json)
+- [Bifurcate metering and PG Billing ledger](https://bzops.net/api/contracts/bifurcate-credit-ledger.json)
+- [Credits](https://bzops.net/api/contracts/payment-credits.json)
+- [API console](https://bzops.net/api/): Sends real requests. Use only authorized credentials and actions.
 
 ## Evidence
 
 - [Releases](https://github.com/biziops/identity-gitops/releases)
 - [Customer snapshots](https://github.com/biziops/identity-gitops/blob/main/customers/customers.json): Historical evidence for each deployment. Check current health separately.
-- [Customer deployment receipts](https://biziops.github.io/identity-gitops/customer-status/index.json): Per-customer native/usage badge states and one entry per service receipt with date, published health snapshot and run link.
+- [Customer deployment receipts](https://bzops.net/customer-status/index.json): Per-customer native/usage badge states and one entry per service receipt with date, published health snapshot and run link.
 - [Live acceptance](https://github.com/biziops/identity-gitops/blob/main/operations/live/README.md): Customer-local verification.
-- [简体中文](https://biziops.github.io/identity-gitops/zh-CN/)
+- [简体中文](https://bzops.net/zh-CN/)
