@@ -17,6 +17,7 @@ import (
 	"time"
 
 	nuclio "github.com/nuclio/nuclio-sdk-go"
+	"re8ch/product/userhub"
 )
 
 type httpEvent struct {
@@ -87,6 +88,7 @@ func main() {
 	go maintainManagedAdminAgentSessions(context.Background())
 	addr := ":" + env("PORT", "8080")
 	mux := http.NewServeMux()
+	userhub.Register(mux)
 	if os.Getenv("IDENTITY_JOB_GRANTS") != "" {
 		mux.HandleFunc("POST /auth/v1/job-decision", jobDecisionHandler())
 	}

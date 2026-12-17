@@ -4,6 +4,7 @@ ENV CGO_ENABLED=0 GOPROXY=https://goproxy.cn,direct
 ARG TARGETOS TARGETARCH
 COPY go.mod go.sum ./
 COPY pkg ./pkg
+COPY product/userhub ./product/userhub
 COPY functions/re8ch-auth-gateway ./functions/re8ch-auth-gateway
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags server -trimpath -ldflags="-s -w" -o /out/re8ch-auth-gateway ./functions/re8ch-auth-gateway
 
