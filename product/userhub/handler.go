@@ -23,7 +23,7 @@ func scriptPolicy() string {
 }
 
 func Register(mux *http.ServeMux) {
-	policy := "default-src 'none'; script-src " + scriptPolicy() + "; style-src 'unsafe-inline'; connect-src 'self' https://db-ro.re8ch.com https://api.re8ch.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+	policy := "default-src 'none'; script-src " + scriptPolicy() + "; style-src 'unsafe-inline'; connect-src 'self' https://db-ro.re8ch.com https://api.re8ch.com https://tools.service.re8ch.com/tenant-native/billing/usage; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 	mux.HandleFunc("GET /auth/userhub", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store, no-transform")
