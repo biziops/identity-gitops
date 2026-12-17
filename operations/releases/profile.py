@@ -56,7 +56,7 @@ def validate_contract(path: Path) -> dict[str, str]:
             resolved.stem == contract["metadata"]["name"] == billing
             and spec["target"].get("namespace") == "supabase-pg-re8ch"
             and spec["source"].get("path") == "releases/" + billing
-            and auth.get("objectNames") == ["billing-catalog-eighti-meta-v1", "billing-catalog-invocation-v1", "billing-catalog-native-mcp-v1", "billing-catalog-provider-v1", "billing-eighti-install-v2", "billing-eighti-meta-v1"]
+            and auth.get("objectNames") == ["billing-catalog-approval-v1", "billing-catalog-eighti-meta-v1", "billing-catalog-invocation-v1", "billing-catalog-native-mcp-v1", "billing-catalog-provider-v1", "billing-eighti-install-v2", "billing-eighti-meta-v1"]
             and sorted(auth.get("resources", [])) == ["batch/Job", "core/ConfigMap"]
             and auth.get("allowClusterScoped") is False
             and auth.get("forceConflictObjects") == []

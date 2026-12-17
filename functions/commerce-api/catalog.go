@@ -85,7 +85,7 @@ func catalogRoute(event nuclio.Event, path, origin string) nuclio.Response {
 		case "ping":
 			return reply("result", object{})
 		case "tools/list":
-			return reply("result", object{"tools": []object{{"name": catalogTool, "description": "Manage a prebound MCP revision in the active organization. Approval and publication require a second manager.", "inputSchema": catalogSchema()}}})
+			return reply("result", object{"tools": []object{{"name": catalogTool, "description": "Manage a prebound MCP revision in the active organization. Approval and publication follow the organization review policy.", "inputSchema": catalogSchema()}}})
 		case "tools/call":
 			if msg.Params.Name != catalogTool {
 				return invalid(-32602, "Unknown tool")
