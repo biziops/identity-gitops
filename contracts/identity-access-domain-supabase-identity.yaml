@@ -38,6 +38,7 @@ spec:
     - supabase-harbor-membership-v1
     - supabase-harbor-membership-v2
     - supabase-harbor-membership-v3
+    - supabase-harbor-membership-v4
     - supabase-identity
     - supabase-identity-auth
     - supabase-identity-broker-groups-v2
@@ -81,6 +82,7 @@ spec:
     - batch/Job/supabase-identity/supabase-harbor-membership-v1
     - batch/Job/supabase-identity/supabase-harbor-membership-v2
     - batch/Job/supabase-identity/supabase-harbor-membership-v3
+    - batch/Job/supabase-identity/supabase-harbor-membership-v4
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - batch/Job/supabase-identity/supabase-oauth-client-type-v1
@@ -90,6 +92,7 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-harbor-membership-v1
     - core/ConfigMap/supabase-identity/supabase-harbor-membership-v2
     - core/ConfigMap/supabase-identity/supabase-harbor-membership-v3
+    - core/ConfigMap/supabase-identity/supabase-harbor-membership-v4
     - core/ConfigMap/supabase-identity/supabase-identity-broker-groups-v2
     - core/ConfigMap/supabase-identity/supabase-identity-env
     - core/ConfigMap/supabase-identity/supabase-identity-kong-config
@@ -122,7 +125,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:aafc5538677e8fc4c9f617ebf1a546a23088f3f08537c4d08f689a14e032aa1a
+    digest: sha256:21063007b268320d239a2e856533291c8d45d4c60cf47a40eaeadd8c59727027
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

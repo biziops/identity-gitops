@@ -37,6 +37,7 @@ select api.harbor_membership('request','test-user')->>'id' as rid \gset
 reset role;
 \ir ../105_identity_harbor_self_review.sql
 \ir ../106_identity_harbor_manager_session.sql
+\ir ../107_identity_harbor_dispatch.sql
 set test.live_session='yes';
 set role authenticated;
 select set_config('test.rid',:'rid',false);

@@ -152,11 +152,6 @@ def test_postgres_to_provider_and_receipt():
         db.execute("update core.organization_members set status='active'")
         db.execute("set test.tenant='re8ch'")
         db.execute("set test.aal='aal2'")
-        db.execute("create role test_provider")
-        db.execute("grant usage on schema core to test_provider")
-        db.execute(
-            "grant execute on function core.harbor_dispatch(uuid,text,bigint) to test_provider"
-        )
         db.execute("set role authenticated")
 
         def login(n):
@@ -176,7 +171,7 @@ def test_postgres_to_provider_and_receipt():
             ]
             == "approved"
         )
-        db.execute("set role test_provider")
+        db.execute("set role biziops_harbor_dispatch")
 
         def dispatch(key, action, member=None):
             return sql("select core.harbor_dispatch(%s,%s,%s)", (key, action, member))
