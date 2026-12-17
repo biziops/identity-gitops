@@ -18,6 +18,19 @@ values ('toolins_'||repeat('3',32),'toolaud_'||repeat('2',32),'toolpub_demo0001'
 insert into bifurcate.tool_bindings(binding_ref,installation_ref,owner_org_ref,service_instance_ref,service_binding_ref,provider_kind,state,ready_at)
 values ('toolbind_'||repeat('4',32),'toolins_'||repeat('3',32),'re8ch','service://re8ch/mobile-device','binding://re8ch/mobile-device','mcp','ready',now());
 
+set local role billing_commerce_runtime;
+do $$
+declare
+  b text := 'toolbind_'||repeat('4',32);
+begin
+  assert (select tool_ref='tool://re8ch/mobile-device' and max_ttl_seconds=300
+    and allowed_scopes='["device:control"]'::jsonb
+    from bifurcate_api.resolve_tool_invocation(b,'re8ch'));
+  assert not exists(select from bifurcate_api.resolve_tool_invocation(b,'admin'));
+  assert not exists(select from bifurcate_api.resolve_tool_invocation(b||'x','re8ch'));
+end $$;
+reset role;
+
 grant usage on schema bifurcate to re8ch_catalog_migrator;
 grant execute on function bifurcate.valid_mcp_upstream_definition(jsonb), bifurcate.mcp_payload_has_no_sensitive_keys(jsonb) to re8ch_catalog_migrator;
 grant select on bifurcate.ready_tool_bindings to re8ch_catalog_migrator;
