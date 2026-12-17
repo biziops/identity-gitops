@@ -294,3 +294,12 @@ time {
     transition: none;
   }
 }
+
+nav {flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding-bottom:5px}
+nav button {flex:none;white-space:nowrap}
+.results a.weeks {height:150px;display:flex;align-items:end;gap:2px}
+.weeks span {flex:1; background:var(--ink);opacity:.72;border-radius:3px 3px 0 0}
+.weeks span:hover {opacity:1}
+@media (min-width: 850px) and (min-height: 720px) {
+  nav {flex-wrap:wrap}
+}

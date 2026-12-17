@@ -14,16 +14,14 @@
   const day = 86400000;
   async function activity() {
     const today = Math.floor(Date.now()/day);
-    const since = new Date((today-13)*day).toISOString();
-    const res = await fetch('https://api.github.com/repos/'+panel.dataset.repo+'/commits?per_page=100&since='+since,options());
-    if (!res.ok) return;
-    const commits = await res.json();
+    const {read}=await import('/exhibit/client.js?v=stream1');
+    const {rows:commits}=await read(panel.dataset.repo,'commits');
     const days = Array(14).fill(0);
     for (const {commit} of commits) {
       const index = 13-today+Math.floor(Date.parse(commit.committer.date)/day);
       if (index>=0 && index<14) days[index]++;
     }
-    const more=res.headers.get('link')?.includes('rel="next"');
+    const more=commits.length===100 && days.reduce((a,b)=>a+b,0)===100;
     renderDays(days,today,more);
   }
   function renderDays(days,today,more) {
