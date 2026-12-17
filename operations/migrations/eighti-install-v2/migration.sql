@@ -17,7 +17,13 @@ BEGIN
  OR EXISTS (SELECT FROM pg_roles WHERE rolname='eighti_owner' AND (rolsuper OR rolcanlogin OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))
  OR (SELECT count(*) FROM pg_tables WHERE schemaname='eighti' AND tableowner='eighti_owner'
  AND tablename IN ('meta_instances','meta_objects','catalog_revisions','catalog_heads','catalog_audiences'))<>5
- OR has_table_privilege('mcp_catalog_runtime','eighti.meta_instances','INSERT,UPDATE,DELETE')
+ -- The installer cannot resolve a schema-qualified regclass before SET ROLE.
+ OR NOT EXISTS (
+  SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='eighti' AND c.relname='meta_instances' AND c.relkind='r'
+    AND c.relowner='eighti_owner'::regrole
+    AND NOT has_table_privilege('mcp_catalog_runtime',c.oid,'INSERT,UPDATE,DELETE')
+ )
  THEN RAISE EXCEPTION 'installation target mismatch'; END IF;
  IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname=current_user) THEN
   IF pg_has_role(current_user,'eighti_owner','SET') THEN RAISE EXCEPTION 'unexpected existing owner grant'; END IF;

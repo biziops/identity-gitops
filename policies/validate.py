@@ -12,7 +12,7 @@ migration = "identity-access-domain-supabase-pg-re8ch"
 contract = yaml.safe_load((root / "contracts" / (migration + ".yaml")).read_text())["spec"]
 namespace = contract["target"]["namespace"]
 names = contract["authorization"]["objectNames"]
-if namespace != "supabase-pg-re8ch" or sorted(names) != ["billing-catalog-eighti-meta-v1", "billing-catalog-provider-v1", "billing-eighti-install-v1", "billing-eighti-meta-v1"]:
+if namespace != "supabase-pg-re8ch" or sorted(names) != ["billing-catalog-eighti-meta-v1", "billing-catalog-provider-v1", "billing-eighti-install-v2", "billing-eighti-meta-v1"]:
     raise SystemExit("unexpected billing migration scope")
 expected = {
     (api, kind, namespace, name)

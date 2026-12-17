@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: billing-eighti-install-v1
+  name: billing-eighti-install-v2
   namespace: supabase-pg-re8ch
 data:
   migration.sql: "-- Customer-owned immutable projection of the reviewed workload\
@@ -16,8 +16,11 @@ data:
     \ AND (rolsuper OR rolcanlogin OR rolcreaterole OR rolcreatedb OR rolbypassrls\
     \ OR rolreplication))\n OR (SELECT count(*) FROM pg_tables WHERE schemaname='eighti'\
     \ AND tableowner='eighti_owner'\n AND tablename IN ('meta_instances','meta_objects','catalog_revisions','catalog_heads','catalog_audiences'))<>5\n\
-    \ OR has_table_privilege('mcp_catalog_runtime','eighti.meta_instances','INSERT,UPDATE,DELETE')\n\
-    \ THEN RAISE EXCEPTION 'installation target mismatch'; END IF;\n IF NOT (SELECT\
+    \ -- The installer cannot resolve a schema-qualified regclass before SET ROLE.\n\
+    \ OR NOT EXISTS (\n  SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\n\
+    \  WHERE n.nspname='eighti' AND c.relname='meta_instances' AND c.relkind='r'\n\
+    \    AND c.relowner='eighti_owner'::regrole\n    AND NOT has_table_privilege('mcp_catalog_runtime',c.oid,'INSERT,UPDATE,DELETE')\n\
+    \ )\n THEN RAISE EXCEPTION 'installation target mismatch'; END IF;\n IF NOT (SELECT\
     \ rolsuper FROM pg_roles WHERE rolname=current_user) THEN\n  IF pg_has_role(current_user,'eighti_owner','SET')\
     \ THEN RAISE EXCEPTION 'unexpected existing owner grant'; END IF;\n  GRANT eighti_owner\
     \ TO CURRENT_USER WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY CURRENT_USER;\n\
@@ -97,7 +100,7 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
-  name: billing-eighti-install-v1
+  name: billing-eighti-install-v2
   namespace: supabase-pg-re8ch
 spec:
   backoffLimit: 0
@@ -183,6 +186,6 @@ spec:
         value: pg-re8ch
       volumes:
       - configMap:
-          name: billing-eighti-install-v1
+          name: billing-eighti-install-v2
         name: sql
   activeDeadlineSeconds: 180

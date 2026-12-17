@@ -6,7 +6,7 @@ import yaml
 base = Path(__file__).resolve().parent
 cluster = base.parents[2] / "clusters/re8ch"
 cm, job = yaml.safe_load_all((cluster / "catalog-migration.yaml").read_text())
-name = "billing-eighti-install-v1"
+name = "billing-eighti-install-v2"
 for obj in (cm, job):
     obj["metadata"]["name"] = name
 pod = job["spec"]["template"]["spec"]
