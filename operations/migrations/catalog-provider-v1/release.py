@@ -4,7 +4,7 @@ import yaml
 
 base = Path(__file__).resolve().parent
 cluster = base.parents[2] / "clusters/re8ch"
-for module in ('catalog-provider', 'catalog-eighti-meta'):
+for module in ('catalog-provider', 'catalog-eighti-meta', 'catalog-native-mcp'):
     cm, job = yaml.safe_load_all((cluster / "catalog-migration.yaml").read_text())
     name = f"billing-{module}-v1"
     for obj in (cm, job):
