@@ -26,6 +26,12 @@ begin
   assert (select tool_ref='tool://re8ch/mobile-device' and max_ttl_seconds=300
     and allowed_scopes='["device:control"]'::jsonb
     from bifurcate_api.resolve_tool_invocation(b,'re8ch'));
+  assert not exists(select from invocation_api.resolve_tool_invocation(b,'re8ch'));
+  perform set_config('request.jwt.claims','{"iss":"other"}',true);
+  assert not exists(select from invocation_api.resolve_tool_invocation(b,'re8ch'));
+  perform set_config('request.jwt.claims','{"iss":"tenant-invocation-credential-rotator"}',true);
+  assert (select count(*)=1 from invocation_api.resolve_tool_invocation(b,'re8ch'));
+  assert not exists(select from invocation_api.resolve_tool_invocation(b,'admin'));
   assert not exists(select from bifurcate_api.resolve_tool_invocation(b,'admin'));
   assert not exists(select from bifurcate_api.resolve_tool_invocation(b||'x','re8ch'));
 end $$;

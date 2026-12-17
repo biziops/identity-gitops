@@ -561,7 +561,20 @@ data:
     \ and 512\n     and jsonb_typeof(b.allowed_scopes) = 'array'\n     and jsonb_array_length(b.allowed_scopes)\
     \ between 1 and 16;\n$$;\nrevoke all on function bifurcate_api.resolve_tool_invocation(text,text)\
     \ from public;\ngrant execute on function bifurcate_api.resolve_tool_invocation(text,text)\
-    \ to billing_commerce_runtime;\ncommit;\n"
+    \ to billing_commerce_runtime;\n-- The issuer sends no Content-Profile. Its private\
+    \ REST listener exposes\n-- this schema only, without exposing the Catalog mutation\
+    \ functions.\ncreate schema if not exists invocation_api authorization re8ch_billing_migrator;\n\
+    revoke all on schema invocation_api from public;\ngrant usage on schema invocation_api\
+    \ to billing_commerce_runtime;\ncreate or replace function invocation_api.resolve_tool_invocation(p_binding_ref\
+    \ text, p_active_org_ref text)\nreturns table(binding_ref text, tool_ref text,\
+    \ active_org_ref text, owner_org_ref text,\n  provider_audience text, allowed_scopes\
+    \ jsonb, max_ttl_seconds integer)\nlanguage sql stable security invoker\nset search_path\
+    \ = pg_catalog, pg_temp as $$\n  select * from bifurcate_api.resolve_tool_invocation(p_binding_ref,p_active_org_ref)\n\
+    \   where nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'iss'\n\
+    \         = 'tenant-invocation-credential-rotator';\n$$;\nrevoke all on function\
+    \ invocation_api.resolve_tool_invocation(text,text) from public;\ngrant execute\
+    \ on function invocation_api.resolve_tool_invocation(text,text) to billing_commerce_runtime;\n\
+    commit;\n"
 immutable: true
 kind: ConfigMap
 metadata:

@@ -19,4 +19,20 @@ set search_path = pg_catalog, pg_temp as $$
 $$;
 revoke all on function bifurcate_api.resolve_tool_invocation(text,text) from public;
 grant execute on function bifurcate_api.resolve_tool_invocation(text,text) to billing_commerce_runtime;
+-- The issuer sends no Content-Profile. Its private REST listener exposes
+-- this schema only, without exposing the Catalog mutation functions.
+create schema if not exists invocation_api authorization re8ch_billing_migrator;
+revoke all on schema invocation_api from public;
+grant usage on schema invocation_api to billing_commerce_runtime;
+create or replace function invocation_api.resolve_tool_invocation(p_binding_ref text, p_active_org_ref text)
+returns table(binding_ref text, tool_ref text, active_org_ref text, owner_org_ref text,
+  provider_audience text, allowed_scopes jsonb, max_ttl_seconds integer)
+language sql stable security invoker
+set search_path = pg_catalog, pg_temp as $$
+  select * from bifurcate_api.resolve_tool_invocation(p_binding_ref,p_active_org_ref)
+   where nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'iss'
+         = 'tenant-invocation-credential-rotator';
+$$;
+revoke all on function invocation_api.resolve_tool_invocation(text,text) from public;
+grant execute on function invocation_api.resolve_tool_invocation(text,text) to billing_commerce_runtime;
 commit;
