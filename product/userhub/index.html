@@ -150,9 +150,33 @@
         font-size: 13px;
       }
     }
+    dialog {
+      border: 1px solid #9ab2bf;
+      border-radius: 16px;
+      padding: 26px;
+      max-width: min(460px, 92vw);
+      color: #142538;
+    }
+    dialog::backdrop {
+      background: #10294088;
+    }
+    dialog label {
+      display: grid;
+      gap: 4px;
+      margin: 14px 0;
+    }
+    dialog input {
+      width: 100%;
+    }
+    #actions,
+    aside nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
   </style>
   <header>
-    <strong>BiziOps / UserHub</strong><span>Re8ch · 只读</span>
+    <strong>BiziOps / UserHub</strong><span>Re8ch · 平台管理</span>
     <button id="refresh" style="color: #142538">刷新</button>
   </header>
   <main>
@@ -161,7 +185,21 @@
       组织和账号按平台管理权限返回，订单仅属于当前会话。下方数量仅统计本次返回的记录。
     </p>
     <p id="status" role="status"></p>
+    <p role="status" id="outcome"></p>
+    <dialog id="edit">
+      <form id="change">
+        <h2 id="operation"></h2>
+        <p id="target"></p>
+        <div id="fields"></div>
+        <p id="warning"></p>
+        <footer>
+          <button type="button" id="cancel">取消</button
+          ><button id="submitChange">核对变更</button>
+        </footer>
+      </form>
+    </dialog>
     <div id="data" hidden>
+      <div id="actions"></div>
       <section id="stats" aria-label="当前返回记录"></section>
       <nav id="tabs" aria-label="对象类型"></nav>
       <article>
@@ -265,7 +303,7 @@
         return null;
       }
     }
-    async function request(path, session) {
+    async function request(path, session, method = "GET", body) {
       const url = new URL(path, location.origin);
       const identity =
         url.origin === "https://auth.re8ch.com" &&
@@ -276,7 +314,10 @@
         currentSession()?.access_token !== session.access_token
       )
         throw Error();
+      if (method !== "GET" && !identity) throw Error();
       return fetch(url, {
+        method,
+        body: body ? JSON.stringify(body) : undefined,
         credentials: "omit",
         redirect: "error",
         cache: "no-store",
@@ -285,6 +326,7 @@
         headers: {
           Accept: "application/json",
           Authorization: "Bearer " + session.access_token,
+          ...(body ? { "Content-Type": "application/json" } : {}),
         },
       });
     }
@@ -310,6 +352,11 @@
       }
     }
     function clearData() {
+      $("edit").close();
+      $("fields").replaceChildren();
+      $("actions").replaceChildren();
+      $("change").onsubmit = null;
+
       tab = "全部";
       page = 0;
       selected = null;
@@ -410,6 +457,12 @@
           $("status").textContent = states.join("　");
           if (result.error) return;
           types.push(name);
+          if (name !== "订单")
+            $("actions").append(
+              button("新建" + (name === "个人" ? "账号" : name), () =>
+                edit(name, "POST"),
+              ),
+            );
           records = records.concat(result.items);
           $("data").hidden = false;
           render();
@@ -504,6 +557,188 @@
         dd.textContent = v ?? "未返回";
         dl.append(el("dt", k), dd);
       }
+      if (row[1] !== "订单" && row[0] !== "admin") {
+        const nav = el("nav", "");
+        nav.append(button("修改显示名称", () => edit(row[1], "PATCH", row)));
+        if (
+          row[1] === "个人" ||
+          (row[4]["类型"] === "enterprise" && row[3] === "active")
+        )
+          nav.append(
+            button(row[1] === "个人" ? "软删除账号" : "归档组织", () =>
+              edit(row[1], "DELETE", row),
+            ),
+          );
+        d.append(nav);
+      }
+    }
+    let pending = false;
+    const orgRef = /^[a-z0-9](?:[-a-z0-9]{0,78}[a-z0-9])?$/;
+    const userRef = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+    $("cancel").onclick = () => $("edit").close();
+    $("edit").onclose = () => {
+      $("fields").replaceChildren();
+      $("change").onsubmit = null;
+    };
+    function edit(type, method, row) {
+      const session = currentSession(),
+        version = generation;
+      if (!session || pending) {
+        if (!session) clearData();
+        return;
+      }
+      const org = type === "组织",
+        create = method === "POST",
+        remove = method === "DELETE";
+      const base = org ? "/auth/v2/organizations" : "/auth/v2/users";
+      const idKey = org ? "tenantRef" : "id",
+        pattern = org ? orgRef : userRef;
+      const id = row?.[0];
+      if (!create && (!pattern.test(id) || id === "admin")) return;
+      const title = create
+        ? org
+          ? "新建组织"
+          : "新建未验证账号"
+        : remove
+          ? org
+            ? "归档组织"
+            : "软删除账号"
+          : "修改显示名称";
+      $("operation").textContent = title;
+      $("target").textContent = create
+        ? "Re8ch · 平台目录"
+        : row[2] + " · " + id;
+      $("warning").textContent = remove
+        ? org
+          ? "组织及活跃成员将暂停。请先核对关联资源和未结费用。"
+          : "账号将被软删除，历史账务仍会保留。请先核对资源与费用。"
+        : "仅提交给身份服务。此操作不变更付款授权。";
+      const fields = $("fields");
+      fields.replaceChildren();
+      function field(name, label, value = "", kind = "text") {
+        const l = el("label", label),
+          f = el("input", "");
+        f.name = name;
+        f.value = value;
+        f.type = kind;
+        f.required = true;
+        f.maxLength = kind === "email" ? 254 : org ? 120 : 80;
+        if (name === "tenantRef" || name === "parentRef")
+          f.pattern = orgRef.source;
+        l.append(f);
+        fields.append(l);
+      }
+      if (create && org) {
+        field("tenantRef", "组织标识");
+        field("parentRef", "上级组织标识");
+      }
+      if (create && !org) field("email", "邮箱", "", "email");
+      if (!remove) field("displayName", "显示名称", row?.[2] || "");
+      else field("confirmation", "输入完整标识确认");
+      $("change").onsubmit = async (e) => {
+        e.preventDefault();
+        if (pending || version !== generation) return;
+        const input = Object.fromEntries(
+          [...new FormData(e.target)].map(([k, v]) => [k, v.trim()]),
+        );
+        if (
+          Object.values(input).some((v) => !v) ||
+          (remove && input.confirmation !== id)
+        ) {
+          $("warning").textContent = "请填写所有字段并核对标识";
+          return;
+        }
+        if (
+          !confirm(
+            [title, $("target").textContent, ...Object.values(input)].join(
+              "\n",
+            ),
+          )
+        )
+          return;
+        $("edit").close();
+        pending = true;
+        $("refresh").disabled = true;
+        const report = (t) => ($("outcome").textContent = t);
+        report("正在核对…");
+        let sent = false;
+        try {
+          const path = create ? base : base + "/" + id;
+          if (!create) {
+            const before = await request(path, session);
+            if (!before.ok) throw Error();
+            const data = await before.json();
+            if (
+              data[idKey] !== id ||
+              (data.displayName || data.email || id) !== row[2] ||
+              (org && data.status !== row[3])
+            )
+              throw Error();
+          }
+          if (
+            version !== generation ||
+            session.access_token !== currentSession()?.access_token
+          )
+            throw Error();
+          sent = true;
+          const res = await request(
+            path,
+            session,
+            method,
+            remove ? undefined : input,
+          );
+          if (!res.ok) {
+            if (res.status >= 500) throw Error();
+            report("身份服务拒绝变更 · HTTP " + res.status);
+            return;
+          }
+          const result = await res.json();
+          const ref = create ? result[idKey] : id;
+          if (!pattern.test(ref) || (create && org && ref !== input.tenantRef))
+            throw Error();
+          const after = await request(base + "/" + ref, session);
+          if (remove && !org) {
+            if (
+              result.id !== ref ||
+              result.deleted !== true ||
+              after.status !== 404 ||
+              !(after.headers.get("content-type") || "").includes(
+                "application/json",
+              )
+            )
+              throw Error();
+          } else {
+            if (!after.ok) throw Error();
+            const actual = await after.json();
+            if (
+              actual[idKey] !== ref ||
+              (remove
+                ? actual.status !== "suspended"
+                : actual.displayName !== input.displayName)
+            )
+              throw Error();
+            if (
+              create &&
+              (org
+                ? actual.parentRef !== input.parentRef
+                : actual.email !== input.email)
+            )
+              throw Error();
+          }
+          report("变更已回读核实");
+        } catch {
+          report(
+            sent
+              ? "变更结果未核实，请查阅目录和审计记录，勿重复提交。"
+              : "会话或目标发生变化，未提交。",
+          );
+        } finally {
+          pending = false;
+          $("refresh").disabled = false;
+          if (version === generation) await load();
+        }
+      };
+      $("edit").showModal();
     }
     $("refresh").onclick = load;
     window.addEventListener("pagehide", clearData);
