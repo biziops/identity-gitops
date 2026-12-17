@@ -180,7 +180,7 @@
     <button id="refresh" style="color: #142538">刷新</button>
   </header>
   <main>
-    <h1>组织、账号与订单</h1>
+    <h1>组织、账号、钱包与订单</h1>
     <p>
       组织和账号按平台管理权限返回，订单仅属于当前会话。下方数量仅统计本次返回的记录。
     </p>
@@ -308,9 +308,16 @@
       const identity =
         url.origin === "https://auth.re8ch.com" &&
         url.pathname.startsWith("/auth/v2/");
+      const inventory = url.href === walletInventory;
+      const ledger =
+        url.origin === "https://api.re8ch.com" &&
+        /^\/payment\/v1\/credit-ledger\/wallets\/[a-f0-9-]{36}(?:\/reconciliation)?$/.test(
+          url.pathname,
+        ) &&
+        !url.search;
       const commerce = url.href === "https://api.re8ch.com/commerce/v1/orders";
       if (
-        (!identity && !commerce) ||
+        (!identity && !commerce && !inventory && !ledger) ||
         currentSession()?.access_token !== session.access_token
       )
         throw Error();
@@ -370,7 +377,106 @@
       $("status").textContent = "未连接";
     }
 
+    const walletInventory =
+      "https://db-ro.re8ch.com/payment/v1/credits/wallets";
+    function wallet(w) {
+      if (
+        typeof w.id !== "string" ||
+        !userRef.test(w.id) ||
+        typeof w.unit !== "string" ||
+        !w.unit.trim()
+      )
+        throw Error();
+      return [
+        w.id,
+        "钱包",
+        scalar(w.ownerRef) || w.id,
+        w.unit,
+        { 归属类型: scalar(w.ownerKind), 计价单位: w.unit },
+      ];
+    }
+    function atoms(n) {
+      if (typeof n === "string" && /^-?(0|[1-9]\d*)$/.test(n)) return BigInt(n);
+      throw Error();
+    }
+    async function compareWallet(row, container) {
+      const session = currentSession(),
+        version = generation;
+      if (!session) {
+        clearData();
+        return;
+      }
+      const [id, , , unit] = row;
+      const path =
+        "https://api.re8ch.com/payment/v1/credit-ledger/wallets/" + id;
+      const loadPart = async (suffix) => {
+        const res = await request(path + suffix, session);
+        if (!res.ok) return { failure: "HTTP " + res.status };
+        return { value: await res.json() };
+      };
+      container.textContent = "正在核对…";
+      const [position, recon] = await Promise.allSettled([
+        loadPart(""),
+        loadPart("/reconciliation"),
+      ]);
+      if (version !== generation || !container.isConnected) return;
+      if (currentSession()?.access_token !== session.access_token) {
+        clearData();
+        return;
+      }
+      const error = (r) =>
+        r.status === "rejected" ? "读取失败" : r.value.failure;
+      const issues = [
+        error(position) && "余额 " + error(position),
+        error(recon) && "对账 " + error(recon),
+      ].filter(Boolean);
+      if (issues.length) {
+        container.textContent = "未核实 · " + issues.join(" · ");
+        return;
+      }
+      try {
+        const p = position.value.value,
+          r = recon.value.value;
+        if (
+          p.id !== id ||
+          r.wallet_id !== id ||
+          p.unit !== unit ||
+          r.unit !== unit ||
+          typeof r.balanced !== "boolean"
+        )
+          throw Error();
+        const balance = atoms(p.balance),
+          actual = atoms(r.ledger_balance),
+          journal = atoms(r.journal_balance);
+        const missing = atoms(r.missing_transfers),
+          delta = atoms(r.difference);
+        if (delta !== actual - journal || missing < 0n) throw Error();
+        const verdict =
+          balance !== actual
+            ? "两次读取的余额不同，请刷新"
+            : r.balanced && missing === 0n && delta === 0n
+              ? "已核平"
+              : "存在差异";
+        container.textContent =
+          verdict +
+          " · " +
+          unit +
+          " 最小单位 · 余额 " +
+          balance +
+          " · 账本 " +
+          actual +
+          " · 流水 " +
+          journal +
+          " · 差额 " +
+          delta +
+          " · 缺失转账 " +
+          missing;
+      } catch {
+        container.textContent = "未核实 · 钱包标识、单位或精确金额无法核对";
+      }
+    }
     const sources = [
+      ["钱包", () => walletInventory, "wallets", wallet],
       [
         "组织",
         (page) => "/auth/v2/organizations?limit=100&offset=" + (page - 1) * 100,
@@ -404,7 +510,8 @@
           seen.add(row[0]);
           items.push(row);
         }
-        if (name === "订单" || result.items.length < 100) return { items };
+        if (name === "订单" || name === "钱包" || result.items.length < 100)
+          return { items };
       }
       return { error: "超出目录分页上限" };
     }
@@ -457,7 +564,7 @@
           $("status").textContent = states.join("　");
           if (result.error) return;
           types.push(name);
-          if (name !== "订单")
+          if (name === "个人" || name === "组织")
             $("actions").append(
               button("新建" + (name === "个人" ? "账号" : name), () =>
                 edit(name, "POST"),
@@ -557,7 +664,20 @@
         dd.textContent = v ?? "未返回";
         dl.append(el("dt", k), dd);
       }
-      if (row[1] !== "订单" && row[0] !== "admin") {
+      if (row[1] === "钱包") {
+        const result = el("p", "尚未对账");
+        result.setAttribute("role", "status");
+        const start = button("核对原生账本", async () => {
+          start.disabled = true;
+          try {
+            await compareWallet(row, result);
+          } finally {
+            start.disabled = false;
+          }
+        });
+        d.append(start, result);
+      }
+      if (["组织", "个人"].includes(row[1]) && row[0] !== "admin") {
         const nav = el("nav", "");
         nav.append(button("修改显示名称", () => edit(row[1], "PATCH", row)));
         if (
