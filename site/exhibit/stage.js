@@ -8,6 +8,7 @@ const main = document.querySelector("main");
 if (main && main.querySelector("h1")) start();
 function start() {
   const host = document.createElement("div");
+  host.style.display = "none";
   host.id = "product-exhibit";
   const root = host.attachShadow({ mode: "open" });
   const $ = (q) => root.querySelector(q);
@@ -91,6 +92,7 @@ function start() {
     sheet.onload = null;
     main.before(dialog);
     dialog.append(close, main);
+    host.style.removeProperty("display");
     route();
     window.addEventListener("hashchange", route);
     mountFeed(
