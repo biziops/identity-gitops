@@ -81,6 +81,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-native-mcp-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-native-mcp-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-catalog-provider-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -391,6 +467,44 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-catalog-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Resolve the upstream exclusively from a published, installed\
+    \ native MCP.\nbegin;\nset local role re8ch_billing_migrator;\ncreate or replace\
+    \ function bifurcate.prebind_native_mcp(\n  tenant text, server_id text, service_slug\
+    \ text, ready_binding text,\n  resolver_ref text, revision_digest text\n) returns\
+    \ boolean language plpgsql security invoker\nset search_path = pg_catalog, pg_temp\
+    \ as $$\ndeclare\n  upstream jsonb;\n  service_ref text := 'service://'||tenant||'/'||service_slug;\n\
+    begin\n  select jsonb_build_object(\n    'class','integration.mcp.managed.v1','protocol','streamable-http',\n\
+    \    'endpoint',b.provider_audience||'/mcp',\n    'upstreamRevision',r.definition->>'upstreamRevision',\n\
+    \    'authMode','binding-reference','bindingRef',b.service_binding_ref,\n    'health','ready','meters',jsonb_build_object('requests','request'),'shared',false)\n\
+    \  into strict upstream\n  from bifurcate.ready_tool_bindings b\n  join bifurcate.tool_revisions\
+    \ r using(revision_ref)\n  where b.active_org_ref=tenant and b.owner_org_ref=tenant\
+    \ and tenant<>'admin'\n    and b.provider_kind='mcp' and b.binding_ref=ready_binding\n\
+    \    and b.tool_ref='tool://'||tenant||'/'||service_slug\n    and b.service_instance_ref=service_ref\
+    \ and b.service_binding_ref=resolver_ref\n    and starts_with(resolver_ref,'binding://'||tenant||'/')\n\
+    \    and b.provider_audience ~ '^https://[a-z0-9][a-z0-9-]*[.]apps[.]re8ch[.]com$'\n\
+    \    and starts_with(b.provider_audience,'https://'||tenant||'-')\n    and r.definition->>'endpoint'=b.provider_audience||'/mcp'\n\
+    \    and r.definition->>'protocol'='streamable-http'\n    and r.definition->>'upstreamRevision'\
+    \ ~ '^sha256:[a-f0-9]{64}$'\n    and r.definition_sha256=revision_digest\n   \
+    \ and revision_digest=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex');\n\
+    \n  insert into bifurcate.mcp_public_bindings\n    (owner_org_ref,server_ref,service_instance_ref,slug,definition,enabled)\n\
+    \  values(tenant,server_id,service_ref,service_slug,upstream,true)\n  on conflict\
+    \ do nothing;\n  if found then return true; end if;\n  perform from bifurcate.mcp_public_bindings\n\
+    \    where server_ref=server_id and owner_org_ref=tenant and service_instance_ref=service_ref\n\
+    \      and slug=service_slug and definition=upstream and enabled for share;\n\
+    \  if not found then raise exception 'conflicting or disabled binding'; end if;\n\
+    \  return false;\nexception when no_data_found or too_many_rows then\n  raise\
+    \ exception 'requires one ready native MCP binding' using errcode='42501';\nend\
+    \ $$;\nrevoke all on function bifurcate.prebind_native_mcp(text,text,text,text,text,text)\n\
+    \  from public,billing_commerce_runtime;\ngrant execute on function bifurcate.prebind_native_mcp(text,text,text,text,text,text)\n\
+    \  to re8ch_catalog_migrator;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-native-mcp-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1

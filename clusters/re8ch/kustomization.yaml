@@ -4,6 +4,7 @@ resources:
 - supplier-runtime.yaml
 - eighti-install.yaml
 - eighti-meta.yaml
+- catalog-native-mcp.yaml
 - catalog-provider.yaml
 - catalog-eighti-meta.yaml
 - auth-gateway-runtime.yaml
