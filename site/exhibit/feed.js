@@ -1,17 +1,36 @@
-import { strings } from "./labels.js";
+import { read, versions, expire } from "./client.js?v=stream1";
+import { strings } from "./labels.js?v=stream1";
 export function mountFeed(el, repo, lang, initial = 0) {
   const words = strings[lang] || strings.en;
   const org = repo.split("/")[0],
     base = "https://github.com/" + repo;
-  const endpoints = [
-    "commits?per_page=12",
-    "discussions?sort=updated&direction=desc&per_page=20",
-    "issues?state=open&sort=updated&per_page=50",
-    "projectsV2?per_page=30",
-    "releases?per_page=10",
+  const kinds = [
+    "commits",
+    "discussions",
+    "issues",
+    "projects",
+    "releases",
+    "insights",
+    "tags",
+    "packages",
+    "issues",
+    "wiki",
+    "activity",
   ];
-  const paths = ["commits", "discussions", "issues", "projects", "releases"];
-  const labels = [...words.slice(1, 5), words[9]];
+  const paths = [
+    "commits",
+    "discussions",
+    "issues",
+    "projects",
+    "releases",
+    "graphs/commit-activity",
+    "tags",
+    "packages",
+    "issues",
+    "wiki",
+    "activity",
+  ];
+  const labels = [...words.slice(1, 5), ...words.slice(9), "Git refs"];
   const format = new Intl.DateTimeFormat(lang, {
     month: "short",
     day: "numeric",
@@ -21,11 +40,11 @@ export function mountFeed(el, repo, lang, initial = 0) {
     minute: "2-digit",
     second: "2-digit",
   });
-  let limitedUntil = 0,
+  let revision,
     active = initial,
     seq = 0,
     checked = 0,
-    pending;
+    checking = false;
   const add = (p, tag, text) => {
     const node = document.createElement(tag);
     node.textContent = text;
@@ -46,9 +65,86 @@ export function mountFeed(el, repo, lang, initial = 0) {
   const status = add(foot, "small", ""),
     source = add(foot, "a", "");
   labels.forEach((label, i) => {
-    add(tabs, "button", label).onclick = () => load(i);
+    const tab = add(tabs, "button", label);
+    tab.onclick = () => {
+      tab.scrollIntoView({ block: "nearest", inline: "center" });
+      load(i);
+    };
   });
   function draw(data, index) {
+    if (index === 5) {
+      const weeks = data.slice(-52);
+      if (!weeks.length) {
+        list.textContent = words[6];
+        return;
+      }
+      const peak = Math.max(1, ...weeks.map((w) => w.total));
+      const chart = add(list, "a", "");
+      chart.href = base + "/graphs/commit-activity";
+      chart.className = "weeks";
+      const day = (w) => new Date(w.week * 1000).toLocaleDateString(lang, {timeZone:"UTC"});
+      for (const w of weeks) {
+        const b = add(chart, "span", "");
+        b.style.height = Math.max(2, (100 * w.total) / peak) + "%";
+        b.title = day(w) + " · " + w.total;
+        b.setAttribute("aria-label", b.title);
+      }
+      add(
+        list,
+        "strong",
+        day(weeks[0]) +
+          " – " +
+          day({week:weeks.at(-1).week+6*86400}) +
+          " · Σ " +
+          weeks.reduce((n, w) => n + w.total, 0) +
+          " · " +
+          words[10] +
+          " ↗",
+      );
+      return;
+    }
+    if (index === 8)
+      data = data
+        .filter((x) => !x.pull_request && !x.locked)
+        .flatMap((x) => {
+          const tasks =
+            x.tasks ||
+            [
+              ...String(x.body || "").matchAll(
+                /^\s*[-*+]\s+\[([ xX])\]\s+(.+)/gm,
+              ),
+            ].map((t) => ({ done: t[1] !== " ", title: t[2] }));
+          const count = x.subissues || x.sub_issues_summary?.total;
+          if (tasks.length)
+            return tasks.map((t) => ({
+              ...x,
+              title: (t.done ? "☑ " : "☐ ") + t.title,
+              body: x.title,
+            }));
+          return count ||
+            x.labels?.some((l) => /^(task|任务)$/i.test(l.name || l))
+            ? [{ ...x, body: count ? labels[8] + " × " + count : "" }]
+            : [];
+        });
+    if (index === 6)
+      data = data.map((x) =>
+        x.html_url
+          ? x
+          : {
+              title: x.name,
+              html_url: base + "/tree/" + encodeURIComponent(x.name),
+              body: x.commit.sha.slice(0, 10),
+            },
+      );
+    if (index === 10)
+      data = data.map((x) => ({
+        title:
+          (x.type || x.activity_type).replaceAll("_", " ") +
+          " · " +
+          (x.title || x.ref.replace(/^refs\/(heads|tags)\//, "")),
+        updated_at: x.updated_at || x.timestamp,
+        html_url: base + "/activity",
+      }));
     const items = data.filter(
       (x) =>
         !x.pull_request &&
@@ -86,6 +182,10 @@ export function mountFeed(el, repo, lang, initial = 0) {
         url?.startsWith("https://github.com/orgs/" + org + "/discussions/");
       if (
         !orgThread &&
+        !(
+          index === 7 &&
+          url?.startsWith("https://github.com/orgs/" + org + "/packages/")
+        ) &&
         !url?.startsWith(
           index === 3
             ? "https://github.com/orgs/" + org + "/projects/"
@@ -98,7 +198,7 @@ export function mountFeed(el, repo, lang, initial = 0) {
       a.target = "_blank";
       a.rel = "noopener";
       const date = new Date(
-        item.commit?.committer.date ||
+        item.commit?.committer?.date ||
           item.updated_at ||
           item.published_at ||
           item.created_at,
@@ -115,7 +215,7 @@ export function mountFeed(el, repo, lang, initial = 0) {
         title,
       );
       const meta = [
-        index === 0 ? topic(raw, lang) : item.category?.name,
+        index === 0 ? item.type || topic(raw, lang) : item.category?.name,
         item.number ? "#" + item.number : "",
         item.comments != null ? "◌ " + item.comments : "",
         description.slice(0, 155),
@@ -128,14 +228,10 @@ export function mountFeed(el, repo, lang, initial = 0) {
     }
     if (!list.children.length) list.textContent = words[6];
   }
-  async function load(index) {
+  async function load(index, force = false, background = false) {
     active = index;
     checked = Date.now();
     const id = ++seq;
-    pending?.abort();
-    pending = new AbortController();
-    const abort = pending,
-      timer = setTimeout(() => abort.abort(), 12000);
     Array.from(tabs.children).forEach((b, i) =>
       b.setAttribute("aria-pressed", i === index),
     );
@@ -146,56 +242,45 @@ export function mountFeed(el, repo, lang, initial = 0) {
         ? "https://github.com/orgs/" + org + "/projects"
         : base + "/" + paths[index];
     source.textContent = labels[index] + " ↗";
-    list.textContent = "…";
-    status.textContent = "";
+    if (!background) list.textContent = "…";
+    status.textContent = "…";
     try {
-      const res = await fetch(
-        "https://api.github.com/" +
-          (index === 3 ? "orgs/" + org : "repos/" + repo) +
-          "/" +
-          endpoints[index],
-        { signal: abort.signal, cache: "no-store", credentials: "omit" },
-      );
-      if (!res.ok) {
-        if (
-          (res.status === 403 || res.status === 429) &&
-          res.headers.get("x-ratelimit-remaining") === "0"
-        ) {
-          limitedUntil =
-            Number(res.headers.get("x-ratelimit-reset")) * 1000 ||
-            Date.now() + 180000;
-          status.textContent =
-            "GitHub · ↻ " + clock.format(new Date(limitedUntil));
-        }
-        throw Error(String(res.status));
-      }
-      const data = await res.json();
+      const { rows, at } = await read(repo, kinds[index], force);
       if (seq !== id) return;
       list.replaceChildren();
-      draw(data, index);
-      status.textContent = "GitHub · " + clock.format(new Date());
-    } catch (e) {
+      draw(rows, index);
+      status.textContent = "GitHub · " + clock.format(at);
+    } catch {
       if (seq !== id) return;
-      list.textContent =
-        words[7] + (/^\d+$/.test(e.message) ? " · " + e.message : "");
-    } finally {
-      clearTimeout(timer);
+      list.textContent = words[7];
+      status.textContent = "GitHub";
+      checked = Date.now() - 240000;
     }
   }
-  refresh.onclick = () => load(active);
+  refresh.onclick = () => load(active, true);
   let visible = false;
-  const check = () => {
-    if (
-      visible &&
-      !document.hidden &&
-      Date.now() > limitedUntil &&
-      Date.now() - checked >= 180000
-    )
-      load(active);
+  const check = async () => {
+    if (!visible || document.hidden || checking) return;
+    checking = true;
+    try {
+      const v = await versions(repo);
+      const k = kinds[active];
+      if (revision)
+        for (const key of kinds)
+          if (revision[key] !== v[key]) expire(repo, key);
+      if (revision && revision[k] !== v[k]) checked = 0;
+      revision = v;
+    } catch {
+    } finally {
+      checking = false;
+    }
+    if (visible && !document.hidden && Date.now() - checked >= 300000)
+      load(active, true, true);
   };
   const observer = new IntersectionObserver(
     ([entry]) => {
       visible = entry.isIntersecting;
+      if (!checked && visible) load(active);
       check();
     },
     { rootMargin: "180px" },
@@ -206,7 +291,8 @@ export function mountFeed(el, repo, lang, initial = 0) {
   return () => {
     clearInterval(timer);
     observer.disconnect();
-    pending?.abort();
+    visible = false;
+    seq++;
     document.removeEventListener("visibilitychange", check);
   };
 }

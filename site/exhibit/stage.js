@@ -1,6 +1,6 @@
-import { mountFeed } from "./feed.js?v=1217b";
-import { strings } from "./labels.js";
-import { repo, name, index, color } from "./product.js?v=1217b";
+import { mountFeed } from "./feed.js?v=stream1";
+import { strings } from "./labels.js?v=stream1";
+import { repo, name, index, color } from "./product.js?v=stream1";
 const doc = document.documentElement,
   lang = doc.lang || "en",
   words = strings[lang] || strings.en;
@@ -13,7 +13,7 @@ function start() {
   const $ = (q) => root.querySelector(q);
   const sheet = document.createElement("link");
   sheet.rel = "stylesheet";
-  sheet.href = new URL("stage.css", import.meta.url);
+  sheet.href = new URL("stage.css?v=stream1", import.meta.url);
   root.innerHTML = `<div class="stage"><aside><canvas aria-label="3D"></canvas><footer><button id="rotate" aria-label="3D ↶">↶</button><button id="reset"></button></footer></aside>
  <section><small></small><h1></h1><p></p><div class="actions"><button id="open"></button><button id="down">GitHub ↓</button></div></section>
  <section><article></article><button id="up" aria-label="↑">↑</button></section></div>`;
@@ -28,7 +28,7 @@ function start() {
   close.onclick = () => dialog.close();
   const style = document.createElement("style");
   style.textContent = `
- html:has(#product-exhibit){overflow-x:clip}
+ html:has(#product-exhibit),body:has(#product-exhibit){overflow-x:clip}
  body:has(#product-exhibit) re8ch-footer{display:block;max-height:72svh;overflow:auto}
  body:has(#product-exhibit)>footer{max-height:20svh;overflow:auto}
  html:has(.exhibit-reader[open]){overflow:hidden}
