@@ -409,6 +409,7 @@ rules:
   resources:
   - deployments
   resourceNames:
+  - billing-invocation-rest
   - supabase-billing-auth
   - supabase-billing-imgproxy
   - supabase-billing-kong
@@ -542,6 +543,7 @@ rules:
   - supabase-billing-realtime
   - supabase-billing-rest
   - supabase-billing-rest-ro
+  - supabase-billing-rest-rw
   - supabase-billing-storage
   - supabase-billing-studio
   verbs:
@@ -592,6 +594,7 @@ rules:
   resources:
   - networkpolicies
   resourceNames:
+  - billing-invocation-rest
   - supabase-billing-default-deny
   - supabase-billing-runtime
   verbs:

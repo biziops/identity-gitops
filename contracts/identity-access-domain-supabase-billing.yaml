@@ -36,6 +36,7 @@ spec:
     - networking.k8s.io/NetworkPolicy
     objectNames:
     - billing-credential-rotator-api
+    - billing-invocation-rest
     - biziops-invocation-rotation-verify-v2
     - supabase-billing
     - supabase-billing-api
@@ -61,6 +62,7 @@ spec:
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects:
+    - apps/Deployment/supabase-billing/billing-invocation-rest
     - apps/Deployment/supabase-billing/supabase-billing-auth
     - apps/Deployment/supabase-billing/supabase-billing-imgproxy
     - apps/Deployment/supabase-billing/supabase-billing-kong
@@ -87,15 +89,17 @@ spec:
     - core/Service/supabase-billing/supabase-billing-realtime
     - core/Service/supabase-billing/supabase-billing-rest
     - core/Service/supabase-billing/supabase-billing-rest-ro
+    - core/Service/supabase-billing/supabase-billing-rest-rw
     - core/Service/supabase-billing/supabase-billing-storage
     - core/Service/supabase-billing/supabase-billing-studio
     - gateway.networking.k8s.io/HTTPRoute/supabase-billing/supabase-billing-api
     - gateway.networking.k8s.io/HTTPRoute/supabase-billing/supabase-billing-studio
     - networking.k8s.io/Ingress/supabase-billing/supabase-billing-dns
+    - networking.k8s.io/NetworkPolicy/supabase-billing/billing-invocation-rest
     - networking.k8s.io/NetworkPolicy/supabase-billing/supabase-billing-default-deny
     - networking.k8s.io/NetworkPolicy/supabase-billing/supabase-billing-runtime
   inventory:
-    digest: sha256:f6788aba5485af139461e69f485ff0caf2e1f3568314bb072a748e6591da795f
+    digest: sha256:dfedf4e38df626b86b5b9a025eb621d0a4703ff2b8bc3f5dea02047e2097c1b5
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
