@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>UserHub · 集群目录</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f6f8;
+      color: #142538;
+      font: 15px/1.6 system-ui;
+    }
+    header,
+    main {
+      padding: 20px max(5vw, 18px);
+    }
+    header {
+      background: #102940;
+      color: white;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    strong {
+      font-size: 22px;
+    }
+    header span {
+      color: #96e3d3;
+      margin-right: auto;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid #cad6df;
+      background: white;
+      color: inherit;
+      border-radius: 8px;
+      padding: 8px 13px;
+    }
+    select {
+      color: #142538;
+    }
+    input {
+      cursor: text;
+      max-width: 100%;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      background: #d9f5ef;
+      color: #075d56;
+      border-color: #74c5b9;
+    }
+    h1 {
+      margin-bottom: 4px;
+    }
+    p,
+    small {
+      color: #51667b;
+    }
+    nav,
+    section {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 18px 0;
+    }
+    section button {
+      flex: 1;
+      text-align: left;
+      padding: 14px 20px;
+      min-width: 125px;
+    }
+    b {
+      display: block;
+      font-size: 24px;
+      font-variant-numeric: tabular-nums;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+    }
+    aside,
+    div.panel {
+      padding: 20px;
+      background: white;
+      border: 1px solid #dfe5eb;
+      border-radius: 14px;
+      min-width: 0;
+    }
+    aside {
+      border-top: 4px solid #13877d;
+    }
+    h2 {
+      margin: 6px 0 15px;
+      font-size: 21px;
+    }
+    #rows button {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      text-align: left;
+      margin: 6px 0;
+      padding: 12px;
+      align-items: center;
+    }
+    em {
+      font-style: normal;
+      color: #08645e;
+      text-align: right;
+    }
+    dt {
+      font-size: 13px;
+      color: #52657a;
+    }
+    dd {
+      margin: 2px 0 15px;
+    }
+    dd button {
+      color: #075d56;
+      padding: 4px 8px;
+      margin: 2px;
+    }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    @media (max-width: 760px) {
+      article {
+        grid-template-columns: 1fr;
+      }
+      section button {
+        min-width: 40%;
+      }
+      header span {
+        font-size: 13px;
+      }
+    }
+  </style>
+  <header>
+    <strong>BiziOps / UserHub</strong><span>模拟数据 · 只读</span
+    ><label
+      >托管集群
+      <select id="cluster">
+        <option>Re8ch</option>
+        <option>Sandbox</option>
+      </select></label
+    >
+  </header>
+  <main>
+    <h1>集群目录</h1>
+    <p>从成员或工作负载查看授权和费用，选择账单可反查用量来源。</p>
+    <section id="stats" aria-label="集群汇总"></section>
+    <nav id="tabs" aria-label="对象类型"></nav>
+    <article>
+      <div class="panel">
+        <input
+          id="search"
+          type="search"
+          aria-label="搜索名称或编号"
+          placeholder="搜索名称或编号"
+        />
+        <div id="rows"></div>
+        <footer>
+          <button id="prev">上一页</button
+          ><span id="count" aria-live="polite"></span
+          ><button id="next">下一页</button>
+        </footer>
+      </div>
+      <aside id="detail" aria-live="polite" tabindex="-1"></aside>
+    </article>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const clusters = {
+      Re8ch: [
+        [
+          "O1",
+          "组织",
+          "北辰实验室",
+          "正常",
+          { 成员: ["U1"], 托管工作负载: ["W1", "W2"], 付款账户: ["A1"] },
+        ],
+        [
+          "U1",
+          "个人",
+          "林澈",
+          "管理员",
+          { 所属组织: ["O1"], 创建的工作负载: ["W1"], 权限来源: ["G1"] },
+        ],
+        [
+          "W1",
+          "工作负载",
+          "图像索引服务",
+          "运行中",
+          {
+            归属: ["O1"],
+            创建人: ["U1"],
+            服务主体: "svc-index",
+            操作授权: ["G1"],
+            当前付款账户: ["A1"],
+            用量账单: ["B1", "B2"],
+          },
+        ],
+        [
+          "W2",
+          "工作负载",
+          "归档任务",
+          "待绑定",
+          {
+            归属: ["O1"],
+            付款账户: "未绑定，计费操作被拒绝",
+            决策: "缺少付款授权",
+          },
+        ],
+        [
+          "G1",
+          "权限",
+          "索引调用授权",
+          "允许",
+          {
+            授权链: "北辰实验室 → 林澈 → 图像索引服务",
+            操作: "index.run",
+            目标: ["W1"],
+            策略版本: "v3",
+            付款授权: ["G2"],
+          },
+        ],
+        [
+          "G2",
+          "权限",
+          "账户支付授权",
+          "允许",
+          { 付款账户: ["A1"], 消费主体: ["W1"], 操作: "pay", 策略版本: "v4" },
+        ],
+        [
+          "A1",
+          "账户",
+          "北辰团队账户",
+          "活跃",
+          {
+            承担方: ["O1"],
+            余额: "780 Credits",
+            付款授权: ["G2"],
+            账单: ["B1"],
+          },
+        ],
+        [
+          "A2",
+          "账户",
+          "个人试用账户",
+          "已停用",
+          { 承担方: ["U1"], 历史账单: ["B2"] },
+        ],
+        [
+          "B1",
+          "账单",
+          "图像索引 · 本期",
+          "120 Credits",
+          {
+            消费主体: ["W1"],
+            入账时付款账户: ["A1"],
+            用量: "evt-102 · 60 次 × 2 Credits",
+            价格版本: "index-v2",
+            订单: "ord-102",
+            分录: "entry-102 · 已结算",
+          },
+        ],
+        [
+          "B2",
+          "账单",
+          "图像索引 · 转移前",
+          "30 Credits",
+          {
+            消费主体: ["W1"],
+            入账时付款账户: ["A2"],
+            用量: "evt-101 · 30 次 × 1 Credit",
+            价格版本: "index-v1",
+            订单: "ord-101",
+            分录: "entry-101 · 已结算",
+          },
+        ],
+      ],
+      Sandbox: [
+        [
+          "S1",
+          "组织",
+          "沙盒团队",
+          "正常",
+          { 成员: "暂无成员", 账单: "暂无用量" },
+        ],
+      ],
+    };
+    let tab = "全部",
+      page = 0,
+      selected;
+    const size = 5;
+    function el(tag, text) {
+      const x = document.createElement(tag);
+      x.textContent = text;
+      return x;
+    }
+    function button(text, fn, active) {
+      const b = el("button", text);
+      b.onclick = fn;
+      if (active !== undefined) b.setAttribute("aria-pressed", String(active));
+      return b;
+    }
+    function reset(t = "全部") {
+      tab = t;
+      page = 0;
+      selected = null;
+      $("search").value = "";
+      render();
+    }
+    function render() {
+      const all = clusters[$("cluster").value],
+        types = ["组织", "个人", "工作负载", "权限", "账户", "账单"];
+      $("stats").replaceChildren(
+        ...types
+          .slice(0, 3)
+          .concat("账单")
+          .map((t) => {
+            const b = button(t, () => reset(t));
+            b.append(el("b", all.filter((r) => r[1] === t).length));
+            return b;
+          }),
+      );
+      $("tabs").replaceChildren(
+        ...["全部", ...types].map((t) => button(t, () => reset(t), tab === t)),
+      );
+      const q = $("search").value.trim().toLowerCase();
+      const matches = all.filter(
+        (r) =>
+          (tab === "全部" || r[1] === tab) &&
+          r.slice(0, 3).join(" ").toLowerCase().includes(q),
+      );
+      const rows = matches.slice(page * size, (page + 1) * size);
+      const row = rows.find((r) => r[0] === selected) || rows[0];
+      function open(id) {
+        tab = "全部";
+        $("search").value = "";
+        page = Math.floor(all.findIndex((r) => r[0] === id) / size);
+        selected = id;
+        render();
+        $("detail").focus();
+      }
+      $("rows").replaceChildren(
+        ...rows.map((r) => {
+          const b = button(
+            "",
+            () => {
+              selected = r[0];
+              render();
+              $("detail").focus();
+            },
+            r === row,
+          );
+          b.append(
+            el("span", r[2]),
+            el("em", r[3]),
+            el("small", r[1] + " · " + r[0]),
+          );
+          return b;
+        }),
+      );
+      $("count").textContent = matches.length
+        ? "第 " +
+          (page + 1) +
+          " / " +
+          Math.ceil(matches.length / size) +
+          " 页 · " +
+          matches.length +
+          " 项"
+        : "无匹配对象";
+      $("prev").disabled = !page;
+      $("next").disabled = (page + 1) * size >= matches.length;
+      const d = $("detail");
+      d.replaceChildren();
+      if (!row) {
+        d.append(el("p", "当前条件下没有可查看的对象"));
+        return;
+      }
+      const dl = el("dl", "");
+      d.append(el("small", row[1] + " / " + row[0]), el("h2", row[2]), dl);
+      for (const [k, v] of Object.entries(row[4])) {
+        const dd = el("dd", "");
+        if (Array.isArray(v)) {
+          for (const id of v) {
+            const ref = all.find((r) => r[0] === id);
+            if (ref) dd.append(button(ref[2] + " ↗", () => open(id)));
+          }
+        } else dd.textContent = v;
+        dl.append(el("dt", k), dd);
+      }
+    }
+    $("cluster").onchange = () => reset();
+    $("search").oninput = () => {
+      page = 0;
+      selected = null;
+      render();
+    };
+    $("prev").onclick = () => {
+      page--;
+      selected = null;
+      render();
+    };
+    $("next").onclick = () => {
+      page++;
+      selected = null;
+      render();
+    };
+    reset();
+  </script>
+</html>
