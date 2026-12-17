@@ -81,6 +81,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-invocation-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-invocation-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-catalog-native-mcp-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -467,6 +543,42 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-catalog-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "begin;\nset local role re8ch_billing_migrator;\ncreate or replace\
+    \ function bifurcate_api.resolve_tool_invocation(p_binding_ref text, p_active_org_ref\
+    \ text)\nreturns table(binding_ref text, tool_ref text, active_org_ref text, owner_org_ref\
+    \ text,\n  provider_audience text, allowed_scopes jsonb, max_ttl_seconds integer)\n\
+    language sql stable security definer\nset search_path = pg_catalog, pg_temp as\
+    \ $$\n  select b.binding_ref, b.tool_ref, p_active_org_ref, b.owner_org_ref,\n\
+    \         b.provider_audience, b.allowed_scopes, 300\n    from bifurcate.ready_tool_bindings\
+    \ b\n   where b.binding_ref = p_binding_ref\n     and b.active_org_ref = p_active_org_ref\n\
+    \     -- PostgreSQL limits regex repetition counts to 255.\n     and b.tool_ref\
+    \ ~ '^[a-z][a-z0-9+.-]*://[^[:space:]]+$'\n     and length(b.tool_ref) - strpos(b.tool_ref,\
+    \ '://') - 2 between 1 and 512\n     and length(b.provider_audience) between 1\
+    \ and 512\n     and jsonb_typeof(b.allowed_scopes) = 'array'\n     and jsonb_array_length(b.allowed_scopes)\
+    \ between 1 and 16;\n$$;\nrevoke all on function bifurcate_api.resolve_tool_invocation(text,text)\
+    \ from public;\ngrant execute on function bifurcate_api.resolve_tool_invocation(text,text)\
+    \ to billing_commerce_runtime;\n-- The issuer sends no Content-Profile. Its private\
+    \ REST listener exposes\n-- this schema only, without exposing the Catalog mutation\
+    \ functions.\ncreate schema if not exists invocation_api authorization re8ch_billing_migrator;\n\
+    revoke all on schema invocation_api from public;\ngrant usage on schema invocation_api\
+    \ to billing_commerce_runtime;\ncreate or replace function invocation_api.resolve_tool_invocation(p_binding_ref\
+    \ text, p_active_org_ref text)\nreturns table(binding_ref text, tool_ref text,\
+    \ active_org_ref text, owner_org_ref text,\n  provider_audience text, allowed_scopes\
+    \ jsonb, max_ttl_seconds integer)\nlanguage sql stable security invoker\nset search_path\
+    \ = pg_catalog, pg_temp as $$\n  select * from bifurcate_api.resolve_tool_invocation(p_binding_ref,p_active_org_ref)\n\
+    \   where nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'iss'\n\
+    \         = 'tenant-invocation-credential-rotator';\n$$;\nrevoke all on function\
+    \ invocation_api.resolve_tool_invocation(text,text) from public;\ngrant execute\
+    \ on function invocation_api.resolve_tool_invocation(text,text) to billing_commerce_runtime;\n\
+    commit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-invocation-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
