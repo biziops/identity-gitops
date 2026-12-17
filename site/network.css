@@ -23,3 +23,15 @@ html,body{overflow-x:clip}
 :root[data-theme=dark] :is(.grid article,.customer,thead,.badge){background:#21332e}
 :root[data-theme=dark] :is(.button,.step,.links a:first-child){color:#102520}
 :root[data-theme=dark] .customer .badge{color:var(--ink)}
+
+/* Keep the shared gallery independent of the legacy flex footer. */
+re8ch-footer > footer.re8ch-footer {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+re8ch-footer .re8ch-footer__inner {
+  width: 100%;
+  min-width: 0;
+}
