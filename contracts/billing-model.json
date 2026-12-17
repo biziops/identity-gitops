@@ -690,6 +690,10 @@
       "scope": "outside-billing",
       "reason": "Dedicated queue ownership for verified tenant grants only. No billing decisions."
     },
+    "sql/107_identity_harbor_dispatch.sql": {
+      "scope": "outside-billing",
+      "reason": "Isolate Strata Harbor queue execution privileges."
+    },
     "sql/106_identity_harbor_manager_session.sql": {
       "scope": "outside-billing",
       "reason": "Validate the existing manager session for the manager's own Harbor request."
