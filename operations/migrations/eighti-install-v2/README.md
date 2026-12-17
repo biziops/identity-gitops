@@ -16,6 +16,6 @@ order and schema maps in sorted order for the revision digest. The local
 publication is restricted to the owning tenant. This migration grants no
 agent or service mutation entitlements and cannot replace a revoked revision.
 
-Run `python3 operations/migrations/eighti-install-v1/release.py`, then regenerate
+Run `python3 operations/migrations/eighti-install-v2/release.py`, then regenerate
 the domain cohort. Check the workload's live authenticated self-description
 separately after the exact runtime and gateway deployments.

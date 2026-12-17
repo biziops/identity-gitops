@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAMES = ['billing-catalog-eighti-meta-v1', 'billing-catalog-provider-v1', 'billing-eighti-install-v1', 'billing-eighti-meta-v1']
+MIGRATION_NAMES = ['billing-catalog-eighti-meta-v1', 'billing-catalog-provider-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1']
 
 
 def test_active_root_contains_only_owned_products():
@@ -60,7 +60,7 @@ def test_catalog_migration_uses_exact_supplier_sql_and_existing_billing_pod():
 def test_installation_only_projects_reviewed_nonsecret_inputs():
     cm, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/eighti-install.yaml').read_text())
     _, template = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
-    name = 'billing-eighti-install-v1'
+    name = 'billing-eighti-install-v2'
     pod = template['spec']['template']['spec']
     pod['volumes'][0]['configMap']['name'] = name
     for key in ('organization', 'installation', 'accountUID', 'issuer'):
@@ -69,7 +69,7 @@ def test_installation_only_projects_reviewed_nonsecret_inputs():
                 'name': 'billing-eighti-install-input-v1', 'key': key}}})
     assert template['spec'] == job['spec']
     assert cm['immutable'] is True
-    base = ROOT / 'operations/migrations/eighti-install-v1'
+    base = ROOT / 'operations/migrations/eighti-install-v2'
     tools = json.loads((base / 'tools.json').read_text())
     assert [t['name'] for t in tools] == ['definition.update', 'agent.register', 'access.grant', 'access.revoke']
     assert all(t['upstreamName'] == t['name'] for t in tools)
@@ -79,7 +79,7 @@ def test_installation_only_projects_reviewed_nonsecret_inputs():
 
 def test_local_display_names_use_a_portable_null_guard():
     import re
-    tools = json.loads((ROOT / 'operations/migrations/eighti-install-v1/tools.json').read_text())
+    tools = json.loads((ROOT / 'operations/migrations/eighti-install-v2/tools.json').read_text())
     by_name = {t['name']: t['inputSchema'].get('properties') for t in tools}
     for properties in (by_name['definition.update'], by_name['agent.register']['definition']['properties']):
         pattern = properties['displayName']['pattern']
