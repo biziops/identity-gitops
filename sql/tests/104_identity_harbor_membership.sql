@@ -17,6 +17,9 @@ $$;
 create function core.can_access_tenant_resources(uuid,text) returns boolean language sql as $$
  select $2=current_setting('test.tenant')
 $$;
+create function auth.platform_session_active() returns boolean language sql as $$
+ select current_setting('test.live_session',true)='yes'
+$$;
 create function core.require_admin_step_up() returns void language plpgsql as $$
 begin
  if current_setting('test.aal')<>'aal2' then raise insufficient_privilege; end if;
@@ -33,6 +36,8 @@ set request.jwt.claims='{"role":"authenticated","sub":"00000000-0000-4000-8000-0
 select api.harbor_membership('request','test-user')->>'id' as rid \gset
 reset role;
 \ir ../105_identity_harbor_self_review.sql
+\ir ../106_identity_harbor_manager_session.sql
+set test.live_session='yes';
 set role authenticated;
 select set_config('test.rid',:'rid',false);
 do $$
@@ -41,8 +46,9 @@ begin
  assert api.harbor_membership('request','test-user')->>'id'=k::text;
  assert api.harbor_membership('inbox')->'pending'='[]'::jsonb;
  perform set_config('test.aal','aal1',true);
- begin perform api.harbor_membership('approve',null,k); raise exception 'weak self approval'; exception when insufficient_privilege then null; end;
- perform set_config('test.aal','aal2',true);
+ perform set_config('test.live_session','no',true);
+ begin perform api.harbor_membership('approve',null,k); raise exception 'inactive session approved'; exception when insufficient_privilege then null; end;
+ perform set_config('test.live_session','yes',true);
  assert api.harbor_membership('approve',null,k)->>'reviewer'=api.current_user_id()::text;
  begin perform core.harbor_dispatch(k,'claim'); raise exception 'forged dispatch'; exception when insufficient_privilege then null; end;
  begin perform api.harbor_membership('request','other'); raise exception 'replacement'; exception when unique_violation then null; end;
@@ -51,6 +57,13 @@ reset role;
 select core.harbor_dispatch(:'rid','claim');
 select core.harbor_dispatch(:'rid','verified',40);
 set role authenticated;
+set test.aal='aal1';
+set test.live_session='no';
+do $$begin
+ begin perform api.harbor_membership('confirm','test-user'); raise exception 'expired session'; exception when insufficient_privilege then null; end;
+ assert api.harbor_membership('mine')->>'state'='verified';
+end $$;
+set test.live_session='yes';
 do $$declare r jsonb;
 begin
  r:=api.harbor_membership('confirm','test-user');

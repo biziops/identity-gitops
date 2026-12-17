@@ -4,8 +4,8 @@ Catalog submits POST requests with the existing user session to
 `/identity/rest/v1/rpc/harbor_membership`. The request is for the signed-in
 subject, a Harbor username and the fixed Developer role on private project
 `re8ch` (31). It cannot request administrator access or edit a role.
-An active Re8ch owner or admin can confirm their own request in one transaction
-or approve a pending request, including their own, with existing admin step-up. The inbox is durable. NOTIFY sends
+Active Re8ch owners and admins use their current live session to confirm their own
+new or pending request. Other reviews still require the existing admin step-up. The inbox is durable. NOTIFY sends
 only an empty wakeup after commit. No external email or chat is sent.
 
 Approval expires after at most ten minutes. That deadline limits execution,
