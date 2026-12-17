@@ -15,6 +15,7 @@ resources:
 - tenant-agent-directory.yaml
 - tenant-agent-channel.yaml
 - harbor-membership.yaml
+- harbor-self-review.yaml
 - open-oauth-route.yaml
 - service-runtime-completion.yaml
 - metering-runtime.yaml
