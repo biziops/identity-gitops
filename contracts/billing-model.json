@@ -690,6 +690,10 @@
       "scope": "outside-billing",
       "reason": "Dedicated queue ownership for verified tenant grants only. No billing decisions."
     },
+    "sql/105_identity_harbor_self_review.sql": {
+      "scope": "outside-billing",
+      "reason": "Re8ch manager self-review of Harbor Developer membership only."
+    },
     "sql/104_identity_harbor_membership.sql": {
       "scope": "outside-billing",
       "reason": "Identity membership requests and Harbor approval receipts only. No billing decisions."

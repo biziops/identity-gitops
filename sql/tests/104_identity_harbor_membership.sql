@@ -31,18 +31,41 @@ set test.tenant='re8ch';
 set test.aal='aal2';
 set request.jwt.claims='{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000001"}';
 select api.harbor_membership('request','test-user')->>'id' as rid \gset
+reset role;
+\ir ../105_identity_harbor_self_review.sql
+set role authenticated;
 select set_config('test.rid',:'rid',false);
 do $$
 declare k uuid:=current_setting('test.rid')::uuid;
 begin
  assert api.harbor_membership('request','test-user')->>'id'=k::text;
  assert api.harbor_membership('inbox')->'pending'='[]'::jsonb;
- begin perform api.harbor_membership('approve',null,k); raise exception 'self approval'; exception when insufficient_privilege then null; end;
+ perform set_config('test.aal','aal1',true);
+ begin perform api.harbor_membership('approve',null,k); raise exception 'weak self approval'; exception when insufficient_privilege then null; end;
+ perform set_config('test.aal','aal2',true);
+ assert api.harbor_membership('approve',null,k)->>'reviewer'=api.current_user_id()::text;
  begin perform core.harbor_dispatch(k,'claim'); raise exception 'forged dispatch'; exception when insufficient_privilege then null; end;
  begin perform api.harbor_membership('request','other'); raise exception 'replacement'; exception when unique_violation then null; end;
 end $$;
+reset role;
+select core.harbor_dispatch(:'rid','claim');
+select core.harbor_dispatch(:'rid','verified',40);
+set role authenticated;
+do $$declare r jsonb;
+begin
+ r:=api.harbor_membership('confirm','test-user');
+ assert r->>'state'='approved' and r->>'applicant'=r->>'reviewer';
+ assert api.harbor_membership('confirm','test-user')->>'id'=r->>'id';
+end $$;
+reset role;
+select core.harbor_dispatch(id,'claim') from core.harbor_requests where state='approved';
+select core.harbor_dispatch(id,'verified',41) from core.harbor_requests where state='executing';
+set role authenticated;
+select api.harbor_membership('request','test-user')->>'id' as rid \gset
+select set_config('test.rid',:'rid',false);
 set request.jwt.claims='{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000003"}';
 do $$begin
+ begin perform api.harbor_membership('confirm','test-user'); raise exception 'member self-review'; exception when insufficient_privilege then null; end;
  begin perform api.harbor_membership('inbox'); raise exception 'member inbox'; exception when insufficient_privilege then null; end;
  begin perform api.harbor_membership('status',null,current_setting('test.rid')::uuid); raise exception 'another applicant'; exception when insufficient_privilege then null; end;
 end $$;

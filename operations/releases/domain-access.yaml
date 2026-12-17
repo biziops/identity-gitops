@@ -665,6 +665,7 @@ rules:
   - jobs
   resourceNames:
   - supabase-harbor-membership-v1
+  - supabase-harbor-membership-v2
   - supabase-oauth-application-runtime-v2
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
@@ -688,6 +689,7 @@ rules:
   resourceNames:
   - ssa-state-identity-access-domain-supabase-identity
   - supabase-harbor-membership-v1
+  - supabase-harbor-membership-v2
   - supabase-identity-broker-groups-v2
   - supabase-identity-env
   - supabase-identity-kong-config
