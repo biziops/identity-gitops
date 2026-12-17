@@ -1,6 +1,6 @@
-import { mountFeed } from "./feed.js";
+import { mountFeed } from "./feed.js?v=1217b";
 import { strings } from "./labels.js";
-import { repo, name, index, color } from "./product.js";
+import { repo, name, index, color } from "./product.js?v=1217b";
 const doc = document.documentElement,
   lang = doc.lang || "en",
   words = strings[lang] || strings.en;
