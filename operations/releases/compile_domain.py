@@ -55,6 +55,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-pg-re8ch/billing-catalog-eighti-meta-v1",
     "batch/Job/supabase-identity/supabase-harbor-membership-v1",
     "batch/Job/supabase-identity/supabase-harbor-membership-v2",
+    "batch/Job/supabase-identity/supabase-harbor-membership-v3",
     "batch/Job/supabase-pg-re8ch/billing-catalog-provider-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-install-v2",
     "batch/Job/supabase-pg-re8ch/billing-eighti-meta-v1",
