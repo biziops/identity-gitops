@@ -152,159 +152,146 @@
     }
   </style>
   <header>
-    <strong>BiziOps / UserHub</strong><span>模拟数据 · 只读</span
-    ><label
-      >托管集群
-      <select id="cluster">
-        <option>Re8ch</option>
-        <option>Sandbox</option>
-      </select></label
-    >
+    <strong>BiziOps / UserHub</strong><span>Re8ch · 只读</span>
+    <button id="refresh" style="color: #142538">刷新</button>
   </header>
   <main>
-    <h1>集群目录</h1>
-    <p>从成员或工作负载查看授权和费用，选择账单可反查用量来源。</p>
-    <section id="stats" aria-label="集群汇总"></section>
-    <nav id="tabs" aria-label="对象类型"></nav>
-    <article>
-      <div class="panel">
-        <input
-          id="search"
-          type="search"
-          aria-label="搜索名称或编号"
-          placeholder="搜索名称或编号"
-        />
-        <div id="rows"></div>
-        <footer>
-          <button id="prev">上一页</button
-          ><span id="count" aria-live="polite"></span
-          ><button id="next">下一页</button>
-        </footer>
-      </div>
-      <aside id="detail" aria-live="polite" tabindex="-1"></aside>
-    </article>
+    <h1>账号与订单</h1>
+    <p>
+      账号目录按管理权限返回，订单仅属于当前会话。下方数量仅统计本次返回的记录。
+    </p>
+    <p id="status" role="status"></p>
+    <div id="data" hidden>
+      <section id="stats" aria-label="集群汇总"></section>
+      <nav id="tabs" aria-label="对象类型"></nav>
+      <article>
+        <div class="panel">
+          <input
+            id="search"
+            type="search"
+            aria-label="搜索名称或编号"
+            placeholder="搜索名称或编号"
+          />
+          <div id="rows"></div>
+          <footer>
+            <button id="prev">上一页</button
+            ><span id="count" aria-live="polite"></span
+            ><button id="next">下一页</button>
+          </footer>
+        </div>
+        <aside id="detail" aria-live="polite" tabindex="-1"></aside>
+      </article>
+    </div>
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
-    const clusters = {
-      Re8ch: [
-        [
-          "O1",
-          "组织",
-          "北辰实验室",
-          "正常",
-          { 成员: ["U1"], 托管工作负载: ["W1", "W2"], 付款账户: ["A1"] },
-        ],
-        [
-          "U1",
-          "个人",
-          "林澈",
-          "管理员",
-          { 所属组织: ["O1"], 创建的工作负载: ["W1"], 权限来源: ["G1"] },
-        ],
-        [
-          "W1",
-          "工作负载",
-          "图像索引服务",
-          "运行中",
-          {
-            归属: ["O1"],
-            创建人: ["U1"],
-            服务主体: "svc-index",
-            操作授权: ["G1"],
-            当前付款账户: ["A1"],
-            用量账单: ["B1", "B2"],
-          },
-        ],
-        [
-          "W2",
-          "工作负载",
-          "归档任务",
-          "待绑定",
-          {
-            归属: ["O1"],
-            付款账户: "未绑定，计费操作被拒绝",
-            决策: "缺少付款授权",
-          },
-        ],
-        [
-          "G1",
-          "权限",
-          "索引调用授权",
-          "允许",
-          {
-            授权链: "北辰实验室 → 林澈 → 图像索引服务",
-            操作: "index.run",
-            目标: ["W1"],
-            策略版本: "v3",
-            付款授权: ["G2"],
-          },
-        ],
-        [
-          "G2",
-          "权限",
-          "账户支付授权",
-          "允许",
-          { 付款账户: ["A1"], 消费主体: ["W1"], 操作: "pay", 策略版本: "v4" },
-        ],
-        [
-          "A1",
-          "账户",
-          "北辰团队账户",
-          "活跃",
-          {
-            承担方: ["O1"],
-            余额: "780 Credits",
-            付款授权: ["G2"],
-            账单: ["B1"],
-          },
-        ],
-        [
-          "A2",
-          "账户",
-          "个人试用账户",
-          "已停用",
-          { 承担方: ["U1"], 历史账单: ["B2"] },
-        ],
-        [
-          "B1",
-          "账单",
-          "图像索引 · 本期",
-          "120 Credits",
-          {
-            消费主体: ["W1"],
-            入账时付款账户: ["A1"],
-            用量: "evt-102 · 60 次 × 2 Credits",
-            价格版本: "index-v2",
-            订单: "ord-102",
-            分录: "entry-102 · 已结算",
-          },
-        ],
-        [
-          "B2",
-          "账单",
-          "图像索引 · 转移前",
-          "30 Credits",
-          {
-            消费主体: ["W1"],
-            入账时付款账户: ["A2"],
-            用量: "evt-101 · 30 次 × 1 Credit",
-            价格版本: "index-v1",
-            订单: "ord-101",
-            分录: "entry-101 · 已结算",
-          },
-        ],
-      ],
-      Sandbox: [
-        [
-          "S1",
-          "组织",
-          "沙盒团队",
-          "正常",
-          { 成员: "暂无成员", 账单: "暂无用量" },
-        ],
-      ],
-    };
+    let records = [],
+      types = [],
+      generation = 0;
+    function scalar(value) {
+      return (typeof value === "string" && value.trim()) ||
+        (typeof value === "number" && Number.isFinite(value))
+        ? String(value)
+        : null;
+    }
+    function user(u) {
+      if (
+        !scalar(u.id) ||
+        typeof u.deleted !== "boolean" ||
+        typeof u.emailConfirmed !== "boolean"
+      )
+        throw Error();
+      return [
+        u.id,
+        "个人",
+        scalar(u.displayName) || scalar(u.email) || u.id,
+        u.deleted ? "已删除" : "未删除",
+        {
+          创建时间: scalar(u.createdAt),
+          邮箱已验证: u.emailConfirmed ? "是" : "否",
+        },
+      ];
+    }
+    function order(o) {
+      const id = scalar(o.order_id) || scalar(o.id) || scalar(o.orderId);
+      if (!id) throw Error();
+      return [
+        id,
+        "订单",
+        id,
+        scalar(o.status) || "状态未返回",
+        {
+          创建时间: scalar(o.created_at),
+          币种: scalar(o.currency),
+          "金额（接口原值）": scalar(o.amount),
+        },
+      ];
+    }
+    async function read(path, key, project) {
+      let response;
+      try {
+        response = await fetch(path, {
+          credentials: "same-origin",
+          redirect: "error",
+          cache: "no-store",
+          signal: AbortSignal.timeout(12000),
+          headers: { Accept: "application/json" },
+        });
+      } catch {
+        return { error: "连接失败或超时" };
+      }
+      if (!response.ok)
+        return {
+          error:
+            { 401: "请重新登录", 403: "无权限" }[response.status] ||
+            "HTTP " + response.status,
+        };
+      try {
+        const items = (await response.json())[key];
+        if (!Array.isArray(items)) throw Error();
+        return { items: items.map(project) };
+      } catch {
+        return { error: "接口响应格式不符" };
+      }
+    }
+    function clearData() {
+      generation++;
+      records = [];
+      types = [];
+      $("data").hidden = true;
+      for (const id of ["rows", "detail", "tabs", "stats", "count"])
+        $(id).replaceChildren();
+      $("search").value = "";
+      $("status").textContent = "未连接";
+    }
+    async function load() {
+      clearData();
+      const current = generation;
+      if (location.origin !== "https://api.re8ch.com") {
+        $("status").textContent =
+          "未连接。此页面需要在 api.re8ch.com 同源登录会话中打开。";
+        return;
+      }
+      $("status").textContent = "正在读取…";
+      const results = await Promise.all([
+        read("/auth/v2/users", "users", user),
+        read("/commerce/v1/orders", "items", order),
+      ]);
+      if (current !== generation) return;
+      $("status").textContent = results
+        .map((result, index) => {
+          const name = ["个人", "订单"][index];
+          if (result.error) return name + " · " + result.error;
+          types.push(name);
+          records.push(...result.items);
+          return name + " · 已返回 " + result.items.length + " 项";
+        })
+        .join("　");
+      if (types.length) {
+        $("data").hidden = false;
+        reset();
+      }
+    }
     let tab = "全部",
       page = 0,
       selected;
@@ -328,17 +315,13 @@
       render();
     }
     function render() {
-      const all = clusters[$("cluster").value],
-        types = ["组织", "个人", "工作负载", "权限", "账户", "账单"];
+      const all = records;
       $("stats").replaceChildren(
-        ...types
-          .slice(0, 3)
-          .concat("账单")
-          .map((t) => {
-            const b = button(t, () => reset(t));
-            b.append(el("b", all.filter((r) => r[1] === t).length));
-            return b;
-          }),
+        ...types.map((t) => {
+          const b = button(t, () => reset(t));
+          b.append(el("b", all.filter((r) => r[1] === t).length));
+          return b;
+        }),
       );
       $("tabs").replaceChildren(
         ...["全部", ...types].map((t) => button(t, () => reset(t), tab === t)),
@@ -350,21 +333,13 @@
           r.slice(0, 3).join(" ").toLowerCase().includes(q),
       );
       const rows = matches.slice(page * size, (page + 1) * size);
-      const row = rows.find((r) => r[0] === selected) || rows[0];
-      function open(id) {
-        tab = "全部";
-        $("search").value = "";
-        page = Math.floor(all.findIndex((r) => r[0] === id) / size);
-        selected = id;
-        render();
-        $("detail").focus();
-      }
+      const row = rows.find((r) => r === selected) || rows[0];
       $("rows").replaceChildren(
         ...rows.map((r) => {
           const b = button(
             "",
             () => {
-              selected = r[0];
+              selected = r;
               render();
               $("detail").focus();
             },
@@ -399,16 +374,13 @@
       d.append(el("small", row[1] + " / " + row[0]), el("h2", row[2]), dl);
       for (const [k, v] of Object.entries(row[4])) {
         const dd = el("dd", "");
-        if (Array.isArray(v)) {
-          for (const id of v) {
-            const ref = all.find((r) => r[0] === id);
-            if (ref) dd.append(button(ref[2] + " ↗", () => open(id)));
-          }
-        } else dd.textContent = v;
+        dd.textContent = v ?? "未返回";
         dl.append(el("dt", k), dd);
       }
     }
-    $("cluster").onchange = () => reset();
+    $("refresh").onclick = load;
+    window.addEventListener("pagehide", clearData);
+    window.addEventListener("pageshow", load);
     $("search").oninput = () => {
       page = 0;
       selected = null;
@@ -424,6 +396,5 @@
       selected = null;
       render();
     };
-    reset();
   </script>
 </html>
