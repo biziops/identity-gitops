@@ -692,3 +692,106 @@ operations:
     backend: null
     gap: UserHub posts {tools}/tenant-native/doubao/auth/pair; openapi/tenant-native.json declares only /mcp
     acceptance: pending
+
+  # Design v2 section 12 value-added operations (biziops/identity-gitops#457).
+  - id: grant.app_revoke
+    title: 撤销应用或 Agent 授权
+    class: gap
+    principals: [person]
+    resource: own OAuth grant, tool pairing or Agent delegation
+    permission: the signed-in person who granted it
+    billing_impact: none
+    destructive: true
+    plan: required
+    audit: identity grant revocation event
+    failure: the grant stays active and the plan shows why
+    retry: read_back_first
+    ui: 账号 → 安全 → 已授权应用与 Agent
+    backend: null
+    gap: no OpenAPI file declares listing or revoking a person's OAuth grants, tool pairings or Agent delegations; distinct from grant.revoke, which changes organization membership
+    acceptance: pending
+
+  - id: budget.set
+    title: 设置预算
+    class: gap
+    principals: [person, agent_on_behalf]
+    resource: organization monthly budget
+    permission: payer of the organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: billing budget event
+    failure: rejected without payer authority; the previous budget stays
+    retry: safe
+    ui: 账单 → 预算
+    backend: null
+    gap: no OpenAPI file declares budgets or the hourly threshold events; a budget alerts only and never stops a service
+    acceptance: pending
+
+  - id: notification.preferences_set
+    title: 通知设置
+    class: gap
+    principals: [person]
+    resource: own notification preferences
+    permission: the signed-in person
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity preference event
+    failure: the previous preferences stay; payer-consent requests cannot be switched off
+    retry: safe
+    ui: 账号 → 通知设置
+    backend: null
+    gap: no OpenAPI file declares notification reads or preferences
+    acceptance: pending
+
+  - id: quota.request_increase
+    title: 申请提额
+    class: gap
+    principals: [person, agent_on_behalf]
+    resource: organization resource quota
+    permission: manager of the organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: quota request event
+    failure: the request is rejected or left pending; the current quota stays
+    retry: read_back_first
+    ui: 资源 → 配额
+    backend: null
+    gap: openapi/bifurcate-credit-ledger.json declares bifurcateQuotaCreate and bifurcateQuotaClose for the ledger, but no tenant-facing increase request
+    acceptance: pending
+
+  - id: accessreview.start
+    title: 发起访问复核
+    class: gap
+    principals: [person]
+    resource: organization access review
+    permission: manager of the organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: access review event
+    failure: rejected without authority; no review is created
+    retry: read_back_first
+    ui: 组织详情 → 访问复核
+    backend: null
+    gap: no OpenAPI file declares access reviews or the last-used time of a grant
+    acceptance: pending
+
+  - id: accessreview.complete
+    title: 完成访问复核
+    class: gap
+    principals: [person]
+    resource: organization access review and the grants it revokes
+    permission: manager of the organization
+    billing_impact: none
+    destructive: true
+    plan: required
+    audit: access review event and one revocation event per grant
+    failure: the review stays open; no grant is revoked
+    retry: read_back_first
+    ui: 组织详情 → 访问复核 → 完成
+    backend: null
+    gap: no OpenAPI file declares completing a review; revocations must go through the explain and plan contracts in one plan
+    acceptance: pending
