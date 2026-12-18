@@ -368,3 +368,327 @@ operations:
     backend: null
     gap: no unsubscribe operation in openapi/native-catalog.yaml
     acceptance: pending
+
+  # Rows below close biziops/identity-gitops#455: write calls UserHub already makes
+  # that the first manifest did not list (found by re8ch/user-hub#199).
+  - id: commerce.order
+    title: 商品下单
+    class: gap
+    principals: [person]
+    resource: commerce order
+    permission: payer of the active organization
+    billing_impact: creates_charges
+    destructive: false
+    plan: required
+    payer_consent: required
+    audit: commerce order event and ledger entry
+    failure: rejected before charge when the payer has not consented; no partial order
+    retry: idempotent_key
+    ui: 账单 → 购买
+    backend: null
+    gap: UserHub posts {api}/commerce/v1/orders with an Idempotency-Key, but no OpenAPI file declares it and no plan or payer-consent step precedes it
+    acceptance: pending
+
+  - id: commerce.service_order
+    title: 服务下单
+    class: gap
+    principals: [person]
+    resource: service order
+    permission: payer of the active organization
+    billing_impact: creates_charges
+    destructive: false
+    plan: required
+    payer_consent: required
+    audit: commerce order event and ledger entry
+    failure: rejected before charge when the payer has not consented; no partial order
+    retry: idempotent_key
+    ui: 服务 → 订购
+    backend: null
+    gap: UserHub posts {api}/commerce/v1/service-orders, which overlaps service.provision (catalog_confirm) without a declared contract, plan or payer consent
+    acceptance: pending
+
+  - id: billing.payment
+    title: 支付服务费
+    class: gap
+    principals: [person]
+    resource: payment
+    permission: payer of the active organization
+    billing_impact: creates_charges
+    destructive: false
+    plan: required
+    payer_consent: required
+    audit: payment event and ledger entry
+    failure: payment channel error leaves no ledger entry; status read back before retry
+    retry: idempotent_key
+    ui: 账单 → 支付
+    backend: null
+    gap: UserHub posts {api}/payment/v1/payments, but no OpenAPI file declares it
+    acceptance: pending
+
+  - id: billing.topup
+    title: 充值
+    class: gap
+    principals: [person]
+    resource: credit wallet
+    permission: payer of the wallet
+    billing_impact: creates_charges
+    destructive: false
+    plan: required
+    payer_consent: required
+    audit: funds-pool deposit and ledger entry
+    failure: rejected without a payment; no Credit is minted
+    retry: idempotent_key
+    ui: 账单 → 充值
+    backend: null
+    gap: UserHub still posts {api}/payment/v1/credits/topups, which openapi/bifurcate-credit-ledger.json marks retiredDirectCashTopup (deprecated, never mints Credit); the funds-pool deposit path has no UserHub flow
+    acceptance: pending
+
+  - id: billing.wallet_create
+    title: 开通钱包
+    class: gap
+    principals: [person]
+    resource: credit wallet
+    permission: owner of the person or organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: credit ledger wallet event
+    failure: an existing wallet is returned unchanged
+    retry: safe
+    ui: 账单 → 钱包
+    backend: null
+    gap: UserHub posts {api}/payment/v1/credits/wallets; the declared creditWalletEnsure is /v1/credit-ledger/wallets, so the path UserHub calls is undeclared
+    acceptance: pending
+
+  - id: catalog.price_publish
+    title: 发布价格版本
+    class: gap
+    principals: [person]
+    resource: service price version
+    permission: owner of the service
+    billing_impact: none
+    destructive: false
+    plan: required
+    audit: catalog price version event
+    failure: rejected when invalid; existing quotes and contracts keep their price
+    retry: read_back_first
+    ui: 服务详情 → 价格
+    backend: null
+    gap: UserHub posts {api}/payment/v1/credits/service-prices, but no OpenAPI file declares it; design section 11.9 requires a plan that shows the new version applies to new orders only
+    acceptance: pending
+
+  - id: catalog.service_register
+    title: 登记服务
+    class: gap
+    principals: [person]
+    resource: Catalog service
+    permission: owner of the service's organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: Catalog registration event
+    failure: duplicate service reference rejected
+    retry: read_back_first
+    ui: 服务 → 登记
+    backend: null
+    gap: UserHub posts {api}/payment/v1/credits/services; Catalog owns registration (AGENTS.md), so this needs a Catalog contract rather than a payment path
+    acceptance: pending
+
+  - id: security.mfa
+    title: 两步验证
+    class: gap
+    principals: [person]
+    resource: own sign-in factor
+    permission: the signed-in person
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity factor event
+    failure: unverified factors expire server-side; a wrong code leaves the factor unverified
+    retry: safe
+    ui: 账号 → 安全 → 两步验证
+    backend: null
+    gap: UserHub calls GoTrue /factors (enrol, challenge, verify, delete); openapi/identity-session.json declares only /token and /logout
+    acceptance: pending
+
+  - id: security.passkey
+    title: 通行密钥
+    class: gap
+    principals: [person]
+    resource: own passkey
+    permission: the signed-in person
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity passkey event
+    failure: an unverified registration is discarded
+    retry: safe
+    ui: 账号 → 安全 → 通行密钥
+    backend: null
+    gap: UserHub calls /passkeys/registration/* and DELETE /passkeys/{id}; no OpenAPI file declares them
+    acceptance: pending
+
+  - id: security.sessions_revoke
+    title: 退出其他设备
+    class: gap
+    principals: [person]
+    resource: own sessions on other devices
+    permission: the signed-in person
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity session event
+    failure: the current session stays; other refresh tokens are denied
+    retry: safe
+    ui: 账号 → 安全 → 设备
+    backend: null
+    gap: UserHub posts /logout?scope=others; nativeSessionLogout declares /logout without the scope parameter
+    acceptance: pending
+
+  - id: security.password
+    title: 修改密码
+    class: gap
+    principals: [person]
+    resource: own password
+    permission: the signed-in person with a fresh verification nonce
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity credential event
+    failure: a stale nonce is rejected and the password is unchanged
+    retry: safe
+    ui: 账号 → 安全 → 密码
+    backend: null
+    gap: UserHub sends PUT /user with a password and nonce; no OpenAPI file declares GoTrue /user
+    acceptance: pending
+
+  - id: contact.change
+    title: 更换邮箱或手机
+    class: operable
+    principals: [person]
+    resource: own contact address
+    permission: the signed-in person
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity contact event
+    failure: the old address stays until the new one is verified
+    retry: safe
+    ui: 账号 → 个人资料 → 联系方式
+    backend: {openapi: openapi/identity-organization.yaml, operation: beginContactVerification}
+    acceptance: pending
+
+  - id: profile.avatar
+    title: 更换头像
+    class: operable
+    principals: [person]
+    resource: own profile
+    permission: the signed-in person
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity profile event
+    failure: the previous avatar stays
+    retry: safe
+    ui: 账号 → 个人资料 → 头像
+    backend: {openapi: openapi/identity-organization.yaml, operation: setMyAvatarSource}
+    acceptance: pending
+
+  - id: identity.platform_link
+    title: 绑定第三方账号
+    class: gap
+    principals: [person]
+    resource: own platform identity
+    permission: holder of a fresh platform ticket
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity link event
+    failure: an expired or reused ticket is rejected
+    retry: not_applicable
+    ui: 账号 → 登录方式
+    backend: null
+    gap: UserHub posts {api}/auth/v2/platform/complete for create and link; no OpenAPI file declares it
+    acceptance: pending
+
+  - id: oauth.consent
+    title: 授权应用
+    class: gap
+    principals: [person]
+    resource: OAuth grant to an application
+    permission: the signed-in person
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity OAuth consent event
+    failure: an expired authorization request is rejected
+    retry: not_applicable
+    ui: 授权页
+    backend: null
+    gap: UserHub posts /oauth/authorizations/{id}/consent; no OpenAPI file declares it
+    acceptance: pending
+
+  - id: privacy.cancel_request
+    title: 撤回账号申请
+    class: operable
+    principals: [person]
+    resource: own account request
+    permission: the requester
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: privacy request event
+    failure: a version mismatch is rejected and the request is unchanged
+    retry: read_back_first
+    ui: 账号 → 数据与隐私
+    backend: {openapi: openapi/identity-privacy.yaml, operation: cancel_account_request}
+    acceptance: pending
+
+  - id: privacy.admin_process
+    title: 处理账号申请
+    class: operable
+    principals: [person]
+    resource: another person's account request
+    permission: privacy administrator
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: privacy request event with administrator
+    failure: a version mismatch is rejected and the request is unchanged
+    retry: read_back_first
+    ui: 平台目录 → 账号申请
+    backend: {openapi: openapi/identity-privacy.yaml, operation: admin_update_account_request}
+    acceptance: pending
+
+  - id: user.set_password
+    title: 为账号设置密码
+    class: operable
+    principals: [person]
+    resource: another person's password
+    permission: platform user administrator
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity credential event with administrator
+    failure: rejected without authority; the password is unchanged
+    retry: safe
+    ui: 平台目录 → 账号详情 → 密码
+    backend: {openapi: openapi/identity-users.yaml, operation: setUserPassword}
+    acceptance: pending
+
+  - id: tools.doubao_pair
+    title: 豆包配对
+    class: gap
+    principals: [person]
+    resource: AI tool pairing code
+    permission: the signed-in person after explicit consent
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: tool pairing event
+    failure: the code expires after 300 seconds
+    retry: safe
+    ui: AI 工具 → 豆包
+    backend: null
+    gap: UserHub posts {tools}/tenant-native/doubao/auth/pair; openapi/tenant-native.json declares only /mcp
+    acceptance: pending
