@@ -1,0 +1,370 @@
+# UserHub and Catalog write operations (biziops/identity-gitops#453, design v2 section 11.1).
+# One row per operation a person or Agent can start from UserHub or Catalog.
+# tests/test_userhub_operations.py checks this file against the schema, the OpenAPI
+# files it names and the safety invariants. A row is a declaration, not proof that
+# the operation works: acceptance stays pending until real evidence is linked.
+version: 1
+operations:
+  - id: org.select_active
+    title: 切换活动组织
+    class: gap
+    principals: [person]
+    resource: membership
+    permission: member of the target organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity session context change
+    failure: rejected when the caller is not a member; previous active organization stays
+    retry: safe
+    ui: 顶栏范围条 → 组织
+    backend: null
+    gap: UserHub calls RPC select_active_organization, but openapi/identity-organization.yaml does not declare it
+    acceptance: pending
+
+  - id: org.create
+    title: 创建组织
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: organization
+    permission: manager of RE8CH Admin
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity organization event
+    failure: duplicate name or missing authority rejected before write
+    retry: read_back_first
+    ui: 组织目录 → 新建组织
+    backend: {openapi: openapi/identity-organization.yaml, operation: createOrganization}
+    acceptance: pending
+
+  - id: org.create_child
+    title: 创建子组织
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: organization
+    permission: manager of the parent organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity organization event
+    failure: rejected without authority over the parent
+    retry: read_back_first
+    ui: 组织详情 → 新建子组织
+    backend: {openapi: openapi/identity-organization.yaml, operation: createChildOrganization}
+    acceptance: pending
+
+  - id: org.rename
+    title: 组织改名
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: organization
+    permission: manager of the organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity organization event
+    failure: rejected without authority; name unchanged
+    retry: safe
+    ui: 组织详情 → 名称
+    backend: {openapi: openapi/identity-organization.yaml, operation: renameOrganization}
+    acceptance: pending
+
+  - id: org.move
+    title: 移动组织（改上级）
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: organization subtree
+    permission: authority over both the old and the new parent branch
+    billing_impact: payer_change
+    destructive: true
+    plan: required
+    payer_consent: required
+    audit: identity organization event with old and new parent
+    failure: blocked when the new payer is ambiguous; historical charges keep their payer
+    retry: read_back_first
+    ui: 组织详情 → 危险操作 → 移动
+    backend: {openapi: openapi/identity-organization.yaml, operation: moveOrganization}
+    acceptance: pending
+
+  - id: org.archive
+    title: 组织归档
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: organization
+    permission: manager of the organization
+    billing_impact: stops_charges
+    destructive: true
+    plan: required
+    audit: identity organization event
+    failure: current API only suspends an empty enterprise organization; non-empty is rejected
+    retry: read_back_first
+    ui: 组织详情 → 危险操作 → 归档
+    backend: {openapi: openapi/identity-organization.yaml, operation: archiveOrganization}
+    acceptance: pending
+
+  - id: org.unarchive
+    title: 取消归档
+    class: gap
+    principals: [person]
+    resource: organization
+    permission: manager of the parent organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity organization event
+    failure: not available
+    retry: not_applicable
+    ui: 组织详情 → 已归档 → 恢复
+    backend: null
+    gap: no restore operation in openapi/identity-organization.yaml
+    acceptance: pending
+
+  - id: member.set
+    title: 添加成员或修改角色与授权
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: membership and scoped grants
+    permission: manager of the organization
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity membership event
+    failure: rejected without authority; previous grants stay
+    retry: safe
+    ui: 组织详情 → 成员
+    backend: {openapi: openapi/identity-organization.yaml, operation: setOrganizationMember}
+    acceptance: pending
+
+  - id: grant.revoke
+    title: 撤销授权（降级角色或移除授权范围）
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: scoped grants
+    permission: manager of the organization
+    billing_impact: none
+    destructive: true
+    plan: required
+    audit: identity membership event
+    failure: rejected without authority; previous grants stay
+    retry: read_back_first
+    ui: 组织详情 → 成员 → 授权
+    backend: {openapi: openapi/identity-organization.yaml, operation: setOrganizationMember}
+    acceptance: pending
+
+  - id: member.remove
+    title: 从组织移除成员
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: membership
+    permission: manager of the organization
+    billing_impact: none
+    destructive: true
+    plan: required
+    audit: membership suspended, audit history kept
+    failure: rejected without authority
+    retry: read_back_first
+    ui: 组织详情 → 成员 → 移除
+    backend: {openapi: openapi/identity-organization.yaml, operation: removeOrganizationMember}
+    acceptance: pending
+
+  - id: user.create
+    title: 创建用户
+    class: operable
+    principals: [person]
+    resource: account
+    permission: platform administrator
+    billing_impact: none
+    destructive: false
+    plan: required
+    audit: identity user event
+    failure: existing email or phone rejected
+    retry: read_back_first
+    ui: 平台目录 → 账号 → 新建
+    backend: {openapi: openapi/identity-users.yaml, operation: createUser}
+    acceptance: pending
+
+  - id: user.update_display_name
+    title: 修改显示名（管理员）
+    class: operable
+    principals: [person]
+    resource: account
+    permission: platform administrator
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity user event
+    failure: rejected without authority
+    retry: safe
+    ui: 平台目录 → 账号详情
+    backend: {openapi: openapi/identity-users.yaml, operation: updateUser}
+    acceptance: pending
+
+  - id: profile.update
+    title: 修改自己的用户名与显示名
+    class: operable
+    principals: [person]
+    resource: own profile
+    permission: self
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: identity profile event
+    failure: duplicate handle rejected
+    retry: safe
+    ui: 账号 → 个人资料
+    backend: {openapi: openapi/identity-organization.yaml, operation: updateMyProfile}
+    acceptance: pending
+
+  - id: user.soft_delete
+    title: 账号软删除
+    class: operable
+    principals: [person]
+    resource: account in every organization
+    permission: platform administrator
+    billing_impact: stops_charges
+    destructive: true
+    plan: required
+    audit: identity user event; GoTrue soft delete after dependency checks
+    failure: rejected while dependencies remain
+    retry: read_back_first
+    ui: 平台目录 → 账号详情 → 危险操作
+    backend: {openapi: openapi/identity-users.yaml, operation: deleteUser}
+    acceptance: pending
+
+  - id: privacy.export
+    title: 导出身份资料
+    class: operable
+    principals: [person]
+    resource: own identity data
+    permission: self
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: privacy request record
+    failure: export unavailable is shown, never an empty file
+    retry: safe
+    ui: 账号 → 数据与隐私
+    backend: {openapi: openapi/identity-privacy.yaml, operation: my_identity_export}
+    acceptance: pending
+
+  - id: privacy.request_deletion
+    title: 申请注销账号
+    class: operable
+    principals: [person]
+    resource: own account
+    permission: self
+    billing_impact: none
+    destructive: false
+    plan: not_required
+    audit: privacy request record; no immediate deletion
+    failure: duplicate open request rejected
+    retry: read_back_first
+    ui: 账号 → 数据与隐私
+    backend: {openapi: openapi/identity-privacy.yaml, operation: request_account_action}
+    acceptance: pending
+
+  - id: resource.transfer
+    title: 转移资源归属
+    class: gap
+    principals: [person, agent_on_behalf]
+    resource: workload or service instance
+    permission: authority over source and target organizations
+    billing_impact: payer_change
+    destructive: true
+    plan: required
+    payer_consent: required
+    audit: ownership change event
+    failure: not available
+    retry: not_applicable
+    ui: 资源详情 → 危险操作 → 转移
+    backend: null
+    gap: no transfer operation and no plan contract (#452)
+    acceptance: pending
+
+  - id: service.provision
+    title: 开通服务
+    class: operable
+    principals: [person, agent_on_behalf]
+    resource: service instance and Credits reservation
+    permission: organization operator with payer authority
+    billing_impact: creates_charges
+    destructive: false
+    plan: required
+    payer_consent: required
+    audit: reservation and entitlement records
+    failure: reservation is idempotent per account key; confirm settles the quote
+    retry: idempotent_key
+    ui: Catalog → 服务详情 → 开通
+    backend: {openapi: openapi/native-catalog.yaml, operation: catalog_confirm}
+    acceptance: pending
+
+  - id: service.change
+    title: 变更服务规格
+    class: gap
+    principals: [person, agent_on_behalf]
+    resource: service instance
+    permission: organization operator with payer authority
+    billing_impact: creates_charges
+    destructive: false
+    plan: required
+    payer_consent: required
+    audit: instance change event
+    failure: not available
+    retry: not_applicable
+    ui: Catalog → 实例详情 → 变更
+    backend: null
+    gap: no change operation in openapi/native-catalog.yaml
+    acceptance: pending
+
+  - id: service.suspend
+    title: 暂停服务
+    class: gap
+    principals: [person, agent_on_behalf]
+    resource: service instance
+    permission: organization operator
+    billing_impact: stops_charges
+    destructive: true
+    plan: required
+    audit: instance state event
+    failure: not available
+    retry: not_applicable
+    ui: Catalog → 实例详情 → 暂停
+    backend: null
+    gap: no suspend operation in openapi/native-catalog.yaml
+    acceptance: pending
+
+  - id: service.resume
+    title: 恢复服务
+    class: gap
+    principals: [person, agent_on_behalf]
+    resource: service instance
+    permission: organization operator with payer authority
+    billing_impact: creates_charges
+    destructive: false
+    plan: required
+    payer_consent: required
+    audit: instance state event
+    failure: not available
+    retry: not_applicable
+    ui: Catalog → 实例详情 → 恢复
+    backend: null
+    gap: no resume operation in openapi/native-catalog.yaml
+    acceptance: pending
+
+  - id: service.unsubscribe
+    title: 退订服务
+    class: gap
+    principals: [person, agent_on_behalf]
+    resource: subscription
+    permission: organization operator
+    billing_impact: stops_charges
+    destructive: true
+    plan: required
+    audit: subscription end event
+    failure: not available
+    retry: not_applicable
+    ui: Catalog → 实例详情 → 退订
+    backend: null
+    gap: no unsubscribe operation in openapi/native-catalog.yaml
+    acceptance: pending
