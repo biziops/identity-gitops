@@ -505,7 +505,7 @@ spec:
           value: /var/run/secrets/kubernetes.io/serviceaccount/installation.json
         - name: INSTALLATION_IDENTITY_FILE
           value: /var/run/secrets/kubernetes.io/serviceaccount/workload.json
-        image: ghcr.io/biziops/pg-identity@sha256:d13df938abac2834df3bff08666fe2068894651246d6aa9aa151f2895967c847
+        image: ghcr.io/biziops/pg-identity@sha256:0ce1dcf46c2597dcb1db783af999f83c95fef23bc7495d406dfa887dba5f6981
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
