@@ -383,6 +383,18 @@ func v2ManagedAdminAgentSession(event nuclio.Event) nuclio.Response {
 	return public(sealed)
 }
 
+// A claim can expire while another row in the same batch is in custody.
+func (m maaMeta) renewableAt(now time.Time) bool {
+	if !m.valid() || m.State != "refreshing" || !orgUserID.MatchString(m.SessionID) {
+		return false
+	}
+	lease, errLease := time.Parse(time.RFC3339Nano, m.LeaseUntil)
+	ceiling, errCeiling := time.Parse(time.RFC3339Nano, m.RefreshCeiling)
+	grant, errGrant := time.Parse(time.RFC3339Nano, m.StandingGrantUntil)
+	return errLease == nil && errCeiling == nil && errGrant == nil &&
+		now.Before(lease) && lease.Before(ceiling) && !ceiling.After(grant)
+}
+
 // managedAdminAgentRenewalTick is private: the scheduler supplies its configured
 // provider service Authorization header, never an inbound human Authorization
 // header. The second custody credential is installed by agentBootstrapCustodyJSON.
@@ -402,7 +414,7 @@ func managedAdminAgentRenewalTick(ctx context.Context, providerServiceAuthorizat
 	}
 	var tickErr error
 	for _, m := range claims {
-		if !m.valid() || m.State != "refreshing" || !orgUserID.MatchString(m.SessionID) || m.RefreshCeiling == "" {
+		if !m.renewableAt(time.Now()) {
 			tickErr = maaErr
 			continue
 		}

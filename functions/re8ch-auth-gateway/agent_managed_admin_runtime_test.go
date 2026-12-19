@@ -217,3 +217,22 @@ func TestManagedPlatformSessionNeverAutoCreatesEntitlement(t *testing.T) {
 		})
 	}
 }
+
+func TestManagedRenewalClaimBounds(t *testing.T) {
+	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	m := managedTestMeta()
+	m.State = "refreshing"
+	m.SessionID = "cccccccc-0000-0000-0000-000000000001"
+	m.LeaseUntil = now.Add(time.Minute).Format(time.RFC3339Nano)
+	m.StandingGrantUntil = now.Add(time.Hour).Format(time.RFC3339Nano)
+	m.RefreshCeiling = m.StandingGrantUntil
+	if !m.renewableAt(now) || m.renewableAt(now.Add(time.Minute)) {
+		t.Fatal("claim must stop at the current lease boundary")
+	}
+	for _, ceiling := range []string{"", "invalid", m.LeaseUntil, now.Add(time.Hour + time.Nanosecond).Format(time.RFC3339Nano)} {
+		m.RefreshCeiling = ceiling
+		if m.renewableAt(now) {
+			t.Fatalf("accepted invalid ceiling %q", ceiling)
+		}
+	}
+}
