@@ -38,12 +38,13 @@ spec:
     - billing-eighti-meta-v1
     - billing-eighti-read-v1
     - billing-eighti-resolver-v1
+    - billing-eighti-resolver-v2
     - billing-eighti-services-v1
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:8e8835bf99a00f7133205429d0833d9246b9e7dc81b2b742aa297e4bffa4d3cc
+    digest: sha256:c923e5b5f964e0fa6842326f32355e003738fe27f137552c3cc0ff2a8378d3ff
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
