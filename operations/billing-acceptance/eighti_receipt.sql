@@ -21,15 +21,16 @@ JOIN LATERAL (SELECT * FROM billing.price_versions WHERE service_ref=v.service_r
 JOIN billing.price_components c ON c.price_version_id=p.id AND c.meter_code=u.meter_code
 JOIN LATERAL (SELECT * FROM billing.purchase_rates WHERE currency='CNY'
   AND effective_at<=u.observed_at ORDER BY effective_at DESC LIMIT 1) r ON true
-WHERE current_database()='re8ch_billing' AND u.operation_id=:'operation'
-  AND s.id=:'subscription'::uuid AND s.status='active' AND s.starts_at<=u.observed_at
+WHERE current_database()='re8ch_billing'
+  AND u.issuer='https://tools.service.re8ch.com/invocation' AND s.status='active' AND s.starts_at<=u.observed_at
   AND (s.ends_at IS NULL OR s.ends_at>now()) AND u.observed_at<=now()
   AND EXISTS (SELECT FROM billing.entitlements e WHERE e.subscription_id=s.id
-    AND e.service_ref=s.service_ref AND e.status='active' AND e.starts_at<=u.observed_at
+    AND e.service_ref=s.service_ref AND e.status='active' AND e.starts_at<=o.created_at
     AND (e.ends_at IS NULL OR e.ends_at>now()))
   AND u.owner_org='8iops' AND u.tenant='8iops' AND g.audience='https://eighti.service.re8ch.com'
   AND v.lifecycle='published' AND v.provider_healthy
   AND o.state='Completed' AND o.status=200 AND o.method='GET' AND o.finished_at IS NOT NULL
+  AND o.created_at>=s.starts_at AND o.finished_at>=o.created_at AND o.finished_at<=now()
   AND ((u.service_ref='8iops/agent-runtime.v1' AND o.path='/v1/agents'
        AND g.tool_ref='tool://8iops/agent-directory' AND g.scope='agents.read')
     OR (u.service_ref='8iops/tool-catalog.v1' AND o.path='/v1/catalog'
@@ -38,5 +39,6 @@ WHERE current_database()='re8ch_billing' AND u.operation_id=:'operation'
   AND p.source_ref='catalog/'||u.service_ref||'/successful-call-v1'
   AND u.meter_code='successful_calls' AND u.quantity=1
   AND c.amount_minor=1 AND c.bundle_quantity=1 AND r.credits_numerator=r.minor_denominator
-  AND r.credits_numerator>0;
+  AND r.credits_numerator>0
+ORDER BY u.service_ref LIMIT 3;
 ROLLBACK;
