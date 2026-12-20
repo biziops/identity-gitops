@@ -31,3 +31,33 @@ confirm
 test "$(sql -Atc "select count(*) from bifurcate.mcp_public_bindings where enabled")" = 2
 test "$(sql -Atc "select count(*) from billing.service_resources where healthy")" = 0
 if confirm; then exit 1; fi
+
+# Exercise both exact submissions, withdrawal, then replacement with the previous revision precondition.
+for batch in input restore; do
+sql -Atf "operations/migrations/eighti-confirm-v1/commerce-$batch.sql" > "$PGHOST/inputs"
+sql -v inputs="$(cat "$PGHOST/inputs")" <<'SQL'
+select set_config('test.inputs',:'inputs',false) is not null;
+select set_config('test.manager',configured_by::text,false) is not null from bifurcate.catalog_owner_review;
+set role billing_commerce_runtime;
+do $$
+declare a uuid:=current_setting('test.manager')::uuid; action text; p jsonb; result jsonb;
+begin
+ for p in select value from jsonb_each(current_setting('test.inputs')::jsonb)
+ loop
+ foreach action in array (case when p#>>'{submit,revisionNumber}'='1'
+  then array['submit','request','validate','approve','publish','activate','status','withdraw','status']
+  else array['submit','request','validate','approve','publish','activate','status'] end)
+ loop
+ result:=commerce_api.mcp_catalog_action('8iops',a,action,p->action);
+ if action='status' then
+   assert (result->>'active')::boolean is not distinct from (result->>'state'='published');
+ end if;
+ end loop;
+ end loop;
+end $$;
+SQL
+
+ count="$(sql -Atc "select count(*) from bifurcate_api.active_openapi_operations('8iops')")"
+ if [ "$batch" = input ]; then test "$count" = 0; else test "$count" = 2; fi
+ test "$(sql -Atc "select count(*) from bifurcate_api.active_openapi_operations('other')")" = 0
+done

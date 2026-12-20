@@ -68,7 +68,7 @@ begin
     and s.endpoint_ref='https://eighti.service.re8ch.com'||product.path and not s.provider_healthy
     and x.provider_kind='bifurcate' and x.provider_ref='bifurcate://8iops/'||host_ref||product.path
     and x.resource_class=split_part(product.ref,'/',2) and not x.healthy and x.verified_at is null
-    and b.owner_org_ref='8iops' and b.service_instance_ref='service://8iops/'||host_ref||product.path
+    and b.owner_org_ref='8iops' and b.service_instance_ref='service://8iops/eighti-'||host_ref||replace(product.path,'/','-')
     and b.state='pending' and b.revoked_at is null and i.installed_by_subject=actor and i.removed_at is null
     and r.definition=product.doc for update;
   plan:=jsonb_build_object('owner','8iops','service',item.service_instance_ref,'resolver',item.service_binding_ref,
