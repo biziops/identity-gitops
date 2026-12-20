@@ -67,6 +67,7 @@ def main():
                 "-f", "../catalog-publication-v1/migration.sql",
                 "-f", "../catalog-publication-v1/migration.sql",
                 "-v", "document=" + (HERE.parent / "catalog-publication-v1/directory.json").read_text(),
+                "-v", "catalog_document=" + (HERE.parent / "catalog-publication-v1/tool-catalog.json").read_text(),
                 "-f", "../catalog-publication-v1/test.sql",
                 "-f", "../catalog-eighti-meta-v1/migration.sql",
                 "-f", "../catalog-eighti-meta-v1/migration.sql",
