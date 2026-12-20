@@ -15,7 +15,8 @@
     "functions/payment-registry-api/occupancy.go",
     "functions/payment-registry-api/billing_tokenreview.go",
     "functions/commerce-api/catalog.go",
-    "operations/migrations/catalog-public-v1/migration.sql"
+    "operations/migrations/catalog-public-v1/migration.sql",
+    "operations/migrations/siren-observer-v1/tariff.sql"
   ],
   "structuralSources": {
     "sql/048_billing_credit_settlement.sql": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301",
@@ -70,7 +71,9 @@
     "sql/099_identity_market.sql": "48f15c1d56ff8897b82280bec0f87aafb36c16403bd6f3f7bd2dcc4eb850f4ca",
     "functions/commerce-api/catalog.go": "9a031a1f1b3b86a67ec9b9bfa7db000a1c0311280673d406e7a73e736f2dd51a",
     "operations/migrations/catalog-public-v1/migration.sql": "ad646dd617391df97186a31be393a2bdd6a71e6e5b22492a46edf19175b381a9",
-    "sql/109_billing_service_interfaces.sql": "20009146e1da5e5be79f44bf742bceca65f74bfd0c5c3730a116d83bc3faf769"
+    "sql/109_billing_service_interfaces.sql": "20009146e1da5e5be79f44bf742bceca65f74bfd0c5c3730a116d83bc3faf769",
+    "sql/110_billing_siren_observer.sql": "0f9e79b0e6e4cf8b77d7631e73667168defb3ab0a1934016bf7dd81c15894df8",
+    "operations/migrations/siren-observer-v1/tariff.sql": "4e9381ff9690573b19c3d2fdb9c5fc596cb32d1aad7b81d6c067cf909ca1c8af"
   },
   "invariants": [
     {
@@ -714,6 +717,10 @@
     "sql/109_billing_service_interfaces.sql": {
       "scope": "billing-structural",
       "reason": "Issuer-declared API operations on registered services; descriptive only, no price, entitlement or ledger change."
+    },
+    "sql/110_billing_siren_observer.sql": {
+      "scope": "billing-structural",
+      "reason": "Register paused Siren software and public interface descriptions without customer access or ledger entries."
     }
   }
 }
