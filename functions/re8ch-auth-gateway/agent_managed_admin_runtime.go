@@ -531,12 +531,7 @@ func managedAgentCustodyURL() (string, error) {
 
 func managedAdminAgentCanonical(user string) bool {
 	switch user {
-	case "a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd", "789281c2-4061-4e77-b9fd-39d7cec19a86",
-		"01c1f48a-4dbb-41c3-b40f-91eaf95601d3", "684ba73e-9b76-4304-a596-b1b79369503c",
-		"c0205824-f743-4fb2-829e-fc5787c37332", "45904ee8-df18-48f2-b5aa-0366a8631a47",
-		"c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82", "8336188a-26d4-4f98-98e8-04a4afda6bd3",
-		"89231e9b-a323-4034-80a3-c04e068269f7", "719d72b1-ce78-467a-9cdf-76c852ebf379",
-		"53c76433-43ad-48da-9638-2d2ccc40d41e",
+	case "53c76433-43ad-48da-9638-2d2ccc40d41e",
 		"e4b90703-61bf-48b2-9ee9-31a7ef6ab33a",
 		"8d212a25-9af2-4919-b929-06fa46f56908",
 		"53f72ff6-8d58-4613-8fa2-267ffc473613",
