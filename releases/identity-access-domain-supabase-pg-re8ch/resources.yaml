@@ -633,6 +633,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-read-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-read-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-eighti-resolver-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -1473,6 +1549,63 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "BEGIN ISOLATION LEVEL SERIALIZABLE;\nSET LOCAL lock_timeout='3s';\n\
+    SET LOCAL statement_timeout='30s';\nSELECT pg_advisory_xact_lock(732846103);\n\
+    DO $$\nBEGIN\n IF current_user <> 'supabase_admin' OR current_database()<>'re8ch_billing'\
+    \ OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET') OR pg_has_role('re8ch_catalog_owner','SET')\n\
+    \    OR has_schema_privilege('re8ch_catalog_owner','bifurcate_api','CREATE')\n\
+    \    OR has_schema_privilege('eighti_owner','bifurcate_api','USAGE')\n    OR NOT\
+    \ pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR (SELECT\
+    \ relowner FROM pg_class WHERE relnamespace='eighti'::regnamespace AND relname='operations')<>'eighti_owner'::regrole\n\
+    \    OR (SELECT proowner FROM pg_proc WHERE oid='bifurcate_api.active_openapi_operations(text)'::regprocedure)<>'re8ch_catalog_owner'::regrole\n\
+    \ THEN RAISE EXCEPTION 'unexpected target or privileges'; END IF;\nEND $$;\nGRANT\
+    \ CREATE ON SCHEMA bifurcate_api TO re8ch_catalog_owner;\nGRANT USAGE ON SCHEMA\
+    \ bifurcate_api TO eighti_owner;\nGRANT re8ch_catalog_owner TO CURRENT_USER WITH\
+    \ SET TRUE;\nSET LOCAL ROLE re8ch_catalog_owner;\nCREATE FUNCTION bifurcate_api.eighti_read_grants()\n\
+    RETURNS TABLE (tenant text, owner_org text, binding_ref text, tool_ref text, audience\
+    \ text, scope text, revision_ref text)\nLANGUAGE sql STABLE SECURITY DEFINER SET\
+    \ search_path=pg_catalog,pg_temp AS $$\n SELECT '8iops'::text, o.owner_org_ref,o.binding_ref,o.tool_ref,o.audience,o.scopes->>0,o.revision_ref\n\
+    \ FROM bifurcate_api.active_openapi_operations('8iops') o\n WHERE o.owner_org_ref='8iops'\
+    \ AND o.audience='https://eighti.service.re8ch.com' AND o.method='get'\n AND ((o.tool_ref='tool://8iops/agent-directory'\
+    \ AND o.path='/v1/agents' AND o.scopes='[\"agents.read\"]'::jsonb)\n OR (o.tool_ref='tool://8iops/tool-catalog'\
+    \ AND o.path='/v1/catalog' AND o.scopes='[\"catalog.read\"]'::jsonb))\n$$;\nREVOKE\
+    \ ALL ON FUNCTION bifurcate_api.eighti_read_grants() FROM PUBLIC;\nGRANT EXECUTE\
+    \ ON FUNCTION bifurcate_api.eighti_read_grants() TO eighti_runtime;\nRESET ROLE;\n\
+    GRANT re8ch_catalog_owner TO CURRENT_USER WITH SET FALSE;\nREVOKE CREATE ON SCHEMA\
+    \ bifurcate_api FROM re8ch_catalog_owner;\nGRANT eighti_owner TO CURRENT_USER\
+    \ WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY CURRENT_USER;\nSET LOCAL\
+    \ ROLE eighti_owner;\n-- Installation authority owns this view. Fail closed until\
+    \ a reviewed live source replaces it.\nCREATE VIEW eighti.active_read_grants AS\n\
+    SELECT NULL::text AS tenant, NULL::text AS owner_org, NULL::text AS binding_ref,\n\
+    \       NULL::text AS tool_ref, NULL::text AS audience, NULL::text AS scope,\n\
+    \       NULL::text AS revision_ref WHERE false;\nCREATE TABLE eighti.delegated_read_usage\
+    \ (\n operation_id text PRIMARY KEY REFERENCES eighti.operations(operation_id),\n\
+    \ issuer text NOT NULL, request_id uuid NOT NULL, tenant text NOT NULL,\n owner_org\
+    \ text NOT NULL, binding_ref text NOT NULL, revision_ref text NOT NULL,\n service_ref\
+    \ text NOT NULL CHECK(service_ref IN ('8iops/agent-runtime.v1','8iops/tool-catalog.v1')),\n\
+    \ meter_code text NOT NULL DEFAULT 'successful_calls' CHECK(meter_code='successful_calls'),\n\
+    \ quantity integer NOT NULL DEFAULT 1 CHECK(quantity=1),\n observed_at timestamptz\
+    \ NOT NULL DEFAULT clock_timestamp(),\n UNIQUE(issuer,request_id)\n);\n\nCREATE\
+    \ OR REPLACE VIEW eighti.active_read_grants AS SELECT * FROM bifurcate_api.eighti_read_grants();\n\
+    GRANT SELECT ON eighti.active_read_grants TO eighti_runtime;\nGRANT INSERT ON\
+    \ eighti.delegated_read_usage TO eighti_runtime;\nRESET ROLE;\nREVOKE eighti_owner\
+    \ FROM CURRENT_USER GRANTED BY CURRENT_USER;\nREVOKE USAGE ON SCHEMA bifurcate_api\
+    \ FROM eighti_owner;\nDO $$\nBEGIN\n IF pg_has_role('eighti_owner','SET') OR pg_has_role('re8ch_catalog_owner','SET')\n\
+    \ OR has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='delegated_read_usage'),'SELECT,UPDATE,DELETE,TRUNCATE')\n\
+    \ OR NOT has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='delegated_read_usage'),'INSERT')\n\
+    \ OR NOT has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='active_read_grants'),'SELECT')\n\
+    \ THEN RAISE EXCEPTION 'privileges differ'; END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-read-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
