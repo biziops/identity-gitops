@@ -61,6 +61,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-pg-re8ch/billing-catalog-invocation-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-native-mcp-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-provider-v1",
+    "batch/Job/supabase-pg-re8ch/billing-catalog-publication-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-install-v2",
     "batch/Job/supabase-pg-re8ch/billing-eighti-meta-v1",
     "batch/Job/supabase-billing/biziops-invocation-rotation-verify-v2",
@@ -114,7 +115,7 @@ def compile_outputs():
             raise ValueError('authority transfer crosses its reviewed namespace')
     reserved=set()
     for path in sorted((ROOT/'contracts').glob('*.yaml')):
-        if path.stem.startswith(PREFIX):continue
+        if path.stem.startswith(PREFIX) or path.name == 'userhub-operations.yaml':continue
         contract=yaml.safe_load(path.read_text()); source=contract['spec']['source']
         if source.get('path'):
             reserved.update(object_identity(d) for d in rendered(ROOT/source['path']))

@@ -8,6 +8,7 @@ resources:
 - catalog-invocation.yaml
 - catalog-native-mcp.yaml
 - catalog-provider.yaml
+- catalog-publication.yaml
 - catalog-approval.yaml
 - catalog-eighti-meta.yaml
 - auth-gateway-runtime.yaml

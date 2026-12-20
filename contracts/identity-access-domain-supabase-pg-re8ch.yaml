@@ -31,13 +31,14 @@ spec:
     - billing-catalog-invocation-v1
     - billing-catalog-native-mcp-v1
     - billing-catalog-provider-v1
+    - billing-catalog-publication-v1
     - billing-eighti-install-v2
     - billing-eighti-meta-v1
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:0222ad83aa88c1b1fc47afb5fa1ba9355a21791d33ec9d709afc3013b709f01e
+    digest: sha256:0875ce930dc62ac15f336e58c14b6ef4d1108656c1e91d6c0b300ff74d3e9481
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

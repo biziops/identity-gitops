@@ -1,0 +1,146 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-catalog-publication-v1
+  namespace: supabase-pg-re8ch
+data:
+  migration.sql: "-- Supplier transaction only. The trusted caller verifies live manager\
+    \ identities\n-- and resolves the existing installation and resolver before calling.\n\
+    begin;\nset local role re8ch_billing_migrator;\n\ncreate or replace function bifurcate.directory_publication(\n\
+    \  active_org text, manager uuid, service_ref text, resolver_ref text,\n  definition_input\
+    \ jsonb, action text, expected_plan text default null\n) returns jsonb language\
+    \ plpgsql security invoker\nset search_path = pg_catalog, pg_temp as $$\ndeclare\n\
+    \  digest constant text := '1c0e0d1a289590ed9909d062e3bfc3f17edcaaf8592d655af7d7f31c26726e33';\n\
+    \  plan jsonb;\n  seal text;\n  id text;\n  pub text;\n  requester uuid;\n  audience\
+    \ bifurcate.tool_audiences%rowtype;\nbegin\n  if current_user <> 're8ch_billing_migrator'\
+    \ or manager is null or manager = '00000000-0000-0000-0000-000000000000'\n   \
+    \  or coalesce(active_org,'') !~ '^[a-z0-9][a-z0-9_-]{0,127}$' or active_org='admin'\n\
+    \     or coalesce(service_ref,'') !~ '^[a-zA-Z0-9][a-zA-Z0-9_:/.-]{1,255}$'\n\
+    \     or coalesce(resolver_ref,'') !~ '^binding://[a-zA-Z0-9][a-zA-Z0-9_/.-]{0,191}$'\n\
+    \     or coalesce(action,'') not in ('plan','apply','approve')\n     or encode(sha256(convert_to(definition_input::text,'UTF8')),'hex')\
+    \ is distinct from digest then\n    raise exception 'invalid publication contract'\
+    \ using errcode='42501';\n  end if;\n\n  if action='approve' then\n    select\
+    \ created_by_subject into strict requester from bifurcate.tool_publications\n\
+    \      where owner_org_ref=active_org and slug='eighti-directory';\n    if requester=manager\
+    \ then\n      raise exception 'distinct manager required' using errcode='42501';\n\
+    \    end if;\n  else\n    requester:=manager;\n  end if;\n  plan:=jsonb_build_object('owner',active_org,'service',service_ref,'resolver',resolver_ref,\n\
+    \    'provider','https://eighti.service.re8ch.com','tool','tool://8iops/agent-directory',\n\
+    \    'scope','agents.read','definitionSha256',digest,'revision',1,'expected','absent');\n\
+    \  seal:=encode(sha256(convert_to((plan||jsonb_build_object('actor',requester))::text,'UTF8')),'hex');\n\
+    \  id:=left(seal,32);\n  pub:='toolpub_'||id;\n  plan:=plan||jsonb_build_object('planSha256',seal,'publicationRef',pub,'bindingRef','toolbind_'||id);\n\
+    \  if action='plan' then\n    if expected_plan is not null or exists(select 1\
+    \ from bifurcate.tool_publications\n        where owner_org_ref=active_org and\
+    \ slug='eighti-directory') then\n      raise exception 'requires absent publication'\
+    \ using errcode='23505';\n    end if;\n    return plan;\n  end if;\n  if expected_plan\
+    \ is distinct from seal then\n    raise exception 'stale publication plan' using\
+    \ errcode='42501';\n  end if;\n\n  if action='apply' then\n    insert into bifurcate.tool_publications(publication_ref,owner_org_ref,slug,display_name,created_by_subject)\n\
+    \      values(pub,active_org,'eighti-directory','8i Live Directory',requester)\n\
+    \      on conflict (owner_org_ref,slug) do nothing;\n    if found then\n     \
+    \ insert into bifurcate.tool_revisions(revision_ref,publication_ref,revision_number,definition,definition_sha256,created_by_subject)\n\
+    \        values('toolrev_'||id,pub,1,definition_input,digest,requester);\n   \
+    \   insert into bifurcate.tool_audiences(audience_ref,publication_ref,target_org_ref,audience_kind,requested_by_subject)\n\
+    \        values('toolaud_'||id,pub,active_org,'organization',requester);\n   \
+    \   insert into bifurcate.tool_installations(installation_ref,audience_ref,publication_ref,installed_org_ref,revision_ref,installed_by_subject)\n\
+    \        values('toolins_'||id,'toolaud_'||id,pub,active_org,'toolrev_'||id,requester);\n\
+    \      insert into bifurcate.tool_bindings(binding_ref,installation_ref,owner_org_ref,service_instance_ref,service_binding_ref,provider_kind)\n\
+    \        values('toolbind_'||id,'toolins_'||id,active_org,service_ref,resolver_ref,'openapi');\n\
+    \    end if;\n  end if;\n\n  select a.* into strict audience from bifurcate.tool_publications\
+    \ p\n    join bifurcate.tool_revisions r using(publication_ref)\n    join bifurcate.tool_audiences\
+    \ a using(publication_ref)\n    join bifurcate.tool_installations i using(publication_ref,revision_ref,audience_ref)\n\
+    \    join bifurcate.tool_bindings b using(installation_ref)\n    where p.publication_ref=pub\
+    \ and p.owner_org_ref=active_org and p.slug='eighti-directory'\n      and p.created_by_subject=requester\
+    \ and r.created_by_subject=requester\n      and p.lifecycle='draft' and r.lifecycle='draft'\
+    \ and r.revision_number=1\n      and r.definition=definition_input and r.definition_sha256=digest\
+    \ and r.revision_ref='toolrev_'||id\n      and a.target_org_ref=active_org and\
+    \ a.requested_by_subject=requester\n      and a.audience_kind='organization' and\
+    \ a.audience_ref='toolaud_'||id\n      and a.state in ('pending_approval','active')\n\
+    \      and i.installed_org_ref=active_org and i.installed_by_subject=requester\n\
+    \      and i.installation_ref='toolins_'||id and i.state='pending'\n      and\
+    \ b.owner_org_ref=active_org and b.binding_ref='toolbind_'||id and b.state='pending'\n\
+    \      and b.service_instance_ref=service_ref and b.service_binding_ref=resolver_ref\
+    \ and b.provider_kind='openapi'\n    for update;\n  if action='approve' then\n\
+    \    if audience.state='pending_approval' then\n      update bifurcate.tool_audiences\
+    \ set approved_by_subject=manager,approved_at=now(),state='active'\n        where\
+    \ audience_ref=audience.audience_ref returning * into strict audience;\n    elsif\
+    \ audience.approved_by_subject is distinct from manager then\n      raise exception\
+    \ 'reviewer conflict' using errcode='42501';\n    end if;\n  end if;\n  return\
+    \ plan||jsonb_build_object('audienceState',audience.state,'bindingState','pending');\n\
+    end $$;\nrevoke all on function bifurcate.directory_publication(text,uuid,text,text,jsonb,text,text)\n\
+    \  from public,billing_commerce_runtime;\ncommit;\n"
+immutable: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-publication-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-publication-v1
+        name: sql
+  activeDeadlineSeconds: 180
