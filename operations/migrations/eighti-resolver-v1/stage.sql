@@ -53,7 +53,7 @@ begin
       and not healthy and verified_at is null for update;
     if exists(select from billing.service_resources where service_ref=product.ref and id<>resource)
       then raise exception 'conflicting resource'; end if;
-    instance:='service://8iops/'||host_ref||product.path;
+    instance:='service://8iops/eighti-'||host_ref||replace(product.path,'/','-');
     resolver:='binding://8iops/'||resource::text;
     select b.binding_ref into registered from bifurcate.tool_bindings b
       join bifurcate.tool_installations i using(installation_ref)
