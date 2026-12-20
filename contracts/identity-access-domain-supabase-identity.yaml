@@ -66,6 +66,7 @@ spec:
     - supabase-tenant-agent-channel-v1
     - supabase-tenant-agent-directory-v1
     - supabase-tenant-agent-grants-v1
+    - supabase-tenant-agent-key-v1
     - supabase-tenant-runtime-contexts-v4
     - supabase-tenant-runtime-memberships-v1
     allowClusterScoped: false
@@ -89,6 +90,7 @@ spec:
     - batch/Job/supabase-identity/supabase-tenant-agent-channel-v1
     - batch/Job/supabase-identity/supabase-tenant-agent-directory-v1
     - batch/Job/supabase-identity/supabase-tenant-agent-grants-v1
+    - batch/Job/supabase-identity/supabase-tenant-agent-key-v1
     - core/ConfigMap/supabase-identity/supabase-harbor-membership-v1
     - core/ConfigMap/supabase-identity/supabase-harbor-membership-v2
     - core/ConfigMap/supabase-identity/supabase-harbor-membership-v3
@@ -105,6 +107,7 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-tenant-agent-channel-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-agent-directory-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-agent-grants-v1
+    - core/ConfigMap/supabase-identity/supabase-tenant-agent-key-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-runtime-contexts-v4
     - core/ConfigMap/supabase-identity/supabase-tenant-runtime-memberships-v1
     - core/ResourceQuota/supabase-identity/supabase-identity-quota
@@ -125,7 +128,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:21063007b268320d239a2e856533291c8d45d4c60cf47a40eaeadd8c59727027
+    digest: sha256:bea5eb60b238529d0d8e5e40d9269f3d9d52ccc8ca0afbff41fc0166850a181e
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

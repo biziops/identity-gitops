@@ -1412,6 +1412,64 @@ spec:
         name: sql
   ttlSecondsAfterFinished: 604800
 ---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-tenant-agent-key-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-identity-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: identity-owner
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-tenant-agent-key-v1
+        name: sql
+  ttlSecondsAfterFinished: 604800
+---
 apiVersion: v1
 data:
   admin-owner.sql: "begin;\nset local lock_timeout='3s';\nset local statement_timeout='20s';\n\
@@ -2641,6 +2699,74 @@ data:
 kind: ConfigMap
 metadata:
   name: supabase-tenant-agent-grants-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\n-- Enrollment is private, by reviewed public-key inventory\
+    \ only. No self-enrollment.\ncreate table core.agent_device_keys (\n key_id uuid\
+    \ primary key default gen_random_uuid(),\n subject_id uuid not null references\
+    \ auth.users(id),\n runtime_uid uuid not null,\n public_key text unique not null\
+    \ check(public_key ~ '^[A-Za-z0-9_-]{43}$'),\n member_generation timestamptz not\
+    \ null,\n valid_until timestamptz not null,\n revoked_at timestamptz,\n challenge\
+    \ text, deadline timestamptz, token_hash text unique, expires_at timestamptz\n\
+    );\ncreate unique index agent_device_owner on core.agent_device_keys(subject_id)\
+    \ where revoked_at is null;\ncreate unique index agent_device_runtime on core.agent_device_keys(runtime_uid)\
+    \ where revoked_at is null;\nalter table core.agent_device_keys owner to supabase_admin;\n\
+    revoke all on core.agent_device_keys from public,anon,authenticated,service_role;\n\
+    \n-- Rotate by revoking and inserting a fresh key, never by moving live tokens.\n\
+    create function core.agent_key_guard() returns trigger language plpgsql set search_path=pg_catalog,pg_temp\
+    \ as $$\nbegin\n if old.revoked_at is not null or\n    (new.key_id,new.subject_id,new.runtime_uid,new.public_key,new.member_generation,new.valid_until)\n\
+    \    is distinct from\n    (old.key_id,old.subject_id,old.runtime_uid,old.public_key,old.member_generation,old.valid_until)\n\
+    \ then raise exception 'immutable enrollment'; end if;\n return new;\nend $$;\n\
+    alter function core.agent_key_guard() owner to supabase_admin;\nrevoke all on\
+    \ function core.agent_key_guard() from public,anon,authenticated,service_role;\n\
+    create trigger guard_agent_key before update on core.agent_device_keys\n for each\
+    \ row execute function core.agent_key_guard();\n\ncreate view core.live_agent_device_keys\
+    \ as\n select k.* from core.agent_device_keys k\n join auth.users u on u.id=k.subject_id\
+    \ and u.deleted_at is null and u.email_confirmed_at is not null\n join core.organization_members\
+    \ m on m.user_id=k.subject_id and m.tenant_ref='re8ch'\n  and m.status='active'\
+    \ and m.updated_at=k.member_generation\n where k.revoked_at is null and k.valid_until>clock_timestamp()\n\
+    \ and not exists(select from core.organization_members where user_id=k.subject_id\
+    \ and tenant_ref='admin' and status='active')\n and not exists(select from core.managed_admin_agent_targets\
+    \ where user_id=k.subject_id);\nalter view core.live_agent_device_keys owner to\
+    \ supabase_admin;\nrevoke all on core.live_agent_device_keys from public,anon,authenticated,service_role;\n\
+    \ncreate function api.agent_key_challenge(p_key uuid)\nreturns jsonb language\
+    \ sql volatile security definer set search_path=pg_catalog,pg_temp as $$\n update\
+    \ core.agent_device_keys k set\n challenge=case when k.deadline>clock_timestamp()\
+    \ then k.challenge else\n  concat('userhub:centurion:re8ch:v1:',k.key_id,':',k.subject_id,':',k.runtime_uid,':',gen_random_uuid())\
+    \ end,\n deadline=case when k.deadline>clock_timestamp() then k.deadline else\
+    \ clock_timestamp()+interval '60 seconds' end\n where k.key_id=p_key and k.revoked_at\
+    \ is null and exists(select from core.live_agent_device_keys where key_id=p_key)\n\
+    \ returning jsonb_build_object('challenge',challenge)\n$$;\n\ncreate function\
+    \ api.agent_key_lookup(p_key uuid,p_challenge text)\nreturns jsonb language sql\
+    \ volatile security definer set search_path=pg_catalog,pg_temp as $$\n select\
+    \ jsonb_build_object('publicKey',public_key) from core.live_agent_device_keys\n\
+    \ where key_id=p_key and challenge=p_challenge and deadline>clock_timestamp()\n\
+    $$;\n\ncreate function api.agent_key_exchange(p_key uuid,p_challenge text,p_public\
+    \ text,p_hash text)\nreturns jsonb language sql volatile security definer set\
+    \ search_path=pg_catalog,pg_temp as $$\n update core.agent_device_keys k set challenge=null,\
+    \ deadline=null,token_hash=p_hash,\n expires_at=least(valid_until,clock_timestamp()+interval\
+    \ '5 minutes')\n where k.key_id=p_key and k.revoked_at is null and k.public_key=p_public\
+    \ and k.challenge=p_challenge\n and k.deadline>clock_timestamp() and p_hash ~\
+    \ '^[a-f0-9]{64}$'\n and exists(select from core.live_agent_device_keys where\
+    \ key_id=p_key)\n returning jsonb_build_object('expiresAt',expires_at)\n$$;\n\n\
+    create function api.agent_key_identity(p_hash text)\nreturns jsonb language sql\
+    \ volatile security definer set search_path=pg_catalog,pg_temp as $$\n select\
+    \ jsonb_build_object('userId',subject_id,'runtimeUID',runtime_uid,'organizationRef','re8ch',\n\
+    \  'audience','centurion','scope','agent:identity','expiresAt',expires_at)\n from\
+    \ core.live_agent_device_keys where token_hash=p_hash and expires_at>clock_timestamp()\n\
+    $$;\nalter function api.agent_key_challenge(uuid) owner to supabase_admin;\nalter\
+    \ function api.agent_key_lookup(uuid,text) owner to supabase_admin;\nalter function\
+    \ api.agent_key_exchange(uuid,text,text,text) owner to supabase_admin;\nalter\
+    \ function api.agent_key_identity(text) owner to supabase_admin;\nrevoke all on\
+    \ function api.agent_key_challenge(uuid),api.agent_key_lookup(uuid,text),\n api.agent_key_exchange(uuid,text,text,text),api.agent_key_identity(text)\
+    \ from public,anon,authenticated;\ngrant execute on function api.agent_key_challenge(uuid),api.agent_key_lookup(uuid,text),\n\
+    \ api.agent_key_exchange(uuid,text,text,text),api.agent_key_identity(text) to\
+    \ service_role;\nnotify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-tenant-agent-key-v1
   namespace: supabase-identity
 ---
 apiVersion: v1
