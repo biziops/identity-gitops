@@ -5,9 +5,11 @@ export PGHOST="$(mktemp -d /tmp/eighti.XXXXXXXX)" PGDATABASE=postgres
 trap 'pg_ctl -D "$PGHOST/db" -m immediate stop >/dev/null && rm -rf "$PGHOST"' EXIT
 initdb -D "$PGHOST/db" -A trust >/dev/null
 pg_ctl -D "$PGHOST/db" -o "-k $PGHOST -c listen_addresses=''" -l "$PGHOST/log" start
+createdb re8ch_billing
+export PGDATABASE=re8ch_billing
 sql() { psql -Xq -v ON_ERROR_STOP=1 "$@"; }
 {
-  echo 'create role re8ch_billing_owner; grant create on database postgres to re8ch_billing_owner; set role re8ch_billing_owner; create schema billing;
+  echo 'create role re8ch_billing_owner; grant create on database re8ch_billing to re8ch_billing_owner; set role re8ch_billing_owner; create schema billing;
     create table billing.accounts(id uuid primary key default gen_random_uuid(),owner_kind text,owner_ref text,unit text);'
   sed -n '/^create table billing.services (/,/^);/p' sql/055_billing*
   sed -n '/^create table billing.price_versions (/,/^);/p; /^create table billing.price_components (/,/^);/p' sql/055_billing*
@@ -31,7 +33,11 @@ SQL
  sed -n '/^create view native_ledger.market /,/^grant select,insert/p' sql/098_billing_market.sql
 } | sql
 python3 -c "import runpy;print(runpy.run_path('operations/migrations/eighti-services-v1/release.py')['render']())" | sql
-sql -f sql/112_billing_eighti_subscriptions.sql
+sql -c 'create role supabase_admin; grant re8ch_billing_owner to supabase_admin with inherit false, set true;'
+{
+ echo 'set session authorization supabase_admin;'
+ python3 -c "import yaml; print(next(yaml.safe_load_all(open('clusters/re8ch/eighti-subscription.yaml')))['data']['migration.sql'])"
+} | sql
 sql <<'SQL'
 insert into billing.accounts(owner_kind,owner_ref,unit) values('organization','re8ch','CREDITS'),('organization','8iops','CREDITS');
 do $$
