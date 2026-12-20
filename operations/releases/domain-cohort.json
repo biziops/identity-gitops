@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 171,
+  "sourceObjects": 173,
   "releases": [
     {
       "name": "identity-access-domain-auth",
@@ -29,7 +29,7 @@
     {
       "name": "identity-access-domain-supabase-identity",
       "namespace": "supabase-identity",
-      "objects": 55,
+      "objects": 57,
       "contract": "contracts/identity-access-domain-supabase-identity.yaml"
     },
     {
@@ -39,7 +39,7 @@
       "contract": "contracts/identity-access-domain-supabase-pg-re8ch.yaml"
     }
   ],
-  "publishableObjects": 165,
+  "publishableObjects": 167,
   "deferred": [
     {
       "identity": "batch/Job/supabase-identity/supabase-identity-broker-groups-v2",
