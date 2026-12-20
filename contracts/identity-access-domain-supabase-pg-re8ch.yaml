@@ -34,6 +34,7 @@ spec:
     - billing-catalog-provider-v1
     - billing-catalog-publication-v1
     - billing-eighti-confirm-v1
+    - billing-eighti-health-v1
     - billing-eighti-install-v2
     - billing-eighti-meta-v1
     - billing-eighti-read-v1
@@ -45,7 +46,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:713dd299b325d57830dc54b887b3d3860a287cc508af78fa4438eed017136078
+    digest: sha256:6000195bcb1d5ae1ea8fbcbedd8847a61a1a8df274f9624e9f18b89710d85528
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
