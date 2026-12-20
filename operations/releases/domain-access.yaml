@@ -854,10 +854,12 @@ rules:
   - billing-catalog-native-mcp-v1
   - billing-catalog-provider-v1
   - billing-catalog-publication-v1
+  - billing-eighti-confirm-v1
   - billing-eighti-install-v2
   - billing-eighti-meta-v1
   - billing-eighti-read-v1
   - billing-eighti-resolver-v1
+  - billing-eighti-resolver-v2
   - billing-eighti-services-v1
   - billing-eighti-subscription-v1
   verbs:
@@ -881,10 +883,12 @@ rules:
   - billing-catalog-native-mcp-v1
   - billing-catalog-provider-v1
   - billing-catalog-publication-v1
+  - billing-eighti-confirm-v1
   - billing-eighti-install-v2
   - billing-eighti-meta-v1
   - billing-eighti-read-v1
   - billing-eighti-resolver-v1
+  - billing-eighti-resolver-v2
   - billing-eighti-services-v1
   - billing-eighti-subscription-v1
   - ssa-state-identity-access-domain-supabase-pg-re8ch
