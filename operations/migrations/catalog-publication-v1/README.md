@@ -11,3 +11,15 @@ Use the existing Billing migration owner in a serializable transaction. Supply t
 The installation and binding remain pending and the revision stays draft. Verify the actual installation, endpoint and delegated caller before a separate supplier decision on readiness and publication. Continue with catalog-provider-v1 and Commerce review only after verified readiness. Commerce requires separate same-organization owner review configuration before a requester may confirm their own registration.
 
 Run python3 operations/migrations/catalog-public-v1/verify_local.py against disposable PostgreSQL binaries. The runner applies this migration twice.
+
+## Read-only tool catalog
+
+Generate tool-catalog.json with the 8iops/agent-gitops #1218 generator
+(ad502046413d3d288230f973b25f6d40a55c857e) using --catalog and the reviewed
+provider audience. Confirm the matching provider revision before rollout.
+Use bifurcate.tool_catalog_publication with the same plan, apply and approve
+sequence. It pins tool://8iops/tool-catalog to catalog.read and GET /v1/catalog.
+Register a separate verified resolver for this exact service. The supplier
+must serialize changes for a given organization. Neither function activates
+a live binding or grants access to other organizations. Validate delegated
+access to the caller's own organization and denial after withdrawal separately.
