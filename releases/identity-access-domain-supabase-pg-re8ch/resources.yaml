@@ -689,6 +689,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-inbox-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-inbox-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-eighti-install-v2
   namespace: supabase-pg-re8ch
 spec:
@@ -1960,6 +2036,79 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-eighti-health-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='10s';\n\
+    -- UserHub verifies the UUID subject. Do not infer it from the public alias.\n\
+    WITH expected(id,alias) AS (VALUES\n ('a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd'::uuid,'aurora'),\n\
+    \ ('789281c2-4061-4e77-b9fd-39d7cec19a86'::uuid,'eclipse'),\n ('01c1f48a-4dbb-41c3-b40f-91eaf95601d3'::uuid,'magnetar'),\n\
+    \ ('684ba73e-9b76-4304-a596-b1b79369503c'::uuid,'nebula'),\n ('c0205824-f743-4fb2-829e-fc5787c37332'::uuid,'pulsar'),\n\
+    \ ('45904ee8-df18-48f2-b5aa-0366a8631a47'::uuid,'quasar'),\n ('c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82'::uuid,'redshift'),\n\
+    \ ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris'),\n ('89231e9b-a323-4034-80a3-c04e068269f7'::uuid,'supernova'),\n\
+    \ ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith')\n)\nSELECT jsonb_object_agg(e.alias,e.id)\
+    \ AS accounts\nFROM expected e\nJOIN core.managed_admin_agent_targets t ON t.user_id=e.id\
+    \ AND t.email=e.alias||'@re8ch.com'\nJOIN auth.users u ON u.id=t.user_id AND lower(u.email)=t.email\n\
+    JOIN core.organization_members m ON m.user_id=u.id AND m.tenant_ref='re8ch'\n\
+    JOIN core.organizations o USING (tenant_ref)\nWHERE m.status='active' AND o.status='active'\
+    \ AND u.deleted_at IS NULL\n AND (u.banned_until IS NULL OR u.banned_until<=now())\n\
+    HAVING count(*)=10 AND count(DISTINCT e.id)=10 AND count(DISTINCT e.alias)=10\n\
+    \\gset\nCOMMIT;\n\\connect re8ch_billing\nBEGIN ISOLATION LEVEL SERIALIZABLE;\n\
+    SET LOCAL lock_timeout='3s';\nSET LOCAL statement_timeout='20s';\nSELECT pg_advisory_xact_lock(732846103);\n\
+    DO $$\nBEGIN\n IF current_user<>'supabase_admin' OR current_database()<>'re8ch_billing'\
+    \ OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET')\n    OR NOT\
+    \ pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR (SELECT\
+    \ nspowner FROM pg_namespace WHERE nspname='eighti') IS DISTINCT FROM 'eighti_owner'::regrole\n\
+    \    OR EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\n\
+    \       WHERE n.nspname='eighti' AND c.relname IN ('inbox_routes','inbox_grants','inbox_messages','inbox_pending'))\n\
+    \ THEN RAISE EXCEPTION 'unexpected supplier, role, or prior inbox installation';\
+    \ END IF;\nEND $$;\nGRANT eighti_owner TO CURRENT_USER WITH ADMIN FALSE, INHERIT\
+    \ FALSE, SET TRUE GRANTED BY CURRENT_USER;\nSET LOCAL ROLE eighti_owner;\nCREATE\
+    \ TABLE IF NOT EXISTS eighti.inbox_routes (\n tenant text NOT NULL, route_ref\
+    \ text NOT NULL, recipient text NOT NULL,\n thread_ref text NOT NULL, expires_at\
+    \ timestamptz NOT NULL,\n agent_ref text NOT NULL CHECK (btrim(agent_ref) <> ''),\n\
+    \ route_kind text NOT NULL CHECK (route_kind IN ('agent','thread')),\n label text\
+    \ NOT NULL CHECK (length(label) BETWEEN 1 AND 120),\n CHECK ((route_kind='agent'\
+    \ AND thread_ref='') OR (route_kind='thread' AND btrim(thread_ref)<>'')),\n CHECK\
+    \ (length(route_ref) BETWEEN 1 AND 128),\n PRIMARY KEY (tenant, route_ref), UNIQUE\
+    \ (tenant, route_ref, recipient, thread_ref)\n);\nCREATE TABLE IF NOT EXISTS eighti.inbox_grants\
+    \ (\n tenant text NOT NULL, route_ref text NOT NULL, sender text NOT NULL, expires_at\
+    \ timestamptz NOT NULL,\n PRIMARY KEY (tenant, route_ref, sender),\n FOREIGN KEY\
+    \ (tenant, route_ref) REFERENCES eighti.inbox_routes\n);\nCREATE TABLE IF NOT\
+    \ EXISTS eighti.inbox_messages (\n message_ref text PRIMARY KEY, tenant text NOT\
+    \ NULL, sender text NOT NULL,\n request_key text NOT NULL, route_ref text NOT\
+    \ NULL, recipient text NOT NULL,\n thread_ref text NOT NULL, body text NOT NULL,\
+    \ reply_to text REFERENCES eighti.inbox_messages(message_ref), created_at timestamptz\
+    \ NOT NULL DEFAULT now(),\n acked_at timestamptz, UNIQUE (tenant, sender, request_key),\n\
+    \ FOREIGN KEY (tenant, route_ref, recipient, thread_ref)\n REFERENCES eighti.inbox_routes\
+    \ (tenant, route_ref, recipient, thread_ref)\n);\nCREATE INDEX IF NOT EXISTS inbox_pending\
+    \ ON eighti.inbox_messages\n (tenant, recipient, route_ref, created_at, message_ref)\
+    \ WHERE acked_at IS NULL;\n\nREVOKE ALL ON eighti.inbox_routes,eighti.inbox_grants,eighti.inbox_messages\
+    \ FROM PUBLIC,eighti_runtime;\nGRANT SELECT ON eighti.inbox_routes,eighti.inbox_grants\
+    \ TO eighti_runtime;\nGRANT SELECT,INSERT,UPDATE(acked_at) ON eighti.inbox_messages\
+    \ TO eighti_runtime;\nINSERT INTO eighti.inbox_routes(tenant,route_ref,recipient,thread_ref,expires_at,agent_ref,route_kind,label)\n\
+    \ SELECT 're8ch','direct:centurion-'||alias,subject,'',now()+interval '168 hours',\n\
+    \        'centurion-'||alias,'agent',initcap(alias)\n FROM jsonb_each_text(:'accounts'::jsonb)\
+    \ AS account(alias,subject);\nINSERT INTO eighti.inbox_grants(tenant,route_ref,sender,expires_at)\n\
+    \ SELECT a.tenant,a.route_ref,b.recipient,a.expires_at FROM eighti.inbox_routes\
+    \ a\n JOIN eighti.inbox_routes b ON a.tenant=b.tenant AND a.recipient<>b.recipient\n\
+    \ WHERE a.tenant='re8ch' AND a.agent_ref IN ('centurion-aurora','centurion-eclipse')\n\
+    \ AND b.agent_ref IN ('centurion-aurora','centurion-eclipse');\nDO $$\nBEGIN\n\
+    \ IF (SELECT count(*) FROM eighti.inbox_routes)<>10 OR (SELECT count(*) FROM eighti.inbox_grants)<>2\n\
+    \    OR EXISTS(SELECT FROM eighti.inbox_messages)\n    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_routes','INSERT,UPDATE,DELETE')\n\
+    \    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_grants','INSERT,UPDATE,DELETE')\n\
+    \    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_messages','UPDATE,DELETE')\n\
+    \    OR NOT has_column_privilege('mcp_catalog_runtime','eighti.inbox_messages','acked_at','UPDATE')\n\
+    \ THEN RAISE EXCEPTION 'inbox grants differ'; END IF;\nEND $$;\nRESET ROLE;\n\
+    REVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\nDO $$\nBEGIN\n\
+    \ IF pg_has_role('eighti_owner','SET') THEN RAISE EXCEPTION 'residual owner access';\
+    \ END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-inbox-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
