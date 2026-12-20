@@ -53,6 +53,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-identity/supabase-tenant-agent-directory-v1",
     "batch/Job/supabase-identity/supabase-tenant-agent-channel-v1",
     "batch/Job/supabase-identity/supabase-tenant-agent-key-v1",
+    "batch/Job/supabase-identity/supabase-tenant-agent-enrollment-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-approval-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-eighti-meta-v1",
     "batch/Job/supabase-identity/supabase-harbor-membership-v1",
