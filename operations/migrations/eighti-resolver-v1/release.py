@@ -17,9 +17,11 @@ def render():
 if __name__ == '__main__':
     cluster = ROOT / 'clusters/re8ch'
     cm, job = yaml.safe_load_all((cluster / 'catalog-migration.yaml').read_text())
-    name = 'billing-eighti-resolver-v1'
-    for obj in (cm, job):
-        obj['metadata']['name'] = name
-    job['spec']['template']['spec']['volumes'][0]['configMap']['name'] = name
     cm['data']['migration.sql'] = render()
-    (cluster / 'eighti-resolver.yaml').write_text(yaml.safe_dump_all([cm, job], sort_keys=False))
+    # A terminal Job cannot be retried by applying the same name.
+    for version, filename in [('v1', 'eighti-resolver.yaml'), ('v2', 'eighti-resolver-v2.yaml')]:
+        name = f'billing-eighti-resolver-{version}'
+        for obj in (cm, job):
+            obj['metadata']['name'] = name
+        job['spec']['template']['spec']['volumes'][0]['configMap']['name'] = name
+        (cluster / filename).write_text(yaml.safe_dump_all([cm, job], sort_keys=False))

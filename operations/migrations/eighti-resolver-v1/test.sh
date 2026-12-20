@@ -50,3 +50,5 @@ sql -f "$PGHOST/stage.sql" -f "$PGHOST/stage.sql"
 test "$(sql -Atc "select count(distinct service_binding_ref) from bifurcate.tool_bindings where state='pending'")" = 2
 test "$(sql -Atc 'select count(*) from billing.service_resources where not healthy and verified_at is null')" = 2
 test "$(sql -Atc "select count(*) from bifurcate.tool_audiences where state='pending_approval'")" = 2
+# The Commerce submission RPC accepts a single lowercase slug beneath the organization.
+test "$(sql -Atc "select count(distinct service_instance_ref) from bifurcate.tool_bindings where service_instance_ref ~ '^service://8iops/[a-z][a-z0-9-]{0,127}$'")" = 2

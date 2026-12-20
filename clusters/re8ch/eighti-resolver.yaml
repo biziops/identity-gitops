@@ -79,7 +79,7 @@ data:
     \      and provider_kind='bifurcate' and provider_ref=provider and resource_class=product.class\n\
     \      and not healthy and verified_at is null for update;\n    if exists(select\
     \ from billing.service_resources where service_ref=product.ref and id<>resource)\n\
-    \      then raise exception 'conflicting resource'; end if;\n    instance:='service://8iops/'||host_ref||product.path;\n\
+    \      then raise exception 'conflicting resource'; end if;\n    instance:='service://8iops/eighti-'||host_ref||replace(product.path,'/','-');\n\
     \    resolver:='binding://8iops/'||resource::text;\n    select b.binding_ref into\
     \ registered from bifurcate.tool_bindings b\n      join bifurcate.tool_installations\
     \ i using(installation_ref)\n      join bifurcate.tool_publications p using(publication_ref)\n\
