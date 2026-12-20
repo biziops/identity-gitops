@@ -5,6 +5,7 @@ resources:
 - invocation-rest.yaml
 - eighti-confirm.yaml
 - eighti-health.yaml
+- eighti-inbox.yaml
 - eighti-install.yaml
 - eighti-meta.yaml
 - eighti-read.yaml

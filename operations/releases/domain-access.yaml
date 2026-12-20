@@ -863,6 +863,7 @@ rules:
   - billing-catalog-publication-v1
   - billing-eighti-confirm-v1
   - billing-eighti-health-v1
+  - billing-eighti-inbox-v1
   - billing-eighti-install-v2
   - billing-eighti-meta-v1
   - billing-eighti-read-v1
@@ -894,6 +895,7 @@ rules:
   - billing-catalog-publication-v1
   - billing-eighti-confirm-v1
   - billing-eighti-health-v1
+  - billing-eighti-inbox-v1
   - billing-eighti-install-v2
   - billing-eighti-meta-v1
   - billing-eighti-read-v1
