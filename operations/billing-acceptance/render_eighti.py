@@ -12,7 +12,18 @@ def render():
     # match both signed digests again at runtime, before opening the token.
     check_window()
     authorize(snapshot())
+    return signed_template()
+
+
+def signed_template():
+    """A locked workload still requires the audited, expiring private projection."""
     script = Path(__file__).with_name('eighti_receipt.py').read_text()
+    approved = {
+        '8iops/agent-runtime.v1': 'fe23441731f13e1b9b19a7e356d53f9186c30f08de9a031cae8038748716984f',
+        '8iops/tool-catalog.v1': '7e8a0ece0c561f9cf9ea65cd56838b990525f087bd2b848121c5c389bd8f5ec0',
+    }
+    script = script.replace('APPROVED = {}', 'APPROVED = ' + repr(approved))
+    script = script.replace('EXPIRES = 0', "EXPIRES = int(Path('/run/approval/expires').read_text())")
     container = {
         'name': 'deliver',
         'image': 'python:3.13-alpine@sha256:540c7d91f98ff6880174c40e99067bf5941eb54d818a7a5e094d188b196a934d',
@@ -34,7 +45,7 @@ def render():
             {'name': 'identity', 'projected': {'sources': [{'serviceAccountToken': {
                 'path': 'token', 'audience': 're8ch-usage', 'expirationSeconds': 600}}]}},
             {'name': 'approval', 'secret': {'secretName': NAME, 'items': [
-                {'key': 'receipts.json', 'path': 'receipts.json'}]}},
+                {'key': 'receipts.json', 'path': 'receipts.json'}, {'key': 'expires', 'path': 'expires'}]}},
         ],
     }
     return {'apiVersion': 'batch/v1', 'kind': 'Job',
