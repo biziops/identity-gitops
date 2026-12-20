@@ -34,11 +34,12 @@ spec:
     - billing-catalog-publication-v1
     - billing-eighti-install-v2
     - billing-eighti-meta-v1
+    - billing-eighti-services-v1
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:0875ce930dc62ac15f336e58c14b6ef4d1108656c1e91d6c0b300ff74d3e9481
+    digest: sha256:06fe735e4af9535d0e651b6dab83a467b324e25e4ec154417f8365bfdd38a1dc
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

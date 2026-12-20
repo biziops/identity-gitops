@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1']
+MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1', 'billing-eighti-services-v1']
 
 
 def test_active_root_contains_only_owned_products():
@@ -85,3 +85,14 @@ def test_local_display_names_use_a_portable_null_guard():
         pattern = properties['displayName']['pattern']
         assert pattern == r'^[^\x00]*$'  # Supported by the Go and ECMAScript regex engines.
         assert re.fullmatch(pattern, 'Agent') and not re.fullmatch(pattern, 'A\x00B')
+
+
+def test_eighti_service_batch_is_exact():
+    import runpy
+    source = ROOT / 'operations/migrations/eighti-services-v1/release.py'
+    cm, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/eighti-services.yaml').read_text())
+    assert cm['immutable'] is True
+    assert cm['data'] == {'migration.sql': runpy.run_path(str(source))['render']()}
+    _, expected = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
+    expected['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
+    assert job['spec'] == expected['spec']

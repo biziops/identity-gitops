@@ -11,7 +11,6 @@ sql() { psql -Xq -v ON_ERROR_STOP=1 "$@"; }
     create table billing.accounts(id uuid primary key default gen_random_uuid(),owner_kind text,owner_ref text,unit text);'
   sed -n '/^create table billing.services (/,/^);/p' sql/055_billing*
   sed -n '/^create table billing.price_versions (/,/^);/p; /^create table billing.price_components (/,/^);/p' sql/055_billing*
-  sed -n '/^create function billing.service_interfaces_valid/,/^create function payment_api/{ /^create function payment_api/!p; }' sql/109_billing*
   echo "create table billing.purchase_rates(currency text,credits_numerator int,minor_denominator int,effective_at timestamptz);
         insert into billing.purchase_rates values ('CNY',2,1,now());"
 } | sql
@@ -21,8 +20,26 @@ reject() {
   if sql -f "$1" 2>"$PGHOST/error"; then exit 1; fi
   grep -q "$2" "$PGHOST/error"
 }
+batch="$PGHOST/installer.sql"
+python3 -c "import runpy;print(runpy.run_path('operations/migrations/eighti-services-v1/release.py')['render']())" > "$batch"
+sql -c "create schema payment_api authorization re8ch_billing_owner; create role payment_app_rw;
+ set role re8ch_billing_owner; create function billing.tenant_can_manage(text,text[]) returns boolean language sql as 'select false';"
+reject "$batch" 'one minor unit'
+test "$(sql -Atc 'select count(*) from billing.services')" = 0
+sql -c 'update billing.purchase_rates set credits_numerator=1'
+sql -f "$batch" -f "$batch"
+test "$(sql -Atc "select count(*) from billing.services where lifecycle='paused' and not provider_healthy")" = 2
+sql -c 'alter table billing.services add column interface_source text'
+reject "$batch" 'partial or incompatible'
+sql -c 'alter table billing.services drop column interface_source'
+sql -f sql/109_billing_service_interfaces.sql -f "$batch"
+sql -c 'truncate billing.services cascade'
+sql -f "$batch" -f "$batch"
+test "$(sql -Atc "select count(*) from billing.services where jsonb_array_length(interfaces)=1")" = 2
+sql -c 'truncate billing.services cascade; update billing.purchase_rates set credits_numerator=2'
 sql -c "insert into billing.services(service_ref,owner_tenant_ref,service_kind,name,endpoint_ref,pricing_mode)
 values('8iops/tool-catalog.v1','re8ch','platform','unrelated','keep','metered')"
+reject "$batch" "partial 8i installation"
 reject "$register" 'registration conflict'
 test "$(sql -Atc "select owner_tenant_ref from billing.services")" = re8ch
 sql -c "delete from billing.services where endpoint_ref='keep'"
