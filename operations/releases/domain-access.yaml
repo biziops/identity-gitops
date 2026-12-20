@@ -852,6 +852,7 @@ rules:
   - billing-catalog-eighti-meta-v1
   - billing-catalog-invocation-v1
   - billing-catalog-native-mcp-v1
+  - billing-catalog-openapi-grant-v1
   - billing-catalog-provider-v1
   - billing-catalog-publication-v1
   - billing-eighti-confirm-v1
@@ -882,6 +883,7 @@ rules:
   - billing-catalog-eighti-meta-v1
   - billing-catalog-invocation-v1
   - billing-catalog-native-mcp-v1
+  - billing-catalog-openapi-grant-v1
   - billing-catalog-provider-v1
   - billing-catalog-publication-v1
   - billing-eighti-confirm-v1

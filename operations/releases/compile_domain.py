@@ -60,6 +60,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-identity/supabase-harbor-membership-v4",
     "batch/Job/supabase-pg-re8ch/billing-catalog-invocation-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-native-mcp-v1",
+    "batch/Job/supabase-pg-re8ch/billing-catalog-openapi-grant-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-provider-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-publication-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-confirm-v1",
