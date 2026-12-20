@@ -264,6 +264,8 @@ func route(event nuclio.Event) nuclio.Response {
 		return v2MetaCallback(event, strings.TrimPrefix(path, "/v2/platform/callback/"))
 	case strings.HasPrefix(path, "/v2/privacy/"):
 		return v2Privacy(event, path)
+	case method == "POST" && path == "/v2/agent-session/key/enrollment":
+		return agentKeyEnrollment(event)
 	case method == "POST" && (path == "/v2/agent-session/key/challenge" || path == "/v2/agent-session/key/login"):
 		return agentKeyLogin(event, path)
 	case method == "POST" && path == "/v2/agent-session/authorize":
