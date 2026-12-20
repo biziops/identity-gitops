@@ -76,7 +76,7 @@ begin
     and s.service_kind='software' and s.pricing_mode='metered'
     and x.provider_kind='bifurcate' and x.provider_ref='bifurcate://8iops/'||host_ref||product.path
     and x.resource_class=split_part(product.ref,'/',2) and not x.healthy and x.verified_at is null
-    and b.owner_org_ref='8iops' and b.service_instance_ref='service://8iops/'||host_ref||product.path
+    and b.owner_org_ref='8iops' and b.service_instance_ref='service://8iops/eighti-'||host_ref||replace(product.path,'/','-')
     and b.state='ready' and b.revoked_at is null and i.state='installed' and i.removed_at is null
     and a.state='active' and a.target_org_ref='8iops' and a.revoked_at is null
     and a.approved_by_subject=current_setting('supplier.actor')::uuid
