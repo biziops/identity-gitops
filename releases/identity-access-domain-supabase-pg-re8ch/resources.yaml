@@ -1031,9 +1031,8 @@ data:
     \ is distinct from digest then\n    raise exception 'invalid publication contract'\
     \ using errcode='42501';\n  end if;\n\n  if action='approve' then\n    select\
     \ created_by_subject into strict requester from bifurcate.tool_publications\n\
-    \      where owner_org_ref=active_org and slug='eighti-directory';\n    if requester=manager\
-    \ then\n      raise exception 'distinct manager required' using errcode='42501';\n\
-    \    end if;\n  else\n    requester:=manager;\n  end if;\n  plan:=jsonb_build_object('owner',active_org,'service',service_ref,'resolver',resolver_ref,\n\
+    \      where owner_org_ref=active_org and slug='eighti-directory';\n  else\n \
+    \   requester:=manager;\n  end if;\n  plan:=jsonb_build_object('owner',active_org,'service',service_ref,'resolver',resolver_ref,\n\
     \    'provider','https://eighti.service.re8ch.com','tool','tool://8iops/agent-directory',\n\
     \    'scope','agents.read','definitionSha256',digest,'revision',1,'expected','absent');\n\
     \  seal:=encode(sha256(convert_to((plan||jsonb_build_object('actor',requester))::text,'UTF8')),'hex');\n\
