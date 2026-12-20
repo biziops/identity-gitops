@@ -40,11 +40,12 @@ spec:
     - billing-eighti-resolver-v1
     - billing-eighti-resolver-v2
     - billing-eighti-services-v1
+    - billing-eighti-subscription-v1
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:c923e5b5f964e0fa6842326f32355e003738fe27f137552c3cc0ff2a8378d3ff
+    digest: sha256:ba9f94ceae00906f8170a9b06457c13dc329915f40929ff1be38920aba84da65
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

@@ -11,6 +11,7 @@ resources:
 - eighti-resolver.yaml
 - eighti-resolver-v2.yaml
 - eighti-services.yaml
+- eighti-subscription.yaml
 - catalog-invocation.yaml
 - catalog-native-mcp.yaml
 - catalog-provider.yaml

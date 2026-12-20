@@ -1083,6 +1083,82 @@ spec:
           name: billing-eighti-services-v1
         name: sql
 ---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-subscription-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-subscription-v1
+        name: sql
+---
 apiVersion: v1
 data:
   migration.sql: "begin;\nset local role re8ch_billing_migrator;\n-- Tenant choice\
@@ -2338,4 +2414,105 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-eighti-services-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "do $$begin\n if current_database()<>'re8ch_billing' or current_user<>'supabase_admin'\
+    \ or pg_is_in_recovery()\n then raise exception 'unexpected subscription target';\
+    \ end if;\nend$$;\n-- Customer acceptance through api.catalog_reserve and api.catalog_confirm.\n\
+    -- Keep positive-price escrow and transfer invariants intact.\nbegin transaction\
+    \ isolation level serializable;\nset local lock_timeout='3s';\nset local role\
+    \ re8ch_billing_owner;\n\ndo $$begin\n if not exists(select from pg_proc where\
+    \ oid='native_ledger.market_dispatch()'::regprocedure\n    and proowner=current_user::regrole\
+    \ and md5(prosrc)='dfc3051d2c813f21a13885750e034026')\n then raise exception 'unexpected\
+    \ market dispatch revision'; end if;\nend$$;\n\ncreate table billing.eighti_subscription_intents\
+    \ (\n id uuid primary key default gen_random_uuid(),\n account_id uuid not null\
+    \ references billing.accounts(id),\n actor uuid not null,\n service_ref text not\
+    \ null references billing.services(service_ref)\n   check (service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1')),\n\
+    \ price_version_id uuid not null references billing.price_versions(id),\n scope_hash\
+    \ text not null check (scope_hash ~ '^[0-9a-f]{64}$'),\n expires_at timestamptz\
+    \ not null,\n idempotency_key text not null check (length(idempotency_key) between\
+    \ 8 and 100 and btrim(idempotency_key)=idempotency_key),\n subscription_id uuid\
+    \ unique references billing.subscriptions(id),\n unique(account_id,idempotency_key)\n\
+    );\nrevoke all on billing.eighti_subscription_intents from public,anon,authenticated,service_role,biziops_ledger_writer;\n\
+    \ncreate unique index eighti_re8ch_active_subscription on billing.subscriptions(service_ref)\n\
+    \ where consumer_tenant_ref='re8ch' and status='active'\n and service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1');\n\
+    \ncreate function billing.eighti_subscription(p_actor uuid,p_tenant text,op text,a\
+    \ jsonb)\nreturns jsonb language plpgsql set search_path=pg_catalog,pg_temp as\
+    \ $$\ndeclare\n i billing.eighti_subscription_intents;\n v_price uuid;\n v_sub\
+    \ uuid;\nbegin\n if p_actor is null or p_tenant is distinct from 're8ch' then\
+    \ raise insufficient_privilege; end if;\n if op='reserve' then\n  i.account_id:=(a->>0)::uuid;\n\
+    \  i.service_ref:=a->>1;\n  i.scope_hash:=a->>2;\n  i.expires_at:=(a->>3)::timestamptz;\n\
+    \  i.idempotency_key:=a->>4;\n  perform pg_advisory_xact_lock(hashtextextended('billing-quote:'||i.account_id::text||':'||i.idempotency_key,0));\n\
+    \  if exists(select from billing.service_quotes where account_id=i.account_id\
+    \ and idempotency_key=i.idempotency_key)\n    then raise unique_violation; end\
+    \ if;\n elsif op='confirm' then\n  select * into strict i from billing.eighti_subscription_intents\
+    \ where id=(a->>0)::uuid for update;\n  if i.actor<>p_actor then raise insufficient_privilege;\
+    \ end if;\n else raise invalid_parameter_value;\n end if;\n if not exists(select\
+    \ from billing.accounts where id=i.account_id and owner_kind='organization'\n\
+    \       and owner_ref=p_tenant and unit='CREDITS') then raise insufficient_privilege;\
+    \ end if;\n if i.expires_at is null or i.expires_at<=now() or i.expires_at>now()+interval\
+    \ '1 hour'\n   then raise invalid_parameter_value; end if;\n select p.id into\
+    \ strict v_price from billing.services s\n join lateral (select * from billing.price_versions\
+    \ where service_ref=s.service_ref and effective_at<=now()\n               order\
+    \ by effective_at desc limit 1) p on true\n join lateral (select * from billing.purchase_rates\
+    \ where currency='CNY' and effective_at<=now()\n               order by effective_at\
+    \ desc limit 1) r on true\n join billing.price_components c on c.price_version_id=p.id\n\
+    \ where s.service_ref=i.service_ref and s.owner_tenant_ref='8iops' and s.pricing_mode='metered'\n\
+    \   and s.lifecycle='published' and s.provider_healthy\n   and s.endpoint_ref='https://eighti.service.re8ch.com'||case\
+    \ i.service_ref\n       when '8iops/agent-runtime.v1' then '/v1/agents' when '8iops/tool-catalog.v1'\
+    \ then '/v1/catalog' end\n   and p.currency='CNY' and p.fixed_amount_minor is\
+    \ null\n   and p.source_ref='catalog/'||s.service_ref||'/successful-call-v1'\n\
+    \   and r.credits_numerator=r.minor_denominator and r.credits_numerator>0\n  \
+    \ and c.meter_code='successful_calls' and c.bundle_quantity=1 and c.amount_minor=1\
+    \ and c.display_unit='call'\n   and (select count(*) from billing.price_components\
+    \ where price_version_id=p.id)=1\n   and not exists(select from billing.service_dependencies\
+    \ where service_ref=i.service_ref and relationship in ('requires','bundles'))\n\
+    \ for share of s;\n if op='reserve' then\n  insert into billing.eighti_subscription_intents\
+    \ as t\n    (account_id,actor,service_ref,price_version_id,scope_hash,expires_at,idempotency_key)\n\
+    \   values(i.account_id,p_actor,i.service_ref,v_price,i.scope_hash,i.expires_at,i.idempotency_key)\n\
+    \   on conflict (account_id,idempotency_key) do update set idempotency_key=excluded.idempotency_key\n\
+    \     where (t.actor,t.service_ref,t.price_version_id,t.scope_hash,t.expires_at)=\n\
+    \      (excluded.actor,excluded.service_ref,excluded.price_version_id,excluded.scope_hash,excluded.expires_at)\n\
+    \   returning * into i;\n  if not found then raise unique_violation; end if;\n\
+    \ elsif i.price_version_id<>v_price then raise exception 'metered tariff changed';\n\
+    \ elsif i.subscription_id is null then\n  insert into billing.subscriptions(consumer_tenant_ref,account_id,service_ref,status)\n\
+    \   values(p_tenant,i.account_id,i.service_ref,'active') returning id into v_sub;\n\
+    \  insert into billing.entitlements(subscription_id,service_ref,status,starts_at)\
+    \ values(v_sub,i.service_ref,'active',now());\n  update billing.eighti_subscription_intents\
+    \ set subscription_id=v_sub where id=i.id returning * into i;\n end if;\n if i.subscription_id\
+    \ is not null and not exists(\n   select from billing.subscriptions s join billing.entitlements\
+    \ e on e.subscription_id=s.id and e.service_ref=s.service_ref\n   where s.id=i.subscription_id\
+    \ and s.account_id=i.account_id and s.consumer_tenant_ref=p_tenant\n   and s.service_ref=i.service_ref\
+    \ and s.status='active' and e.status='active'\n   and s.starts_at<=now() and e.starts_at<=now()\
+    \ and (s.ends_at is null or s.ends_at>now()) and (e.ends_at is null or e.ends_at>now()))\n\
+    \ then raise exception 'inactive metered subscription'; end if;\n return (to_jsonb(i)-'actor')||jsonb_build_object('status',case\
+    \ when i.subscription_id is null then 'reserved' else 'settled' end,\n    'amount_minor',0,'credits_amount',0,'pricing_mode','metered','meter_code','successful_calls','credits_per_call',1);\n\
+    end$$;\nrevoke all on function billing.eighti_subscription(uuid,text,text,jsonb)\
+    \ from public,anon,authenticated,service_role,biziops_ledger_writer;\n\ncreate\
+    \ or replace function native_ledger.market_dispatch() returns trigger language\
+    \ plpgsql\nsecurity definer set search_path=pg_catalog,pg_temp as $$\ndeclare\
+    \ scope text[]:=array_remove(array[new.tenant],null); a jsonb:=new.args;\nbegin\n\
+    \ if new.actor is null then raise insufficient_privilege; end if;\n if (case new.op\n\
+    \     when 'reserve' then a->>1 in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1')\n\
+    \     when 'confirm' then exists(select from billing.eighti_subscription_intents\
+    \ where id=(a->>0)::uuid)\n     else false end) then\n  new.result:=billing.eighti_subscription(new.actor,new.tenant,new.op,a);\n\
+    \  return new;\n end if;\n case new.op\n when 'orders' then new.result:=commerce_api.order_list(new.actor);\n\
+    \ when 'order' then new.result:=commerce_api.order_get(new.actor,(a->>0)::uuid);\n\
+    \ when 'services' then new.result:=payment_api.billing_services_list(new.actor,scope);\n\
+    \ when 'subscriptions' then new.result:=payment_api.billing_catalog_subscriptions(new.actor,scope,new.tenant);\n\
+    \ when 'usage' then new.result:=payment_api.billing_catalog_usage(new.actor,scope,new.tenant);\n\
+    \ when 'earnings' then new.result:=payment_api.billing_catalog_earnings(new.actor,scope,new.tenant);\n\
+    \ when 'reserve' then\n  if (a->>3) is null or (a->>3)::timestamptz>now()+interval\
+    \ '1 day' then\n   raise invalid_parameter_value; end if;\n  if exists(select\
+    \ from billing.eighti_subscription_intents where account_id=(a->>0)::uuid and\
+    \ idempotency_key=a->>4)\n    then raise unique_violation; end if;\n  new.result:=payment_api.billing_service_quote_reserve_idempotent(\n\
+    \   (a->>0)::uuid,new.actor,scope,a->>1,a->>2,(a->>3)::timestamptz,a->>4);\n when\
+    \ 'confirm' then\n  new.result:=payment_api.billing_service_quote_finish((a->>0)::uuid,new.actor,scope,true);\n\
+    \ else raise insufficient_privilege;\n end case;\n return new;\nend$$;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-subscription-v1
   namespace: supabase-pg-re8ch
