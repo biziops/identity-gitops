@@ -62,7 +62,7 @@ spec:
         - name: ghcr-re8ch
       containers:
         - name: gateway
-          image: ghcr.io/biziops/pg-identity@sha256:0ce1dcf46c2597dcb1db783af999f83c95fef23bc7495d406dfa887dba5f6981
+          image: ghcr.io/biziops/pg-identity@sha256:e82b471368061a1fa47cfe8359b5f3eddf7cfeab64831bdd76194cca94773a99
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

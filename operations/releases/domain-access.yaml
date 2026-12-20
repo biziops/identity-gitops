@@ -677,6 +677,7 @@ rules:
   - supabase-tenant-agent-channel-v1
   - supabase-tenant-agent-directory-v1
   - supabase-tenant-agent-grants-v1
+  - supabase-tenant-agent-key-v1
   verbs:
   - get
   - patch
@@ -709,6 +710,7 @@ rules:
   - supabase-tenant-agent-channel-v1
   - supabase-tenant-agent-directory-v1
   - supabase-tenant-agent-grants-v1
+  - supabase-tenant-agent-key-v1
   - supabase-tenant-runtime-contexts-v4
   - supabase-tenant-runtime-memberships-v1
   verbs:

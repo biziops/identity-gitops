@@ -27,6 +27,7 @@ resources:
 - tenant-agent-grants.yaml
 - tenant-agent-directory.yaml
 - tenant-agent-channel.yaml
+- tenant-agent-key.yaml
 - harbor-membership.yaml
 - harbor-self-review.yaml
 - harbor-manager-session.yaml
