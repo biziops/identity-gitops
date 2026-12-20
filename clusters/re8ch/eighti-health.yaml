@@ -1,0 +1,186 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-eighti-health-v1
+  namespace: supabase-pg-re8ch
+data:
+  migration.sql: "-- The supplier installation must verify the pinned customer host\
+    \ before dispatch.\n\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    begin isolation level repeatable read read only;\nset local statement_timeout='10s';\n\
+    select min(m.user_id::text) as manager from core.organization_members m\n join\
+    \ core.organizations o using(tenant_ref)\n join auth.users u on u.id=m.user_id\n\
+    \ left join core.user_active_organizations a on a.user_id=m.user_id\n where m.tenant_ref='8iops'\
+    \ and o.status='active' and o.kind='enterprise'\n   and m.role in ('admin','owner')\
+    \ and m.status='active'\n   and u.deleted_at is null and (u.banned_until is null\
+    \ or u.banned_until<=now())\n having count(*)=1 and count(*) filter(where a.tenant_ref='8iops')=1\n\
+    \\gset\ncommit;\n\\connect re8ch_billing\nbegin isolation level serializable;\n\
+    set local lock_timeout='3s';\nset local statement_timeout='15s';\ndo $$\nbegin\n\
+    \ if current_user <> 'supabase_admin' or current_database()<>'re8ch_billing'\n\
+    \   or pg_has_role('eighti_owner','SET') then raise exception 'wrong supplier';\
+    \ end if;\nend $$;\ngrant eighti_owner to current_user with admin false, inherit\
+    \ false, set true granted by current_user;\nset local role eighti_owner;\n-- Keep\
+    \ only references and timing; no identities or response bodies leave the owner\
+    \ role.\nselect set_config('supplier.receipts',coalesce(jsonb_agg(to_jsonb(t)),'[]')::text,true)\
+    \ as receipts\nfrom (\n select u.service_ref,u.binding_ref,u.revision_ref,o.path,max(o.finished_at)\
+    \ as observed\n from eighti.delegated_read_usage u join eighti.operations o using(operation_id)\n\
+    \ where u.tenant='8iops' and u.owner_org='8iops' and o.tenant=u.tenant\n  and\
+    \ u.meter_code='successful_calls' and u.quantity=1\n  and o.method='GET' and o.path\
+    \ in ('/v1/agents','/v1/catalog') and o.state='Completed' and o.status=200\n \
+    \ and o.response->>'operationId'=o.operation_id and o.response#>>'{result,organizationRef}'='8iops'\n\
+    \  and o.finished_at between now()-interval '30 minutes' and now()\n  and u.observed_at\
+    \ between now()-interval '30 minutes' and now()\n group by u.service_ref,u.binding_ref,u.revision_ref,o.path\n\
+    ) t\n\\gset\nreset role;\nrevoke eighti_owner from current_user granted by current_user;\n\
+    do $$ begin\n if pg_has_role('eighti_owner','SET') then raise exception 'unexpected\
+    \ role'; end if;\nend $$;\nset local role re8ch_billing_migrator;\nselect set_config('supplier.actor',\
+    \ :'manager', true) as actor\n\\gset\ndo $health$\ndeclare\n host_ref constant\
+    \ text:='11ed99fa27956f04891c3e2c3fb4d506d3ab1a97e87a5441fa1ab326e26a5433';\n\
+    \ product record;\n resource uuid;\n checked timestamptz;\nbegin\n for product\
+    \ in select * from (values\n  ('8iops/agent-runtime.v1','/v1/agents',$dir${\"\
+    allowedScopes\": [\"agents.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Live Directory\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/agents\": {\"get\": {\"operationId\": \"list_agents\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"agents\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    activityCategory\": {\"type\": \"string\"}, \"agentRef\": {\"type\": \"string\"\
+    }, \"avatarUrl\": {\"type\": \"string\"}, \"displayName\": {\"type\": \"string\"\
+    }, \"expiresAt\": {\"format\": \"date-time\", \"type\": \"string\"}, \"heartbeatAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}, \"state\": {\"enum\": [\"\
+    idle\", \"working\", \"waiting\", \"degraded\", \"offline\"]}, \"statusStartedAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}}, \"required\": [\"activityCategory\"\
+    , \"agentRef\", \"displayName\", \"expiresAt\", \"heartbeatAt\", \"state\", \"\
+    statusStartedAt\"], \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\"\
+    : {\"type\": \"string\"}}, \"required\": [\"organizationRef\", \"agents\"], \"\
+    type\": \"object\"}}, \"required\": [\"operationId\", \"result\"], \"type\": \"\
+    object\"}}}, \"description\": \"Organization directory\"}}, \"summary\": \"List\
+    \ live agents in the authenticated active organization\", \"x-native-operation-id\"\
+    : \"listAgents\", \"x-re8ch-scopes\": [\"agents.read\"]}}}, \"security\": [{\"\
+    bearerAuth\": []}], \"servers\": [{\"url\": \"https://eighti.service.re8ch.com\"\
+    }]}, \"providerAudience\": \"https://eighti.service.re8ch.com\", \"toolRef\":\
+    \ \"tool://8iops/agent-directory\"}$dir$::jsonb),\n  ('8iops/tool-catalog.v1','/v1/catalog',$cat${\"\
+    allowedScopes\": [\"catalog.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Tool Catalog\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/catalog\": {\"get\": {\"operationId\": \"list_catalog\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"items\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    definition\": {\"type\": \"object\"}, \"inputSchema\": {\"type\": \"object\"},\
+    \ \"ownerOrganization\": {\"type\": \"string\"}, \"revision\": {\"type\": \"string\"\
+    }, \"sequence\": {\"type\": \"integer\"}, \"serverRef\": {\"type\": \"string\"\
+    }, \"toolName\": {\"type\": \"string\"}}, \"required\": [\"serverRef\", \"ownerOrganization\"\
+    , \"revision\", \"sequence\", \"toolName\", \"inputSchema\", \"definition\"],\
+    \ \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\": {\"type\"\
+    : \"string\"}}, \"required\": [\"organizationRef\", \"items\"], \"type\": \"object\"\
+    }}, \"required\": [\"operationId\", \"result\"], \"type\": \"object\"}}}, \"description\"\
+    : \"Organization directory\"}}, \"summary\": \"List tools visible to the active\
+    \ organization\", \"x-native-operation-id\": \"listCatalog\", \"x-re8ch-scopes\"\
+    : [\"catalog.read\"]}}}, \"security\": [{\"bearerAuth\": []}], \"servers\": [{\"\
+    url\": \"https://eighti.service.re8ch.com\"}]}, \"providerAudience\": \"https://eighti.service.re8ch.com\"\
+    , \"toolRef\": \"tool://8iops/tool-catalog\"}$cat$::jsonb)\n ) as t(ref,path,doc)\n\
+    \ loop\n  select x.id,e.observed into strict resource,checked\n   from billing.services\
+    \ s join billing.service_resources x using(service_ref)\n   join bifurcate.tool_bindings\
+    \ b on b.service_binding_ref='binding://8iops/'||x.id::text\n   join bifurcate.tool_installations\
+    \ i using(installation_ref)\n   join bifurcate.tool_revisions r using(publication_ref,revision_ref)\n\
+    \   join bifurcate.tool_audiences a using(publication_ref,audience_ref)\n   join\
+    \ bifurcate_api.active_openapi_operations('8iops') op on op.binding_ref=b.binding_ref\n\
+    \     and op.revision_ref=i.revision_ref\n   join jsonb_to_recordset(current_setting('supplier.receipts')::jsonb)\n\
+    \     as e(service_ref text,binding_ref text,revision_ref text,path text,observed\
+    \ timestamptz)\n     on e.service_ref=s.service_ref and e.binding_ref=b.binding_ref\
+    \ and e.revision_ref=i.revision_ref\n     and e.path=op.path and e.observed>=b.ready_at\n\
+    \   where s.service_ref=product.ref and s.owner_tenant_ref='8iops' and s.lifecycle='paused'\n\
+    \    and s.endpoint_ref='https://eighti.service.re8ch.com'||product.path and not\
+    \ s.provider_healthy\n    and s.service_kind='software' and s.pricing_mode='metered'\n\
+    \    and x.provider_kind='bifurcate' and x.provider_ref='bifurcate://8iops/'||host_ref||product.path\n\
+    \    and x.resource_class=split_part(product.ref,'/',2) and not x.healthy and\
+    \ x.verified_at is null\n    and b.owner_org_ref='8iops' and b.service_instance_ref='service://8iops/'||host_ref||product.path\n\
+    \    and b.state='ready' and b.revoked_at is null and i.state='installed' and\
+    \ i.removed_at is null\n    and a.state='active' and a.target_org_ref='8iops'\
+    \ and a.revoked_at is null\n    and a.approved_by_subject=current_setting('supplier.actor')::uuid\n\
+    \    and r.definition=product.doc and op.owner_org_ref='8iops'\n    and op.path=product.path\
+    \ and op.method='get' and op.scopes=product.doc->'allowedScopes'\n    and op.audience=product.doc->>'providerAudience'\
+    \ and op.tool_ref=product.doc->>'toolRef'\n    and op.definition_sha256=r.definition_sha256\n\
+    \    for update of s,x,b,i,r,a;\n  if exists(select from billing.service_resources\
+    \ where service_ref=product.ref and id<>resource)\n    then raise exception 'conflicting\
+    \ resource'; end if;\n  update billing.service_resources set healthy=true,verified_at=checked\
+    \ where id=resource;\n end loop;\nend $health$;\ncommit;\n"
+immutable: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-health-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-health-v1
+        name: sql
+  activeDeadlineSeconds: 180
