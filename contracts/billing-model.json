@@ -735,6 +735,10 @@
     "sql/112_billing_eighti_subscriptions.sql": {
       "scope": "billing-structural",
       "reason": "Use authenticated native market approval for metered subscriptions without fixed-price transfers or balance mutations."
+    },
+    "sql/113_identity_agent_key.sql": {
+      "scope": "outside-billing",
+      "reason": "UserHub native Agent proof and identity session only. No billing or model privileges."
     }
   }
 }
