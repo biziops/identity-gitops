@@ -8,6 +8,7 @@ resources:
 - eighti-meta.yaml
 - eighti-read.yaml
 - eighti-resolver.yaml
+- eighti-resolver-v2.yaml
 - eighti-services.yaml
 - catalog-invocation.yaml
 - catalog-native-mcp.yaml

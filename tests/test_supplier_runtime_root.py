@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1', 'billing-eighti-read-v1', 'billing-eighti-resolver-v1', 'billing-eighti-services-v1']
+MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1', 'billing-eighti-read-v1', 'billing-eighti-resolver-v1', 'billing-eighti-resolver-v2', 'billing-eighti-services-v1']
 
 
 def test_active_root_contains_only_owned_products():
@@ -129,3 +129,10 @@ def test_eighti_confirm_batch_is_exact():
     _, expected = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
     expected['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
     assert job['spec'] == expected['spec']
+
+
+def test_resolver_retry_changes_only_job_and_configmap_names():
+    old = (ROOT / 'clusters/re8ch/eighti-resolver.yaml').read_text()
+    retry = (ROOT / 'clusters/re8ch/eighti-resolver-v2.yaml').read_text()
+    assert retry == old.replace('billing-eighti-resolver-v1', 'billing-eighti-resolver-v2')
+    assert list(yaml.safe_load_all(retry))[0]['data'] == list(yaml.safe_load_all(old))[0]['data']

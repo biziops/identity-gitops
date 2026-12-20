@@ -859,6 +859,7 @@ rules:
   - billing-eighti-meta-v1
   - billing-eighti-read-v1
   - billing-eighti-resolver-v1
+  - billing-eighti-resolver-v2
   - billing-eighti-services-v1
   verbs:
   - get
@@ -886,6 +887,7 @@ rules:
   - billing-eighti-meta-v1
   - billing-eighti-read-v1
   - billing-eighti-resolver-v1
+  - billing-eighti-resolver-v2
   - billing-eighti-services-v1
   - ssa-state-identity-access-domain-supabase-pg-re8ch
   verbs:
