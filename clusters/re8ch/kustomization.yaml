@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - supplier-runtime.yaml
 - invocation-rest.yaml
+- eighti-confirm.yaml
 - eighti-install.yaml
 - eighti-meta.yaml
 - eighti-read.yaml
