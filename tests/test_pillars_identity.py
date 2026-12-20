@@ -32,6 +32,7 @@ def test_staged_pillars_installation():
     assert auth["ports"] == [{"name": "http", "containerPort": 9999}]
     env = {entry["name"]: entry for entry in auth["env"]}
     assert len(env) == len(auth["env"])
+    assert env["PORT"]["value"] == "9999"
     for name in ["API_EXTERNAL_URL", "GOTRUE_JWT_ISSUER"]:
         assert env[name]["value"] == "https://db-rw.pilrs.org/auth/v1"
     assert env["GOTRUE_EXPERIMENTAL_PROVIDER_LINKING_DOMAINS"]["value"] == (
