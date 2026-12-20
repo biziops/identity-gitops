@@ -5,6 +5,7 @@ resources:
 - invocation-rest.yaml
 - eighti-install.yaml
 - eighti-meta.yaml
+- eighti-read.yaml
 - eighti-resolver.yaml
 - eighti-services.yaml
 - catalog-invocation.yaml

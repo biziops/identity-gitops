@@ -64,6 +64,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-pg-re8ch/billing-catalog-publication-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-install-v2",
     "batch/Job/supabase-pg-re8ch/billing-eighti-meta-v1",
+    "batch/Job/supabase-pg-re8ch/billing-eighti-read-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-resolver-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-services-v1",
     "batch/Job/supabase-billing/biziops-invocation-rotation-verify-v2",
