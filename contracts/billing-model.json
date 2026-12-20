@@ -76,7 +76,8 @@
     "sql/110_billing_siren_observer.sql": "0f9e79b0e6e4cf8b77d7631e73667168defb3ab0a1934016bf7dd81c15894df8",
     "operations/migrations/siren-observer-v1/tariff.sql": "4e9381ff9690573b19c3d2fdb9c5fc596cb32d1aad7b81d6c067cf909ca1c8af",
     "sql/111_billing_eighti_services.sql": "3473fae61f54877da12e6e9d009c8514889107098e42993cdfc03aec3ce68ade",
-    "operations/migrations/eighti-services-v1/tariff.sql": "6c403178c03d564b783282c972d6497a03733a776ad1f42c60722aca770d27c4"
+    "operations/migrations/eighti-services-v1/tariff.sql": "6c403178c03d564b783282c972d6497a03733a776ad1f42c60722aca770d27c4",
+    "sql/112_billing_eighti_subscriptions.sql": "9e0b3179ffcf2b268e8181da0e73fe241ecd88c1e359d0096e643bde333ff4ae"
   },
   "invariants": [
     {
@@ -211,7 +212,8 @@
         "sql/079_billing_exact_credit_rationals.sql",
         "sql/080_billing_pool_treasury.sql",
         "sql/081_billing_gnucash_schema.sql",
-        "sql/082_billing_gnucash_cutover.sql"
+        "sql/082_billing_gnucash_cutover.sql",
+        "sql/112_billing_eighti_subscriptions.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -248,7 +250,8 @@
         "sql/087_service_metering.sql",
         "sql/088_catalog_books.sql",
         "sql/089_personal_journal.sql",
-        "sql/090_service_statements.sql"
+        "sql/090_service_statements.sql",
+        "sql/112_billing_eighti_subscriptions.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -728,6 +731,10 @@
     "sql/111_billing_eighti_services.sql": {
       "scope": "billing-structural",
       "reason": "Register two paused 8iops software listings, without provider readiness or consumer grants."
+    },
+    "sql/112_billing_eighti_subscriptions.sql": {
+      "scope": "billing-structural",
+      "reason": "Use authenticated native market approval for metered subscriptions without fixed-price transfers or balance mutations."
     }
   }
 }
