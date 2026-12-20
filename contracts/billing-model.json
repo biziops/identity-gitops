@@ -739,6 +739,10 @@
     "sql/113_identity_agent_key.sql": {
       "scope": "outside-billing",
       "reason": "UserHub native Agent proof and identity session only. No billing or model privileges."
+    },
+    "sql/114_identity_agent_enrollment.sql": {
+      "scope": "outside-billing",
+      "reason": "Subject and organization owner approval for identity-only Agent keys. No billing or model privileges."
     }
   }
 }
