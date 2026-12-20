@@ -30,6 +30,7 @@ spec:
     - billing-catalog-eighti-meta-v1
     - billing-catalog-invocation-v1
     - billing-catalog-native-mcp-v1
+    - billing-catalog-openapi-grant-v1
     - billing-catalog-provider-v1
     - billing-catalog-publication-v1
     - billing-eighti-confirm-v1
@@ -44,7 +45,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:12e1e91f02b04c3d8d7156b96c52d203508b7407697852e4b63b1d25fb1f1c27
+    digest: sha256:713dd299b325d57830dc54b887b3d3860a287cc508af78fa4438eed017136078
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

@@ -13,6 +13,7 @@ resources:
 - eighti-subscription.yaml
 - catalog-invocation.yaml
 - catalog-native-mcp.yaml
+- catalog-openapi-grant.yaml
 - catalog-provider.yaml
 - catalog-publication.yaml
 - catalog-approval.yaml

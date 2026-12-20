@@ -309,6 +309,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-openapi-grant-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-openapi-grant-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-catalog-provider-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -1430,6 +1506,29 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-catalog-native-mcp-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "BEGIN;\nSET LOCAL lock_timeout='3s';\nSET LOCAL statement_timeout='15s';\n\
+    DO $$\nBEGIN\n IF current_database()<>'re8ch_billing' OR current_user<>'supabase_admin'\
+    \ OR pg_is_in_recovery()\n    OR NOT EXISTS (\n      SELECT FROM pg_proc WHERE\
+    \ oid='bifurcate_api.active_openapi_operations(text)'::regprocedure\n      AND\
+    \ proowner='re8ch_catalog_owner'::regrole AND prosecdef\n      AND proconfig=ARRAY['search_path=pg_catalog,\
+    \ pg_temp']\n      AND encode(sha256(convert_to(prosrc,'UTF8')),'hex')='2253c246fa5e4fa7f10184c034b0489ffa510c92c5ec4b5e763a77a48a425b3b')\n\
+    \    OR NOT has_schema_privilege('mcp_catalog_runtime','bifurcate_api','USAGE')\n\
+    \    OR NOT has_table_privilege('mcp_catalog_runtime','bifurcate.active_mcp_catalog','SELECT')\n\
+    \    OR NOT has_function_privilege(current_user,'bifurcate_api.active_openapi_operations(text)','EXECUTE\
+    \ WITH GRANT OPTION')\n THEN RAISE EXCEPTION 'unexpected Catalog authority or\
+    \ projection'; END IF;\nEND $$;\nGRANT EXECUTE ON FUNCTION bifurcate_api.active_openapi_operations(text)\
+    \ TO mcp_catalog_runtime;\nDO $$ BEGIN\n IF NOT has_function_privilege('mcp_catalog_runtime','bifurcate_api.active_openapi_operations(text)','EXECUTE')\n\
+    \    OR has_function_privilege('mcp_catalog_runtime','bifurcate_api.active_openapi_operations(text)','EXECUTE\
+    \ WITH GRANT OPTION')\n THEN RAISE EXCEPTION 'Catalog runtime grant mismatch';\
+    \ END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-openapi-grant-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
