@@ -667,6 +667,7 @@ rules:
   resources:
   - jobs
   resourceNames:
+  - supabase-centurion-retire-v1
   - supabase-harbor-membership-v1
   - supabase-harbor-membership-v2
   - supabase-harbor-membership-v3
@@ -695,6 +696,7 @@ rules:
   - configmaps
   resourceNames:
   - ssa-state-identity-access-domain-supabase-identity
+  - supabase-centurion-retire-v1
   - supabase-harbor-membership-v1
   - supabase-harbor-membership-v2
   - supabase-harbor-membership-v3

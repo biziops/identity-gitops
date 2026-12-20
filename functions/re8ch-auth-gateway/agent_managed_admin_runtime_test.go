@@ -177,6 +177,8 @@ func TestManagedPlatformSessionNeverAutoCreatesEntitlement(t *testing.T) {
 	for _, mode := range []string{"active", "unsealed", "expired", "wrong-session"} {
 		t.Run(mode, func(t *testing.T) {
 			m := managedTestMeta()
+			// Use an administrator outside the retired Centurion inventory.
+			m.UserID = "53c76433-43ad-48da-9638-2d2ccc40d41e"
 			sid := "cccccccc-0000-0000-0000-000000000001"
 			b, _ := json.Marshal(map[string]string{"session_id": sid})
 			access := "header." + base64.RawURLEncoding.EncodeToString(b) + ".signature"

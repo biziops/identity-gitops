@@ -29,6 +29,7 @@ resources:
 - tenant-agent-channel.yaml
 - tenant-agent-key.yaml
 - tenant-agent-enrollment.yaml
+- centurion-retire.yaml
 - harbor-membership.yaml
 - harbor-self-review.yaml
 - harbor-manager-session.yaml

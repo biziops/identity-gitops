@@ -52,7 +52,7 @@ func TestAgentEnrollment(t *testing.T) {
 }
 
 func TestEnrollmentForwardsOnlyCallerSession(t *testing.T) {
-	const subject = "00000000-0000-4000-8000-000000000001"
+	const subject = "a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd"
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer fixture" || r.Header.Get("X-RE8CH-Custody-Service-Token") != "" {
 			t.Error("wrong credential")
@@ -80,5 +80,24 @@ func TestEnrollmentForwardsOnlyCallerSession(t *testing.T) {
 	resp := agentKeyEnrollment(&testEvent{method: "POST", body: body, headers: map[string]string{"Authorization": "Bearer fixture"}})
 	if resp.StatusCode != 200 {
 		t.Errorf("status %d", resp.StatusCode)
+	}
+}
+
+func TestCenturionDoesNotUseManagedSessions(t *testing.T) {
+	for _, id := range []string{
+		"a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd",
+		"789281c2-4061-4e77-b9fd-39d7cec19a86",
+		"01c1f48a-4dbb-41c3-b40f-91eaf95601d3",
+		"684ba73e-9b76-4304-a596-b1b79369503c",
+		"c0205824-f743-4fb2-829e-fc5787c37332",
+		"45904ee8-df18-48f2-b5aa-0366a8631a47",
+		"c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82",
+		"8336188a-26d4-4f98-98e8-04a4afda6bd3",
+		"89231e9b-a323-4034-80a3-c04e068269f7",
+		"719d72b1-ce78-467a-9cdf-76c852ebf379",
+	} {
+		if managedAdminAgentCanonical(id) {
+			t.Fatal("retired account routed to managed administrator sessions")
+		}
 	}
 }

@@ -743,6 +743,14 @@
     "sql/114_identity_agent_enrollment.sql": {
       "scope": "outside-billing",
       "reason": "Subject and organization owner approval for identity-only Agent keys. No billing or model privileges."
+    },
+    "sql/115_centurion_auth_owner.sql": {
+      "scope": "outside-billing",
+      "reason": "Expire legacy sessions for the fixed Centurion roster."
+    },
+    "sql/115_centurion_retire.sql": {
+      "scope": "outside-billing",
+      "reason": "Retire managed administrator access without changing billing or model grants."
     }
   }
 }
