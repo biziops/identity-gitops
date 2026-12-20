@@ -32,6 +32,7 @@ spec:
     - billing-catalog-native-mcp-v1
     - billing-catalog-provider-v1
     - billing-catalog-publication-v1
+    - billing-eighti-confirm-v1
     - billing-eighti-install-v2
     - billing-eighti-meta-v1
     - billing-eighti-read-v1
@@ -42,7 +43,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:8f90e92006e634b10ca6316076cddb8599fc64b4c99f19cdc7f4fd95b316057d
+    digest: sha256:bf699d245419df19568e3102268f0d96162a68519b4801ef1edda896ac07d658
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
