@@ -41,6 +41,20 @@ def components(html, lang, home):
     return nav, footer
 
 
+def with_footer(html, lang, footer):
+    if '<re8ch-footer ' in html:
+        return html
+    options = re.search(r"""language-options=(['"])(.*?)\1""", html)[2]
+    original = escape(unescape(options))
+    footer = re.sub(r'language-options="[^"]*"', lambda _: f'language-options="{original}"', footer)
+    assets = (f'<link rel="stylesheet" href="{ASSETS}/re8ch-footer.css">'
+              f'<script defer src="{ASSETS}/re8ch-footer.js"></script>')
+    page = html.replace('</head>', assets + '</head>', 1).replace('</body>', footer + '</body>', 1)
+    if page.count('<re8ch-footer ') != 1 or page.count('re8ch-footer.js') != 1:
+        raise ValueError(f'Invalid product footer in {lang}')
+    return page
+
+
 def recovery(root, nav, footer, home):
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -152,6 +166,7 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
         index = root / home.strip('/') / 'index.html'
         html = index.read_text()
         nav, footer = components(html, lang, home)
+        html = with_footer(html, lang, footer)
         page = f"""<!doctype html>
 <html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -172,7 +187,8 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
         if f'href="/updates/{lang}/"' not in html:
             if '</main>' not in html:
                 raise ValueError(str(index))
-            index.write_text(html.replace('</main>',link+'</main>',1))
+            html = html.replace('</main>',link+'</main>',1)
+        index.write_text(html)
         if f'<loc>{url}</loc>' not in xml:
             xml = xml.replace('</urlset>', f'<url><loc>{url}</loc></url>\n</urlset>')
     ElementTree.fromstring(xml)
