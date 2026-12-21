@@ -55,19 +55,25 @@ A participant who is both consumer and provider sees both sides in one tree.
 Account tree with balances for the period. Returns every account in scope, including
 placeholders, ordered parent before child. `opening` is the balance before `p_start`,
 `debit`/`credit` the period movement, `closing` the balance before `p_end`.
-`subtotal` is the closing balance including descendants, or `null` when descendants
-use different units. `register` is false for placeholders.
+Amounts are the account's own, excluding children; `subtotal` additionally gives the
+closing balance including descendants (or `null` when descendants use different units),
+which the client may also compute. `register` is false for placeholders.
 
-## `book_register(p_account, p_start, p_end, p_query, p_kinds, p_cursor, p_limit)`
+## `book_register(p_scope, p_account, p_start, p_end, p_filter, p_cursor, p_limit)`
 
-GnuCash-style register of one account (from `book_accounts`, any `register` account).
-Newest first. `p_query` matches description, number, source reference and counterparty
-label (case-insensitive substring, at most 100 characters). `p_kinds` filters by
-transaction kind (`purchase`, `reserve`, `release`, `settle`, `refund`, `usage`,
-`adjustment`, `exchange`, `posting`). `p_cursor` is `null` for the first page, then the
-previous `next`. `p_limit` defaults to 50, at most 200. `balance` is the running
-balance after the row, computed over the whole account, not the filtered page.
-`count` is the number of rows matching the filter. `reconcile` is GnuCash's `n`, `c` or `y`.
+GnuCash-style register. `p_account` is a `register` account from `book_accounts`, or
+`null` to search the whole scope. Newest first. `p_filter` is an object:
+`q` matches description, number, source reference and counterparty label
+(case-insensitive substring, at most 100 characters); `kinds` filters by transaction
+kind (`purchase`, `reserve`, `release`, `settle`, `refund`, `usage`, `adjustment`,
+`exchange`, `posting`); `reconcile` is a subset of `n`, `c`, `y`. `p_cursor` is `null`
+for the first page, then the previous `next`. `p_limit` defaults to 50, at most 200.
+Each item is one split: `tx`, `split`, `account`, `other` (the counterparty: `id` or
+`null`, `label`, `type`, and `count` of other splits; a multi-split transaction shows
+`count > 1` and the label `多个科目`), `debit`, `credit`, `unit`, `scale`, `reconcile`.
+`balance` is the running balance after the row over the whole account, not the
+filtered page, and is `null` in a scope-wide search. `count` is the number of rows
+matching the filter.
 
 ## `book_transaction(p_transaction)`
 
@@ -82,12 +88,20 @@ an original and its refunds, the quota, the Catalog order and the service.
 
 `p_kind`: `income`, `balance`, `cash`, `trial`, `ledger`. `p_pivot` (`account` or
 `service`) applies to `income`. Reports are computed in the database from the same
-splits as `book_accounts`; they are grouped per unit (`sections`) and never sum
-across units. `status` reports pending settlements, unpriced devices and missing cost
-coverage; when any are present the report is an estimate and says so.
-`cash` covers only funds-pool receipts and payments; internal Credit movement is not
-cash. `ledger` is the general ledger: per account, opening, each posting and closing,
-paginated with `next` like the register.
+splits as `book_accounts`. Every kind returns one generic table so the client renders
+all of them alike:
+
+`{kind, pivot, scope, start, end, columns:[{key,label}], rows:[{id?, code?, name,
+depth, role, unit, scale, values:{<column key>: atoms|null}}], checks:[{label, ok}],
+notes:[...], status:{estimate, pending, unpriced, gaps}, next}`
+
+`role` is `section`, `account`, `subtotal` or `total`. Rows of different units are
+never summed into one total; each unit gets its own subtotal and total rows. `checks`
+carry the reconciliations (trial debits equal credits per unit; balance ties to
+income). `status.estimate` is true when settlements are pending, devices are unpriced
+or cost coverage has gaps. `cash` covers only funds-pool receipts and payments;
+internal Credit movement is not cash. `ledger` (general ledger) lists per account the
+opening, each posting and the closing, paginated with `next`.
 
 ## Acceptance (SQL tests)
 
