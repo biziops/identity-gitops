@@ -103,3 +103,8 @@ sql -c "create table pre118 as select id,billing.gnc_balance(id) balance from bi
 PGOPTIONS="-c role=installer" sql -f ../sql/118_billing_chart_roles.sql
 sql -f tests/chart_roles.sql
 sql -d native_identity -v buyer_wallet="$buyer" -v seller_wallet="$seller" -f tests/book.sql
+sql -d native_identity <<'SQL'
+set role installer;
+\ir ../sql/119_identity_native_ledger_errors.sql
+SQL
+if [ -n "${NATIVE_LEDGER_LIVE:-}" ]; then bash tests/native_ledger_live.sh; fi

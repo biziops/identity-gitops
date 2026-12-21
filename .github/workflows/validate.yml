@@ -25,10 +25,16 @@ jobs:
       - name: Verify empty SQL install, recovery and upstream session lifecycle
         if: github.event_name == 'pull_request'
         run: |
-          if git diff --quiet HEAD^ HEAD -- postgres/ tests/native_sql_live.py tests/identity_users_live_contract.py tests/test_sql_install.py sql/; then exit 0; fi
+          if git diff --quiet HEAD^ HEAD -- postgres/ tests/native_sql_live.py tests/identity_users_live_contract.py tests/test_sql_install.py sql/ openapi/native-ledger.json contracts/native-ledger.responses.json tests/native_ledger_hooks.py; then exit 0; fi
           PATH="$(pg_config --bindir):$PATH"
           export PATH DOCKER_CONFIG
           DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
+          # Native ledger contract on a live PostgREST over the disposable split fixture (#517).
+          curl -fsSLo "$RUNNER_TEMP/postgrest.tar.xz" https://github.com/PostgREST/postgrest/releases/download/v14.12/postgrest-v14.12-linux-static-x86-64.tar.xz
+          echo "086e1ce85b597cd69d8e0ed0969abdecb4bc63572eaa63b162c6cfda993c0487  $RUNNER_TEMP/postgrest.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/postgrest.tar.xz" -C "$RUNNER_TEMP"
+          python3 -m venv "$RUNNER_TEMP/st" && "$RUNNER_TEMP/st/bin/pip" install -q 'schemathesis==4.29.1'
+          export PGRST_BIN="$RUNNER_TEMP/postgrest" SCHEMATHESIS_BIN="$RUNNER_TEMP/st/bin/schemathesis" NATIVE_LEDGER_LIVE=1
           bash operations/harbor-delegation/check.sh
           bash postgres/tests/check.sh
           python3 tests/native_sql_live.py
