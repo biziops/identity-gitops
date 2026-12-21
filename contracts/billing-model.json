@@ -77,7 +77,9 @@
     "operations/migrations/siren-observer-v1/tariff.sql": "4e9381ff9690573b19c3d2fdb9c5fc596cb32d1aad7b81d6c067cf909ca1c8af",
     "sql/111_billing_eighti_services.sql": "3473fae61f54877da12e6e9d009c8514889107098e42993cdfc03aec3ce68ade",
     "operations/migrations/eighti-services-v1/tariff.sql": "6c403178c03d564b783282c972d6497a03733a776ad1f42c60722aca770d27c4",
-    "sql/112_billing_eighti_subscriptions.sql": "9e0b3179ffcf2b268e8181da0e73fe241ecd88c1e359d0096e643bde333ff4ae"
+    "sql/112_billing_eighti_subscriptions.sql": "9e0b3179ffcf2b268e8181da0e73fe241ecd88c1e359d0096e643bde333ff4ae",
+    "sql/116_billing_book_read.sql": "60524327e6fdb506a3bc033191682bc601e744bcb8869c53f32c39e94ae9fbe7",
+    "sql/117_identity_book_read.sql": "a104de9443d40469b6bdc01a19bf980bd4dd94492a853cfeed1d10760a3367dc"
   },
   "invariants": [
     {
@@ -751,6 +753,14 @@
     "sql/115_centurion_retire.sql": {
       "scope": "outside-billing",
       "reason": "Retire managed administrator access without changing billing or model grants."
+    },
+    "sql/116_billing_book_read.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only scoped GnuCash book reads (accounts, register, transaction, reports) with participant perspective; no posting or balance change."
+    },
+    "sql/117_identity_book_read.sql": {
+      "scope": "billing-structural",
+      "reason": "Session-bound scope resolution for book reads: live active organization and re8ch operator check; read-only."
     }
   }
 }
