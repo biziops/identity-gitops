@@ -702,6 +702,156 @@
       ],
       "sha256": "89548d35911041238f6998c14c4871db91dcf84098c7da0784f41271f95e6b48",
       "projectionSha256": "2e8851197153d3b44f5266cf7a3202a889d70686a78411b8b1106a3f318dec5e"
+    },
+    {
+      "id": "native-ledger",
+      "source": "openapi/native-ledger.json",
+      "owner": "billing",
+      "server": "https://db-rw.re8ch.com/identity/rest/v1/rpc",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/bifurcate_measurement_record",
+          "operationId": "bifurcate_measurement_record"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_measurement_refund",
+          "operationId": "bifurcate_measurement_refund"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_measurement_settle",
+          "operationId": "bifurcate_measurement_settle"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_model_read",
+          "operationId": "bifurcate_model_read"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_model_register",
+          "operationId": "bifurcate_model_register"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_quota_close",
+          "operationId": "bifurcate_quota_close"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_quota_create",
+          "operationId": "bifurcate_quota_create"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_quota_read",
+          "operationId": "bifurcate_quota_read"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_quota_reconcile",
+          "operationId": "bifurcate_quota_reconcile"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_resource_quotas",
+          "operationId": "bifurcate_resource_quotas"
+        },
+        {
+          "method": "POST",
+          "path": "/bifurcate_resource_usage",
+          "operationId": "bifurcate_resource_usage"
+        },
+        {
+          "method": "POST",
+          "path": "/billing_wallets",
+          "operationId": "billing_wallets"
+        },
+        {
+          "method": "POST",
+          "path": "/book_accounts",
+          "operationId": "book_accounts"
+        },
+        {
+          "method": "POST",
+          "path": "/book_quotas",
+          "operationId": "book_quotas"
+        },
+        {
+          "method": "POST",
+          "path": "/book_register",
+          "operationId": "book_register"
+        },
+        {
+          "method": "POST",
+          "path": "/book_report",
+          "operationId": "book_report"
+        },
+        {
+          "method": "POST",
+          "path": "/book_transaction",
+          "operationId": "book_transaction"
+        },
+        {
+          "method": "POST",
+          "path": "/credit_exchange_execute",
+          "operationId": "credit_exchange_execute"
+        },
+        {
+          "method": "POST",
+          "path": "/credit_exchange_quote",
+          "operationId": "credit_exchange_quote"
+        },
+        {
+          "method": "POST",
+          "path": "/credit_reconcile",
+          "operationId": "credit_reconcile"
+        },
+        {
+          "method": "POST",
+          "path": "/credit_wallet_ensure",
+          "operationId": "credit_wallet_ensure"
+        },
+        {
+          "method": "POST",
+          "path": "/credit_wallet_read",
+          "operationId": "credit_wallet_read"
+        },
+        {
+          "method": "POST",
+          "path": "/funds_pool_create",
+          "operationId": "funds_pool_create"
+        },
+        {
+          "method": "POST",
+          "path": "/funds_pool_deposit",
+          "operationId": "funds_pool_deposit"
+        },
+        {
+          "method": "POST",
+          "path": "/funds_pool_read",
+          "operationId": "funds_pool_read"
+        },
+        {
+          "method": "POST",
+          "path": "/funds_pool_withdraw",
+          "operationId": "funds_pool_withdraw"
+        },
+        {
+          "method": "POST",
+          "path": "/my_journal",
+          "operationId": "my_journal"
+        },
+        {
+          "method": "POST",
+          "path": "/my_wallets",
+          "operationId": "my_wallets"
+        }
+      ],
+      "sha256": "7eb72f217a7082d93e4a83e64c77a71fb1214d7dcd476d3fe022eec94a94c87d",
+      "projectionSha256": "2584b087ab61427a0a0658a500d6dfcacf6a70ef636a2d7cc521c210e51c1668"
     }
   ]
 }

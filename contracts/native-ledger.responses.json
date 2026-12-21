@@ -1,0 +1,1703 @@
+{
+ "note": "Response bodies and request parameter refinements of the native ledger RPCs (openapi/native-ledger.json). Edit here, then run operations/api/native_ledger_contract.py.",
+ "responses": {
+  "my_wallets": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "wallet_id",
+     "unit",
+     "minor_scale",
+     "available_atoms"
+    ],
+    "properties": {
+     "wallet_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "unit": {
+      "type": "string"
+     },
+     "minor_scale": {
+      "type": "integer"
+     },
+     "available_atoms": {
+      "type": "string",
+      "pattern": "^-?[0-9]+$"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "my_journal": {
+   "type": "object",
+   "required": [
+    "count",
+    "next",
+    "items"
+   ],
+   "properties": {
+    "count": {
+     "oneOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "string",
+       "pattern": "^-?[0-9]+$"
+      }
+     ]
+    },
+    "next": {
+     "type": "string",
+     "nullable": true
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "kind",
+       "delta",
+       "posted",
+       "balance",
+       "transaction"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string"
+       },
+       "delta": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "posted": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "balance": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "transaction": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  },
+  "billing_wallets": {
+   "type": "object",
+   "required": [
+    "context"
+   ],
+   "properties": {
+    "context": {
+     "type": "object",
+     "required": [
+      "userId",
+      "activeTenantRef",
+      "memberships"
+     ],
+     "properties": {
+      "userId": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "activeTenantRef": {
+       "type": "string",
+       "nullable": true
+      },
+      "memberships": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "tenantRef",
+         "role",
+         "status",
+         "displayName"
+        ],
+        "properties": {
+         "tenantRef": {
+          "type": "string"
+         },
+         "role": {
+          "type": "string"
+         },
+         "status": {
+          "type": "string"
+         },
+         "displayName": {
+          "type": "string",
+          "nullable": true
+         }
+        }
+       }
+      }
+     }
+    },
+    "periods": {
+     "type": "array"
+    },
+    "services": {
+     "type": "array"
+    },
+    "balances": {
+     "type": "array"
+    },
+    "cash": {
+     "type": "array"
+    }
+   }
+  },
+  "credit_wallet_ensure": {
+   "type": "object",
+   "required": [
+    "id",
+    "owner_kind",
+    "owner_ref",
+    "unit",
+    "balance"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "owner_kind": {
+     "type": "string"
+    },
+    "owner_ref": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "balance": {
+     "type": "integer"
+    }
+   }
+  },
+  "credit_wallet_read": {
+   "type": "object",
+   "required": [
+    "id",
+    "unit"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "unit": {
+     "type": "string"
+    }
+   }
+  },
+  "credit_reconcile": {
+   "type": "object",
+   "required": [
+    "wallet_id",
+    "unit",
+    "journal_balance",
+    "ledger_balance",
+    "difference",
+    "balanced",
+    "missing_transfers"
+   ],
+   "properties": {
+    "wallet_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "journal_balance": {
+     "type": "integer"
+    },
+    "ledger_balance": {
+     "type": "integer"
+    },
+    "difference": {
+     "type": "integer"
+    },
+    "balanced": {
+     "type": "boolean"
+    },
+    "missing_transfers": {
+     "type": "integer"
+    }
+   }
+  },
+  "funds_pool_create": {
+   "type": "object",
+   "required": [
+    "id",
+    "owner_account_id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "owner_account_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "name": {
+     "type": "string"
+    }
+   }
+  },
+  "funds_pool_read": {
+   "type": "object",
+   "required": [
+    "pool",
+    "accounts",
+    "balanced",
+    "external_cash_exchange_enabled"
+   ],
+   "properties": {
+    "pool": {
+     "type": "object"
+    },
+    "accounts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "account_id",
+       "unit",
+       "minor_scale",
+       "balance_atoms",
+       "balanced"
+      ],
+      "properties": {
+       "account_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "unit": {
+        "type": "string"
+       },
+       "minor_scale": {
+        "type": "integer"
+       },
+       "balance_atoms": {
+        "type": "integer"
+       },
+       "balanced": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    "balanced": {
+     "type": "boolean"
+    },
+    "external_cash_exchange_enabled": {
+     "type": "boolean",
+     "enum": [
+      false
+     ]
+    }
+   }
+  },
+  "funds_pool_deposit": {
+   "type": "object",
+   "required": [
+    "transfer_id",
+    "unit",
+    "amount"
+   ],
+   "properties": {
+    "transfer_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "amount": {
+     "type": "integer"
+    }
+   }
+  },
+  "funds_pool_withdraw": {
+   "type": "object",
+   "required": [
+    "transfer_id",
+    "unit",
+    "amount"
+   ],
+   "properties": {
+    "transfer_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "amount": {
+     "type": "integer"
+    }
+   }
+  },
+  "credit_exchange_quote": {
+   "type": "object",
+   "required": [
+    "id",
+    "pool_id",
+    "from_unit",
+    "to_unit",
+    "numerator",
+    "denominator",
+    "expires_at",
+    "rounding"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "pool_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "from_unit": {
+     "type": "string"
+    },
+    "to_unit": {
+     "type": "string"
+    },
+    "numerator": {
+     "type": "integer"
+    },
+    "denominator": {
+     "type": "integer"
+    },
+    "expires_at": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "rounding": {
+     "type": "string",
+     "enum": [
+      "floor"
+     ]
+    }
+   }
+  },
+  "credit_exchange_execute": {
+   "type": "object",
+   "required": [
+    "quote_id",
+    "from_account",
+    "to_account",
+    "amount_in",
+    "amount_out"
+   ],
+   "properties": {
+    "quote_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "from_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "to_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "amount_in": {
+     "type": "integer"
+    },
+    "amount_out": {
+     "type": "integer"
+    }
+   }
+  },
+  "bifurcate_model_register": {
+   "type": "object",
+   "required": [
+    "id",
+    "owner_account",
+    "name",
+    "revision",
+    "meter",
+    "measurement_unit",
+    "bundle_quantity",
+    "price_atoms",
+    "public",
+    "active",
+    "credit_unit"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "owner_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "name": {
+     "type": "string"
+    },
+    "revision": {
+     "type": "string"
+    },
+    "meter": {
+     "type": "string"
+    },
+    "measurement_unit": {
+     "type": "string"
+    },
+    "bundle_quantity": {
+     "type": "number"
+    },
+    "price_atoms": {
+     "type": "integer"
+    },
+    "public": {
+     "type": "boolean"
+    },
+    "active": {
+     "type": "boolean"
+    },
+    "credit_unit": {
+     "type": "string"
+    }
+   }
+  },
+  "bifurcate_model_read": {
+   "type": "object",
+   "required": [
+    "id",
+    "owner_account",
+    "name",
+    "revision",
+    "meter",
+    "measurement_unit",
+    "bundle_quantity",
+    "price_atoms",
+    "public",
+    "active",
+    "credit_unit"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "owner_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "name": {
+     "type": "string"
+    },
+    "revision": {
+     "type": "string"
+    },
+    "meter": {
+     "type": "string"
+    },
+    "measurement_unit": {
+     "type": "string"
+    },
+    "bundle_quantity": {
+     "type": "number"
+    },
+    "price_atoms": {
+     "type": "integer"
+    },
+    "public": {
+     "type": "boolean"
+    },
+    "active": {
+     "type": "boolean"
+    },
+    "credit_unit": {
+     "type": "string"
+    }
+   }
+  },
+  "bifurcate_quota_create": {
+   "type": "object",
+   "required": [
+    "id",
+    "model_id",
+    "consumer_account",
+    "resource_ref",
+    "capacity",
+    "consumed",
+    "starts_at",
+    "ends_at",
+    "budget_atoms",
+    "committed_atoms",
+    "settled_atoms",
+    "released_atoms",
+    "escrow_account",
+    "state"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "model_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "consumer_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "resource_ref": {
+     "type": "string"
+    },
+    "capacity": {
+     "type": "number"
+    },
+    "consumed": {
+     "type": "number"
+    },
+    "starts_at": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "ends_at": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "budget_atoms": {
+     "type": "integer"
+    },
+    "committed_atoms": {
+     "type": "integer"
+    },
+    "settled_atoms": {
+     "type": "integer"
+    },
+    "released_atoms": {
+     "type": "integer"
+    },
+    "escrow_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "active",
+      "closed"
+     ]
+    }
+   }
+  },
+  "bifurcate_quota_close": {
+   "type": "object",
+   "required": [
+    "id",
+    "model_id",
+    "consumer_account",
+    "resource_ref",
+    "capacity",
+    "consumed",
+    "starts_at",
+    "ends_at",
+    "budget_atoms",
+    "committed_atoms",
+    "settled_atoms",
+    "released_atoms",
+    "escrow_account",
+    "state"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "model_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "consumer_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "resource_ref": {
+     "type": "string"
+    },
+    "capacity": {
+     "type": "number"
+    },
+    "consumed": {
+     "type": "number"
+    },
+    "starts_at": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "ends_at": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "budget_atoms": {
+     "type": "integer"
+    },
+    "committed_atoms": {
+     "type": "integer"
+    },
+    "settled_atoms": {
+     "type": "integer"
+    },
+    "released_atoms": {
+     "type": "integer"
+    },
+    "escrow_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "active",
+      "closed"
+     ]
+    }
+   }
+  },
+  "bifurcate_quota_read": {
+   "type": "object",
+   "required": [
+    "id",
+    "model_id",
+    "consumer_account",
+    "resource_ref",
+    "capacity",
+    "consumed",
+    "starts_at",
+    "ends_at",
+    "budget_atoms",
+    "committed_atoms",
+    "settled_atoms",
+    "released_atoms",
+    "escrow_account",
+    "state",
+    "available_quantity",
+    "credit_unit",
+    "escrow_balance"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "model_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "consumer_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "resource_ref": {
+     "type": "string"
+    },
+    "capacity": {
+     "type": "number"
+    },
+    "consumed": {
+     "type": "number"
+    },
+    "starts_at": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "ends_at": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "budget_atoms": {
+     "type": "integer"
+    },
+    "committed_atoms": {
+     "type": "integer"
+    },
+    "settled_atoms": {
+     "type": "integer"
+    },
+    "released_atoms": {
+     "type": "integer"
+    },
+    "escrow_account": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "active",
+      "closed"
+     ]
+    },
+    "available_quantity": {
+     "type": "number"
+    },
+    "credit_unit": {
+     "type": "string"
+    },
+    "escrow_balance": {
+     "type": "integer"
+    }
+   }
+  },
+  "bifurcate_quota_reconcile": {
+   "type": "object",
+   "required": [
+    "quota_id",
+    "balanced",
+    "escrow_difference",
+    "settled_difference",
+    "committed_difference",
+    "quantity_difference"
+   ],
+   "properties": {
+    "quota_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "balanced": {
+     "type": "boolean"
+    },
+    "escrow_difference": {
+     "type": "integer"
+    },
+    "settled_difference": {
+     "type": "integer"
+    },
+    "committed_difference": {
+     "type": "integer"
+    },
+    "quantity_difference": {
+     "type": "number"
+    }
+   }
+  },
+  "bifurcate_measurement_record": {
+   "type": "object",
+   "required": [
+    "id",
+    "quota_id",
+    "event_id",
+    "quantity",
+    "charge_atoms",
+    "provider_atoms",
+    "platform_atoms",
+    "state"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "quota_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "event_id": {
+     "type": "string"
+    },
+    "quantity": {
+     "type": "number"
+    },
+    "charge_atoms": {
+     "type": "integer"
+    },
+    "provider_atoms": {
+     "type": "integer"
+    },
+    "platform_atoms": {
+     "type": "integer"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "recorded",
+      "settled"
+     ]
+    }
+   }
+  },
+  "bifurcate_measurement_settle": {
+   "type": "object",
+   "required": [
+    "id",
+    "quota_id",
+    "event_id",
+    "quantity",
+    "charge_atoms",
+    "provider_atoms",
+    "platform_atoms",
+    "state"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "quota_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "event_id": {
+     "type": "string"
+    },
+    "quantity": {
+     "type": "number"
+    },
+    "charge_atoms": {
+     "type": "integer"
+    },
+    "provider_atoms": {
+     "type": "integer"
+    },
+    "platform_atoms": {
+     "type": "integer"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "recorded",
+      "settled"
+     ]
+    }
+   }
+  },
+  "bifurcate_measurement_refund": {
+   "type": "object",
+   "required": [
+    "id",
+    "measurement_id",
+    "amount_atoms",
+    "platform_atoms"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "measurement_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "amount_atoms": {
+     "type": "integer"
+    },
+    "platform_atoms": {
+     "type": "integer"
+    }
+   }
+  },
+  "bifurcate_resource_quotas": {
+   "type": "object",
+   "required": [
+    "items"
+   ],
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    },
+    "allocations": {
+     "type": "array"
+    }
+   }
+  },
+  "bifurcate_resource_usage": {
+   "type": "object",
+   "required": [
+    "items"
+   ],
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  "book_accounts": {
+   "type": "object",
+   "required": [
+    "asOf",
+    "scope",
+    "units",
+    "period",
+    "accounts"
+   ],
+   "properties": {
+    "asOf": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "perspective": {
+     "type": "string",
+     "enum": [
+      "participant",
+      "distributor"
+     ]
+    },
+    "scope": {
+     "type": "object",
+     "required": [
+      "kind"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "personal",
+        "organization",
+        "distributor"
+       ]
+      },
+      "ref": {
+       "type": "string",
+       "nullable": true
+      }
+     }
+    },
+    "units": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "unit",
+       "scale"
+      ],
+      "properties": {
+       "unit": {
+        "type": "string"
+       },
+       "scale": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "period": {
+     "type": "object",
+     "required": [
+      "start",
+      "end"
+     ],
+     "properties": {
+      "start": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "end": {
+       "type": "string",
+       "format": "date-time"
+      }
+     }
+    },
+    "accounts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "code",
+       "name",
+       "type",
+       "parent",
+       "unit",
+       "scale",
+       "opening",
+       "debit",
+       "credit",
+       "closing",
+       "register",
+       "placeholder",
+       "role"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "code": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       },
+       "parent": {
+        "type": "string",
+        "nullable": true
+       },
+       "unit": {
+        "type": "string",
+        "nullable": true
+       },
+       "scale": {
+        "type": "integer",
+        "nullable": true
+       },
+       "opening": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$",
+        "nullable": true
+       },
+       "debit": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$",
+        "nullable": true
+       },
+       "credit": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$",
+        "nullable": true
+       },
+       "closing": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$",
+        "nullable": true
+       },
+       "register": {
+        "type": "boolean"
+       },
+       "placeholder": {
+        "type": "boolean"
+       },
+       "role": {
+        "type": "string",
+        "nullable": true
+       }
+      }
+     }
+    }
+   }
+  },
+  "book_register": {
+   "type": "object",
+   "required": [
+    "account",
+    "count",
+    "next",
+    "items"
+   ],
+   "properties": {
+    "account": {
+     "type": "object",
+     "required": [
+      "id",
+      "code",
+      "name",
+      "type",
+      "unit",
+      "scale"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "code": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "type": "string"
+      },
+      "unit": {
+       "type": "string",
+       "nullable": true
+      },
+      "scale": {
+       "type": "integer",
+       "nullable": true
+      }
+     },
+     "nullable": true
+    },
+    "count": {
+     "type": "integer"
+    },
+    "next": {
+     "type": "string",
+     "nullable": true
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "tx",
+       "split",
+       "posted",
+       "num",
+       "kind",
+       "description",
+       "account",
+       "other",
+       "debit",
+       "credit",
+       "unit",
+       "scale",
+       "reconcile"
+      ],
+      "properties": {
+       "tx": {
+        "type": "string"
+       },
+       "split": {
+        "type": "string"
+       },
+       "posted": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "num": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "sourceRef": {
+        "type": "string",
+        "nullable": true
+       },
+       "description": {
+        "type": "string"
+       },
+       "account": {
+        "type": "object",
+        "required": [
+         "id",
+         "name"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         }
+        }
+       },
+       "other": {
+        "type": "object",
+        "required": [
+         "label",
+         "count"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "nullable": true
+         },
+         "label": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string",
+          "nullable": true
+         },
+         "count": {
+          "type": "integer"
+         }
+        }
+       },
+       "debit": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "credit": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "balance": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$",
+        "nullable": true
+       },
+       "unit": {
+        "type": "string"
+       },
+       "scale": {
+        "type": "integer"
+       },
+       "reconcile": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  },
+  "book_transaction": {
+   "type": "object",
+   "required": [
+    "splits"
+   ],
+   "properties": {
+    "splits": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "visible",
+       "account"
+      ],
+      "properties": {
+       "visible": {
+        "type": "boolean"
+       },
+       "account": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "evidence": {
+     "type": "object",
+     "nullable": true
+    }
+   }
+  },
+  "book_report": {
+   "type": "object",
+   "required": [
+    "kind",
+    "pivot",
+    "scope",
+    "start",
+    "end",
+    "columns",
+    "rows",
+    "checks",
+    "notes",
+    "next"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "income",
+      "balance",
+      "trial"
+     ]
+    },
+    "pivot": {
+     "type": "string",
+     "enum": [
+      "account",
+      "service"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "start": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "end": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "key",
+       "label"
+      ],
+      "properties": {
+       "key": {
+        "type": "string"
+       },
+       "label": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "name",
+       "role",
+       "depth",
+       "values"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "code": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "role": {
+        "type": "string",
+        "enum": [
+         "section",
+         "account",
+         "subtotal",
+         "total"
+        ]
+       },
+       "depth": {
+        "type": "integer"
+       },
+       "unit": {
+        "type": "string",
+        "nullable": true
+       },
+       "scale": {
+        "type": "integer",
+        "nullable": true
+       },
+       "values": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string",
+         "pattern": "^-?[0-9]+$",
+         "nullable": true
+        }
+       }
+      }
+     }
+    },
+    "checks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "label",
+       "ok"
+      ],
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "ok": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    "notes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "status": {
+     "type": "object"
+    },
+    "next": {
+     "type": "string",
+     "nullable": true
+    }
+   }
+  },
+  "book_quotas": {
+   "type": "object",
+   "required": [
+    "count",
+    "next",
+    "items"
+   ],
+   "properties": {
+    "count": {
+     "type": "integer"
+    },
+    "next": {
+     "type": "string",
+     "nullable": true
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "side",
+       "status",
+       "state",
+       "account",
+       "model",
+       "consumerWallet",
+       "resourceRef",
+       "capacity",
+       "consumed",
+       "available",
+       "startsAt",
+       "endsAt",
+       "allowProvider",
+       "feeBasisPoints",
+       "budget",
+       "committed",
+       "settled",
+       "released",
+       "held",
+       "unit",
+       "scale",
+       "createdAt"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "side": {
+        "type": "string",
+        "enum": [
+         "consumer",
+         "provider",
+         "distributor"
+        ]
+       },
+       "status": {
+        "type": "string",
+        "enum": [
+         "active",
+         "expired",
+         "closed"
+        ]
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "active",
+         "closed"
+        ]
+       },
+       "account": {
+        "type": "string",
+        "nullable": true
+       },
+       "model": {
+        "type": "object",
+        "required": [
+         "id",
+         "name",
+         "revision",
+         "meter",
+         "measurementUnit",
+         "ownerWallet"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "name": {
+          "type": "string"
+         },
+         "revision": {
+          "type": "string"
+         },
+         "meter": {
+          "type": "string"
+         },
+         "measurementUnit": {
+          "type": "string"
+         },
+         "ownerWallet": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       },
+       "consumerWallet": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "resourceRef": {
+        "type": "string"
+       },
+       "capacity": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "consumed": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "available": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "startsAt": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "endsAt": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "allowProvider": {
+        "type": "boolean"
+       },
+       "feeBasisPoints": {
+        "type": "integer"
+       },
+       "budget": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "committed": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "settled": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "released": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "held": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+       },
+       "unit": {
+        "type": "string"
+       },
+       "scale": {
+        "type": "integer"
+       },
+       "createdAt": {
+        "type": "string",
+        "format": "date-time"
+       }
+      },
+      "additionalProperties": false
+     }
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "requests": {
+  "book_accounts": {
+   "p_scope": {
+    "type": "string",
+    "enum": [
+     "personal",
+     "organization",
+     "distributor"
+    ]
+   }
+  },
+  "book_register": {
+   "p_scope": {
+    "type": "string",
+    "enum": [
+     "personal",
+     "organization",
+     "distributor"
+    ]
+   },
+   "p_limit": {
+    "minimum": 1,
+    "maximum": 200
+   },
+   "p_filter": {
+    "description": "{q?: text ≤100, kinds?: [kind], reconcile?: [n|c|y]}; unknown keys are ignored"
+   }
+  },
+  "book_transaction": {
+   "p_scope": {
+    "type": "string",
+    "enum": [
+     "personal",
+     "organization",
+     "distributor"
+    ]
+   }
+  },
+  "book_report": {
+   "p_scope": {
+    "type": "string",
+    "enum": [
+     "personal",
+     "organization",
+     "distributor"
+    ]
+   },
+   "p_kind": {
+    "type": "string",
+    "enum": [
+     "income",
+     "balance",
+     "cash",
+     "trial",
+     "ledger"
+    ]
+   },
+   "p_pivot": {
+    "type": "string",
+    "enum": [
+     "account",
+     "service"
+    ]
+   }
+  },
+  "book_quotas": {
+   "p_scope": {
+    "type": "string",
+    "enum": [
+     "personal",
+     "organization",
+     "distributor"
+    ]
+   },
+   "p_limit": {
+    "minimum": 1,
+    "maximum": 200
+   },
+   "p_filter": {
+    "description": "{q?: text ≤100, state?: active|expired|closed, side?: consumer|provider}; unknown keys are ignored"
+   }
+  },
+  "my_journal": {
+   "section": {
+    "type": "string",
+    "enum": [
+     "available",
+     "reserved"
+    ]
+   },
+   "cursor_before": {
+    "pattern": "^(start|[a-f0-9]{32})$"
+   }
+  }
+ }
+}
