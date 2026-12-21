@@ -389,6 +389,64 @@ revoke all on function billing.book_atoms(bigint,bigint,integer),billing.book_gr
  payment_api.book_transaction(uuid,text,text,text),
  payment_api.book_report(uuid,text,text,text,timestamptz,timestamptz,text) from public;
 
+-- Quota directory for a scope: quotas funded by a wallet in scope (consumer side) and quotas on a
+-- model owned by a wallet in scope (provider side). Distributor sees every quota. Newest first.
+create function payment_api.book_quotas(p_actor uuid,p_scope text,p_org text,p_filter jsonb,p_cursor text,p_limit integer)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,pg_temp as $$
+declare q text:=nullif(trim(p_filter->>'q'),''); st text:=nullif(p_filter->>'state',''); side text:=nullif(p_filter->>'side','');
+ lim integer:=coalesce(p_limit,50); c_at timestamptz; c_id uuid; result jsonb;
+begin
+ if p_actor is null then raise insufficient_privilege; end if;
+ if lim<1 or lim>200 or length(coalesce(q,''))>100 or (p_filter is not null and jsonb_typeof(p_filter)<>'object')
+    or st not in ('active','expired','closed') or side not in ('consumer','provider') then
+  raise exception 'invalid quota request' using errcode='22023';
+ end if;
+ if p_cursor is not null then
+  if p_cursor !~ '^[0-9]{1,20}/[0-9a-f-]{36}$' then raise exception 'invalid cursor' using errcode='22023'; end if;
+  c_at:=to_timestamp(split_part(p_cursor,'/',1)::numeric/1000000); c_id:=split_part(p_cursor,'/',2)::uuid;
+ end if;
+ with wallets as materialized (
+  select a.id from billing.accounts a
+  where (p_scope='personal' and a.owner_kind='personal' and a.owner_ref=p_actor::text)
+     or (p_scope='organization' and p_org is not null and a.owner_kind='organization' and a.owner_ref=p_org)
+ ), visible as (
+  select x.*,m.name model_name,m.revision,m.meter,m.measurement_unit,m.owner_account,a.unit,u.minor_scale,
+   case when p_scope='distributor' then 'distributor'
+        when x.consumer_account in (select id from wallets) then 'consumer' else 'provider' end side_,
+   case when x.state='closed' then 'closed' when x.ends_at<=now() then 'expired' else 'active' end status
+  from bifurcate_metering.quotas x join bifurcate_metering.models m on m.id=x.model_id
+  join billing.accounts a on a.id=x.consumer_account join billing.credit_units u on u.unit=a.unit
+  where p_scope='distributor' or x.consumer_account in (select id from wallets) or m.owner_account in (select id from wallets)
+ ), hits as (
+  select * from visible v
+  where (st is null or v.status=st) and (side is null or v.side_=side)
+   and (q is null or position(lower(q) in lower(v.resource_ref||' '||v.model_name||' '||v.revision||' '||v.meter))>0)
+ ), page as (
+  select * from hits h where p_cursor is null or (h.created_at,h.id)<(c_at,c_id)
+  order by h.created_at desc,h.id desc limit lim+1
+ )
+ select jsonb_build_object(
+  'count',(select count(*) from hits),
+  'next',(select to_char(extract(epoch from p.created_at)*1000000,'FM99999999999999999999')||'/'||p.id
+          from (select * from page order by created_at desc,id desc offset lim-1 limit 1) p
+          where (select count(*) from page)>lim),
+  'items',coalesce((select jsonb_agg(jsonb_build_object(
+    'id',p.id,'side',p.side_,'status',p.status,'state',p.state,
+    'account',case when p.side_ in ('consumer','distributor') then 'p:quota:'||p.id end,
+    'model',jsonb_build_object('id',p.model_id,'name',p.model_name,'revision',p.revision,'meter',p.meter,
+      'measurementUnit',p.measurement_unit,'ownerWallet',p.owner_account),
+    'consumerWallet',p.consumer_account,'resourceRef',p.resource_ref,
+    'capacity',p.capacity::text,'consumed',p.consumed::text,'available',(p.capacity-p.consumed)::text,
+    'startsAt',p.starts_at,'endsAt',p.ends_at,'allowProvider',p.allow_provider,'feeBasisPoints',p.fee_basis_points,
+    'budget',p.budget_atoms::text,'committed',p.committed_atoms::text,'settled',p.settled_atoms::text,
+    'released',p.released_atoms::text,'held',(p.budget_atoms-p.settled_atoms-p.released_atoms)::text,
+    'unit',p.unit,'scale',p.minor_scale,'createdAt',p.created_at)
+    order by p.created_at desc,p.id desc) from (select * from page order by created_at desc,id desc limit lim) p),'[]'))
+ into result;
+ return result;
+end $$;
+revoke all on function payment_api.book_quotas(uuid,text,text,jsonb,text,integer) from public;
+
 -- Identity sends [scope, organization, platform, ...] in params; the organization and platform flag
 -- are resolved there from the live session. A participant scope never reaches the distributor book.
 create function billing.book_scope(p_args jsonb,p_tenants text[]) returns text[]
@@ -403,7 +461,7 @@ begin
 end $$;
 revoke all on function billing.book_scope(jsonb,text[]) from public;
 
--- Same dispatcher as 095 plus the four book reads.
+-- Same dispatcher as 095 plus the book reads.
 create or replace function native_ledger.dispatch() returns trigger language plpgsql
 security definer set search_path=pg_catalog,pg_temp as $$
 declare tenants text[]:=array[]::text[];
@@ -492,6 +550,9 @@ begin
  when 'book_report' then
  declare sc text[]:=billing.book_scope(new.args,tenants);
  begin new.result:=payment_api.book_report(new.actor,sc[1],sc[2],new.args->>3,(new.args->>4)::timestamptz,(new.args->>5)::timestamptz,new.args->>6); end;
+ when 'book_quotas' then
+ declare sc text[]:=billing.book_scope(new.args,tenants);
+ begin new.result:=payment_api.book_quotas(new.actor,sc[1],sc[2],nullif(new.args->3,'null'::jsonb),new.args->>4,(new.args->>5)::integer); end;
  else raise insufficient_privilege;
  end case;
  return new;

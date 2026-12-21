@@ -3,7 +3,7 @@
 Issue: biziops/identity-gitops#514. Consumer: biziops/catalog#75 (Catalog book area).
 Chart and perspective rules: biziops/account-books#8. Examples: `book-read.examples.json`.
 
-Catalog reads the native GnuCash book only through these four Identity PostgREST RPCs,
+Catalog reads the native GnuCash book only through these five Identity PostgREST RPCs,
 `POST https://db-rw.re8ch.com/identity/rest/v1/rpc/<name>`, with the User Hub bearer
 session. They are read-only. The current `billing_wallets` and `my_journal` stay until
 Catalog has moved; the new RPCs do not change any posting path.
@@ -108,6 +108,26 @@ income). `status.estimate` is true when settlements are pending, devices are unp
 or cost coverage has gaps. `cash` covers only funds-pool receipts and payments;
 internal Credit movement is not cash. `ledger` (general ledger) lists per account the
 opening, each posting and the closing, paginated with `next`.
+
+## `book_quotas(p_scope, p_filter, p_cursor, p_limit)`
+
+Directory of Bifurcate quotas visible in a scope, so Catalog can list every quota
+instead of only the ones a browser has opened. `personal` and `organization` list
+quotas funded by a wallet in scope (`side: consumer`) and quotas on a model owned by a
+wallet in scope (`side: provider`); `distributor` lists all (`side: distributor`).
+`p_filter`: `{q, state, side}`; `state` is `active`, `expired` (past `ends_at`, not yet
+closed) or `closed`; `q` matches resource ref, model name, revision and meter.
+`p_limit` 1–200 (default 50), newest first, `next` is an opaque cursor.
+
+`{count, next, items:[{id, side, status, state, account, model:{id, name, revision,
+meter, measurementUnit, ownerWallet}, consumerWallet, resourceRef, capacity, consumed,
+available, startsAt, endsAt, allowProvider, feeBasisPoints, budget, committed, settled,
+released, held, unit, scale, createdAt}]}`
+
+Quantities are exact decimal strings; `budget`…`held` are atom strings of `unit`.
+`account` is the `p:quota:<id>` register id on the consumer and distributor side and
+null for providers (the escrow is not the provider's account). Actions on a quota
+(read, close, reconcile) stay on the existing `bifurcate_quota_*` RPCs.
 
 ## Acceptance (SQL tests)
 

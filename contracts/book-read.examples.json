@@ -496,5 +496,55 @@
    },
    "next": null
   }
+ },
+ "book_quotas": {
+  "request": {
+   "p_scope": "organization",
+   "p_filter": {
+    "q": null,
+    "state": "active",
+    "side": null
+   },
+   "p_cursor": null,
+   "p_limit": 50
+  },
+  "response": {
+   "count": 1,
+   "next": null,
+   "items": [
+    {
+     "id": "5b0c9a10-0000-4000-8000-000000000031",
+     "side": "consumer",
+     "status": "active",
+     "state": "active",
+     "account": "p:quota:5b0c9a10-0000-4000-8000-000000000031",
+     "model": {
+      "id": "3d2e1f00-0000-4000-8000-000000000011",
+      "name": "Harbor 存储",
+      "revision": "r1",
+      "meter": "storage.gib_hours",
+      "measurementUnit": "GiB·h",
+      "ownerWallet": "7c1e2d3f-0000-4000-8000-000000000009"
+     },
+     "consumerWallet": "7c1e2d3f-0000-4000-8000-000000000001",
+     "resourceRef": "k8s://re8ch/namespaces/demo/resourcequotas/storage",
+     "capacity": "1000.000000000",
+     "consumed": "320.000000000",
+     "available": "680.000000000",
+     "startsAt": "2026-12-01T00:00:00Z",
+     "endsAt": "2027-01-01T00:00:00Z",
+     "allowProvider": true,
+     "feeBasisPoints": 1000,
+     "budget": "5000",
+     "committed": "1600",
+     "settled": "1600",
+     "released": "0",
+     "held": "3400",
+     "unit": "CREDITS",
+     "scale": 0,
+     "createdAt": "2026-12-01T08:00:00Z"
+    }
+   ]
+  }
  }
 }

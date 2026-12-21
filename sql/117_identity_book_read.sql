@@ -14,7 +14,7 @@ begin
  and (op_name in ('billing_wallets','my_journal','credit_wallet_read','credit_reconcile',
                   'funds_pool_read','bifurcate_model_read','bifurcate_quota_read',
                   'bifurcate_quota_reconcile','bifurcate_resource_quotas','bifurcate_resource_usage',
-                  'book_accounts','book_register','book_transaction','book_report')
+                  'book_accounts','book_register','book_transaction','book_report','book_quotas')
       or (core.can_access_tenant_resources(uid,m.tenant_ref)
           and (m.role in ('owner','admin') or (m.role='billing' and op_name in
            ('credit_wallet_ensure','credit_exchange_execute','bifurcate_quota_create',
@@ -77,12 +77,19 @@ language sql volatile security definer set default_transaction_isolation='serial
 set search_path=pg_catalog,pg_temp as $$
  select native_ledger.call('book_report',native_ledger.book_scope(p_scope)||jsonb_build_array(p_kind,p_start,p_end,p_pivot))
 $$;
+create function api.book_quotas(p_scope text,p_filter jsonb default null,p_cursor text default null,p_limit integer default 50) returns jsonb
+language sql volatile security definer set default_transaction_isolation='serializable'
+set search_path=pg_catalog,pg_temp as $$
+ select native_ledger.call('book_quotas',native_ledger.book_scope(p_scope)||jsonb_build_array(p_filter,p_cursor,p_limit))
+$$;
 revoke all on function api.book_accounts(text,timestamptz,timestamptz),
  api.book_register(text,text,timestamptz,timestamptz,jsonb,text,integer),
- api.book_transaction(text,text),api.book_report(text,text,timestamptz,timestamptz,text)
+ api.book_transaction(text,text),api.book_report(text,text,timestamptz,timestamptz,text),
+ api.book_quotas(text,jsonb,text,integer)
  from public,anon,authenticated,service_role;
 grant execute on function api.book_accounts(text,timestamptz,timestamptz),
  api.book_register(text,text,timestamptz,timestamptz,jsonb,text,integer),
- api.book_transaction(text,text),api.book_report(text,text,timestamptz,timestamptz,text) to authenticated;
+ api.book_transaction(text,text),api.book_report(text,text,timestamptz,timestamptz,text),
+ api.book_quotas(text,jsonb,text,integer) to authenticated;
 notify pgrst,'reload schema';
 commit;

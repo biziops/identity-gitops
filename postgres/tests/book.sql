@@ -50,6 +50,13 @@ begin
  exception when invalid_parameter_value then null; end;
  acc:=api.book_accounts('organization',lo,hi);
  if acc->'scope'->>'ref'<>'a' then raise exception 'organization scope did not follow the active organization'; end if;
+ reg:=api.book_quotas('personal');
+ if (reg->>'count')::int<1 or exists(select from jsonb_array_elements(reg->'items') i where i->>'side'<>'consumer' or i->>'account' not like 'p:quota:%')
+  then raise exception 'consumer quota list: %',reg; end if;
+ if (api.book_quotas('personal','{"side":"provider"}')->>'count')::int<>0 then raise exception 'buyer listed as provider'; end if;
+ if (api.book_quotas('personal','{"q":"no-such-resource"}')->>'count')::int<>0 then raise exception 'quota search ignored'; end if;
+ begin perform api.book_quotas('personal','{"state":"bogus"}'); raise exception 'bad quota state accepted';
+ exception when invalid_parameter_value then null; end;
 end $$;
 set request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000002","session_id":"10000000-0000-4000-8000-000000000002"}';
 do $$
@@ -62,6 +69,9 @@ begin
  if exists(select from jsonb_array_elements(acc->'accounts') a where a->>'id' like 'p:quota:%') then
   raise exception 'provider sees the consumer quota';
  end if;
+ acc:=api.book_quotas('personal');
+ if (acc->>'count')::int<1 or exists(select from jsonb_array_elements(acc->'items') i where i->>'side'<>'provider' or i->'account'<>'null'::jsonb)
+  then raise exception 'provider quota list: %',acc; end if;
 end $$;
 reset role;
 insert into core.organizations values ('re8ch','active','RE8CH') on conflict do nothing;
