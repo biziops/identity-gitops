@@ -2,7 +2,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "api/**", "customers/**", "operations/customers/**", "operations/api/build_site.py", ".github/workflows/pages.yml"]
+    paths: ["journal/**", "site/**", "api/**", "customers/**", "operations/customers/**", "operations/api/build_site.py", ".github/workflows/pages.yml"]
   schedule:
     - cron: '41 * * * *'  # fetch signed customer reports; old success turns stale
   workflow_dispatch:
@@ -24,6 +24,9 @@ jobs:
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
       - run: python -m pip install 'cryptography>=43'
       - run: python operations/api/build_site.py --output "$RUNNER_TEMP/identity-pages"
+      - name: Render public development journal
+        run: python3 journal/journal.py "$RUNNER_TEMP/identity-pages" --refresh
+
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: ${{ runner.temp }}/identity-pages
