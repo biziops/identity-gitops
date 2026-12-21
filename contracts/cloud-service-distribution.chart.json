@@ -1,0 +1,443 @@
+{
+ "source": {
+  "repository": "biziops/account-books",
+  "path": "books/cloud-service-distribution/book.json",
+  "commit": "8669fc8",
+  "sha256": "cffd697637d61c41d5d6e22a977119777a334cbd3b3447564854979865ba6070"
+ },
+ "note": "Chart of the cloud-service-distribution template, vendored for migration 118. Regenerate with operations/books/chart_sql.py --vendor.",
+ "accounts": [
+  {
+   "code": "1000",
+   "parent": null,
+   "name": "资产 Assets",
+   "type": "ASSET",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "2000",
+   "parent": null,
+   "name": "负债 Liabilities",
+   "type": "LIABILITY",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "3000",
+   "parent": null,
+   "name": "权益 Equity",
+   "type": "EQUITY",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "4000",
+   "parent": null,
+   "name": "收入 Revenue",
+   "type": "INCOME",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "5000",
+   "parent": null,
+   "name": "成本费用 Expenses",
+   "type": "EXPENSE",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "1100",
+   "parent": "1000",
+   "name": "流动资产 Current assets",
+   "type": "ASSET",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "1110",
+   "parent": "1100",
+   "name": "资金池结算往来 Pool clearing",
+   "type": "ASSET",
+   "role": "pool-clearing",
+   "placeholder": false
+  },
+  {
+   "code": "1120",
+   "parent": "1100",
+   "name": "客户应收 Accounts receivable",
+   "type": "RECEIVABLE",
+   "role": "receivable",
+   "placeholder": false
+  },
+  {
+   "code": "1200",
+   "parent": "1000",
+   "name": "平台自有 Credit Platform-held credits",
+   "type": "ASSET",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "1210",
+   "parent": "1200",
+   "name": "平台运营钱包 Platform operating wallet",
+   "type": "ASSET",
+   "role": "platform-wallet",
+   "placeholder": false
+  },
+  {
+   "code": "1300",
+   "parent": "1000",
+   "name": "基础设施资产 Infrastructure",
+   "type": "ASSET",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "1310",
+   "parent": "1300",
+   "name": "计算存储网络设备 Equipment",
+   "type": "ASSET",
+   "role": "equipment",
+   "placeholder": false
+  },
+  {
+   "code": "1390",
+   "parent": "1300",
+   "name": "设备累计折旧 Accumulated depreciation",
+   "type": "ASSET",
+   "role": "accumulated-depreciation",
+   "placeholder": false
+  },
+  {
+   "code": "1900",
+   "parent": "1000",
+   "name": "资产对账控制 Reconciliation control",
+   "type": "ASSET",
+   "role": "asset-control",
+   "placeholder": false
+  },
+  {
+   "code": "2100",
+   "parent": "2000",
+   "name": "客户 Credit 义务 Customer credit obligations",
+   "type": "LIABILITY",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "2110",
+   "parent": "2100",
+   "name": "客户可用余额 Wallets available",
+   "type": "LIABILITY",
+   "role": "consumer-wallet",
+   "placeholder": false
+  },
+  {
+   "code": "2120",
+   "parent": "2100",
+   "name": "配额预留 Quota escrow",
+   "type": "LIABILITY",
+   "role": "quota-escrow",
+   "placeholder": false
+  },
+  {
+   "code": "2130",
+   "parent": "2100",
+   "name": "订阅递延 Subscription deferred",
+   "type": "LIABILITY",
+   "role": "subscription-deferred",
+   "placeholder": false
+  },
+  {
+   "code": "2140",
+   "parent": "2100",
+   "name": "兑换资金池 Exchange pool",
+   "type": "LIABILITY",
+   "role": "exchange-pool",
+   "placeholder": false
+  },
+  {
+   "code": "2200",
+   "parent": "2000",
+   "name": "服务发布方往来 Provider settlement",
+   "type": "LIABILITY",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "2210",
+   "parent": "2200",
+   "name": "发布方待兑出 Provider payout pending",
+   "type": "LIABILITY",
+   "role": "provider-payout",
+   "placeholder": false
+  },
+  {
+   "code": "2300",
+   "parent": "2000",
+   "name": "供应商应付 Supplier payables",
+   "type": "LIABILITY",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "2310",
+   "parent": "2300",
+   "name": "基础设施供应商应付 Infrastructure AP",
+   "type": "PAYABLE",
+   "role": "supplier-payable",
+   "placeholder": false
+  },
+  {
+   "code": "2320",
+   "parent": "2300",
+   "name": "外部模型 API 应付 Model API AP",
+   "type": "PAYABLE",
+   "role": "model-api-payable",
+   "placeholder": false
+  },
+  {
+   "code": "2400",
+   "parent": "2000",
+   "name": "已批准成本估计 Cost provision",
+   "type": "LIABILITY",
+   "role": "cost-provision",
+   "placeholder": false
+  },
+  {
+   "code": "2500",
+   "parent": "2000",
+   "name": "税费待配置 Tax payable",
+   "type": "LIABILITY",
+   "role": "tax",
+   "placeholder": false
+  },
+  {
+   "code": "2900",
+   "parent": "2000",
+   "name": "负债对账控制 Reconciliation control",
+   "type": "LIABILITY",
+   "role": "liability-control",
+   "placeholder": false
+  },
+  {
+   "code": "3100",
+   "parent": "3000",
+   "name": "投入资本 Capital",
+   "type": "EQUITY",
+   "role": "capital",
+   "placeholder": false
+  },
+  {
+   "code": "3200",
+   "parent": "3000",
+   "name": "Credit 发行 Credit issuance",
+   "type": "EQUITY",
+   "role": "issuance",
+   "placeholder": false
+  },
+  {
+   "code": "3300",
+   "parent": "3000",
+   "name": "留存收益 Retained earnings",
+   "type": "EQUITY",
+   "role": "retained",
+   "placeholder": false
+  },
+  {
+   "code": "3400",
+   "parent": "3000",
+   "name": "迁移期初调整 Opening adjustments",
+   "type": "EQUITY",
+   "role": "opening",
+   "placeholder": false
+  },
+  {
+   "code": "4100",
+   "parent": "4000",
+   "name": "平台自营服务收入 Own services",
+   "type": "INCOME",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "4110",
+   "parent": "4100",
+   "name": "自营按量收入 Usage",
+   "type": "INCOME",
+   "role": "own-usage-revenue",
+   "placeholder": false
+  },
+  {
+   "code": "4120",
+   "parent": "4100",
+   "name": "自营订阅收入 Subscription",
+   "type": "INCOME",
+   "role": "own-subscription-revenue",
+   "placeholder": false
+  },
+  {
+   "code": "4130",
+   "parent": "4100",
+   "name": "自营开通收入 Provisioning",
+   "type": "INCOME",
+   "role": "own-provisioning-revenue",
+   "placeholder": false
+  },
+  {
+   "code": "4200",
+   "parent": "4000",
+   "name": "分发收入 Distribution",
+   "type": "INCOME",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "4210",
+   "parent": "4200",
+   "name": "平台费 Platform fee",
+   "type": "INCOME",
+   "role": "platform-fee",
+   "placeholder": false
+  },
+  {
+   "code": "4900",
+   "parent": "4000",
+   "name": "收入抵减 Contra revenue",
+   "type": "INCOME",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "4910",
+   "parent": "4900",
+   "name": "自营用量退款 Usage refunds",
+   "type": "INCOME",
+   "role": "usage-refund",
+   "placeholder": false
+  },
+  {
+   "code": "4920",
+   "parent": "4900",
+   "name": "自营订阅退款 Subscription refunds",
+   "type": "INCOME",
+   "role": "subscription-refund",
+   "placeholder": false
+  },
+  {
+   "code": "4930",
+   "parent": "4900",
+   "name": "平台费退还 Fee refunds",
+   "type": "INCOME",
+   "role": "fee-refund",
+   "placeholder": false
+  },
+  {
+   "code": "5100",
+   "parent": "5000",
+   "name": "交付成本 Cost of delivery",
+   "type": "EXPENSE",
+   "role": null,
+   "placeholder": true
+  },
+  {
+   "code": "5110",
+   "parent": "5100",
+   "name": "CPU 托管 CPU hosting",
+   "type": "EXPENSE",
+   "role": "cost-cpu",
+   "placeholder": false
+  },
+  {
+   "code": "5120",
+   "parent": "5100",
+   "name": "内存托管 RAM hosting",
+   "type": "EXPENSE",
+   "role": "cost-ram",
+   "placeholder": false
+  },
+  {
+   "code": "5130",
+   "parent": "5100",
+   "name": "存储托管 Storage hosting",
+   "type": "EXPENSE",
+   "role": "cost-storage",
+   "placeholder": false
+  },
+  {
+   "code": "5140",
+   "parent": "5100",
+   "name": "外部模型 API Model API",
+   "type": "EXPENSE",
+   "role": "cost-model-api",
+   "placeholder": false
+  },
+  {
+   "code": "5150",
+   "parent": "5100",
+   "name": "交付支持 Delivery support",
+   "type": "EXPENSE",
+   "role": "cost-support",
+   "placeholder": false
+  },
+  {
+   "code": "5160",
+   "parent": "5100",
+   "name": "网络交付 Bandwidth",
+   "type": "EXPENSE",
+   "role": "cost-network",
+   "placeholder": false
+  },
+  {
+   "code": "5170",
+   "parent": "5100",
+   "name": "设备折旧 Depreciation",
+   "type": "EXPENSE",
+   "role": "depreciation",
+   "placeholder": false
+  },
+  {
+   "code": "5180",
+   "parent": "5100",
+   "name": "平台自用服务消耗 Internal consumption",
+   "type": "EXPENSE",
+   "role": "platform-consumption",
+   "placeholder": false
+  },
+  {
+   "code": "5200",
+   "parent": "5000",
+   "name": "研发 Engineering",
+   "type": "EXPENSE",
+   "role": "opex-engineering",
+   "placeholder": false
+  },
+  {
+   "code": "5300",
+   "parent": "5000",
+   "name": "销售与市场 Sales and marketing",
+   "type": "EXPENSE",
+   "role": "opex-sales",
+   "placeholder": false
+  },
+  {
+   "code": "5400",
+   "parent": "5000",
+   "name": "一般行政 General and administrative",
+   "type": "EXPENSE",
+   "role": "opex-admin",
+   "placeholder": false
+  },
+  {
+   "code": "5500",
+   "parent": "5000",
+   "name": "资金池结算费用 Pool fees",
+   "type": "EXPENSE",
+   "role": "opex-pool-fees",
+   "placeholder": false
+  }
+ ]
+}

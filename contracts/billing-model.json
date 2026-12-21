@@ -79,7 +79,8 @@
     "operations/migrations/eighti-services-v1/tariff.sql": "6c403178c03d564b783282c972d6497a03733a776ad1f42c60722aca770d27c4",
     "sql/112_billing_eighti_subscriptions.sql": "9e0b3179ffcf2b268e8181da0e73fe241ecd88c1e359d0096e643bde333ff4ae",
     "sql/116_billing_book_read.sql": "60524327e6fdb506a3bc033191682bc601e744bcb8869c53f32c39e94ae9fbe7",
-    "sql/117_identity_book_read.sql": "a104de9443d40469b6bdc01a19bf980bd4dd94492a853cfeed1d10760a3367dc"
+    "sql/117_identity_book_read.sql": "a104de9443d40469b6bdc01a19bf980bd4dd94492a853cfeed1d10760a3367dc",
+    "sql/118_billing_chart_roles.sql": "2adb3882083d84b6c58f5b0d2e99ae937d91f7c2cdbb2ea5bb9a96a4f6bd9814"
   },
   "invariants": [
     {
@@ -761,6 +762,10 @@
     "sql/117_identity_book_read.sql": {
       "scope": "billing-structural",
       "reason": "Session-bound scope resolution for book reads: live active organization and re8ch operator check; read-only."
+    },
+    "sql/118_billing_chart_roles.sql": {
+      "scope": "billing-structural",
+      "reason": "Rebuild the production GnuCash chart from the cloud-service-distribution template and mount billing accounts by role; no split or balance change."
     }
   }
 }

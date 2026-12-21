@@ -99,4 +99,7 @@ sql -d native_identity <<'SQL'
 set role installer;
 \ir ../sql/117_identity_book_read.sql
 SQL
+sql -c "create table pre118 as select id,billing.gnc_balance(id) balance from billing.accounts; create table pre118_counts as select count(*) splits from gnucash.splits"
+PGOPTIONS="-c role=installer" sql -f ../sql/118_billing_chart_roles.sql
+sql -f tests/chart_roles.sql
 sql -d native_identity -v buyer_wallet="$buyer" -v seller_wallet="$seller" -f tests/book.sql
