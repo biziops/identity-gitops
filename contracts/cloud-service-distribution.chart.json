@@ -2,7 +2,7 @@
  "source": {
   "repository": "biziops/account-books",
   "path": "books/cloud-service-distribution/book.json",
-  "commit": "8669fc8",
+  "commit": "3269a6f",
   "sha256": "cffd697637d61c41d5d6e22a977119777a334cbd3b3447564854979865ba6070"
  },
  "note": "Chart of the cloud-service-distribution template, vendored for migration 118. Regenerate with operations/books/chart_sql.py --vendor.",
