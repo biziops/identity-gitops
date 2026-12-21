@@ -56,8 +56,8 @@
      "placeholder": false,
      "register": true,
      "opening": "5000",
-     "debit": "5400",
-     "credit": "2200",
+     "debit": "4200",
+     "credit": "1000",
      "closing": "8200",
      "subtotal": "8200"
     },
