@@ -1,6 +1,6 @@
 """Render a static product journal. Only public GitHub IDs, dates and tags leave the build."""
 from datetime import date
-from html import escape
+from html import escape, unescape
 import json
 from pathlib import Path
 import re
@@ -16,6 +16,49 @@ brand = data['brand']
 base = 'https://' + data['host']
 github = 'https://github.com/' + repo
 languages = data['languages']
+
+
+ASSETS = 'https://brand-assets.re8ch.com/dist/current'
+CHROME = ''.join(
+    f'<link rel="stylesheet" href="{ASSETS}/re8ch-{part}.css">'
+    f'<script defer src="{ASSETS}/re8ch-{part}.js"></script>'
+    for part in ('navigator', 'footer')
+)
+
+
+def components(html, lang, home):
+    product = re.search(r'<re8ch-navigator\s[^>]*?\bproduct="([^"]+)"', html)[1]
+    options = re.search(r"""language-options=(['"])(.*?)\1""", html)[2]
+    names = {item['value']: item['label'] for item in json.loads(unescape(options))}
+    paths = [{'value': code, 'label': names.get(code, code), 'href': f'/updates/{code}/'}
+             for code in languages]
+    opts = escape(json.dumps(paths, ensure_ascii=False))
+    attrs = f'locale="{lang}" language-mode="available" language-options="{opts}"'
+    links = escape(json.dumps([{'label': brand, 'href': home}, {'label': 'GitHub', 'href': github}]))
+    nav = (f'<re8ch-navigator product="{product}" home-href="{home}" links="{links}" '
+           f'{attrs}></re8ch-navigator>')
+    footer = f'<re8ch-footer active-product="{product}" {attrs}></re8ch-footer>'
+    return nav, footer
+
+
+def recovery(root, nav, footer, home):
+    head = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<meta name="robots" content="noindex">'
+            '<link rel="stylesheet" href="/updates/journal.css">' + CHROME)
+    missing = (head + f'<title>404 · {brand}</title></head><body>{nav}<main class="reading">'
+               '<h1>404</h1><p>Page not found · <span lang="zh-CN">此页面不存在或已迁移</span></p>'
+               f'<p><a href="{home}">{brand} · Home</a> · <a href="/zh-CN/">中文首页</a></p>'
+               '<p><a href="/updates/en/">Development journal</a> · '
+               f'<a href="/updates/zh-CN/">开发日志</a></p></main>{footer}</body></html>')
+    (root/'404.html').write_text(missing)
+    # GitHub Pages serves the English home at / and has no server redirect rules.
+    if home == '/':
+        (root/'en').mkdir(exist_ok=True)
+        (root/'en/index.html').write_text(
+            f'<!doctype html><html lang="en"><title>{brand}</title>'
+            f'<link rel="canonical" href="{base}/"><meta http-equiv="refresh" content="0;url=/">'
+            f'<a href="/">{brand}</a></html>')
 
 
 def fetch(kind):
@@ -74,7 +117,7 @@ input.addEventListener('input', () => {
 """)
     (path / 'journal.css').write_text("""
 :root{color-scheme:light dark;--accent:light-dark(#00604e,#77e4cc)}
-body{font:1rem/1.6 system-ui;margin:0 auto;padding:2rem 5vw 6rem;max-width:58rem}
+body{font:1rem/1.6 system-ui;margin:0}html[data-theme=dark]{color-scheme:dark}html[data-theme=light]{color-scheme:light}.reading{margin:0 auto;padding:5rem 5vw 6rem;max-width:58rem}
 a{color:var(--accent);text-underline-offset:.2em;overflow-wrap:anywhere}
 h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.14;letter-spacing:-.025em}
 nav{display:flex;flex-wrap:wrap;gap:.35rem 1rem;font: .92rem monospace}
@@ -92,10 +135,12 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
                       for sha, day in sorted(commits.items(), key=lambda item: item[1], reverse=True))
     sitemap = root / 'sitemap.xml'
     xml = sitemap.read_text()
+    english = root / 'en/index.html'
+    root_english = not english.exists() or 're8ch-navigator' not in english.read_text()
     for lang, (title, published, changes, search, labels) in languages.items():
         locale = path / lang
         locale.mkdir(exist_ok=True)
-        home = '/' if lang == 'en' and not (root/'en/index.html').exists() else f'/{lang}/'
+        home = '/' if lang == 'en' and root_english else f'/{lang}/'
         url = f'{base}/updates/{lang}/'
         direction = 'rtl' if lang in ('ar','he','fa','ur') else 'ltr'
         highlights = ''
@@ -104,21 +149,25 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
             highlights += f'<li id="note-{sha}"><time>{commits[sha]}</time><a href="{github}/commit/{sha}">{escape(label)}</a> <code>{sha[:10]}</code></li>'
         summary = escape(data['summary'].get(lang, ''))
         description = escape(' · '.join(labels.values()))
+        index = root / home.strip('/') / 'index.html'
+        html = index.read_text()
+        nav, footer = components(html, lang, home)
         page = f"""<!doctype html>
 <html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{brand} · {title}</title><meta name="description" content="{description}">
 <link rel="canonical" href="{url}">{alternatives}
-<link rel="stylesheet" href="/updates/journal.css"><script defer src="/updates/filter.js"></script></head>
-<body><header><a href="{home}">{brand}</a> · <a dir="ltr" href="{github}">{repo} ↗</a>
+<link rel="stylesheet" href="/updates/journal.css"><script defer src="/updates/filter.js"></script>{CHROME}</head>
+<body>{nav}<div class="reading"><header><a href="{home}">{brand}</a> · <a dir="ltr" href="{github}">{repo} ↗</a>
 <h1>{title}</h1><nav dir="ltr">{menu}</nav></header>
 <main><p>{summary}</p><ul>{highlights}</ul><input type="search" aria-label="{search}" placeholder="{search}"> <output aria-live="polite"></output>
 <h2><a href="{github}/releases">{published}</a> · {len(releases)}</h2><ul>{artifacts}</ul>
 <h2><a href="{github}/commits/main/">{changes}</a> · {len(commits)}</h2>
-<ul>{archive}</ul></main></body></html>"""
+<ul>{archive}</ul></main></div>{footer}</body></html>"""
         (locale/'index.html').write_text(page)
-        index = root / home.strip('/') / 'index.html'
-        html = index.read_text()
+        if lang == 'en':
+            recovery(root, nav, footer, home)
+            (path/'index.html').write_text(page)
         link = f'<p style="text-align:center;padding:1rem"><a style="color:inherit;text-decoration:underline" href="/updates/{lang}/">{title} · GitHub ↗</a></p>'
         if f'href="/updates/{lang}/"' not in html:
             if '</main>' not in html:
