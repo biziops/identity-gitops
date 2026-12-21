@@ -34,5 +34,16 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(releases, {'test': '2026-01-02'})
 
 
+    def test_navigation_uses_journal_urls(self):
+        sample = """<re8ch-navigator product="cluster" language-options='[{"value":"en","label":"English","href":"/"}]'>"""
+        nav, footer = j.components(sample, 'en', '/')
+        for element in (nav, footer):
+            for code in j.languages:
+                self.assertIn(f'/updates/{code}/', element)
+        self.assertIn('home-href="/"', nav)
+        self.assertIn('re8ch-navigator.js', j.CHROME)
+        self.assertIn('re8ch-footer.js', j.CHROME)
+
+
 if __name__ == '__main__':
     unittest.main()
