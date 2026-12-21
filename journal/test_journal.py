@@ -45,5 +45,14 @@ class JournalTest(unittest.TestCase):
         self.assertIn('re8ch-footer.js', j.CHROME)
 
 
+    def test_home_footer_preserves_home_language_paths(self):
+        sample = """<head></head><body><re8ch-navigator product="8iops" language-options='[{"value":"en","label":"English","href":"/"}]'></re8ch-navigator></body>"""
+        _, footer = j.components(sample, 'ja', '/ja/')
+        rendered = j.with_footer(sample, 'ja', footer)
+        self.assertIn('locale="ja"', rendered)
+        self.assertNotIn('/updates/', rendered)
+        self.assertEqual(rendered, j.with_footer(rendered, 'ja', footer))
+
+
 if __name__ == '__main__':
     unittest.main()
