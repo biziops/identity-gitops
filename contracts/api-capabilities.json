@@ -1299,6 +1299,362 @@
         "authorization"
       ],
       "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_measurement_record",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_measurement_refund",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_measurement_settle",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_model_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_model_register",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_close",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_create",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_reconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_resource_quotas",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_resource_usage",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:billing_wallets",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_accounts",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_quotas",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_register",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_report",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_transaction",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_exchange_execute",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_exchange_quote",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_reconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_wallet_ensure",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_wallet_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_create",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_deposit",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_withdraw",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:my_journal",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:my_wallets",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
     }
   ],
   "transportAdditionalObligations": [

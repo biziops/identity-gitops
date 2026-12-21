@@ -100,3 +100,8 @@ set role installer;
 \ir ../sql/117_identity_book_read.sql
 SQL
 sql -d native_identity -v buyer_wallet="$buyer" -v seller_wallet="$seller" -f tests/book.sql
+sql -d native_identity <<'SQL'
+set role installer;
+\ir ../sql/119_identity_native_ledger_errors.sql
+SQL
+if [ -n "${NATIVE_LEDGER_LIVE:-}" ]; then bash tests/native_ledger_live.sh; fi
