@@ -34,8 +34,8 @@
      "name": "资产",
      "type": "ASSET",
      "role": null,
-     "unit": "CREDITS",
-     "scale": 0,
+     "unit": null,
+     "scale": null,
      "placeholder": true,
      "register": false,
      "opening": null,
@@ -45,7 +45,7 @@
      "subtotal": "8650"
     },
     {
-     "id": "p:consumer-wallet",
+     "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
      "parent": "p:assets",
      "code": "P1110",
      "name": "Credit 可用",
@@ -62,14 +62,14 @@
      "subtotal": "8200"
     },
     {
-     "id": "p:quota-escrow",
+     "id": "p:quotas",
      "parent": "p:assets",
      "code": "P1120",
      "name": "配额预留",
      "type": "ASSET",
      "role": "quota-escrow",
-     "unit": "CREDITS",
-     "scale": 0,
+     "unit": null,
+     "scale": null,
      "placeholder": true,
      "register": false,
      "opening": null,
@@ -79,8 +79,8 @@
      "subtotal": "450"
     },
     {
-     "id": "p:quota-escrow:3f0c2a4e-0000-4000-8000-000000000001",
-     "parent": "p:quota-escrow",
+     "id": "p:quota:3f0c2a4e-0000-4000-8000-000000000001",
+     "parent": "p:quotas",
      "code": "P1120.1",
      "name": "配额预留 · Harbor 存储 r1",
      "type": "ASSET",
@@ -96,14 +96,14 @@
      "subtotal": "450"
     },
     {
-     "id": "p:income",
+     "id": "p:income-root",
      "parent": null,
      "code": "P4000",
      "name": "收入",
      "type": "INCOME",
      "role": null,
-     "unit": "CREDITS",
-     "scale": 0,
+     "unit": null,
+     "scale": null,
      "placeholder": true,
      "register": false,
      "opening": null,
@@ -113,8 +113,8 @@
      "subtotal": "-3600"
     },
     {
-     "id": "p:service-income",
-     "parent": "p:income",
+     "id": "p:income:CREDITS",
+     "parent": "p:income-root",
      "code": "P4110",
      "name": "服务收入",
      "type": "INCOME",
@@ -130,14 +130,14 @@
      "subtotal": "-3600"
     },
     {
-     "id": "p:expenses",
+     "id": "p:expense-root",
      "parent": null,
      "code": "P5000",
      "name": "费用",
      "type": "EXPENSE",
      "role": null,
-     "unit": "CREDITS",
-     "scale": 0,
+     "unit": null,
+     "scale": null,
      "placeholder": true,
      "register": false,
      "opening": null,
@@ -147,8 +147,8 @@
      "subtotal": "910"
     },
     {
-     "id": "p:consumption",
-     "parent": "p:expenses",
+     "id": "p:consumption:CREDITS",
+     "parent": "p:expense-root",
      "code": "P5110",
      "name": "服务消耗",
      "type": "EXPENSE",
@@ -164,8 +164,8 @@
      "subtotal": "550"
     },
     {
-     "id": "p:platform-fee",
-     "parent": "p:expenses",
+     "id": "p:fee:CREDITS",
+     "parent": "p:expense-root",
      "code": "P5210",
      "name": "平台费",
      "type": "EXPENSE",
@@ -186,7 +186,7 @@
  "book_register": {
   "request": {
    "p_scope": "organization",
-   "p_account": "p:consumer-wallet",
+   "p_account": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
    "p_start": "2026-12-01T00:00:00Z",
    "p_end": "2027-01-01T00:00:00Z",
    "p_filter": {
@@ -199,7 +199,7 @@
   },
   "response": {
    "account": {
-    "id": "p:consumer-wallet",
+    "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
     "code": "P1110",
     "name": "Credit 可用",
     "type": "ASSET",
@@ -223,11 +223,11 @@
      "tx": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
      "split": "a1b2c3d4e5f60718293a4b5c00000000",
      "account": {
-      "id": "p:consumer-wallet",
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
       "name": "Credit 可用"
      },
      "other": {
-      "id": "p:service-income",
+      "id": "p:income:CREDITS",
       "label": "服务收入 · Harbor 存储",
       "type": "INCOME",
       "count": 2
@@ -247,11 +247,11 @@
      "tx": "b1b2c3d4e5f60718293a4b5c6d7e8f90",
      "split": "b1b2c3d4e5f60718293a4b5c00000001",
      "account": {
-      "id": "p:consumer-wallet",
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
       "name": "Credit 可用"
      },
      "other": {
-      "id": "p:quota-escrow:3f0c2a4e-0000-4000-8000-000000000001",
+      "id": "p:quota:3f0c2a4e-0000-4000-8000-000000000001",
       "label": "配额预留 · Harbor 存储 r1",
       "type": "ASSET",
       "count": 1
@@ -271,7 +271,7 @@
      "tx": "c1b2c3d4e5f60718293a4b5c6d7e8f90",
      "split": "c1b2c3d4e5f60718293a4b5c00000002",
      "account": {
-      "id": "p:consumer-wallet",
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
       "name": "Credit 可用"
      },
      "other": {
@@ -318,7 +318,7 @@
     },
     {
      "account": {
-      "id": "p:consumer-wallet",
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
       "code": "P1110",
       "name": "Credit 可用",
       "label": "Credit 可用"
@@ -333,7 +333,7 @@
     },
     {
      "account": {
-      "id": "p:platform-fee",
+      "id": "p:fee:CREDITS",
       "code": "P5210",
       "name": "平台费",
       "label": "平台费"
@@ -403,7 +403,7 @@
      }
     },
     {
-     "id": "p:service-income",
+     "id": "p:income:CREDITS",
      "code": "P4110",
      "name": "服务收入",
      "depth": 1,
@@ -435,7 +435,7 @@
      }
     },
     {
-     "id": "p:consumption",
+     "id": "p:consumption:CREDITS",
      "code": "P5110",
      "name": "服务消耗",
      "depth": 1,
@@ -447,7 +447,7 @@
      }
     },
     {
-     "id": "p:platform-fee",
+     "id": "p:fee:CREDITS",
      "code": "P5210",
      "name": "平台费",
      "depth": 1,

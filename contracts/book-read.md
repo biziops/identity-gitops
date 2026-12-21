@@ -23,9 +23,12 @@ Catalog has moved; the new RPCs do not change any posting path.
   added, converted or valued implicitly. Every amount object carries its `unit`.
 - **Debit/credit** use the perspective's own sign: for a participant, money arriving in
   its available Credit is a debit to an asset.
-- **Account ids** are opaque strings. Real native accounts use their 32-hex GUID;
-  participant accounts that group several native accounts use `p:<role>[:<ref>]`.
-  Clients must not parse them.
+- **Account ids** are opaque strings. In the distributor scope they are native 32-hex
+  GUIDs. In a participant scope v1 uses `p:wallet:<wallet>`, `p:quota:<quota>`, group
+  placeholders (`p:assets`, `p:wallets`, `p:quotas`, `p:equity`, `p:income-root`,
+  `p:expense-root`) and derived accounts qualified by unit (`p:consumption:CREDITS`,
+  `p:income:…`, `p:fee:…`, `p:refunds:…`, `p:source:…`, `p:payout:…`, `p:exchange:…`,
+  `p:other:…`). Clients must not parse them. Placeholders have `unit: null`.
 - **Counterparties.** A split outside the caller's scope is shown only as a category
   label (for example `服务消耗 · Strata 存储`), never as another party's wallet id.
 - **Time.** Timestamps are UTC ISO strings. `p_start` is inclusive, `p_end` exclusive.
@@ -68,7 +71,8 @@ GnuCash-style register. `p_account` is a `register` account from `book_accounts`
 kind (`purchase`, `reserve`, `release`, `settle`, `refund`, `usage`, `adjustment`,
 `exchange`, `posting`); `reconcile` is a subset of `n`, `c`, `y`. `p_cursor` is `null`
 for the first page, then the previous `next`. `p_limit` defaults to 50, at most 200.
-Each item is one split: `tx`, `split`, `account`, `other` (the counterparty: `id` or
+Each item is one split: `tx`, `split`, `posted`, `num`, `kind`, `description` (a short label
+for the kind), `sourceRef` (the posting's source reference), `account`, `other` (the counterparty: `id` or
 `null`, `label`, `type`, and `count` of other splits; a multi-split transaction shows
 `count > 1` and the label `多个科目`), `debit`, `credit`, `unit`, `scale`, `reconcile`.
 `balance` is the running balance after the row over the whole account, not the
@@ -86,7 +90,9 @@ an original and its refunds, the quota, the Catalog order and the service.
 
 ## `book_report(p_scope, p_kind, p_start, p_end, p_pivot)`
 
-`p_kind`: `income`, `balance`, `cash`, `trial`, `ledger`. `p_pivot` (`account` or
+`p_kind`: `income`, `balance`, `cash`, `trial`, `ledger`. v1 implements `income`,
+`balance` and `trial`; `cash` and `ledger` are refused with SQLSTATE `0A000` until
+implemented, never returned empty. `p_pivot` (`account` or
 `service`) applies to `income`. Reports are computed in the database from the same
 splits as `book_accounts`. Every kind returns one generic table so the client renders
 all of them alike:
