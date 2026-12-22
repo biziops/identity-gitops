@@ -19,12 +19,21 @@ begin
   quote:=payment_api.billing_service_quote_reserve(wallet,actor,array['buyer-org'],
     'seller-org/catalog-test',repeat('a',64),now()+interval '10 minutes');
   perform payment_api.billing_service_quote_finish_internal((quote->>'id')::uuid,true);
+  -- Delivery retries must not debit or allocate a second time.
+  perform payment_api.billing_service_quote_finish_internal((quote->>'id')::uuid,true);
   select id into provider_wallet from billing.accounts where owner_kind='organization' and owner_ref='seller-org';
   if billing.omni_balance(wallet)<>900 or billing.omni_balance(provider_wallet)<>100 then
     raise exception 'organization revenue split mismatch'; end if;
   if not exists(select 1 from billing.revenue_allocations where
       source_ref='quote-settle:'||(quote->>'id')||':0' and tenant_ref='seller-org' and credits_amount=100) then
     raise exception 'provider allocation missing'; end if;
+  if (select count(*) from billing.revenue_allocations where
+      source_ref='quote-settle:'||(quote->>'id')||':0' and recipient_kind='provider')<>1 then
+    raise exception 'replayed quote duplicated provider allocation'; end if;
+  if exists(select 1 from billing.revenue_allocations r where
+      r.source_ref='quote-settle:'||(quote->>'id')||':0'
+      and (r.transfer_id is null or r.status<>'settled')) then
+    raise exception 'settlement missing traceable transfer'; end if;
 
   perform payment_api.billing_service_register(actor,array['seller-org'],'seller-org',
     'seller-org/dependency','Dependency','','bifurcate:dependency','fixed');
