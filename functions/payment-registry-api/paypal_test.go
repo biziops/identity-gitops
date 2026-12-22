@@ -94,3 +94,76 @@ func TestPayPalWebhookNormalization(t *testing.T) {
 		t.Fatal("sub-cent PayPal amount accepted")
 	}
 }
+
+func TestPayPalCaptureResult(t *testing.T) {
+	capture := map[string]any{"id": "CAP-1"}
+	payments := map[string]any{"captures": []any{capture}}
+	unit := map[string]any{"payments": payments}
+	order := map[string]any{"id": "ORDER-1", "purchase_units": []any{unit}}
+	for state, want := range map[string]string{"COMPLETED": "succeeded", "PENDING": "processing", "DECLINED": "failed", "FAILED": "failed", "": "", "UNKNOWN": ""} {
+		capture["status"] = state
+		_, event := paypalCaptureResult("ORDER-1", order)
+		if paypalEventStatus(event) != want {
+			t.Errorf("%s mapped to %s", state, event)
+		}
+	}
+	capture["status"] = "COMPLETED"
+	reject := func(id string) {
+		t.Helper()
+		if _, event := paypalCaptureResult(id, order); event != "" {
+			t.Errorf("unexpected event %s", event)
+		}
+	}
+	reject("OTHER")
+	payments["captures"] = []any{capture, capture}
+	reject("ORDER-1")
+	payments["captures"] = []any{capture}
+	delete(capture, "id")
+	reject("ORDER-1")
+	delete(order, "purchase_units")
+	reject("ORDER-1")
+}
+
+func TestPayPalApprovalThenSettlement(t *testing.T) {
+	oldURL, oldID, oldSecret, oldHook, oldRW, oldJWT := paypalURL, paypalClientID, paypalSecret, paypalWebhook, rwURL, jwtSecret
+	defer func() {
+		paypalURL, paypalClientID, paypalSecret, paypalWebhook, rwURL, jwtSecret = oldURL, oldID, oldSecret, oldHook, oldRW, oldJWT
+	}()
+	writes := make(chan string, 4)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/oauth2/token":
+			w.Write([]byte(`{"access_token":"token"}`))
+		case "/v1/notifications/verify-webhook-signature":
+			w.Write([]byte(`{"verification_status":"SUCCESS"}`))
+		case "/v2/checkout/orders/O1/capture":
+			if r.Header.Get("PayPal-Request-Id") != "E1:capture" {
+				t.Error("missing stable capture request ID")
+			}
+			w.Write([]byte(`{"id":"O1","purchase_units":[{"payments":{"captures":[{"id":"C1","status":"PENDING","amount":{"value":"25.00","currency_code":"USD"}}]}}]}`))
+		case "/rpc/payment_apply_provider_webhook":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+			}
+			if body["p_provider_id"] != "O1" || body["p_amount_minor"] != float64(2500) || body["p_currency"] != "USD" || body["p_signature_verified"] != true {
+				t.Error("incorrect payment evidence")
+			}
+			writes <- text(body["p_status"])
+			w.Write([]byte("{}"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	paypalURL, paypalClientID, paypalSecret, paypalWebhook, rwURL, jwtSecret = server.URL, "client", "secret", "hook", server.URL, "01234567890123456789012345678901"
+	for _, step := range []struct{ body, want string }{
+		{`{"id":"E1","event_type":"CHECKOUT.ORDER.APPROVED","resource":{"id":"O1","purchase_units":[{}]}}`, "processing"},
+		{`{"id":"E2","event_type":"PAYMENT.CAPTURE.COMPLETED","resource":{"id":"C1","amount":{"value":"25.00","currency_code":"USD"},"supplementary_data":{"related_ids":{"order_id":"O1"}}}}`, "succeeded"},
+	} {
+		res := paypalWebhookHandler(&registryHTTPEvent{request: httptest.NewRequest("POST", "/v1/webhooks/paypal", nil), body: []byte(step.body)})
+		if res.StatusCode != 200 || len(writes) != 1 || <-writes != step.want {
+			t.Fatalf("expected %s, HTTP %d", step.want, res.StatusCode)
+		}
+	}
+}
