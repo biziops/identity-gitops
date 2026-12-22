@@ -212,13 +212,25 @@ func (m softwareMerchant) paypal(b softwareBill) (checkoutApproval, error) {
 	var result map[string]any
 	var err error
 	if b.Mode == "subscription" {
-		token, e := paypalAccessToken()
+		var token string
+		var e error
+		if m.Sandbox {
+			token, e = paypalAccessToken()
+		} else {
+			token, e = m.paypalContractToken(b)
+		}
 		if e != nil {
 			return a, e
 		}
 		result, err = paypalJSON(http.MethodPost, "/v1/billing/subscriptions", token, ref, map[string]any{
 			"plan_id": b.Plan, "custom_id": ref, "application_context": map[string]any{"shipping_preference": "NO_SHIPPING", "user_action": "SUBSCRIBE_NOW", "return_url": softwareReturn, "cancel_url": softwareReturn},
 		})
+		if !m.Sandbox && err == nil {
+			payer := text(object(result["subscriber"])["payer_id"])
+			if result["status"] != "APPROVAL_PENDING" || (result["plan_id"] != nil && result["plan_id"] != b.Plan) || (result["custom_id"] != nil && result["custom_id"] != ref) || (payer != "" && payer != b.Customer) {
+				return a, invalidApproval
+			}
+		}
 	} else {
 		result, err = startPayPalOrder(ref, createInput{BusinessReference: ref, AmountMinor: b.AmountUSDMinor, Currency: "USD", Connector: "paypal"}, identity{Subject: b.Payer}, b.Tenant, ref)
 	}

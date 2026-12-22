@@ -15,6 +15,9 @@ import (
 )
 
 func paypalAccessToken() (string, error) {
+	return paypalTokenForApp("")
+}
+func paypalTokenForApp(expected string) (string, error) {
 	if paypalClientID == "" || paypalSecret == "" {
 		return "", errors.New("PayPal is not configured")
 	}
@@ -31,9 +34,10 @@ func paypalAccessToken() (string, error) {
 		return "", fmt.Errorf("PayPal OAuth status %d", res.StatusCode)
 	}
 	var result struct {
+		AppID       string `json:"app_id"`
 		AccessToken string `json:"access_token"`
 	}
-	if json.Unmarshal(raw, &result) != nil || result.AccessToken == "" {
+	if json.Unmarshal(raw, &result) != nil || result.AccessToken == "" || (expected != "" && result.AppID != expected) {
 		return "", errors.New("invalid PayPal OAuth response")
 	}
 	return result.AccessToken, nil
@@ -180,14 +184,14 @@ func paypalWebhookHandler(event nuclio.Event) nuclio.Response {
 }
 
 func verifyPayPalWebhook(event nuclio.Event, envelope map[string]any) (bool, error) {
-	return verifyPayPalDestination(event, envelope, paypalWebhook)
-}
-
-func verifyPayPalDestination(event nuclio.Event, envelope map[string]any, webhookID string) (bool, error) {
 	token, err := paypalAccessToken()
 	if err != nil {
 		return false, err
 	}
+	return verifyPayPalDestination(event, envelope, paypalWebhook, token)
+}
+
+func verifyPayPalDestination(event nuclio.Event, envelope map[string]any, webhookID, token string) (bool, error) {
 	body := map[string]any{
 		"auth_algo":         event.GetHeaderString("PayPal-Auth-Algo"),
 		"cert_url":          event.GetHeaderString("PayPal-Cert-Url"),
