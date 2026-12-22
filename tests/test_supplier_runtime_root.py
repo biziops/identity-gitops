@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-openapi-grant-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-health-v1', 'billing-eighti-inbox-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1', 'billing-eighti-read-v1', 'billing-eighti-resolver-v1', 'billing-eighti-resolver-v2', 'billing-eighti-services-v1', 'billing-eighti-subscription-v1']
+MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-direct-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-openapi-grant-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-health-v1', 'billing-eighti-inbox-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1', 'billing-eighti-read-v1', 'billing-eighti-resolver-v1', 'billing-eighti-resolver-v2', 'billing-eighti-services-v1', 'billing-eighti-subscription-v1']
 
 
 def test_active_root_contains_only_owned_products():

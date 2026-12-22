@@ -27,6 +27,7 @@ spec:
     - core/ConfigMap
     objectNames:
     - billing-catalog-approval-v1
+    - billing-catalog-direct-v1
     - billing-catalog-eighti-meta-v1
     - billing-catalog-invocation-v1
     - billing-catalog-native-mcp-v1
@@ -47,7 +48,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:876997fa9fd5359372bbfd939a3f9630dce9a3ecc83a6b0e69d99ca992e3b7ed
+    digest: sha256:748c827b8d4e2590bc2788ebfd6a100b5749ad05249370eedbf519f05e1bc0a1
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

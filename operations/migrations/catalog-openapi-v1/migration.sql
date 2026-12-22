@@ -23,7 +23,7 @@ language sql stable security definer set search_path=pg_catalog,pg_temp as $$
       then r.definition#>'{openapi,paths}' else '{}'::jsonb end) p(path,item)
     cross join (values ('get'),('post')) m(method)
     where b.active_org_ref=org and b.provider_kind='openapi'
-      and a.revision_definition->>'endpoint' in ('https://tools.service.re8ch.com/tenant-plugin/mcp', 'https://db-rw.re8ch.com/catalog/v1/mcp')
+      and a.revision_definition->>'endpoint'='https://tools.service.re8ch.com/tenant-plugin/mcp'
       and a.tool_name ~ '^oas_[a-z][a-z0-9_]{0,58}$'
       and p.item->m.method->>'operationId'=substr(a.tool_name,5)
       and r.definition_sha256=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex')
@@ -71,7 +71,7 @@ returns boolean language sql stable security definer set search_path=pg_catalog,
           and 'sha256:'||o.definition_sha256=a.revision_definition->>'upstreamRevision'
           and o.input_schema=a.input_schema
         where a.revision_ref=rev and a.audience_org_ref=tenant and a.tool_ref=t.tool_ref
-          and a.revision_definition->>'endpoint' in ('https://tools.service.re8ch.com/tenant-plugin/mcp', 'https://db-rw.re8ch.com/catalog/v1/mcp')
+          and a.revision_definition->>'endpoint'='https://tools.service.re8ch.com/tenant-plugin/mcp'
       )
   );
 $$;
