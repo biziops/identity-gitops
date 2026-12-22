@@ -5,7 +5,7 @@ returns jsonb language sql stable security definer set search_path=pg_catalog as
  select coalesce((
   select jsonb_build_object('provider',a.provider,'merchant',a.merchant,'customer',a.customer,
     'provider_plan',a.provider_plan,'plan',o.plan,'service',o.service,'amount_minor',o.amount_minor,'currency',o.currency,
-    'checkout_expires',w.deadline)
+    'signed_contract',a.signed_contract,'checkout_expires',w.deadline)
   from payment.software_contract_approvals a join payment.software_contract_offers o using(provider,provider_plan)
   cross join lateral (
     select floor(extract(epoch from least(a.expires_at-interval '15 minutes',

@@ -36,6 +36,7 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 		allow              bool
 	}{
 		{"approved", checkout, "org:member", 200, "contract quota stripe", false},
+		{"different agreement", checkout, "org:member", 404, "contract quota", false},
 		{"unsigned", checkout, "org:member", 404, "contract", false},
 		{"expired", checkout, "org:member", 502, "contract quota", false},
 		{"too soon", checkout, "org:member", 502, "contract quota", false},
@@ -98,13 +99,16 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 					if body["p_reference"] != ref {
 						t.Fatal(body)
 					}
-					out = fmt.Sprintf(`{"provider":"stripe","merchant":"acct_fixture","plan":"siren-monthly-v1","service":"siren-observer/observability.v1","provider_plan":"price_fixture","customer":"cus_fixture","amount_minor":900,"currency":"USD","checkout_expires":%d}`, expires)
+					out = fmt.Sprintf(`{"signed_contract":"signed_A","provider":"stripe","merchant":"acct_fixture","plan":"siren-monthly-v1","service":"siren-observer/observability.v1","provider_plan":"price_fixture","customer":"cus_fixture","amount_minor":900,"currency":"USD","checkout_expires":%d}`, expires)
 					if tc.name == "unsigned" {
 						out = "{}"
 					}
 				case "/rpc/siren_consumer_quota":
 					calls = append(calls, "quota")
-					out = fmt.Sprintf(`{"allowed":%t}`, tc.name != "no consent" && tc.name != "consumer quota denied")
+					out = fmt.Sprintf(`{"provider":"stripe","merchant":"acct_fixture","provider_customer":"cus_fixture","signed_contract":"signed_A","allowed":%t}`, tc.name != "no consent" && tc.name != "consumer quota denied")
+					if tc.name == "different agreement" {
+						out = strings.Replace(out, "signed_A", "signed_B", 1)
+					}
 				case "/rpc/software_access":
 					calls = append(calls, "access")
 					if body["p_plan"] != sirenMonthly || body["p_service"] != sirenService {

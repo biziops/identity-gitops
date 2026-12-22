@@ -23,13 +23,13 @@ func softwareAccess(tenant, payer, service, plan string) (bool, error) {
 	return result["allowed"] == true, nil
 }
 
-func consumerQuota(id identity, tenant, plan string) (bool, error) {
+func consumerQuota(id identity, tenant, plan string) (map[string]any, error) {
 	actor, err := creditsUser(id.Subject)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	result, err := billingReadRPC("siren_consumer_quota", map[string]any{"p_actor": actor, "p_tenants": billingTenants(id, false), "p_tenant": tenant, "p_plan": plan})
-	return result["allowed"] == true, err
+	return billingReadRPC("siren_consumer_quota", map[string]any{"p_actor": actor, "p_tenants": billingTenants(id, false), "p_tenant": tenant, "p_plan": plan})
+
 }
 
 func readSoftwareAccess(event nuclio.Event, id identity, tenant, origin string) nuclio.Response {
@@ -45,7 +45,8 @@ func readSoftwareAccess(event nuclio.Event, id identity, tenant, origin string) 
 	if service != sirenService || (plan != sirenMonthly && plan != sirenUsage) {
 		return softwareError(400, "unknown_offer", origin)
 	}
-	allowed, err := consumerQuota(id, tenant, plan)
+	quota, err := consumerQuota(id, tenant, plan)
+	allowed := quota["allowed"] == true
 	if err == nil && allowed && plan == sirenMonthly {
 		allowed, err = softwareAccess(tenant, id.Subject, service, plan)
 	}
@@ -124,11 +125,12 @@ func contractCheckout(event nuclio.Event, id identity, tenant, origin string) nu
 	if record["merchant"] != merchant.ID || bill.validate() != nil || bill.Customer == "" || record["plan"] != sirenMonthly || record["service"] != sirenService || record["amount_minor"] != float64(900) || record["currency"] != "USD" {
 		return softwareError(404, "not_found", origin)
 	}
-	allowed, err := consumerQuota(id, tenant, sirenMonthly)
+	quota, err := consumerQuota(id, tenant, sirenMonthly)
 	if err != nil {
 		return softwareError(503, "quota_unavailable", origin)
 	}
-	if !allowed {
+	if quota["allowed"] != true || quota["merchant"] != merchant.ID || quota["provider"] != merchant.Provider ||
+		quota["provider_customer"] != bill.Customer || text(record["signed_contract"]) == "" || quota["signed_contract"] != record["signed_contract"] {
 		return softwareError(404, "not_found", origin)
 	}
 	bill.Expires = epoch(record["checkout_expires"]).Unix()
