@@ -43,7 +43,7 @@ jobs:
               -f functions/payment-registry-api/Dockerfile --tag "$ref" \
               --metadata-file "$RUNNER_TEMP/build.json" .
             digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/build.json")
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
             echo "digest=$digest" >> "$GITHUB_OUTPUT"
           else
             echo "Existing tag requires its original trusted build receipt. Refusing to attest unverified bytes."
