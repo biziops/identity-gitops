@@ -19,7 +19,7 @@ def test_pages_uses_verified_deploy_action_and_static_scope():
     workflow = (ROOT / ".github/workflows/pages.yml").read_text()
 
     assert f"actions/deploy-pages@{DEPLOY_PAGES_SHA}" in workflow
-    assert 'paths: ["site/**", "api/**", "customers/**", "operations/customers/**", "operations/api/build_site.py", ".github/workflows/pages.yml"]' in workflow
+    assert 'paths: ["journal/**", "site/**", "api/**", "customers/**", "operations/customers/**", "operations/api/build_site.py", ".github/workflows/pages.yml"]' in workflow
     assert 'path: ${{ runner.temp }}/identity-pages' in workflow
 
 
