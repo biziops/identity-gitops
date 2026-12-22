@@ -268,6 +268,8 @@ func route(event nuclio.Event) nuclio.Response {
 		return agentKeyEnrollment(event)
 	case method == "POST" && (path == "/v2/agent-session/key/challenge" || path == "/v2/agent-session/key/login"):
 		return agentKeyLogin(event, path)
+	case method == "POST" && strings.HasPrefix(path, "/v2/node/"):
+		return nodeKey(event, strings.TrimPrefix(path, "/v2/node/"))
 	case method == "POST" && path == "/v2/agent-session/authorize":
 		return v2ManagedAdminAgentSession(event)
 	case method == "POST" && path == "/v2/agent-session/independent-bootstrap":

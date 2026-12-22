@@ -1,0 +1,181 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supabase-identity-node-device-v1
+  namespace: supabase-identity
+data:
+  admin-owner.sql: "begin;\n\n-- A node is a personal computer. Its owner approves\
+    \ it with a short code, and its own\n-- Ed25519 key then proves each login. The\
+    \ token names the node and nothing else: it is\n-- not a platform session and\
+    \ carries no role.\ncreate table core.node_devices (\n node_id uuid primary key\
+    \ default gen_random_uuid(),\n public_key text not null unique check(public_key\
+    \ ~ '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'),\n name text not null check(length(name)\
+    \ between 1 and 60 and name !~ '[[:cntrl:]]' and btrim(name)<>''),\n platform\
+    \ text not null check(platform in ('macos','linux')),\n user_code text unique,\
+    \ code_deadline timestamptz not null,\n subject_id uuid references auth.users(id),\
+    \ tenant_ref text, member_generation timestamptz,\n approved_at timestamptz, valid_until\
+    \ timestamptz, revoked_at timestamptz,\n challenge text, challenge_deadline timestamptz,\
+    \ token_hash text unique, expires_at timestamptz,\n check((approved_at is null)=(subject_id\
+    \ is null) and (approved_at is null)=(tenant_ref is null)\n  and (approved_at\
+    \ is null)=(member_generation is null) and (approved_at is null)=(valid_until\
+    \ is null))\n);\ncreate index node_devices_owner on core.node_devices(subject_id)\
+    \ where revoked_at is null;\nalter table core.node_devices owner to supabase_admin;\n\
+    revoke all on core.node_devices from public,anon,authenticated,service_role;\n\
+    \n-- Every login and token check passes through the current membership.\ncreate\
+    \ view core.live_node_devices as\n select d.* from core.node_devices d\n join\
+    \ auth.users u on u.id=d.subject_id and u.deleted_at is null\n join core.organizations\
+    \ o on o.tenant_ref=d.tenant_ref and o.status='active'\n join core.organization_members\
+    \ m on m.user_id=d.subject_id and m.tenant_ref=d.tenant_ref\n  and m.status='active'\
+    \ and m.updated_at=d.member_generation\n where d.approved_at is not null and d.revoked_at\
+    \ is null and d.valid_until>clock_timestamp();\nalter view core.live_node_devices\
+    \ owner to supabase_admin;\nrevoke all on core.live_node_devices from public,anon,authenticated,service_role;\n\
+    \ncreate function api.node_key_request(p_public text,p_name text,p_platform text)\n\
+    returns jsonb language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare\n letters constant text:='BCDFGHJKLMNPQRST'; -- 16 consonants:\
+    \ one per hex digit, no lookalikes\n code text;\n made core.node_devices;\nbegin\n\
+    \ delete from core.node_devices where approved_at is null and code_deadline<clock_timestamp();\n\
+    \ -- Callers are anonymous, so bound how many requests can wait at once.\n if\
+    \ (select count(*) from core.node_devices where approved_at is null)>=500 then\n\
+    \  raise exception 'too many pending nodes' using errcode='54000';\n end if;\n\
+    \ code:=translate(encode(substring(uuid_send(gen_random_uuid()) from 1 for 4),'hex'),'0123456789abcdef',letters);\n\
+    \ insert into core.node_devices(public_key,name,platform,user_code,code_deadline)\n\
+    \  values(p_public,btrim(p_name),p_platform,code,clock_timestamp()+interval '10\
+    \ minutes') returning * into made;\n return jsonb_build_object('nodeId',made.node_id,'userCode',made.user_code,'expiresAt',made.code_deadline);\n\
+    end $$;\n\n-- The owner first reads what asks for access, then approves it for\
+    \ one organization.\ncreate function api.node_key_review(p_tenant text,p_code\
+    \ text,p_approve boolean)\nreturns jsonb language plpgsql volatile security definer\
+    \ set search_path=pg_catalog,pg_temp as $$\ndeclare\n actor uuid:=api.current_user_id();\n\
+    \ claims jsonb:=nullif(current_setting('request.jwt.claims',true),'')::jsonb;\n\
+    \ generation timestamptz;\n found_node core.node_devices;\nbegin\n if actor is\
+    \ null or claims->>'role' is distinct from 'authenticated' or claims->>'sub' is\
+    \ distinct from actor::text\n or auth.platform_session_active() is not true then\n\
+    \  raise exception 'verified user session required' using errcode='42501';\n end\
+    \ if;\n select m.updated_at into generation from core.organization_members m\n\
+    \ join core.organizations o on o.tenant_ref=m.tenant_ref and o.status='active'\n\
+    \ where m.user_id=actor and m.tenant_ref=p_tenant and m.status='active';\n --\
+    \ The control organization never lends its membership to a personal computer.\n\
+    \ if generation is null or p_tenant='admin' then\n  raise exception 'active membership\
+    \ required' using errcode='42501';\n end if;\n perform pg_advisory_xact_lock(hashtextextended(actor::text,121));\n\
+    \ select * into found_node from core.node_devices\n where user_code=p_code and\
+    \ approved_at is null and revoked_at is null and code_deadline>clock_timestamp()\
+    \ for update;\n if not found then raise exception 'code unavailable' using errcode='P0002';\
+    \ end if;\n if p_approve is true then\n  if (select count(*) from core.node_devices\
+    \ where subject_id=actor and revoked_at is null and valid_until>clock_timestamp())>=10\
+    \ then\n   raise exception 'node limit reached' using errcode='54000';\n  end\
+    \ if;\n  update core.node_devices set subject_id=actor,tenant_ref=p_tenant,member_generation=generation,\n\
+    \   approved_at=clock_timestamp(),valid_until=clock_timestamp()+interval '30 days',user_code=null\n\
+    \  where node_id=found_node.node_id;\n end if;\n return jsonb_build_object('nodeId',found_node.node_id,'name',found_node.name,'platform',found_node.platform,\n\
+    \  'state',case when p_approve is true then 'approved' else 'pending' end);\n\
+    end $$;\n\ncreate function api.node_key_revoke(p_node uuid)\nreturns jsonb language\
+    \ plpgsql volatile security definer set search_path=pg_catalog,pg_temp as $$\n\
+    declare\n actor uuid:=api.current_user_id();\n claims jsonb:=nullif(current_setting('request.jwt.claims',true),'')::jsonb;\n\
+    begin\n if actor is null or claims->>'role' is distinct from 'authenticated' or\
+    \ claims->>'sub' is distinct from actor::text\n or auth.platform_session_active()\
+    \ is not true then\n  raise exception 'verified user session required' using errcode='42501';\n\
+    \ end if;\n update core.node_devices set revoked_at=coalesce(revoked_at,clock_timestamp()),challenge=null,token_hash=null,expires_at=null\n\
+    \ where node_id=p_node and subject_id=actor;\n if not found then raise exception\
+    \ 'node unavailable' using errcode='42501'; end if;\n return jsonb_build_object('nodeId',p_node,'state','revoked');\n\
+    end $$;\n\ncreate function api.node_key_challenge(p_node uuid)\nreturns jsonb\
+    \ language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare value text;\nbegin\n -- A second caller gets the same challenge,\
+    \ so nobody can cancel the owner's login.\n update core.node_devices d set\n \
+    \ challenge=case when d.challenge is not null and d.challenge_deadline>clock_timestamp()\
+    \ then d.challenge\n   else concat('userhub:node:v1:',d.node_id,':',gen_random_uuid())\
+    \ end,\n  challenge_deadline=case when d.challenge is not null and d.challenge_deadline>clock_timestamp()\
+    \ then d.challenge_deadline\n   else clock_timestamp()+interval '60 seconds' end\n\
+    \ where d.node_id=p_node and exists(select from core.live_node_devices where node_id=p_node)\
+    \ returning challenge into value;\n if value is not null then return jsonb_build_object('state','approved','challenge',value);\
+    \ end if;\n if exists(select from core.node_devices where node_id=p_node and approved_at\
+    \ is null and code_deadline>clock_timestamp()) then\n  return jsonb_build_object('state','pending');\n\
+    \ end if;\n -- Distinguish a paused membership, which can recover, from a node\
+    \ that must pair again.\n if exists(select from core.node_devices where node_id=p_node\
+    \ and approved_at is not null and revoked_at is null and valid_until>clock_timestamp())\
+    \ then\n  return jsonb_build_object('state','suspended');\n end if;\n return jsonb_build_object('state','gone');\n\
+    end $$;\n\ncreate function api.node_key_lookup(p_node uuid,p_challenge text)\n\
+    returns jsonb language sql stable security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\n select jsonb_build_object('publicKey',public_key) from core.live_node_devices\n\
+    \ where node_id=p_node and challenge=p_challenge and challenge_deadline>clock_timestamp()\n\
+    $$;\n\n-- A node in use stays enrolled; one that is silent for 30 days must pair\
+    \ again.\ncreate function api.node_key_exchange(p_node uuid,p_challenge text,p_public\
+    \ text,p_hash text)\nreturns jsonb language sql volatile security definer set\
+    \ search_path=pg_catalog,pg_temp as $$\n update core.node_devices d set challenge=null,challenge_deadline=null,token_hash=p_hash,\n\
+    \  expires_at=clock_timestamp()+interval '1 hour',valid_until=clock_timestamp()+interval\
+    \ '30 days'\n where d.node_id=p_node and d.public_key=p_public and d.challenge=p_challenge\
+    \ and d.challenge_deadline>clock_timestamp()\n  and p_hash ~ '^[a-f0-9]{64}$'\
+    \ and exists(select from core.live_node_devices where node_id=p_node)\n returning\
+    \ jsonb_build_object('expiresAt',expires_at)\n$$;\n\ncreate function api.node_key_identity(p_hash\
+    \ text)\nreturns jsonb language sql stable security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\n select jsonb_build_object('nodeId',node_id,'userId',subject_id,'organizationRef',tenant_ref,'name',name,'platform',platform,\n\
+    \  'audience','8i-node','scope','node:tasks','expiresAt',expires_at)\n from core.live_node_devices\
+    \ where token_hash=p_hash and expires_at>clock_timestamp()\n$$;\n\ncreate function\
+    \ api.node_key_leave(p_hash text)\nreturns jsonb language sql volatile security\
+    \ definer set search_path=pg_catalog,pg_temp as $$\n update core.node_devices\
+    \ set revoked_at=clock_timestamp(),challenge=null,token_hash=null,expires_at=null\n\
+    \ where token_hash=p_hash and expires_at>clock_timestamp() and revoked_at is null\n\
+    \ returning jsonb_build_object('nodeId',node_id,'state','revoked')\n$$;\n\ndo\
+    \ $$\ndeclare f text;\nbegin\n foreach f in array array['node_key_request(text,text,text)','node_key_challenge(uuid)','node_key_lookup(uuid,text)',\n\
+    \  'node_key_exchange(uuid,text,text,text)','node_key_identity(text)','node_key_leave(text)',\n\
+    \  'node_key_review(text,text,boolean)','node_key_revoke(uuid)'] loop\n  execute\
+    \ format('alter function api.%s owner to supabase_admin',f);\n  execute format('revoke\
+    \ all on function api.%s from public,anon,authenticated,service_role',f);\n  execute\
+    \ format('grant execute on function api.%s to %I',f,case when f like 'node_key_rev%'\
+    \ then 'authenticated' else 'service_role' end);\n end loop;\nend $$;\nnotify\
+    \ pgrst, 'reload schema';\ncommit;\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-identity-node-device-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - key: dedicated
+        operator: Equal
+        value: pg-re8ch
+        effect: NoSchedule
+      containers:
+      - name: identity-owner
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        command:
+        - /bin/sh
+        - -ceu
+        args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_USER_READ_WRITE
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_PASSWORD
+        volumeMounts:
+        - name: sql
+          mountPath: /sql
+          readOnly: true
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+      volumes:
+      - name: sql
+        configMap:
+          name: supabase-identity-node-device-v1

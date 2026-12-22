@@ -773,6 +773,10 @@
       "scope": "billing-structural",
       "reason": "Rebuild the production GnuCash chart from the cloud-service-distribution template and mount billing accounts by role; no split or balance change."
     },
+    "sql/121_identity_node_device.sql": {
+      "scope": "outside-billing",
+      "reason": "Owner approval and key proof for personal computers. No billing or model privileges."
+    },
     "sql/120_billing_free_software.sql": {
       "scope": "billing-structural",
       "reason": "Permits zero fixed prices for unpublished software without metered components and requires verified workload evidence for publication. Paid quote, settlement and posting rules are unchanged."
