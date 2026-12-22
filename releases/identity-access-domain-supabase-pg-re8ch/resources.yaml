@@ -81,6 +81,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-direct-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-direct-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-catalog-eighti-meta-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -1462,6 +1538,115 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-catalog-approval-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "begin isolation level serializable;\nset local lock_timeout='5s';\n\
+    set local statement_timeout='45s';\ndo $$begin\n if current_database()<>'re8ch_billing'\
+    \ or current_user<>'supabase_admin' or pg_is_in_recovery()\n   or pg_has_role('re8ch_catalog_owner','SET')\n\
+    \   or has_schema_privilege('re8ch_catalog_owner','bifurcate_api','CREATE')\n\
+    \ then raise exception 'wrong target or unexpected catalog privileges'; end if;\n\
+    if not exists (select from pg_proc where oid='bifurcate_api.active_openapi_operations(text)'::regprocedure\n\
+    \    and proowner='re8ch_catalog_owner'::regrole and encode(sha256(convert_to(prosrc,'UTF8')),'hex')\n\
+    \    in ('2253c246fa5e4fa7f10184c034b0489ffa510c92c5ec4b5e763a77a48a425b3b','2f5c8c6eb096d6d38c6a8fc2179c57cca755acbe047fda9740f36ea2ea9351ea'))\n\
+    \ then raise exception 'unexpected function bifurcate_api.active_openapi_operations(text)';\
+    \ end if;\nif not exists (select from pg_proc where oid='bifurcate_api.openapi_revision_ready(text,text)'::regprocedure\n\
+    \    and proowner='re8ch_catalog_owner'::regrole and encode(sha256(convert_to(prosrc,'UTF8')),'hex')\n\
+    \    in ('e917c39caf3964e21108480014f2e1f7a4ab8770d1805b73a1bd8061ef522660','59b3b42d1e9ad2989b05db675ec0b1f3f6bb8260775798bae3d58e25fa83e9cd'))\n\
+    \ then raise exception 'unexpected function bifurcate_api.openapi_revision_ready(text,text)';\
+    \ end if;\nif not exists (select from pg_proc where oid='bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)'::regprocedure\n\
+    \    and proowner='re8ch_billing_migrator'::regrole and encode(sha256(convert_to(prosrc,'UTF8')),'hex')\n\
+    \    in ('423916252ffcfe8ee41edf7b7723bfedf0f8856c50590e84e28461f3ca0acb7b','166b4300efec8dd85b9c50f597c45e0538e901d5012b4501d8a27cf2b4ca2f49'))\n\
+    \ then raise exception 'unexpected function bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)';\
+    \ end if;\nend$$;\ngrant create on schema bifurcate_api to re8ch_catalog_owner;\n\
+    grant re8ch_catalog_owner to current_user with set true;\nset local role re8ch_catalog_owner;\n\
+    create or replace function bifurcate_api.active_openapi_operations(org text)\n\
+    returns table (binding_ref text, revision_ref text, owner_org_ref text, tool_ref\
+    \ text,\n  audience text, scopes jsonb, operation_id text, method text, path text,\n\
+    \  description text, input_schema jsonb, definition_sha256 text)\nlanguage sql\
+    \ stable security definer set search_path=pg_catalog,pg_temp as $$\n  with candidates\
+    \ as (\n    select b.binding_ref,b.revision_ref,b.owner_org_ref,b.tool_ref,b.provider_audience,\n\
+    \      b.allowed_scopes,substr(a.tool_name,5) operation_id,m.method,p.path,r.definition_sha256,\n\
+    \      r.definition->'openapi' doc,a.input_schema approved_schema\n    from bifurcate.ready_tool_bindings\
+    \ b\n    join bifurcate.tool_revisions r using(revision_ref)\n    join bifurcate.active_mcp_catalog\
+    \ a on a.audience_org_ref=b.active_org_ref\n      and a.owner_org_ref=b.active_org_ref\
+    \ and a.service_instance_ref=b.service_instance_ref\n      and a.revision_definition->>'upstreamRevision'='sha256:'||r.definition_sha256\n\
+    \    join bifurcate.mcp_public_bindings pb on pb.server_ref=a.server_ref\n   \
+    \   and pb.enabled and pb.owner_org_ref=a.owner_org_ref and pb.slug=a.slug\n \
+    \     and pb.service_instance_ref=a.service_instance_ref and pb.definition=a.revision_definition\n\
+    \    cross join lateral jsonb_each(case when jsonb_typeof(r.definition#>'{openapi,paths}')='object'\n\
+    \      then r.definition#>'{openapi,paths}' else '{}'::jsonb end) p(path,item)\n\
+    \    cross join (values ('get'),('post')) m(method)\n    where b.active_org_ref=org\
+    \ and b.provider_kind='openapi'\n      and a.revision_definition->>'endpoint'\
+    \ in ('https://tools.service.re8ch.com/tenant-plugin/mcp', 'https://db-rw.re8ch.com/catalog/v1/mcp')\n\
+    \      and a.tool_name ~ '^oas_[a-z][a-z0-9_]{0,58}$'\n      and p.item->m.method->>'operationId'=substr(a.tool_name,5)\n\
+    \      and r.definition_sha256=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex')\n\
+    \  ), ops as (\n    select *, doc->'paths'->path->method op, count(*) over(partition\
+    \ by operation_id) copies\n    from candidates\n  )\n  select binding_ref,revision_ref,owner_org_ref,tool_ref,provider_audience,op->'x-re8ch-scopes',\n\
+    \    operation_id,method,path,coalesce(op->>'summary',operation_id),\n    case\
+    \ when method='get' then '{\"type\":\"object\",\"additionalProperties\":false}'::jsonb\n\
+    \      else op #> '{requestBody,content,application/json,schema}' end, definition_sha256\n\
+    \  from ops where copies=1 and doc->>'openapi' like '3.1.%'\n    and path ~ '^(/[a-zA-Z0-9_-]+)+$'\n\
+    \    and approved_schema=case when method='get' then '{\"type\":\"object\",\"\
+    additionalProperties\":false}'::jsonb\n      else op #> '{requestBody,content,application/json,schema}'\
+    \ end\n    and tool_ref ~ '^[a-z][a-z0-9+.-]*://[^[:space:]]+$' and length(substr(tool_ref,strpos(tool_ref,'://')+3))<=512\n\
+    \    and (select count(*) between 1 and 16 and bool_and(jsonb_typeof(v)='string'\n\
+    \      and v#>>'{}' ~ '^[a-z][a-z0-9:._/-]{0,127}$')\n      from jsonb_array_elements(case\
+    \ when jsonb_typeof(op->'x-re8ch-scopes')='array'\n        then op->'x-re8ch-scopes'\
+    \ else '[]'::jsonb end) v)\n    and doc->'servers'=jsonb_build_array(jsonb_build_object('url',provider_audience))\n\
+    \    and provider_audience ~ '^https://(api|[a-z0-9][a-z0-9-]*[.]service)[.]re8ch[.]com$'\n\
+    \    and op->>'operationId'=operation_id\n    and jsonb_typeof(op->'x-re8ch-scopes')='array'\n\
+    \    and op->'x-re8ch-scopes' <> '[]'::jsonb\n    and allowed_scopes @> (op->'x-re8ch-scopes')\n\
+    \    and not (op ?| array['parameters','servers','$ref'])\n    and not ((doc->'paths'->path)\
+    \ ?| array['parameters','servers','$ref'])\n    and ((method='get' and not op\
+    \ ? 'requestBody') or\n      (method='post' and op #>> '{requestBody,content,application/json,schema,type}'='object'))\n\
+    \  order by operation_id;\n$$;\ncreate or replace function bifurcate_api.openapi_revision_ready(tenant\
+    \ text,rev text)\nreturns boolean language sql stable security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\n  select not exists (\n    select from bifurcate.mcp_revision_tools rt\
+    \ join bifurcate.mcp_tools t using(tool_ref,server_ref,owner_org_ref)\n    where\
+    \ rt.revision_ref=rev and rt.owner_org_ref=tenant and left(t.tool_name,4)='oas_'\n\
+    \      and not exists (\n        select from bifurcate.active_mcp_catalog a\n\
+    \        join bifurcate_api.active_openapi_operations(tenant) o\n          on\
+    \ 'oas_'||o.operation_id=a.tool_name\n          and 'sha256:'||o.definition_sha256=a.revision_definition->>'upstreamRevision'\n\
+    \          and o.input_schema=a.input_schema\n        where a.revision_ref=rev\
+    \ and a.audience_org_ref=tenant and a.tool_ref=t.tool_ref\n          and a.revision_definition->>'endpoint'\
+    \ in ('https://tools.service.re8ch.com/tenant-plugin/mcp', 'https://db-rw.re8ch.com/catalog/v1/mcp')\n\
+    \      )\n  );\n$$;\nreset role;\ngrant re8ch_catalog_owner to current_user with\
+    \ set false;\nrevoke create on schema bifurcate_api from re8ch_catalog_owner;\n\
+    set local role re8ch_billing_migrator;\ncreate or replace function bifurcate.prebind_openapi_service(\n\
+    \  tenant text, server_id text, service_slug text, service_ref text,\n  ready_binding\
+    \ text, resolver_ref text, expected_audience text, revision_digest text\n) returns\
+    \ boolean language plpgsql security invoker\nset search_path = pg_catalog, pg_temp\
+    \ as $$\ndeclare\n  upstream jsonb;\nbegin\n  -- Resolve the exact current provider\
+    \ binding, never a caller-selected endpoint.\n  select jsonb_build_object(\n \
+    \   'class','integration.mcp.managed.v1','protocol','streamable-http',\n    'endpoint','https://db-rw.re8ch.com/catalog/v1/mcp',\n\
+    \    'upstreamRevision','sha256:'||r.definition_sha256,\n    'authMode','binding-reference','bindingRef',b.service_binding_ref,\n\
+    \    'health','ready','meters',jsonb_build_object('requests','request'),'shared',false)\n\
+    \  into strict upstream\n  from bifurcate.ready_tool_bindings b\n  join bifurcate.tool_revisions\
+    \ r using(revision_ref)\n  where b.active_org_ref=tenant and b.binding_ref=ready_binding\n\
+    \    and b.provider_kind='openapi' and b.service_instance_ref=service_ref\n  \
+    \  and b.service_binding_ref=resolver_ref and resolver_ref like 'binding://%'\n\
+    \    and b.provider_audience=expected_audience\n    and expected_audience ~ '^https://[a-z0-9][a-z0-9-]*[.]service[.]re8ch[.]com$'\n\
+    \    and r.definition#>'{openapi,servers}'=jsonb_build_array(jsonb_build_object('url',expected_audience))\n\
+    \    and r.definition_sha256=revision_digest\n    and revision_digest=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex');\n\
+    \n  insert into bifurcate.mcp_public_bindings\n    (owner_org_ref,server_ref,service_instance_ref,slug,definition,enabled)\n\
+    \  values(tenant,server_id,service_ref,service_slug,upstream,true)\n  on conflict\
+    \ do nothing;\n  if found then return true; end if;\n  perform from bifurcate.mcp_public_bindings\n\
+    \    where server_ref=server_id and owner_org_ref=tenant and service_instance_ref=service_ref\n\
+    \      and slug=service_slug and (definition=upstream or definition=jsonb_set(upstream,'{endpoint}',to_jsonb('https://tools.service.re8ch.com/tenant-plugin/mcp'::text)))\
+    \ and enabled for share;\n  if not found then raise exception 'conflicting or\
+    \ disabled binding'; end if;\n  return false;\nexception when no_data_found or\
+    \ too_many_rows then\n  raise exception 'requires a unique reviewed ready binding'\
+    \ using errcode='42501';\nend $$;\nreset role;\ndo $$begin\n if not has_function_privilege('mcp_catalog_runtime','bifurcate_api.active_openapi_operations(text)','EXECUTE')\n\
+    \ or has_function_privilege('billing_commerce_runtime','bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)','EXECUTE')\n\
+    \ then raise exception 'unexpected runtime grants'; end if;\nend$$;\nselect audience,\
+    \ count(*) from bifurcate_api.active_openapi_operations('re8ch') group by audience;\n\
+    commit;"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-direct-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1

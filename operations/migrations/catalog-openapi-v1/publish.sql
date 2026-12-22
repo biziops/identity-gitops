@@ -1,3 +1,7 @@
+\if :{?test_endpoint}
+\else
+\set test_endpoint https://tools.service.re8ch.com/tenant-plugin/mcp
+\endif
 -- Disposable PostgreSQL only. Run from this directory.
 insert into bifurcate.tool_publications(publication_ref,owner_org_ref,slug,display_name,lifecycle,created_by_subject)
 values ('toolpub_demo0001','publisher','demo','Demo','published',gen_random_uuid());
@@ -22,7 +26,7 @@ values ('toolbind_'||repeat('4',32),'toolins_'||repeat('3',32),'org_one','servic
 
 \set payload `python3 -c "import json;print(json.load(open('../catalog-audience-v3/fixture.json'))['submission'].replace(chr(10),' '))"`
 with spec as (select definition#>'{openapi,paths,/v1/check,post,requestBody,content,application/json,schema}' as schema,
- jsonb_set(jsonb_set((:payload)->'definition','{endpoint}','"https://tools.service.re8ch.com/tenant-plugin/mcp"'),
+ jsonb_set(jsonb_set((:payload)->'definition','{endpoint}',to_jsonb(:'test_endpoint'::text)),
  '{upstreamRevision}',to_jsonb('sha256:'||definition_sha256)) d from bifurcate.tool_revisions)
 select set_config('test.payload',((:payload)||jsonb_build_object('definition',d,
  'definitionSha256',bifurcate.mcp_json_sha256(d),'tools',jsonb_build_array(

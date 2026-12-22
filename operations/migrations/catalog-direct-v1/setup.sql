@@ -1,0 +1,14 @@
+create role supabase_admin createrole;
+create role mcp_catalog_runtime;
+create role re8ch_catalog_owner;
+grant re8ch_catalog_owner to supabase_admin with admin true, inherit true, set false;
+grant re8ch_billing_migrator to supabase_admin;
+grant create,usage on schema bifurcate_api to supabase_admin with grant option;
+grant usage on schema bifurcate_api,bifurcate to re8ch_catalog_owner;
+grant select on all tables in schema bifurcate to re8ch_catalog_owner;
+alter function bifurcate_api.active_openapi_operations(text) owner to re8ch_catalog_owner;
+alter function bifurcate_api.openapi_revision_ready(text,text) owner to re8ch_catalog_owner;
+alter function bifurcate.check_openapi_activation() owner to re8ch_catalog_owner;
+grant execute on function bifurcate_api.active_openapi_operations(text) to mcp_catalog_runtime;
+grant execute on function bifurcate_api.openapi_revision_ready(text,text) to re8ch_billing_migrator;
+set session authorization supabase_admin;

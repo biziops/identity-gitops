@@ -73,6 +73,14 @@ def main():
                 "-f", "../catalog-eighti-meta-v1/migration.sql",
                 "-v", "meta_document=" + (HERE.parent / "catalog-eighti-meta-v1/meta.json").read_text(),
                 "-f", "../catalog-eighti-meta-v1/test.sql")
+            if int(subprocess.check_output([pg / "psql", "-XAtc", "show server_version_num"], env=env)) >= 160000:
+                run("psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-c", "alter database postgres rename to re8ch_billing", "-d", "template1")
+                env['PGDATABASE'] = "re8ch_billing"
+                cm, _ = yaml.safe_load_all((HERE.parents[2] / "clusters/re8ch/catalog-direct.yaml").read_text())
+                upgrade = cm["data"]["migration.sql"]
+                run("psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-f", "../catalog-direct-v1/setup.sql",
+                    "-c", upgrade, "-c", upgrade, "-c", "reset session authorization",
+                    "-f", "../catalog-direct-v1/test.sql", "-f", "../catalog-provider-v1/test.sql")
         finally:
             run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
     print("PASS: isolated catalog audience, notifications and public lifecycle")
