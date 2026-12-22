@@ -1379,7 +1379,7 @@ spec:
         envFrom:
         - secretRef:
             name: payment-registry-secrets
-        image: ghcr.io/biziops/pg-billing@sha256:792d3d7d8c9b114fbdce41df90ee93d3c647eb5bcf3d72d8093641d44a738dbf
+        image: ghcr.io/biziops/pg-billing@sha256:96089ee3dc54438191fb72384007e6eb5f6ef063a97523b694af34470c668fb6
         livenessProbe:
           httpGet:
             path: /v1/healthz
