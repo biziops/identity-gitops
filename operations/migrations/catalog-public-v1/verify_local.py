@@ -50,6 +50,7 @@ def main():
                 "-f", "../catalog-openapi-v1/migration.sql",
                 "-f", "../catalog-openapi-v1/migration.sql",
                 "-f", "../catalog-openapi-v1/test.sql",
+                "-f", "../catalog-openapi-v1/direct.sql",
                 "-f", "../catalog-provider-v1/migration.sql",
                 "-f", "../catalog-provider-v1/migration.sql",
                 "-f", "../catalog-provider-v1/test.sql",
