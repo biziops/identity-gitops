@@ -13,6 +13,9 @@ begin
  r:=payment_api.marketplace_test_buy(actor,array['test-buyer'],'test-buyer','once','test.fixed',wallet,provider,rate);
  again:=payment_api.marketplace_test_buy(actor,array['test-buyer'],'test-buyer','once','test.fixed',wallet,provider,rate);
  if r is distinct from again or (r->>'credits_amount')::bigint<>17 or (r->>'price_version_id')::uuid<>price then raise exception 'quote snapshot/replay failed';end if;
+ begin
+ perform payment_api.marketplace_test_buy(actor,array['test-buyer'],'test-buyer','once',null,wallet,provider,rate);
+ raise exception 'NULL replay allowed';exception when raise_exception then if sqlerrm<>'request conflict' then raise;end if;end;
  if billing.gnc_balance(wallet)<>83 or billing.gnc_balance(provider)<>17 then raise exception 'fixed settlement balances';end if;
  if (select count(*) from billing.gnc_transfer_refs where transfer_id=(r->>'transfer_id')::uuid)<>1 then raise exception 'missing transfer';end if;
  begin

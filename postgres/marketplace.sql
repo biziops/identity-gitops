@@ -17,7 +17,7 @@ begin
  perform pg_advisory_xact_lock(hashtextextended('marketplace-test:'||p_tenant||':'||p_request,0));
  select * into s from marketplace_test.subscriptions where tenant_ref=p_tenant and request_key=p_request;
  if found then
- if s.service_ref<>p_service or s.rate_id<>p_rate or s.payer_account<>p_wallet or s.provider_account<>p_provider then raise exception 'request conflict';end if;
+ if row(s.service_ref,s.rate_id,s.payer_account,s.provider_account) is distinct from row(p_service,p_rate,p_wallet,p_provider) then raise exception 'request conflict';end if;
  return to_jsonb(s);end if;
  if not exists(select 1 from marketplace_test.accounts t join billing.accounts a on a.id=t.account_id join billing.services v on v.owner_tenant_ref=t.tenant_ref where a.id=p_provider and v.service_ref=p_service and v.lifecycle='published' and v.provider_healthy and a.unit='CREDITS' and a.owner_kind='organization' and a.owner_ref=t.tenant_ref) then raise exception 'test provider unavailable';end if;
  select * into strict price from billing.price_versions where service_ref=p_service and effective_at<=now() and currency='CNY' order by effective_at desc limit 1;
