@@ -1,5 +1,8 @@
 """Customer-local, single-component subscription. Never imports downloaded code."""
+from datetime import datetime, timezone
 import fcntl
+import re
+from uuid import UUID
 import json
 import os
 from pathlib import Path
@@ -60,10 +63,10 @@ def context(config):
     """)
 
 
-def verify(config, payload, state, force=False, drill=False):
+def verify(config, payload, state, force=False, drill=False, inspect_cleanup=None):
     before = context(config)
     evidence = check(config, payload['choices'], before,
-                     state.get('evidence', {}).get('receipt'), force, drill)
+                     state.get('evidence', {}).get('receipt'), force, drill, inspect_cleanup)
     require(before == context(config), 'runtime changed during verification')
     return evidence
 
@@ -137,16 +140,67 @@ def tick(config, state):
         rollback(config,state)
         raise
     state.update(evidence=evidence, accepted=state.pop('pending'), accepted_head=head, fingerprint=new_hash,
-                 outcome='accepted', previous=state['accepted'])
+                 outcome='accepted', accepted_at=utc_now(), previous=state['accepted'])
     save(state)
     print('accepted after production CRUD and isolation checks', flush=True)
 
 
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def status(config):
+    state = evidence.load('preferences') or {}
+    return dict(accepted_head=state.get('accepted_head'), outcome=state.get('outcome'),
+                pending='pending' in state, fingerprint=state.get('fingerprint'),
+                current_fingerprint=fingerprint(config), accepted_at=state.get('accepted_at'))
+
+
+def scoped_hot(config, scope):
+    # Only the customer can attest the link from this accepted SQL revision to SSA.
+    require(type(scope) is dict and set(scope) == {
+        'domain', 'receipt_id', 'component', 'revision', 'environment', 'scenario', 'run'
+    } and all(isinstance(v, str) for v in scope.values()) and
+        scope['domain'] == 'identity-access' and scope['component'] == 'identity-preferences' and
+        scope['scenario'] == 'identity.preferences' and
+        re.fullmatch(r'sha256:[0-9a-f]{64}', scope['receipt_id']) and
+        re.fullmatch(r'[0-9a-f]{40}', scope['revision']) and
+        re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,62}', scope['environment']) and
+        str(UUID(scope['run'])) == scope['run'], 'invalid scope')
+    state = evidence.load('preferences')
+    permission = grant()
+    require(state and state.get('outcome') == 'accepted' and 'pending' not in state
+            and state.get('accepted_head') == scope['revision']
+            and permission['enabled'] and permission['expires'] > time.time()
+            and fingerprint(config) == state['fingerprint'], 'unavailable acceptance')
+
+    def inspect_cleanup(a, b):
+        # Check before disposable accounts are retired so cascades cannot mask leaks.
+        query = f"select count(*) from biziops_prefs.entries where subject in ('{UUID(a)}','{UUID(b)}');"
+        require(sql(config, query) == b'0', 'residual preferences')
+
+    result = verify(config, state['accepted'], state, force=True, inspect_cleanup=inspect_cleanup)
+    require(grant() == permission and permission['expires'] > time.time()
+            and evidence.load('preferences') == state and fingerprint(config) == state['fingerprint'],
+            'acceptance changed')
+    at = utc_now()
+    state['evidence'] = dict(result, scope=scope, observed_at=at)
+    save(state)
+    return [dict(scope=scope, kind=kind, passed=True, at=at) for kind in ('consumer', 'cleanup')]
+
+
 if __name__ == '__main__':
     os.umask(0o077)
-    with (STATE/'lock').open('w') as lock:
+    args = sys.argv[1:]
+    scoped = len(args) == 3 and args[:2] == ['hot', '--scope']
+    require(scoped or args in ([], ['hot'], ['status']), 'unknown command')
+    with (STATE/'lock').open('r' if scoped or args == ['status'] else 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         config = json.loads((ROOT/'installation.json').read_text())
+        if scoped or args == ['status']:
+            report = scoped_hot(config, json.loads(Path(args[2]).read_text())) if scoped else status(config)
+            print(json.dumps(report))
+            sys.exit(0)
         path = STATE/'state.json'
         evidence.bootstrap('preferences')
         state = evidence.load('preferences')

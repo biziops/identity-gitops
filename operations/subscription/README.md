@@ -63,3 +63,23 @@ are also inputs. The model covers key membership and list visibility. Any
 future template that combines values across keys must invalidate the projection
 and be reviewed before enabling reuse. The catalog preflight never uses a
 cached result. Replay of an unchanged signed feed does not schedule a probe.
+
+## Customer-local release checks
+
+After initial acceptance, `subscriber.py status` reads the existing locked state
+and current SQL fingerprint without migration or bootstrap. Historical records
+without an acceptance timestamp report null. Keep this output on the host.
+
+`subscriber.py hot --scope FILE` requires a private operator-provided JSON object
+with domain `identity-access`, component `identity-preferences`, scenario
+`identity.preferences`, receipt_id (sha256 digest), revision (accepted SQL
+channel commit), environment and run (fresh canonical UUID). The caller must
+independently verify that the current cluster receipt covers this SQL revision,
+environment and endpoint. If no such linkage exists, withhold the scoped run.
+A feed revision or a successful SQL check alone cannot prove SSA deployment.
+
+On success stdout contains a JSON array of consumer and cleanup observations.
+The forced two-account workflow checks persistence by RPC read-back. An independent
+SQL count verifies absence before account retirement. The native receipt stays in
+private PostgreSQL. Reject nonzero exits and incomplete output. Each retry needs
+a fresh run ID. Existing scheduled checks do not enable this mode.
