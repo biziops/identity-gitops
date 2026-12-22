@@ -5,7 +5,7 @@
   "normativeContract": "contracts/billing-model.md",
   "compiler": "leanprover/lean4:v4.19.0",
   "modelSources": {
-    "formal/billing/Structure.lean": "19a986701446998e01c7340063f6a818cc69556f98bf580bf8c2c6db473e2d0b"
+    "formal/billing/Structure.lean": "a05fc8127502e9394f8351efdebbee689298d6e99d53c2ac7e624be4ec3e49f3"
   },
   "structuralSourcePatterns": [
     "functions/payment-registry-api/billing_credits.go",
@@ -83,7 +83,8 @@
     "sql/119_identity_native_ledger_errors.sql": "cd00c628c7a75010104abe8141f061c85cf469cc52413755205747a3e2f8a1e4",
     "sql/118_billing_chart_roles.sql": "2adb3882083d84b6c58f5b0d2e99ae937d91f7c2cdbb2ea5bb9a96a4f6bd9814",
     "sql/120_billing_free_software.sql": "e73d3dd62a4edb48c4950a673ee5ae7fde8e45ccdb3329ee6468358054ba0293",
-    "sql/124_payment_usage_closeout.sql": "01c12b70dc2f37dad6b55c97d1320e94f3dd8169de2f6525923224387cfdd3a4"
+    "sql/124_payment_usage_closeout.sql": "01c12b70dc2f37dad6b55c97d1320e94f3dd8169de2f6525923224387cfdd3a4",
+    "sql/126_siren_consumer_quota.sql": "e9682b251937148748983fde42ab91a47660f8ebf74380e91202b09dbc1ddd29"
   },
   "invariants": [
     {
@@ -208,7 +209,9 @@
         "Authorized",
         "explicit_business_edge_authorizes",
         "AuthorizedOverage",
-        "authorized_overage_bounds"
+        "authorized_overage_bounds",
+        "ConsumerAdmission",
+        "consumer_admission_scope"
       ],
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql",
@@ -222,7 +225,8 @@
         "sql/081_billing_gnucash_schema.sql",
         "sql/082_billing_gnucash_cutover.sql",
         "sql/112_billing_eighti_subscriptions.sql",
-        "sql/124_payment_usage_closeout.sql"
+        "sql/124_payment_usage_closeout.sql",
+        "sql/126_siren_consumer_quota.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -800,6 +804,10 @@
     "sql/124_payment_usage_closeout.sql": {
       "scope": "billing-structural",
       "reason": "Siren sandbox overage requires prior consent and a closed zero-Credit quota. No ledger posting."
+    },
+    "sql/126_siren_consumer_quota.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only consumer and supplier views share the same Siren admission predicate."
     }
   }
 }
