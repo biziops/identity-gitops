@@ -785,6 +785,10 @@
       "scope": "outside-billing",
       "reason": "Owner approval and key proof for personal computers. No billing or model privileges."
     },
+    "sql/125_siren_contract_approval.sql": {
+      "scope": "outside-billing",
+      "reason": "External contract identity and provider checkout bindings only. No internal accounting privileges or postings."
+    },
     "sql/120_billing_free_software.sql": {
       "scope": "billing-structural",
       "reason": "Permits zero fixed prices for unpublished software without metered components and requires verified workload evidence for publication. Paid quote, settlement and posting rules are unchanged."

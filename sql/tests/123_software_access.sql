@@ -1,4 +1,6 @@
 begin;
+-- Fixture provisioning only. Migration 125 limits the real event writer to approved claims.
+grant execute on function payment_api.software_access_bind(text,text,text,text,text,text,text,bigint,text,text,integer,text) to software_event_writer;
 set local role software_event_writer;
 do $$
 declare
