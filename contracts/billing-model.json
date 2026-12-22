@@ -777,6 +777,10 @@
       "scope": "billing-structural",
       "reason": "Rebuild the production GnuCash chart from the cloud-service-distribution template and mount billing accounts by role; no split or balance change."
     },
+    "sql/123_software_access.sql": {
+      "scope": "outside-billing",
+      "reason": "Read projection for external software access only. No internal Credit posting, ledger or catalog subscription mutation."
+    },
     "sql/122_payment_software_checkout.sql": {
       "scope": "outside-billing",
       "reason": "Sandbox approval links in the payment registry only; no ledger, pricing mutation, or settlement privileges."
