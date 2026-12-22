@@ -55,6 +55,107 @@
         }
       }
     },
+    "/v1/sandbox/software-checkouts": {
+      "post": {
+        "operationId": "startSandboxSoftwareCheckout",
+        "description": "Resolve an existing payer-bound sandbox obligation. No cash conversion, settlement or entitlement grant.",
+        "parameters": [
+          {
+            "name": "X-RE8CH-Tenant",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "obligation_id",
+                  "provider"
+                ],
+                "properties": {
+                  "obligation_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "stripe",
+                      "paypal"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hosted checkout awaiting payer approval",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "environment",
+                    "status",
+                    "approval_url",
+                    "provider_id"
+                  ],
+                  "properties": {
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "sandbox"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "approval_required"
+                      ]
+                    },
+                    "approval_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "provider_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/webhooks/stripe": {
       "post": {
         "operationId": "receiveStripeWebhook",
