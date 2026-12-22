@@ -41,7 +41,7 @@ def scope(config, choices, runtime):
                              [digest((ROOT/name).read_bytes()) for name in files]]))
 
 
-def check(config, choices, runtime, previous=None, force=False, drill=False):
+def check(config, choices, runtime, previous=None, force=False, drill=False, inspect_cleanup=None):
     profile = json.loads(Path(config['profile']).read_text())
     url = config['rpc']
     require(url.startswith('https://') and __debug__, 'unsafe fixture')
@@ -85,7 +85,12 @@ def check(config, choices, runtime, previous=None, force=False, drill=False):
                 time.sleep(1)
             send(dict(req, TokenA=a.token, TokenB=b.token, APIKey=a.anon))
             plan = receive()
-            print('hotcheck', json.dumps(plan), flush=True)
+            if inspect_cleanup is None:
+                print('hotcheck', json.dumps(plan), flush=True)
+            else:
+                require(force and not plan['Reuse'] and choices and
+                        sorted(plan['Run']) == sorted(c['ID'] for c in req['Checks']), 'incomplete live run')
+                inspect_cleanup(a.user, b.user)
             if drill:
                 # Fail a genuine API assertion from customer policy. No fabricated HTTP errors.
                 status, value = request('POST', url, {'action':'capabilities'}, headers)
