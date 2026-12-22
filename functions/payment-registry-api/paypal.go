@@ -65,8 +65,18 @@ func startPayPalOrder(paymentID string, in createInput, id identity, selectedTen
 }
 
 func paypalJSON(method, path, token, requestID string, body any) (map[string]any, error) {
-	raw, _ := json.Marshal(body)
-	req, _ := http.NewRequest(method, paypalURL+path, bytes.NewReader(raw))
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequest(method, paypalURL+path, reader)
+	if err != nil {
+		return nil, err
+	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Prefer", "return=representation")
@@ -170,6 +180,10 @@ func paypalWebhookHandler(event nuclio.Event) nuclio.Response {
 }
 
 func verifyPayPalWebhook(event nuclio.Event, envelope map[string]any) (bool, error) {
+	return verifyPayPalDestination(event, envelope, paypalWebhook)
+}
+
+func verifyPayPalDestination(event nuclio.Event, envelope map[string]any, webhookID string) (bool, error) {
 	token, err := paypalAccessToken()
 	if err != nil {
 		return false, err
@@ -180,7 +194,7 @@ func verifyPayPalWebhook(event nuclio.Event, envelope map[string]any) (bool, err
 		"transmission_id":   event.GetHeaderString("PayPal-Transmission-Id"),
 		"transmission_sig":  event.GetHeaderString("PayPal-Transmission-Sig"),
 		"transmission_time": event.GetHeaderString("PayPal-Transmission-Time"),
-		"webhook_id":        paypalWebhook, "webhook_event": envelope,
+		"webhook_id":        webhookID, "webhook_event": envelope,
 	}
 	result, err := paypalJSON(http.MethodPost, "/v1/notifications/verify-webhook-signature", token, "", body)
 	return err == nil && text(result["verification_status"]) == "SUCCESS", err

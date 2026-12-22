@@ -608,6 +608,59 @@
       "evidence": []
     },
     {
+      "key": "payment-credits:readSoftwareAccess",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:checkSirenProviderAccess",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:startContractSoftwareCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receiveStripeSoftwareWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receivePayPalSoftwareWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
       "key": "payment-credits:startSandboxSoftwareCheckout",
       "requires": [
         "schema",

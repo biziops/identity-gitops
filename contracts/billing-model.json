@@ -44,7 +44,7 @@
     "sql/076_billing_internal_credit_units.sql": "12d5be1968a6b2e84087574bf53f50281ace276d1274ab41166dd54e863c5f88",
     "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
     "functions/payment-registry-api/bifurcate_api.go": "bc01984b4a0c51b586751ba5b88ee81011edae63d9f73a16d501e105b5b8085e",
-    "functions/payment-registry-api/main.go": "d4edd1226817531dbb4ca39f1f87a24548f565df8218a00a34f9772aa54fad87",
+    "functions/payment-registry-api/main.go": "d15fb70614da24a5179cdbe10dacda6eef2e2d732d7ffd7fbcef0b885536b9f1",
     "functions/commerce-api/main.go": "71d3b3717c5ef9d9dc7f2951c6e3c127197cc40e7c85f4e832c49fa38b94b542",
     "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",
     "sql/079_billing_exact_credit_rationals.sql": "2d504819a116b0d11644322f6ae10a1e38878fa5b970e184254ed9998d78ea46",
@@ -808,6 +808,10 @@
     "sql/126_siren_consumer_quota.sql": {
       "scope": "billing-structural",
       "reason": "Read-only consumer and supplier views share the same Siren admission predicate."
+    },
+    "sql/127_software_checkout_window.sql": {
+      "scope": "outside-billing",
+      "reason": "External checkout expiry only. No internal accounting access or postings."
     }
   }
 }

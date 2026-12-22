@@ -23,6 +23,10 @@ func paymentOpenAPIMethodAllowed(path, method string) (bool, bool, string) {
 	switch {
 	case path == "/v1/openapi.yaml" || path == "/v1/healthz" || path == "/v1/readyz":
 		allowed = map[string]bool{"GET": true}
+	case path == "/v1/software-access":
+		allowed = map[string]bool{"GET": true}
+	case path == "/v1/software-checkouts" || path == "/v1/software-access/provider" || path == "/v1/webhooks/software/stripe" || path == "/v1/webhooks/software/paypal":
+		allowed = map[string]bool{"POST": true}
 	case path == "/v1/payments":
 		allowed = map[string]bool{"GET": true, "POST": true}
 	case path == "/v1/sandbox/software-checkouts" || path == "/v1/webhooks/stripe" || path == "/v1/webhooks/paypal":
