@@ -104,7 +104,11 @@ func softwareWebhook(event nuclio.Event, provider string) nuclio.Response {
 		if hook == "" {
 			return softwareError(503, "destination_unconfigured", "")
 		}
-		ok, verifyErr := verifyPayPalDestination(event, envelope, hook)
+		token, tokenErr := m.paypalMerchantToken()
+		if tokenErr != nil {
+			return softwareError(503, "verification_unavailable", "")
+		}
+		ok, verifyErr := verifyPayPalDestination(event, envelope, hook, token)
 		if verifyErr != nil {
 			return softwareError(503, "verification_unavailable", "")
 		}
@@ -252,6 +256,10 @@ func (e softwareEvidence) paypalEvent(kind string, v map[string]any, created str
 	e.plan = text(v["plan_id"])
 	switch kind {
 	case "BILLING.SUBSCRIPTION.ACTIVATED":
+		sub, err := e.activePayPalSubscription()
+		if err != nil || sub["custom_id"] != v["custom_id"] || sub["plan_id"] != e.plan || object(sub["subscriber"])["payer_id"] != e.customer {
+			return errEvidence
+		}
 		return e.claim(text(v["custom_id"]), e.subscription)
 	case "BILLING.SUBSCRIPTION.CANCELLED", "BILLING.SUBSCRIPTION.EXPIRED":
 		e.kind = "cancelled"
@@ -281,13 +289,9 @@ func (e softwareEvidence) paypalEvent(kind string, v map[string]any, created str
 		if !strings.HasPrefix(e.subscription, "I-") || !strings.EqualFold(text(v["state"]), "completed") {
 			return errEvidence
 		}
-		token, err := paypalAccessToken()
+		sub, err := e.activePayPalSubscription()
 		if err != nil {
 			return err
-		}
-		sub, err := paypalJSON(http.MethodGet, "/v1/billing/subscriptions/"+url.PathEscape(e.subscription), token, "", nil)
-		if err != nil || sub["id"] != e.subscription || sub["status"] != "ACTIVE" {
-			return errEvidence
 		}
 		e.plan = text(sub["plan_id"])
 		e.customer = text(object(sub["subscriber"])["payer_id"])
