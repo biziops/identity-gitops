@@ -49,7 +49,7 @@ func startPayPalOrder(paymentID string, in createInput, id identity, selectedTen
 		"purchase_units": []any{map[string]any{
 			"reference_id": paymentID, "custom_id": paymentID, "invoice_id": in.BusinessReference,
 			"description": "RE8CH software service fee",
-			"amount":      map[string]any{"currency_code": "USD", "value": fmt.Sprintf("%.2f", float64(in.AmountMinor)/100)},
+			"amount":      map[string]any{"currency_code": "USD", "value": fmt.Sprintf("%d.%02d", in.AmountMinor/100, in.AmountMinor%100)},
 		}},
 		"payment_source": map[string]any{"paypal": map[string]any{"experience_context": map[string]any{
 			"shipping_preference": "NO_SHIPPING", "user_action": "PAY_NOW",

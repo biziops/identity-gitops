@@ -29,7 +29,7 @@ targets:
   schemaPath: functions/payment-registry-api/openapi.yaml
   baseUrl: https://api.re8ch.com/payment
   schemaUrl: https://api.re8ch.com/payment/v1/openapi.yaml
-  schemaSha256: b06ac016f577b11100fa835f804a9295e07e4e0512e7432a04149574ac372471
+  schemaSha256: cfd607ee46a6a62042b996f4f2b606387c93ee35a2089352682353ec64c9e772
   readOperationIds:
   - paymentHealth
   - paymentReady

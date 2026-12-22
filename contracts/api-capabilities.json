@@ -608,6 +608,17 @@
       "evidence": []
     },
     {
+      "key": "payment-credits:startSandboxSoftwareCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
       "key": "payment-credits:createPayment",
       "requires": [
         "schema",

@@ -137,6 +137,8 @@ func route(event nuclio.Event) nuclio.Response {
 		return response(403, map[string]any{"error": "tenant_access_denied"}, origin)
 	}
 	switch {
+	case method == "POST" && path == "/v1/sandbox/software-checkouts":
+		return softwareSandboxRoute(event, selectedTenant, id.Subject, origin)
 	case method == "POST" && path == "/v1/payments":
 		return response(410, map[string]any{"error": "cash_exchange_requires_funds_pool"}, origin)
 	case method == "GET" && path == "/v1/payments":
