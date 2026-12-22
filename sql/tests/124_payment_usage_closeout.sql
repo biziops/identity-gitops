@@ -1,4 +1,4 @@
--- Disposable postgres/billing.sql + migration 124 only.
+-- Disposable postgres/billing.sql + migrations 124 and 126.
 begin isolation level serializable;
 set local timezone='UTC';
 insert into billing.platform_fee_versions values(now(),0);
@@ -37,6 +37,14 @@ begin
    or (payment_api.siren_software_quota(seller,array['wrong'],tenant,'re8ch:user:'||buyer,rev)->>'allowed')::boolean
    or (payment_api.siren_software_quota(seller,array['siren-observer'],'other','re8ch:user:'||buyer,rev)->>'allowed')::boolean
    then raise exception 'access scope mismatch'; end if;
+  assert payment_api.siren_consumer_quota(buyer,array[tenant],tenant,rev)='{"allowed":true}'::jsonb;
+  assert payment_api.siren_consumer_quota(seller,array[tenant],tenant,rev)='{"allowed":false}'::jsonb;
+  assert payment_api.siren_consumer_quota(buyer,array['other'],tenant,rev)='{"allowed":false}'::jsonb;
+  assert payment_api.siren_consumer_quota(buyer,array[tenant],tenant,'other')='{"allowed":false}'::jsonb;
+  assert payment_api.siren_consumer_quota(buyer,null,tenant,rev)='{"allowed":false}'::jsonb;
+  update bifurcate_metering.quotas set consumed=capacity where id=quota;
+  assert payment_api.siren_consumer_quota(buyer,array[tenant],tenant,rev)='{"allowed":false}'::jsonb;
+  update bifurcate_metering.quotas set consumed=0 where id=quota;
   update bifurcate_metering.quotas set starts_at=start_at-interval '2 months' where id=quota;
   alter table bifurcate_metering.software_usage_terms disable trigger bind_usage_terms;
   update bifurcate_metering.software_usage_terms set period_start=start_at-interval '2 months',approved_at=start_at-interval '3 months' where quota_id=quota;
@@ -45,6 +53,7 @@ begin
     start_at-interval '2 months',start_at-interval '1 month',repeat('a',64))->>'id')::uuid;
   perform payment_api.bifurcate_measurement_settle(buyer,array[tenant],measurement);
   update bifurcate_metering.quotas set ends_at=start_at-interval '1 month' where id=quota;
+  assert payment_api.siren_consumer_quota(buyer,array[tenant],tenant,rev)='{"allowed":false}'::jsonb;
   perform payment_api.bifurcate_quota_close(buyer,array[tenant],quota);
   if i=5 then
    update bifurcate_metering.software_usage_terms set revoked_at=now() where quota_id=quota;

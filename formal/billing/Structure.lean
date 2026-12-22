@@ -390,4 +390,16 @@ theorem authorized_overage_bounds {approved : Prop} {creditAtoms used included c
   obtain ⟨ha, hc, hu, hv⟩ := h
   exact ⟨ha, hc, by omega, by omega⟩
 
+def ConsumerAdmission (actor owner tenant organization plan revision : String)
+    (memberships : List String) (active : Prop) (capacity used : Nat) : Prop :=
+  actor = owner ∧ tenant = organization ∧ tenant ∈ memberships ∧ plan = revision ∧
+  active ∧ used + 1 ≤ capacity
+
+theorem consumer_admission_scope {actor owner tenant organization plan revision : String}
+    {memberships : List String} {active : Prop} {capacity used : Nat}
+    (h : ConsumerAdmission actor owner tenant organization plan revision memberships active capacity used) :
+    owner = actor ∧ organization ∈ memberships ∧ revision = plan ∧ active ∧ used < capacity := by
+  obtain ⟨ha, ht, hm, hp, hx, hc⟩ := h
+  exact ⟨ha.symm, ht ▸ hm, hp.symm, hx, by omega⟩
+
 end Biziops.Billing.Siren
