@@ -10,7 +10,7 @@ spec:
   storageClassName: rbd-r640
   resources:
     requests:
-      storage: 1Gi
+      storage: 5Gi
 ---
 apiVersion: batch/v1
 kind: Job

@@ -21,7 +21,7 @@ spec:
     metadata:
       annotations:
         checksum/collector: 3da3b1256ea88c4d5534c1a3eb5ef342ff30e34f67e8039f924723b392d9d583
-        checksum/config: 6e3ac18d008f64c328e80980c2a4f5287b34a0e720edf023fb1c838eb85d2a4a
+        checksum/config: 537ba58bed3677cc0ead9a79b07164d2a27e3768dbab98059029463d764b2133
       labels:
         app.kubernetes.io/name: birfucate-metering
         app.kubernetes.io/instance: birfucate-metering
@@ -671,8 +671,8 @@ data:
       },
       "outbox": {
         "enabled": true,
-        "retentionDays": 30,
-        "size": "1Gi",
+        "retentionDays": 2,
+        "size": "5Gi",
         "storageClassName": "rbd-r640"
       },
       "pricing": {
@@ -1722,4 +1722,4 @@ spec:
   storageClassName: rbd-r640
   resources:
     requests:
-      storage: 1Gi
+      storage: 5Gi
