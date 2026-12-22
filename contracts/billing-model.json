@@ -818,6 +818,10 @@
     "sql/128_siren_usage_export.sql": {
       "scope": "billing-structural",
       "reason": "Production consent gate and one private export per Siren quota. No ledger posting."
+    },
+    "sql/129_siren_usage_import.sql": {
+      "scope": "outside-billing",
+      "reason": "Private import of closed USD statements into payment. No accounting access or postings."
     }
   }
 }
