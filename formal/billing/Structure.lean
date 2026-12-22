@@ -377,3 +377,17 @@ theorem migrated_transfer_conserved (debit credit amount : Int) :
     (debit - amount) + (credit + amount) = debit + credit := by omega
 
 end Biziops.Billing.GnuCash
+
+namespace Biziops.Billing.Siren
+
+/-- USD cents for the variable component only. The monthly fee has a separate obligation. -/
+def AuthorizedOverage (approved : Prop) (creditAtoms used included cents : Nat) : Prop :=
+  approved ∧ creditAtoms = 0 ∧ used ≤ included + 2000 ∧ cents = used - included
+
+theorem authorized_overage_bounds {approved : Prop} {creditAtoms used included cents : Nat}
+    (h : AuthorizedOverage approved creditAtoms used included cents) :
+    approved ∧ creditAtoms = 0 ∧ cents ≤ 2000 ∧ (used ≤ included → cents = 0) := by
+  obtain ⟨ha, hc, hu, hv⟩ := h
+  exact ⟨ha, hc, by omega, by omega⟩
+
+end Biziops.Billing.Siren

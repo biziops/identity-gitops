@@ -5,7 +5,7 @@
   "normativeContract": "contracts/billing-model.md",
   "compiler": "leanprover/lean4:v4.19.0",
   "modelSources": {
-    "formal/billing/Structure.lean": "97c1660419894462e2b0a6b1a70c685354ed189d75a39abebb6c30d62dbb7e7d"
+    "formal/billing/Structure.lean": "19a986701446998e01c7340063f6a818cc69556f98bf580bf8c2c6db473e2d0b"
   },
   "structuralSourcePatterns": [
     "functions/payment-registry-api/billing_credits.go",
@@ -82,7 +82,8 @@
     "sql/117_identity_book_read.sql": "a104de9443d40469b6bdc01a19bf980bd4dd94492a853cfeed1d10760a3367dc",
     "sql/119_identity_native_ledger_errors.sql": "cd00c628c7a75010104abe8141f061c85cf469cc52413755205747a3e2f8a1e4",
     "sql/118_billing_chart_roles.sql": "2adb3882083d84b6c58f5b0d2e99ae937d91f7c2cdbb2ea5bb9a96a4f6bd9814",
-    "sql/120_billing_free_software.sql": "e73d3dd62a4edb48c4950a673ee5ae7fde8e45ccdb3329ee6468358054ba0293"
+    "sql/120_billing_free_software.sql": "e73d3dd62a4edb48c4950a673ee5ae7fde8e45ccdb3329ee6468358054ba0293",
+    "sql/124_payment_usage_closeout.sql": "b4ee9c090c48a65cc5f4d604501471b4a5826a56a37b78bef5d7908d9d5922ea"
   },
   "invariants": [
     {
@@ -205,7 +206,9 @@
       "modelDeclarations": [
         "BusinessEdge",
         "Authorized",
-        "explicit_business_edge_authorizes"
+        "explicit_business_edge_authorizes",
+        "AuthorizedOverage",
+        "authorized_overage_bounds"
       ],
       "implementationSources": [
         "sql/055_billing_marketplace_omni_ledger.sql",
@@ -218,7 +221,8 @@
         "sql/080_billing_pool_treasury.sql",
         "sql/081_billing_gnucash_schema.sql",
         "sql/082_billing_gnucash_cutover.sql",
-        "sql/112_billing_eighti_subscriptions.sql"
+        "sql/112_billing_eighti_subscriptions.sql",
+        "sql/124_payment_usage_closeout.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -784,6 +788,10 @@
     "sql/120_billing_free_software.sql": {
       "scope": "billing-structural",
       "reason": "Permits zero fixed prices for unpublished software without metered components and requires verified workload evidence for publication. Paid quote, settlement and posting rules are unchanged."
+    },
+    "sql/124_payment_usage_closeout.sql": {
+      "scope": "billing-structural",
+      "reason": "Siren sandbox overage requires prior consent and a closed zero-Credit quota. No ledger posting."
     }
   }
 }
