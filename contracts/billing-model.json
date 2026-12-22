@@ -822,6 +822,10 @@
     "sql/129_siren_usage_import.sql": {
       "scope": "outside-billing",
       "reason": "Private import of closed USD statements into payment. No accounting access or postings."
+    },
+    "sql/131_siren_usage_receipts.sql": {
+      "scope": "outside-billing",
+      "reason": "Verified external usage receipts and full refunds only. No internal accounting or wallet access."
     }
   }
 }
