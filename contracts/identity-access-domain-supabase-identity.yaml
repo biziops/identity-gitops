@@ -49,6 +49,7 @@ spec:
     - supabase-identity-kong
     - supabase-identity-kong-config
     - supabase-identity-meta
+    - supabase-identity-node-device-v1
     - supabase-identity-open-oauth
     - supabase-identity-privacy-v1
     - supabase-identity-quota
@@ -87,6 +88,7 @@ spec:
     - batch/Job/supabase-identity/supabase-harbor-membership-v2
     - batch/Job/supabase-identity/supabase-harbor-membership-v3
     - batch/Job/supabase-identity/supabase-harbor-membership-v4
+    - batch/Job/supabase-identity/supabase-identity-node-device-v1
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - batch/Job/supabase-identity/supabase-oauth-client-type-v1
@@ -103,6 +105,7 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-identity-broker-groups-v2
     - core/ConfigMap/supabase-identity/supabase-identity-env
     - core/ConfigMap/supabase-identity/supabase-identity-kong-config
+    - core/ConfigMap/supabase-identity/supabase-identity-node-device-v1
     - core/ConfigMap/supabase-identity/supabase-identity-privacy-v1
     - core/ConfigMap/supabase-identity/supabase-multi-organization-memberships-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v2
@@ -134,7 +137,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:3d7c9ae7817570a2ba9acb80a5917b3fc9ad82ce80272d5551cf67002c57b574
+    digest: sha256:99ec96782d607b78f7757c31055702f937ea9e4ec5ad92defeb7b8994c83d39e
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

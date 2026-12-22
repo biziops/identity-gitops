@@ -672,6 +672,7 @@ rules:
   - supabase-harbor-membership-v2
   - supabase-harbor-membership-v3
   - supabase-harbor-membership-v4
+  - supabase-identity-node-device-v1
   - supabase-oauth-application-runtime-v2
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
@@ -704,6 +705,7 @@ rules:
   - supabase-identity-broker-groups-v2
   - supabase-identity-env
   - supabase-identity-kong-config
+  - supabase-identity-node-device-v1
   - supabase-identity-privacy-v1
   - supabase-multi-organization-memberships-v1
   - supabase-oauth-application-runtime-v2
