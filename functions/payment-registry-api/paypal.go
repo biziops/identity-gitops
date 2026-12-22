@@ -135,8 +135,10 @@ func paypalWebhookHandler(event nuclio.Event) nuclio.Response {
 		if captureErr != nil {
 			return response(503, map[string]any{"error": "provider_capture_unavailable"}, "")
 		}
-		resource = paypalCaptureFromOrder(capture)
-		eventType = "PAYMENT.CAPTURE.COMPLETED"
+		resource, eventType = paypalCaptureResult(orderID, capture)
+		if eventType == "" {
+			return response(503, map[string]any{"error": "provider_capture_unconfirmed"}, "")
+		}
 	}
 	status := paypalEventStatus(eventType)
 	if status == "" {
@@ -192,18 +194,31 @@ func capturePayPalOrder(orderID, requestID string) (map[string]any, error) {
 	return paypalJSON(http.MethodPost, "/v2/checkout/orders/"+url.PathEscape(orderID)+"/capture", token, requestID, map[string]any{})
 }
 
-func paypalCaptureFromOrder(order map[string]any) map[string]any {
+// Software fees create exactly one purchase unit with one full capture.
+func paypalCaptureResult(orderID string, order map[string]any) (map[string]any, string) {
 	units, _ := order["purchase_units"].([]any)
-	for _, unit := range units {
-		payments := object(object(unit)["payments"])
-		captures, _ := payments["captures"].([]any)
-		if len(captures) > 0 {
-			capture := object(captures[0])
-			capture["supplementary_data"] = map[string]any{"related_ids": map[string]any{"order_id": text(order["id"])}}
-			return capture
-		}
+	if orderID == "" || text(order["id"]) != orderID || len(units) != 1 {
+		return nil, ""
 	}
-	return map[string]any{}
+	payments := object(object(units[0])["payments"])
+	captures, _ := payments["captures"].([]any)
+	if len(captures) != 1 {
+		return nil, ""
+	}
+	capture := object(captures[0])
+	if text(capture["id"]) == "" {
+		return nil, ""
+	}
+	switch text(capture["status"]) {
+	case "COMPLETED":
+		return capture, "PAYMENT.CAPTURE.COMPLETED"
+	case "PENDING":
+		return capture, "PAYMENT.CAPTURE.PENDING"
+	case "DECLINED", "FAILED":
+		return capture, "PAYMENT.CAPTURE.DENIED"
+	default:
+		return nil, ""
+	}
 }
 
 func paypalOrderID(resource map[string]any) string {
