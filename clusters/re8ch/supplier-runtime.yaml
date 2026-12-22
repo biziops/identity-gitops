@@ -4514,6 +4514,12 @@ spec:
         path:
           replaceFullPath: /oauth/token/compat
           type: ReplaceFullPath
+    - type: CORS
+      cors:
+        allowOrigins: [https://stalwart-admin.service.re8ch.com]
+        allowMethods: [POST, OPTIONS]
+        allowHeaders: [Content-Type]
+        maxAge: 600
     matches:
     - path:
         type: Exact
