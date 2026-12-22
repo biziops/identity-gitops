@@ -165,6 +165,12 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
         description = escape(' · '.join(labels.values()))
         index = root / home.strip('/') / 'index.html'
         html = index.read_text()
+        inquiry = '产品咨询' if lang.startswith('zh') else 'Contact sales'
+        def sales_link(source):
+            return f'<a style="color:inherit;text-decoration:underline" href="https://re8ch.com/inquire?site={data["host"]}&amp;page={source}">{inquiry}</a>'
+        if 're8ch.com/inquire?' not in html:
+            html = html.replace('</h1>', '</h1><p>' + sales_link(home) + '</p>', 1)
+
         nav, footer = components(html, lang, home)
         html = with_footer(html, lang, footer)
         page = f"""<!doctype html>
@@ -174,7 +180,7 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
 <link rel="canonical" href="{url}">{alternatives}
 <link rel="stylesheet" href="/updates/journal.css"><script defer src="/updates/filter.js"></script>{CHROME}</head>
 <body>{nav}<div class="reading"><header><a href="{home}">{brand}</a> · <a dir="ltr" href="{github}">{repo} ↗</a>
-<h1>{title}</h1><nav dir="ltr">{menu}</nav></header>
+<h1>{title}</h1><p>{sales_link(f"/updates/{lang}/")}</p><nav dir="ltr">{menu}</nav></header>
 <main><p>{summary}</p><ul>{highlights}</ul><input type="search" aria-label="{search}" placeholder="{search}"> <output aria-live="polite"></output>
 <h2><a href="{github}/releases">{published}</a> · {len(releases)}</h2><ul>{artifacts}</ul>
 <h2><a href="{github}/commits/main/">{changes}</a> · {len(commits)}</h2>
@@ -182,7 +188,7 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
         (locale/'index.html').write_text(page)
         if lang == 'en':
             recovery(root, nav, footer, home)
-            (path/'index.html').write_text(page)
+            (path/'index.html').write_text(page.replace(sales_link('/updates/en/'), sales_link('/updates/')))
         link = f'<p style="text-align:center;padding:1rem"><a style="color:inherit;text-decoration:underline" href="/updates/{lang}/">{title} · GitHub ↗</a></p>'
         if f'href="/updates/{lang}/"' not in html:
             if '</main>' not in html:

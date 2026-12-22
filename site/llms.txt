@@ -17,3 +17,5 @@
 - [Customer deployment receipts](https://bzops.net/customer-status/index.json): Per-customer native/usage badge states and one entry per service receipt with date, published health snapshot and run link.
 - [Live acceptance](https://github.com/biziops/identity-gitops/blob/main/operations/live/README.md): Customer-local verification.
 - [简体中文](https://bzops.net/zh-CN/)
+
+Product inquiries and demos: https://re8ch.com/inquire?site=bzops.net&page=/llms.txt
