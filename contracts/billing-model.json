@@ -84,7 +84,8 @@
     "sql/118_billing_chart_roles.sql": "2adb3882083d84b6c58f5b0d2e99ae937d91f7c2cdbb2ea5bb9a96a4f6bd9814",
     "sql/120_billing_free_software.sql": "e73d3dd62a4edb48c4950a673ee5ae7fde8e45ccdb3329ee6468358054ba0293",
     "sql/124_payment_usage_closeout.sql": "01c12b70dc2f37dad6b55c97d1320e94f3dd8169de2f6525923224387cfdd3a4",
-    "sql/126_siren_consumer_quota.sql": "e9682b251937148748983fde42ab91a47660f8ebf74380e91202b09dbc1ddd29"
+    "sql/126_siren_consumer_quota.sql": "e9682b251937148748983fde42ab91a47660f8ebf74380e91202b09dbc1ddd29",
+    "sql/128_siren_usage_export.sql": "0085a081649c0ae90ad5c08aba4a8fd7e03a9b5e4500c4a5bf4c7bfab555f9cb"
   },
   "invariants": [
     {
@@ -226,7 +227,8 @@
         "sql/082_billing_gnucash_cutover.sql",
         "sql/112_billing_eighti_subscriptions.sql",
         "sql/124_payment_usage_closeout.sql",
-        "sql/126_siren_consumer_quota.sql"
+        "sql/126_siren_consumer_quota.sql",
+        "sql/128_siren_usage_export.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -808,6 +810,10 @@
     "sql/126_siren_consumer_quota.sql": {
       "scope": "billing-structural",
       "reason": "Read-only consumer and supplier views share the same Siren admission predicate."
+    },
+    "sql/128_siren_usage_export.sql": {
+      "scope": "billing-structural",
+      "reason": "Production consent gate and one private export per Siren quota. No ledger posting."
     }
   }
 }

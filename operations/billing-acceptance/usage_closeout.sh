@@ -12,7 +12,7 @@ trap 'pg_ctl -D "$PGHOST/db" -m fast stop >/dev/null && rm -rf "$PGHOST"' EXIT
 sql(){ psql -Xq -v ON_ERROR_STOP=1 "$@"; }
 sql -c 'create role payment_pgrst; create role payment_app_ro; create role payment_app_rw;
         create role authenticated; create role anon;' \
-    -f postgres/billing.sql -f sql/124_payment_usage_closeout.sql -f sql/126_siren_consumer_quota.sql -f sql/tests/124_payment_usage_closeout.sql
+    -f postgres/billing.sql -f sql/124_payment_usage_closeout.sql -f sql/126_siren_consumer_quota.sql -f sql/128_siren_usage_export.sql -f sql/tests/124_payment_usage_closeout.sql
 createdb sandbox_payments
 sql -d sandbox_payments -c 'create schema payment; create schema payment_api;' -f sql/122_payment_software_checkout.sql
 export PGSERVICEFILE="$PGHOST/services" BILLING_SANDBOX_SERVICE=meter PAYMENT_SANDBOX_SERVICE=checkout
