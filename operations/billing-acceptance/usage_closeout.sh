@@ -9,8 +9,16 @@ export PGHOST
 initdb -D "$PGHOST/db" -U postgres -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$PGHOST/db" -o "-k $PGHOST -c listen_addresses=''" -l "$PGHOST/log" start >/dev/null
 trap 'pg_ctl -D "$PGHOST/db" -m fast stop >/dev/null && rm -rf "$PGHOST"' EXIT
-psql -Xq -v ON_ERROR_STOP=1 \
-  -c 'create role payment_pgrst; create role payment_app_ro; create role payment_app_rw;
-      create role authenticated; create role anon; create schema payment;' \
-  -f postgres/billing.sql -f sql/122_payment_software_checkout.sql \
-  -f sql/124_payment_usage_closeout.sql -f sql/tests/124_payment_usage_closeout.sql
+sql(){ psql -Xq -v ON_ERROR_STOP=1 "$@"; }
+sql -c 'create role payment_pgrst; create role payment_app_ro; create role payment_app_rw;
+        create role authenticated; create role anon;' \
+    -f postgres/billing.sql -f sql/124_payment_usage_closeout.sql -f sql/tests/124_payment_usage_closeout.sql
+createdb sandbox_payments
+sql -d sandbox_payments -c 'create schema payment; create schema payment_api;' -f sql/122_payment_software_checkout.sql
+export PGSERVICEFILE="$PGHOST/services" BILLING_SANDBOX_SERVICE=meter PAYMENT_SANDBOX_SERVICE=checkout
+printf '[meter]\ndbname=postgres\n[checkout]\ndbname=sandbox_payments\n' > "$PGSERVICEFILE"
+for quota in $(sql -Atc 'select quota_id from bifurcate_metering.siren_sandbox_export'); do
+  operations/billing-acceptance/import_usage_sandbox.sh "$quota"
+  operations/billing-acceptance/import_usage_sandbox.sh "$quota"
+done
+[[ $(sql -d sandbox_payments -Atc 'select count(*) from payment.software_sandbox_bills') == 2 ]]

@@ -1,7 +1,7 @@
 begin;
 -- Private sandbox input. Only the trusted contract importer may provision
 -- a verified consent, before the dedicated quota starts. No client insert grant.
-create table payment.software_usage_terms (
+create table bifurcate_metering.software_usage_terms (
  quota_id uuid primary key references bifurcate_metering.quotas,
  obligation uuid not null unique,
  tenant text not null check (btrim(tenant)<>''),
@@ -24,7 +24,7 @@ create table payment.software_usage_terms (
  check ((revision='siren-monthly-v1' and included=1000) or (revision='siren-usage-v1' and included=0))
 );
 
-create function payment.bind_software_usage_terms() returns trigger language plpgsql
+create function bifurcate_metering.bind_software_usage_terms() returns trigger language plpgsql
 set search_path=pg_catalog as $$
 begin
  if tg_op='UPDATE' then
@@ -33,8 +33,6 @@ begin
      raise exception 'immutable usage terms';
    end if;
    new.revoked_at:=clock_timestamp();
-   update payment.software_sandbox_bills set expires_at=least(expires_at,new.revoked_at)
-   where id=old.obligation and closeout='bifurcate:'||old.quota_id;
    return new;
  end if;
  new.approved_at:=clock_timestamp();
@@ -50,18 +48,18 @@ begin
    and q.starts_at=new.period_start and q.ends_at=((new.period_start at time zone 'UTC')+interval '1 month') at time zone 'UTC'
    and q.id=new.quota_id and q.actor=new.actor and q.model_id=new.model_id
    and a.owner_kind='organization' and a.owner_ref=new.tenant
-   and q.resource_ref=new.resource_ref and q.request_key='software-usage:'||new.obligation::text
+   and q.allow_provider and q.resource_ref=new.resource_ref and q.request_key='software-usage:'||new.obligation::text
    and q.starts_at>new.approved_at and q.state='active' and q.consumed=0
    and m.price_atoms=0 and q.budget_atoms=0
    for update of q
  ) then raise exception 'unapproved usage scope'; end if;
  return new;
 end $$;
-create trigger bind_usage_terms before insert or update on payment.software_usage_terms
-for each row execute function payment.bind_software_usage_terms();
+create trigger bind_usage_terms before insert or update on bifurcate_metering.software_usage_terms
+for each row execute function bifurcate_metering.bind_software_usage_terms();
 
-create table payment.software_usage_statements (
- quota_id uuid primary key references payment.software_usage_terms,
+create table bifurcate_metering.software_usage_statements (
+ quota_id uuid primary key references bifurcate_metering.software_usage_terms,
  quantity numeric(30,9) not null,
  excess numeric(30,9) not null,
  amount_minor integer not null check (amount_minor>=0),
@@ -73,18 +71,18 @@ create table payment.software_usage_statements (
 create function payment_api.close_software_usage(p_quota uuid) returns jsonb
 language plpgsql security invoker set search_path=pg_catalog as $$
 declare
- t payment.software_usage_terms;
+ t bifurcate_metering.software_usage_terms;
  q bifurcate_metering.quotas;
  m bifurcate_metering.models;
- s payment.software_usage_statements;
+ s bifurcate_metering.software_usage_statements;
  n numeric;
  fingerprint text;
  overage numeric;
  cents numeric;
 begin
- select * into strict t from payment.software_usage_terms where quota_id=p_quota for update;
+ select * into strict t from bifurcate_metering.software_usage_terms where quota_id=p_quota for update;
  if t.revoked_at is not null then raise exception 'revoked usage terms'; end if;
- select * into s from payment.software_usage_statements where quota_id=p_quota;
+ select * into s from bifurcate_metering.software_usage_statements where quota_id=p_quota;
  if found then return to_jsonb(s); end if;
  select * into strict q from bifurcate_metering.quotas where id=p_quota for update;
  select * into strict m from bifurcate_metering.models where id=q.model_id;
@@ -117,17 +115,47 @@ begin
  if cents>t.ceiling_minor then
     raise exception 'usage outside collection limits';
  end if;
- insert into payment.software_usage_statements(quota_id,quantity,excess,amount_minor,evidence_sha256)
+ insert into bifurcate_metering.software_usage_statements(quota_id,quantity,excess,amount_minor,evidence_sha256)
  values(p_quota,n,overage,cents,fingerprint) returning * into s;
- -- Preserve sub-minimum statements without increasing a customer's price.
- if cents>0 and (t.provider='paypal' or cents>=50) then
-  insert into payment.software_sandbox_bills(id,tenant,payer,merchant,revision,provider,mode,amount_minor,period,closeout,expires_at)
-  values(t.obligation,t.tenant,'re8ch:user:'||t.actor,t.merchant,t.revision,t.provider,'usage',cents,
-    extract(epoch from q.starts_at)::text||'/'||extract(epoch from q.ends_at)::text,
-    'bifurcate:'||q.id, now()+interval '1 day');
- end if;
  return to_jsonb(s);
 end $$;
-revoke all on payment.software_usage_terms,payment.software_usage_statements from public,payment_app_rw,payment_app_ro,payment_pgrst;
-revoke all on function payment_api.close_software_usage(uuid), payment.bind_software_usage_terms() from public,payment_app_rw,payment_app_ro,payment_pgrst;
+revoke all on bifurcate_metering.software_usage_terms,bifurcate_metering.software_usage_statements from public,payment_app_rw,payment_app_ro;
+revoke all on function payment_api.close_software_usage(uuid), bifurcate_metering.bind_software_usage_terms() from public,payment_app_rw,payment_app_ro;
+
+-- The edge supplies the authenticated provider subject and authorized tenant list.
+create function payment_api.siren_software_quota(p_actor uuid,p_tenants text[],p_tenant text,p_payer text,p_plan text)
+returns jsonb language sql security definer stable set search_path=pg_catalog as $$
+ select coalesce((select jsonb_build_object('allowed',true,'tenant',t.tenant,'payer',p_payer,
+ 'plan',t.revision,'quota_id',q.id,'obligation_id',t.obligation)
+ from bifurcate_metering.software_usage_terms t
+ join bifurcate_metering.quotas q on q.id=t.quota_id
+ join bifurcate_metering.models m on m.id=q.model_id
+ join billing.accounts a on a.id=q.consumer_account
+ where p_actor is not null and 'siren-observer'=any(p_tenants)
+ and bifurcate_metering.model_owner(m.id,p_actor,p_tenants)
+ and t.tenant=p_tenant and t.revision=p_plan and p_payer='re8ch:user:'||t.actor::text
+ and t.revoked_at is null and t.approved_at<q.starts_at and t.period_start=q.starts_at
+ and q.actor=t.actor and q.resource_ref=t.resource_ref and q.model_id=t.model_id
+ and a.owner_kind='organization' and a.owner_ref=t.tenant and q.allow_provider
+ and q.ends_at=((q.starts_at at time zone 'UTC')+interval '1 month') at time zone 'UTC'
+ and q.state='active' and q.starts_at<=now() and now()<q.ends_at
+ and q.capacity-q.consumed>=1 and q.budget_atoms=0 and m.price_atoms=0 and m.active
+ and m.name='siren-observer/observability.v1' and m.revision=t.revision),
+ '{"allowed":false}'::jsonb)
+$$;
+revoke all on function payment_api.siren_software_quota(uuid,text[],text,text,text) from public;
+grant execute on function payment_api.siren_software_quota(uuid,text[],text,text,text) to payment_app_ro;
+
+-- A private export for isolated checkout acceptance, never a customer RPC.
+create view bifurcate_metering.siren_sandbox_export as
+ select t.quota_id,t.obligation as id,t.tenant,'re8ch:user:'||t.actor as payer,t.merchant,t.revision,t.provider,
+ 'usage'::text as mode,s.amount_minor,
+ extract(epoch from q.starts_at)::text||'/'||extract(epoch from q.ends_at)::text as period,
+ 'bifurcate:'||q.id as closeout, s.closed_at+interval '1 day' as expires_at,t.revoked_at
+ from bifurcate_metering.software_usage_terms t
+ join bifurcate_metering.software_usage_statements s using(quota_id)
+ join bifurcate_metering.quotas q on q.id=t.quota_id
+ where s.amount_minor>0 and (t.provider='paypal' or s.amount_minor>=50);
+revoke all on bifurcate_metering.siren_sandbox_export from public,payment_app_rw,payment_app_ro;
+notify pgrst,'reload schema';
 commit;
