@@ -3392,6 +3392,16 @@ spec:
         path:
           replaceFullPath: /oauth/token/compat
           type: ReplaceFullPath
+    - cors:
+        allowHeaders:
+        - Content-Type
+        allowMethods:
+        - POST
+        - OPTIONS
+        allowOrigins:
+        - https://stalwart-admin.service.re8ch.com
+        maxAge: 600
+      type: CORS
     matches:
     - path:
         type: Exact

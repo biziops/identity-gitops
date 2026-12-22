@@ -4,10 +4,29 @@ import yaml
 
 ROOT=Path(__file__).resolve().parents[1]
 
-def cors(path):
+def cors(path, request_path='/auth/v1'):
     route=next(d for d in yaml.safe_load_all((ROOT/path).read_text()) if d and d.get('kind')=='HTTPRoute' and d['metadata']['name']=='re8ch-supabase-auth-db-rw')
-    rule=next(r for r in route['spec']['rules'] if any(m.get('path',{}).get('value')=='/auth/v1' for m in r.get('matches',[])))
+    rule=next(r for r in route['spec']['rules'] if any(m.get('path',{}).get('value')==request_path for m in r.get('matches',[])))
     return next(f['cors'] for f in rule['filters'] if f['type']=='CORS')
+
+
+def test_stalwart_admin_browser_token_exchange_has_an_exact_origin_policy():
+    path='/auth/v1/oauth/token'
+    source=cors('clusters/re8ch/supplier-runtime.yaml', path)
+    release=cors('releases/identity-access-domain-supabase-identity/resources.yaml', path)
+    assert source == release
+    assert source['allowOrigins'] == ['https://stalwart-admin.service.re8ch.com']
+    assert set(source['allowMethods']) == {'POST', 'OPTIONS'}
+    assert {h.lower() for h in source['allowHeaders']} == {'content-type'}
+    assert not source.get('allowCredentials', False)
+
+    objects=yaml.safe_load_all((ROOT/'releases/identity-access-domain-supabase-identity/resources.yaml').read_text())
+    route=next(d for d in objects if d and d.get('kind')=='HTTPRoute' and d['metadata']['name']=='re8ch-supabase-auth-db-rw')
+    rule=next(r for r in route['spec']['rules'] if any(m.get('path',{}).get('value')==path for m in r.get('matches',[])))
+    assert rule['matches'] == [{'path': {'type': 'Exact', 'value': path}}]
+    assert rule['backendRefs'] == [{'name': 'tenant-api', 'namespace': 'tenant-infrastructure', 'port': 80}]
+    rewrite=next(f['urlRewrite'] for f in rule['filters'] if f['type']=='URLRewrite')
+    assert rewrite['path'] == {'replaceFullPath': '/oauth/token/compat', 'type': 'ReplaceFullPath'}
 
 def test_login_origin_and_credentials_are_in_source_and_published_bundle():
     source=cors('clusters/re8ch/supplier-runtime.yaml')
