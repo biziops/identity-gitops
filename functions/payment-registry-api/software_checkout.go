@@ -11,11 +11,14 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Only a server-side reservation may supply these fields. A closed usage bill
 // is a fiat receivable, never a conversion of Credit atoms or raw observations.
 type softwareBill struct {
+	Expires                                               int64
+	Contract, Customer                                    string
 	Tenant, Payer, Merchant, ID, Revision, Provider, Mode string
 	AmountUSDMinor                                        int64
 	Plan, Period, Closeout                                string
@@ -41,6 +44,9 @@ var invalidApproval = errors.New("invalid checkout approval")
 var providerPlan = regexp.MustCompile("^(price_[a-zA-Z0-9]+|P-[A-Z0-9]+)$")
 
 func (b softwareBill) reference() string {
+	if b.Contract != "" {
+		return b.Contract
+	}
 	raw, _ := json.Marshal([]string{b.Tenant, b.Merchant, b.Payer, b.ID, b.Revision, b.Provider})
 	hash := sha256.Sum256(raw)
 	return "sw_" + base64.RawURLEncoding.EncodeToString(hash[:24])
@@ -152,6 +158,15 @@ func (m softwareMerchant) stripe(b softwareBill) (checkoutApproval, error) {
 	form := url.Values{"success_url": {softwareReturn}, "cancel_url": {softwareReturn}, "client_reference_id": {ref}, "metadata[obligation]": {ref}, "line_items[0][quantity]": {"1"}}
 	if b.Mode == "subscription" {
 		form.Set("mode", "subscription")
+		if b.Contract != "" {
+			remaining := time.Until(time.Unix(b.Expires, 0))
+			if remaining < 31*time.Minute || remaining > 24*time.Hour {
+				return a, invalidBill
+			}
+			form.Set("expires_at", fmt.Sprint(b.Expires))
+			form.Set("customer", b.Customer)
+			form.Set("metadata[provider_plan]", b.Plan)
+		}
 		form.Set("line_items[0][price]", b.Plan)
 		form.Set("subscription_data[metadata][obligation]", ref)
 	} else {
