@@ -95,6 +95,9 @@ func route(event nuclio.Event) nuclio.Response {
 		}
 		return response(200, map[string]any{"ok": true}, origin)
 	}
+	if method == "POST" && (path == "/v1/webhooks/software/stripe" || path == "/v1/webhooks/software/paypal") {
+		return softwareWebhook(event, strings.TrimPrefix(path, "/v1/webhooks/software/"))
+	}
 	if method == "POST" && path == "/v1/webhooks/wechat" {
 		return nativeWechatWebhook(event)
 	}
@@ -123,6 +126,9 @@ func route(event nuclio.Event) nuclio.Response {
 	if err != nil {
 		return response(401, map[string]any{"error": "unauthorized"}, origin)
 	}
+	if method == "POST" && path == "/v1/software-access/provider" {
+		return providerAccess(event, id, origin)
+	}
 	if method == "GET" && path == "/v1/me/payments" {
 		return listMyPayments(event, id)
 	}
@@ -137,6 +143,10 @@ func route(event nuclio.Event) nuclio.Response {
 		return response(403, map[string]any{"error": "tenant_access_denied"}, origin)
 	}
 	switch {
+	case method == "GET" && path == "/v1/software-access":
+		return readSoftwareAccess(event, id, selectedTenant, origin)
+	case method == "POST" && path == "/v1/software-checkouts":
+		return contractCheckout(event, id, selectedTenant, origin)
 	case method == "POST" && path == "/v1/sandbox/software-checkouts":
 		return softwareSandboxRoute(event, selectedTenant, id.Subject, origin)
 	case method == "POST" && path == "/v1/payments":

@@ -316,7 +316,7 @@
     {
       "id": "payment-credits",
       "source": "functions/payment-registry-api/openapi.yaml",
-      "sha256": "cfd607ee46a6a62042b996f4f2b606387c93ee35a2089352682353ec64c9e772",
+      "sha256": "aa4c1a8d6f62225b1a36599c2c6c8186e7e98488c9b9a5deeef50ac723ebc9b9",
       "owner": "billing",
       "server": "https://api.re8ch.com/payment",
       "operations": [
@@ -329,6 +329,31 @@
           "method": "GET",
           "path": "/v1/readyz",
           "operationId": "paymentReady"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/software-access",
+          "operationId": "readSoftwareAccess"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/software-access/provider",
+          "operationId": "checkSirenProviderAccess"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/software-checkouts",
+          "operationId": "startContractSoftwareCheckout"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/webhooks/software/stripe",
+          "operationId": "receiveStripeSoftwareWebhook"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/webhooks/software/paypal",
+          "operationId": "receivePayPalSoftwareWebhook"
         },
         {
           "method": "POST",
@@ -406,7 +431,7 @@
           "operationId": "createCreditServiceQuote"
         }
       ],
-      "projectionSha256": "9b683656d64b053e0f773397dd9fe1c8f50c58712c86b3cd85fba8e00859187e"
+      "projectionSha256": "6028bebfa42b3678053f9dd8e555c16c6b14c6ffab4985de98c96ce27ca5dc23"
     },
     {
       "id": "commerce",

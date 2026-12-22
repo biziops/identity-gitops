@@ -21,6 +21,169 @@ paths:
       responses:
         '200': {description: Ready, content: {application/json: {schema: {$ref: '#/components/schemas/Health'}}}}
         '503': {$ref: '#/components/responses/Error'}
+  /v1/software-access:
+    get:
+      operationId: readSoftwareAccess
+      description: Read the signed-in payer's entitlement. Supplier invocation also requires dedicated usage consent.
+      parameters:
+        - {name: X-RE8CH-Tenant, in: header, required: false, schema: {type: string}}
+        - {name: service, in: query, required: true, schema: {type: string, enum: [siren-observer/observability.v1]}}
+        - {name: plan, in: query, required: true, schema: {type: string, enum: [siren-monthly-v1, siren-usage-v1]}}
+      responses:
+        '200':
+          description: Payer entitlement decision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed]
+                properties:
+                  allowed: {type: boolean}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/software-access/provider:
+    post:
+      operationId: checkSirenProviderAccess
+      description: Requires an independent supplier bearer token. Monthly access also requires a paid period. Both plans require available authorized quota.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant, payer, service, plan]
+              properties:
+                tenant: {type: string, minLength: 1}
+                payer: {type: string, pattern: '^re8ch:user:[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$'}
+                service: {type: string, enum: [siren-observer/observability.v1]}
+                plan: {type: string, enum: [siren-monthly-v1, siren-usage-v1]}
+      responses:
+        '200':
+          description: Quota and obligation identifiers are returned only on approval
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [allowed]
+                    properties:
+                      allowed: {type: boolean, enum: [false]}
+                  - type: object
+                    required: [allowed, tenant, payer, service, plan, quota_id, obligation_id]
+                    properties:
+                      allowed: {type: boolean, enum: [true]}
+                      tenant: {type: string}
+                      payer: {type: string}
+                      service: {type: string, enum: [siren-observer/observability.v1]}
+                      plan: {type: string, enum: [siren-monthly-v1, siren-usage-v1]}
+                      quota_id: {type: string, format: uuid}
+                      obligation_id: {type: string, format: uuid}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/software-checkouts:
+    post:
+      operationId: startContractSoftwareCheckout
+      description: Request hosted approval for an existing signed Siren USD 9 monthly contract. The server resolves price, payer, plan and merchant. Approval does not grant access.
+      parameters:
+        - {name: X-RE8CH-Tenant, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reference]
+              properties:
+                reference: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Hosted checkout awaiting payer approval
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [environment, status, provider, approval_url, provider_id]
+                properties:
+                  environment: {type: string, enum: [live]}
+                  status: {type: string, enum: [approval_required]}
+                  provider: {type: string, enum: [stripe, paypal]}
+                  approval_url: {type: string, format: uri}
+                  provider_id: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/webhooks/software/stripe:
+    post:
+      operationId: receiveStripeSoftwareWebhook
+      description: Signed Stripe software subscription events. Failed verification or unresolved evidence must not grant access.
+      security: []
+      parameters:
+        - {name: Stripe-Signature, in: header, required: true, schema: {type: string, minLength: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Accepted, replayed or unrelated event
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: {type: boolean, enum: [true]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/webhooks/software/paypal:
+    post:
+      operationId: receivePayPalSoftwareWebhook
+      description: Signed PayPal software subscription events. Failed verification or unresolved evidence must not grant access.
+      security: []
+      parameters:
+        - {name: PayPal-Auth-Algo, in: header, required: true, schema: {type: string, minLength: 1}}
+        - {name: PayPal-Cert-Url, in: header, required: true, schema: {type: string, minLength: 1}}
+        - {name: PayPal-Transmission-Id, in: header, required: true, schema: {type: string, minLength: 1}}
+        - {name: PayPal-Transmission-Sig, in: header, required: true, schema: {type: string, minLength: 1}}
+        - {name: PayPal-Transmission-Time, in: header, required: true, schema: {type: string, minLength: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Accepted, replayed or unrelated event
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: {type: boolean, enum: [true]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /v1/sandbox/software-checkouts:
     post:
       operationId: startSandboxSoftwareCheckout

@@ -6,6 +6,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.19.0
 	github.com/getsentry/sentry-go v0.35.0
 	github.com/nuclio/nuclio-sdk-go v0.5.3
+	github.com/stripe/stripe-go/v84 v84.4.1
 	github.com/tetratelabs/wazero v1.11.0
 	golang.org/x/crypto v0.55.0
 	golang.org/x/oauth2 v0.36.0
