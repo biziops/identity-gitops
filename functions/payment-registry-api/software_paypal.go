@@ -35,7 +35,7 @@ func sirenPayPalPlan(v map[string]any, plan, product string) bool {
 		return false
 	}
 	prefs := object(v["payment_preferences"])
-	if prefs["auto_bill_outstanding"] != false {
+	if prefs["auto_bill_outstanding"] != false || prefs["payment_failure_threshold"] != float64(1) {
 		return false
 	}
 	if fee, ok := prefs["setup_fee"]; ok {

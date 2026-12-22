@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const planFixture = `{"id":"P-1","product_id":"PROD-A","status":"ACTIVE","quantity_supported":false,"billing_cycles":[{"tenure_type":"REGULAR","total_cycles":0,"frequency":{"interval_unit":"MONTH","interval_count":1},"pricing_scheme":{"fixed_price":{"currency_code":"USD","value":"9.00"}}}],"payment_preferences":{"auto_bill_outstanding":false,"setup_fee":{"currency_code":"USD","value":"0.00"}}}`
+const planFixture = `{"id":"P-1","product_id":"PROD-A","status":"ACTIVE","quantity_supported":false,"billing_cycles":[{"tenure_type":"REGULAR","total_cycles":0,"frequency":{"interval_unit":"MONTH","interval_count":1},"pricing_scheme":{"fixed_price":{"currency_code":"USD","value":"9.00"}}}],"payment_preferences":{"payment_failure_threshold":1,"auto_bill_outstanding":false,"setup_fee":{"currency_code":"USD","value":"0.00"}}}`
 
 func configureSirenPayPal(t *testing.T) {
 	t.Setenv("SOFTWARE_PAYPAL_MERCHANT", "AAAAAAAAAAAAA")
@@ -25,7 +25,7 @@ func TestSirenPayPalCheckout(t *testing.T) {
 	configureSirenPayPal(t)
 	const ref = "12345678-1234-1234-1234-123456789abc"
 	m := liveMerchant("paypal")
-	for _, tc := range []string{"approved", "app", "missing", "merchant", "payer", "expired", "wrong subscriber", "price", "product", "trial", "fee", "frequency", "inactive"} {
+	for _, tc := range []string{"approved", "app", "missing", "merchant", "payer", "expired", "wrong subscriber", "price", "product", "trial", "fee", "frequency", "threshold", "inactive"} {
 		t.Run(tc, func(t *testing.T) {
 			bill := softwareBill{Contract: ref, ID: ref, Mode: "subscription", Customer: "BBBBBBBBBBBBB", Plan: "P-1", Expires: time.Now().Unix() + 3600}
 			plan := planFixture
@@ -48,6 +48,8 @@ func TestSirenPayPalCheckout(t *testing.T) {
 				plan = strings.Replace(plan, "REGULAR", "TRIAL", 1)
 			case "fee":
 				plan = strings.Replace(plan, "0.00", "1.00", 1)
+			case "threshold":
+				plan = strings.Replace(plan, `"payment_failure_threshold":1`, `"payment_failure_threshold":2`, 1)
 			case "frequency":
 				plan = strings.Replace(plan, "MONTH", "DAY", 1)
 			case "inactive":

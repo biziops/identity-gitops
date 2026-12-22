@@ -795,6 +795,10 @@
       "scope": "outside-billing",
       "reason": "Owner approval and key proof for personal computers. No billing or model privileges."
     },
+    "sql/130_siren_paypal_offer.sql": {
+      "scope": "outside-billing",
+      "reason": "External PayPal offer mapping only. No ledger access or postings."
+    },
     "sql/125_siren_contract_approval.sql": {
       "scope": "outside-billing",
       "reason": "External contract identity and provider checkout bindings only. No internal accounting privileges or postings."
