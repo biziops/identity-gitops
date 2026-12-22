@@ -21,7 +21,7 @@ spec:
     metadata:
       annotations:
         checksum/collector: 3da3b1256ea88c4d5534c1a3eb5ef342ff30e34f67e8039f924723b392d9d583
-        checksum/config: 6e3ac18d008f64c328e80980c2a4f5287b34a0e720edf023fb1c838eb85d2a4a
+        checksum/config: 537ba58bed3677cc0ead9a79b07164d2a27e3768dbab98059029463d764b2133
       labels:
         app.kubernetes.io/instance: birfucate-metering
         app.kubernetes.io/managed-by: Helm
@@ -912,8 +912,8 @@ data:
     \"}\"\n  },\n  \"opencost\": {\n    \"allocationPath\": \"/allocation/compute?window=1h&aggregate=namespace\"\
     ,\n    \"baseURL\": \"http://opencost.opencost.svc.cluster.local:9003\",\n   \
     \ \"enabled\": true\n  },\n  \"outbox\": {\n    \"enabled\": true,\n    \"retentionDays\"\
-    : 30,\n    \"size\": \"1Gi\",\n    \"storageClassName\": \"rbd-r640\"\n  },\n\
-    \  \"pricing\": {\n    \"currency\": \"CNY\",\n    \"enabled\": false,\n    \"\
+    : 2,\n    \"size\": \"5Gi\",\n    \"storageClassName\": \"rbd-r640\"\n  },\n \
+    \ \"pricing\": {\n    \"currency\": \"CNY\",\n    \"enabled\": false,\n    \"\
     rateCardRef\": \"re8ch-showback-2026-09\"\n  },\n  \"prometheus\": {\n    \"baseURL\"\
     : \"http://vmsingle-opencost.observability-system.svc.cluster.local:8428\",\n\
     \    \"queryBaseURL\": \"http://vmselect-re8ch-metrics.observability-system.svc.cluster.local:8481/select/0/prometheus\"\
@@ -1319,7 +1319,7 @@ spec:
   - ReadWriteOnce
   resources:
     requests:
-      storage: 1Gi
+      storage: 5Gi
   storageClassName: rbd-r640
 ---
 apiVersion: v1

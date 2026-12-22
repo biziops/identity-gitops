@@ -113,3 +113,18 @@ def test_occupancy_replay_memory_budget():
     template = next(d["spec"]["template"] for d in docs if d["kind"] == "Deployment"
                     and d["metadata"]["name"] == "birfucate-metering")
     assert template["metadata"]["annotations"]["checksum/config"] == hashlib.sha256(config.encode()).hexdigest()
+
+
+def test_outbox_retention_fits_the_state_volume():
+    # Observed on the 1Gi volume in 2026-12: delivered events add about 200 MiB a day.
+    # Pruning rewrites pages through the WAL, so keep half of the volume free.
+    daily_mib = 200
+    docs = [d for d in yaml.safe_load_all((ROOT / "clusters/re8ch/metering-runtime.yaml").read_text()) if d]
+    outbox = json.loads(next(d["data"]["config.json"] for d in docs if "collector.py" in d.get("data", {})))["outbox"]
+    bootstrap = [d for d in yaml.safe_load_all((ROOT / "bootstrap/metering-state.yaml").read_text()) if d]
+    sizes = {d["spec"]["resources"]["requests"]["storage"] for d in docs + bootstrap
+             if d["kind"] == "PersistentVolumeClaim" and d["metadata"]["name"] == "biziops-metering-state-v1"}
+    assert sizes == {outbox["size"]}
+    volume_mib = int(outbox["size"].removesuffix("Gi")) * 1024
+    assert outbox["retentionDays"] >= 1
+    assert outbox["retentionDays"] * daily_mib <= volume_mib / 2
