@@ -40,6 +40,10 @@ def fingerprint(config):
 def context(config):
     # Include policy, privileges, table shape, and the actual function definitions.
     return sql(config, """
+        begin isolation level repeatable read read only;
+        set local search_path = pg_catalog;
+        select nspname,nspowner,nspacl from pg_namespace
+          where nspname in ('api','biziops_prefs','auth') order by nspname;
         select pg_get_functiondef('api.my_preferences(text,uuid,text,text)'::regprocedure);
         select pg_get_functiondef(p.oid),p.proacl,p.proowner from pg_proc p where
           p.oid in ('api.current_user_id()'::regprocedure, 'biziops_prefs.active_subject()'::regprocedure)
@@ -56,7 +60,8 @@ def context(config):
           where tgrelid='biziops_prefs.entries'::regclass order by oid;
         select rolname,rolsuper,rolbypassrls,rolinherit from pg_roles
           where rolname in ('authenticated','biziops_preferences_owner','anon') order by rolname;
-        select roleid,member,inherit_option,set_option from pg_auth_members order by roleid,member;
+        select roleid,member,inherit_option,set_option from pg_auth_members order by roleid,member,grantor;
+        commit;
     """)
 
 
