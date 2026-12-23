@@ -29,6 +29,8 @@ from typing import Callable
 
 import yaml
 
+import siren_profile
+
 from unified_bundle import canonical, digest, object_identity, validate_schema
 from existing_objects import bind_existing, ExistingObjectError, resource_version_conflict
 from kube_transport import transient_failure
@@ -201,7 +203,8 @@ def verify_input_gateway(previous, operation, contract, manifest):
 REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
 # Full environment pins cover both the disabled checkout switches and every Secret reference.
 LEGACY_REGISTRY_ENV = "sha256:70486a24e61ef0bc5e364acc84aaef7143dba34348e1829d4a65c6f16e47aaf8"
-DB_REGISTRY_ENV = "sha256:ef8889847997d2a994b273997409bc39a46b8fed70c9e70e24b1b794413e0a68"
+DB_REGISTRY_ENV = siren_profile.BASELINE
+WALLET_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:a519b3db46e465cdbc37733d008a9c9b8229d0a83dc071a4f505eba1107c987a"
 LEGACY_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:cb4f36e8706591ca6341aa06b3509db7242c0c9432272154c9beffce29d75a94"
 DB_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:17c46f21075be3145653a062c0b227246f314f7a9f55c775c2f2f47a70650532"
 
@@ -217,13 +220,23 @@ def verify_registry_diff(previous_objects, objects):
     if new["name"] != "payment-registry-api" or not re.fullmatch(
             r"ghcr[.]io/biziops/pg-billing@sha256:[0-9a-f]{64}", new["image"]):
         raise Rejected("registry update requires an immutable PG Billing image")
-    if digest(canonical(new["env"])) != DB_REGISTRY_ENV:
-        raise Rejected("registry update requires the reviewed disabled database bindings")
-    if old["env"] != new["env"]:
-        if (digest(canonical(old["env"])) != LEGACY_REGISTRY_ENV
-                or old["image"] != LEGACY_REGISTRY_IMAGE or new["image"] != DB_REGISTRY_IMAGE):
-            raise Rejected("unreviewed provider configuration transition")
-        old["env"] = new["env"]
+    try:
+        _, next_profile = siren_profile.resolve(new["env"])
+        previous_hash = digest(canonical(old["env"]))
+        if previous_hash == LEGACY_REGISTRY_ENV:
+            if (next_profile != "disabled" or old["image"] != LEGACY_REGISTRY_IMAGE
+                    or new["image"] != DB_REGISTRY_IMAGE):
+                raise Rejected("unreviewed provider configuration transition")
+        else:
+            _, previous_profile = siren_profile.resolve(old["env"])
+            if previous_profile != "disabled" or next_profile != "disabled":
+                if old["image"] != WALLET_REGISTRY_IMAGE or new["image"] != WALLET_REGISTRY_IMAGE:
+                    raise Rejected("Siren profile changes require the same reviewed wallet image")
+                if previous_profile == "disabled" and next_profile != "checkout":
+                    raise Rejected("activate hosted checkout before enabling mandates")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise Rejected("unreviewed registry environment") from exc
+    old["env"] = new["env"]
     old["image"] = new["image"]
     if canonical(before) != canonical(after):
         raise Rejected("registry update includes unrelated changes")

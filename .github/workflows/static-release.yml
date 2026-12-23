@@ -41,7 +41,7 @@ on:
         type: boolean
         default: false
       payment_registry_only:
-        description: Apply only a verified disabled PG Billing update without legacy retirement
+        description: Apply only the verified payment registry image or reviewed Siren profile
         type: boolean
         default: false
       force_takeover:
