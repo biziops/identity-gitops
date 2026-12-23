@@ -1382,12 +1382,6 @@ spec:
           value: disabled
         - name: SOFTWARE_SANDBOX_CHECKOUT
           value: disabled
-        - name: SOFTWARE_STRIPE_ACCOUNT
-          value: acct_1RiefVIKuwqUGLEp
-        - name: SOFTWARE_PAYPAL_SIREN_PRODUCT
-          value: PROD-6XB645962B158553X
-        - name: SOFTWARE_PAYPAL_SIREN_PLAN
-          value: P-13532321JF201520ENMVQ4GQ
         - name: SOFTWARE_STRIPE_RESTRICTED_KEY
           valueFrom:
             secretKeyRef:
@@ -1418,34 +1412,10 @@ spec:
               key: PAYPAL_CLIENT_SECRET
               name: siren-paypal-live
               optional: true
-        - name: SOFTWARE_PAYPAL_APP_ID
-          valueFrom:
-            secretKeyRef:
-              key: PAYPAL_APP_ID
-              name: siren-paypal-live
-              optional: true
-        - name: SOFTWARE_PAYPAL_MERCHANT
-          valueFrom:
-            secretKeyRef:
-              key: PAYPAL_MERCHANT
-              name: siren-paypal-live
-              optional: true
-        - name: SOFTWARE_PAYPAL_WEBHOOK_ID
-          valueFrom:
-            secretKeyRef:
-              key: PAYPAL_WEBHOOK_ID
-              name: siren-paypal-live
-              optional: true
-        - name: SOFTWARE_USAGE_PAYPAL_WEBHOOK_ID
-          valueFrom:
-            secretKeyRef:
-              key: USAGE_PAYPAL_WEBHOOK_ID
-              name: siren-paypal-live
-              optional: true
         envFrom:
         - secretRef:
             name: payment-registry-secrets
-        image: ghcr.io/biziops/pg-billing@sha256:cb4f36e8706591ca6341aa06b3509db7242c0c9432272154c9beffce29d75a94
+        image: ghcr.io/biziops/pg-billing@sha256:17c46f21075be3145653a062c0b227246f314f7a9f55c775c2f2f47a70650532
         livenessProbe:
           httpGet:
             path: /v1/healthz

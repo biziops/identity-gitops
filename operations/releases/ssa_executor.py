@@ -172,8 +172,11 @@ def verify_preflight_diff(prior, objects):
 
 
 REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
-# The initial migration may append only the reviewed, disabled bindings from #595.
-DISABLED_BINDINGS = "sha256:f767412c25af0e0afc5dd646d95b0dd9ef4cf2a4f00e93f9bc9e9ca9b6014fd4"
+# Full environment pins cover both the disabled checkout switches and every Secret reference.
+LEGACY_REGISTRY_ENV = "sha256:70486a24e61ef0bc5e364acc84aaef7143dba34348e1829d4a65c6f16e47aaf8"
+DB_REGISTRY_ENV = "sha256:ef8889847997d2a994b273997409bc39a46b8fed70c9e70e24b1b794413e0a68"
+LEGACY_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:cb4f36e8706591ca6341aa06b3509db7242c0c9432272154c9beffce29d75a94"
+DB_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:17c46f21075be3145653a062c0b227246f314f7a9f55c775c2f2f47a70650532"
 
 
 def verify_registry_diff(previous_objects, objects):
@@ -187,11 +190,13 @@ def verify_registry_diff(previous_objects, objects):
     if new["name"] != "payment-registry-api" or not re.fullmatch(
             r"ghcr[.]io/biziops/pg-billing@sha256:[0-9a-f]{64}", new["image"]):
         raise Rejected("registry update requires an immutable PG Billing image")
-    env = new["env"]
-    if digest(canonical(env[-15:])) != DISABLED_BINDINGS:
-        raise Rejected("registry update requires the reviewed disabled bindings")
-    if old["env"] == env[:-15] and not any(entry["name"].startswith("SOFTWARE_") for entry in old["env"]):
-        old["env"] = env
+    if digest(canonical(new["env"])) != DB_REGISTRY_ENV:
+        raise Rejected("registry update requires the reviewed disabled database bindings")
+    if old["env"] != new["env"]:
+        if (digest(canonical(old["env"])) != LEGACY_REGISTRY_ENV
+                or old["image"] != LEGACY_REGISTRY_IMAGE or new["image"] != DB_REGISTRY_IMAGE):
+            raise Rejected("unreviewed provider configuration transition")
+        old["env"] = new["env"]
     old["image"] = new["image"]
     if canonical(before) != canonical(after):
         raise Rejected("registry update includes unrelated changes")

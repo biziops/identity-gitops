@@ -52,13 +52,13 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
             expected_object = copy.deepcopy(original)
             expected_object["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"] = "/v1/healthz"
             expected_object["spec"]["strategy"]["rollingUpdate"] = {"maxSurge": 1, "maxUnavailable": 0}
-            expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:cb4f36e8706591ca6341aa06b3509db7242c0c9432272154c9beffce29d75a94"
+            expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:17c46f21075be3145653a062c0b227246f314f7a9f55c775c2f2f47a70650532"
             expected_object["spec"]["template"]["spec"]["imagePullSecrets"].insert(0, {"name":"ghcr-re8ch"})
             for c in expected_object['spec']['template']['spec']['containers']:c['env']=[e for e in c.get('env',[]) if not e['name'].startswith('HYPERSWITCH_')]
             software_env = expected_object['spec']['template']['spec']['containers'][0]['env']
-            fixed = {'LIVE_CHECKOUT': 'disabled', 'USAGE_CHECKOUT': 'disabled', 'SANDBOX_CHECKOUT': 'disabled', 'STRIPE_ACCOUNT': 'acct_1RiefVIKuwqUGLEp', 'PAYPAL_SIREN_PRODUCT': 'PROD-6XB645962B158553X', 'PAYPAL_SIREN_PLAN': 'P-13532321JF201520ENMVQ4GQ'}
+            fixed = {'LIVE_CHECKOUT': 'disabled', 'USAGE_CHECKOUT': 'disabled', 'SANDBOX_CHECKOUT': 'disabled'}
             software_env.extend({'name': 'SOFTWARE_' + k, 'value': v} for k,v in fixed.items())
-            provider_keys = {'siren-stripe-live': ['STRIPE_RESTRICTED_KEY', 'STRIPE_SIGNING_SECRET', 'USAGE_STRIPE_SIGNING_SECRET'], 'siren-paypal-live': ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_APP_ID', 'PAYPAL_MERCHANT', 'PAYPAL_WEBHOOK_ID', 'USAGE_PAYPAL_WEBHOOK_ID']}
+            provider_keys = {'siren-stripe-live': ['STRIPE_RESTRICTED_KEY', 'STRIPE_SIGNING_SECRET', 'USAGE_STRIPE_SIGNING_SECRET'], 'siren-paypal-live': ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET']}
             for secret, keys in provider_keys.items():
                 software_env.extend({'name': 'SOFTWARE_' + k, 'valueFrom': {'secretKeyRef': {
                     'name': secret, 'key': k, 'optional': True
