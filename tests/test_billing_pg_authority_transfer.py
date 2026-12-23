@@ -63,6 +63,12 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
                 software_env.extend({'name': 'SOFTWARE_' + k, 'valueFrom': {'secretKeyRef': {
                     'name': secret, 'key': k, 'optional': True
                 }}} for k in keys)
+            import sys
+            sys.path.insert(0, str(ROOT / "operations/releases"))
+            import siren_profile
+            env, profile = siren_profile.resolve(current["spec"]["template"]["spec"]["containers"][0]["env"])
+            assert env == software_env
+            expected_object["spec"]["template"]["spec"]["containers"][0]["env"] = siren_profile.settings(env, profile)
             assert current == expected_object
         else:
             assert current == original

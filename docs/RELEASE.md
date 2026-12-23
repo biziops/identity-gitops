@@ -23,3 +23,29 @@ Keep current application images pinned until every caller has a replacement.
 
 安装后及每日巡检只读。客户授权维护者可在 Actions 手动重放已接受版本，或按签名摘要重试。
 订阅范围为现有 RE8CH 合同。新增客户需单独配置环境、OIDC 授权、合同和订阅。
+
+## Siren checkout opt-in
+
+The signed wallet registry must first be running with checkout disabled.
+Verify the pg-billing migrations, both webhook destinations for each provider,
+merchant identity and the presence of both versioned Secret bindings in
+payments. Review the corresponding protected receipts without extracting keys.
+
+Run `python operations/releases/siren_profile.py checkout` in a task
+checkout. This edits only the two copies of the registry environment.
+Review the Git diff and run `python operations/releases/compile_domain.py --check`.
+Submit the declaration as a signed PR. After merge, publish a signed
+`contracts/identity-access-domain-payments.yaml` bundle in static-release,
+then reuse exactly that digest and source commit with `execute=true` and
+`payment_registry_only=true`. The previous replica is retained during
+rollout until both required credential references resolve. Confirm the new
+Deployment generation, ready replicas and provider receipts. No credentials
+are provided to the profile renderer or passed to Actions as inputs.
+
+Enable recurring mandates separately after verifying processor eligibility.
+Render `stripe-mandates`, `paypal-mandates` or `both-mandates` and repeat
+the scoped release. Each selection is the complete list of enabled mandate
+processors. Customer approval is still required for each purpose. The
+`checkout` profile pauses mandate dispatch while allowing wallet receipts.
+Reconcile outstanding transactions before returning to `disabled`. A profile
+change and an image replacement require distinct releases.

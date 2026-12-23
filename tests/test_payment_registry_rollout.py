@@ -31,6 +31,7 @@ def test_payment_registry_rollout(tmp_path, monkeypatch, case):
     objects = list(yaml.safe_load_all(SOURCE.read_text()))
     registry = next(obj for obj in objects if object_identity(obj) == ssa.REGISTRY)
     container = registry["spec"]["template"]["spec"]["containers"][0]
+    container["env"], _ = ssa.siren_profile.resolve(container["env"])
     bindings = container["env"][-8:]
     assert [item["value"] for item in bindings[:3]] == ["disabled"] * 3
     desired_image = ssa.DB_REGISTRY_IMAGE
@@ -121,3 +122,38 @@ def test_payment_registry_scope_bypasses_retirement():
     assert "inputs.payment_registry_only" in narrow and "--payment-registry-only" in narrow
     assert "retire_legacy_runtime" not in narrow and "retire_legacy_runtime" in standard
     assert 'ssa_executor.py --apply-only "${scope[@]}"' in workflow
+
+
+@pytest.mark.parametrize("profile", ssa.siren_profile.PROFILES)
+def test_siren_no_unreviewed_settings(profile):
+    import copy
+
+    objects = list(yaml.safe_load_all(SOURCE.read_text()))
+    target = next(obj for obj in objects if object_identity(obj) == ssa.REGISTRY)
+    container = target["spec"]["template"]["spec"]["containers"][0]
+    baseline, _ = ssa.siren_profile.resolve(container["env"])
+    container["image"] = ssa.WALLET_REGISTRY_IMAGE
+    container["env"] = ssa.siren_profile.settings(baseline, "checkout")
+    current = copy.deepcopy(objects)
+    container["env"] = ssa.siren_profile.settings(baseline, profile)
+    assert ssa.siren_profile.resolve(container["env"]) == (baseline, profile)
+    if profile != "disabled":
+        assert all(not row["valueFrom"]["secretKeyRef"]["optional"]
+                   for row in container["env"] if row["name"].startswith("SOFTWARE_") and "valueFrom" in row)
+    ssa.verify_registry_diff(current, objects)
+    if profile.endswith("mandates"):
+        disabled = copy.deepcopy(objects)
+        prev = next(obj for obj in disabled if object_identity(obj) == ssa.REGISTRY)
+        prev["spec"]["template"]["spec"]["containers"][0]["env"] = baseline
+        with pytest.raises(ssa.Rejected):
+            ssa.verify_registry_diff(disabled, objects)
+    rendered = ssa.siren_profile.render(SOURCE.read_text(), profile)
+    assert ssa.siren_profile.render(rendered, profile) == rendered
+    assert ssa.siren_profile.render(rendered, "disabled") == ssa.siren_profile.render(SOURCE.read_text(), "disabled")
+    container["image"] = ssa.LEGACY_REGISTRY_IMAGE
+    with pytest.raises(ssa.Rejected):
+        ssa.verify_registry_diff(current, objects)
+    container["image"] = ssa.WALLET_REGISTRY_IMAGE
+    container["env"].append({"name": "SOFTWARE_SANDBOX_CHECKOUT", "value": "enabled"})
+    with pytest.raises(ssa.Rejected):
+        ssa.verify_registry_diff(current, objects)
