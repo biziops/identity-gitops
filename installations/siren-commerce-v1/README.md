@@ -40,3 +40,13 @@ That approval covered only the named inbox objects. For Siren require an
 independent installation review, exact access receipt and closure of the
 temporary installation window before supplier publication. Inspect the
 approved subject and workload admission separately from these database facts.
+
+For an authorized preflight, the scoped contract is
+`contracts/siren-preflight/identity-access-domain-supabase-pg-re8ch.yaml`.
+It renders the normal migration inventory plus the two pinned objects. Only
+those two can be submitted by the scoped executor. Use the explicit
+`siren_preflight_only` input with a separately approved signed digest from
+the very same main revision. The ordinary contract retains the original
+inventory, including for previews. After a scoped installation, accepted
+state may point to that scoped digest. Never replay a one-shot preflight
+through a generic rollback.

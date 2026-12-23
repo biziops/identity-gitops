@@ -13,8 +13,8 @@ import ssa_executor as ssa
 from unified_bundle import compile_bundle, digest, object_identity
 
 RELEASE = "identity-access-domain-supabase-pg-re8ch"
-CONTRACT = ROOT / "contracts" / (RELEASE + ".yaml")
-SOURCE = ROOT / "releases" / RELEASE / "resources.yaml"
+CONTRACT = ROOT / "contracts/siren-preflight" / (RELEASE + ".yaml")
+SOURCE = ROOT / "releases/siren-preflight"
 
 
 @pytest.mark.parametrize("case", ["success", "failed", "wrong payload", "sql", "image", "sidecar", "other", "unscoped"])
@@ -25,13 +25,10 @@ def test_preflight_only(tmp_path, monkeypatch, case):
                            GITHUB_SHA="a" * 40, GITHUB_RUN_ID="123").items():
         monkeypatch.setenv(key, value)
     contract = yaml.safe_load(CONTRACT.read_text())
-    objects = list(yaml.safe_load_all(SOURCE.read_text()))
+    objects = list(yaml.safe_load_all(subprocess.check_output(["kubectl", "kustomize", str(SOURCE)])))
     added = [d for d in objects if object_identity(d) in ssa.PREFLIGHT]
     objects = [d for d in objects if d not in added]
-    before = json.loads(json.dumps(contract))
-    before["spec"]["authorization"]["objectNames"].remove("billing-siren-preflight-v1")
-    inventory = sorted(object_identity(d) for d in objects)
-    before["spec"]["inventory"]["digest"] = digest(ssa.canonical(inventory))
+    before = yaml.safe_load((ROOT / "contracts" / CONTRACT.name).read_text())
     path = tmp_path / "contract.yaml"
     bundle = tmp_path / "release.bundle"
     metadata = tmp_path / "metadata.json"
@@ -93,3 +90,40 @@ def test_preflight_only(tmp_path, monkeypatch, case):
     assert result["outcome"] == ("failed" if case == "failed" else "applied")
     state = ssa.Store(tmp_path, RELEASE).state()
     assert state["appliedDigest"] == digest(old if case == "failed" else bundle.read_bytes())
+
+
+def test_preflight_is_an_explicit_overlay():
+    import profile
+    assert profile.validate_contract(CONTRACT)['release-id'] == RELEASE
+    ordinary = ROOT / 'contracts' / CONTRACT.name
+    assert profile.validate_contract(ordinary)['release-id'] == RELEASE
+    rendered = subprocess.check_output(['kubectl', 'kustomize', str(ROOT / 'releases' / RELEASE)])
+    assert b'billing-siren-preflight-v1' not in rendered
+    gate = next(step for step in yaml.safe_load((ROOT / '.github/workflows/static-release.yml').read_text())
+                ['jobs']['validate']['steps'] if step.get('name', '').startswith('Restrict database'))
+    assert str(CONTRACT.relative_to(ROOT)) in gate['if']
+    assert str(ordinary.relative_to(ROOT)) not in gate['if']
+
+
+def test_preflight_reuse_is_same_commit_and_local_only(tmp_path):
+    import shutil
+    from verify_reuse_source import verify
+    relative = CONTRACT.relative_to(ROOT)
+    (tmp_path / relative.parent).mkdir(parents=True)
+    shutil.copy(CONTRACT, tmp_path / relative)
+    for path in (SOURCE, ROOT / 'releases' / RELEASE, ROOT / 'installations/siren-commerce-v1'):
+        shutil.copytree(path, tmp_path / path.relative_to(ROOT))
+
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=tmp_path, text=True).strip()
+    git('init', '-q')
+    git('add', '.')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '--no-gpg-sign', '-m', 'fixture')
+    commit = git('rev-parse', 'HEAD')
+    verify(commit, relative, tmp_path)
+    with pytest.raises(ValueError):
+        verify('a' * 40, relative, tmp_path)
+    sql = tmp_path / 'installations/siren-commerce-v1/preflight.yaml'
+    sql.write_text(sql.read_text() + '\n')
+    with pytest.raises(ValueError):
+        verify(commit, relative, tmp_path)

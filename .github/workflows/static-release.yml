@@ -66,11 +66,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
       - name: Restrict database publication to reviewed Siren preflight
-        if: inputs.siren_preflight_only || inputs.contract == 'contracts/identity-access-domain-supabase-pg-re8ch.yaml'
+        if: inputs.siren_preflight_only || inputs.contract == 'contracts/siren-preflight/identity-access-domain-supabase-pg-re8ch.yaml'
         env:
           CONTRACT: ${{ inputs.contract }}
         run: |
-          [[ "$CONTRACT" == contracts/identity-access-domain-supabase-pg-re8ch.yaml ]]
+          [[ "$CONTRACT" == contracts/siren-preflight/identity-access-domain-supabase-pg-re8ch.yaml ]]
           [[ '${{ inputs.siren_preflight_only }}' == true && '${{ inputs.mode }}' == publish ]]
           [[ '${{ inputs.force_takeover || inputs.payment_registry_only || inputs.dry_run }}' == false ]]
           [[ '${{ inputs.execute && (inputs.reuse_digest == '' || inputs.reuse_source_commit == '') }}' == false ]]

@@ -1,0 +1,62 @@
+apiVersion: delivery.re8ch.com/v1alpha1
+kind: ReleaseContract
+metadata:
+  name: identity-access-domain-supabase-pg-re8ch
+spec:
+  authorityDomain: identity-access
+  target:
+    cluster: re8ch
+    namespace: supabase-pg-re8ch
+  source:
+    renderer: kustomize
+    revision: github-main-reviewed
+    repository: biziops/identity-gitops
+    path: releases/siren-preflight
+  provenance:
+    repository: biziops/identity-gitops
+    workflow: .github/workflows/static-release.yml
+    ref: refs/heads/main
+    environment: release-executor-identity-access
+    audience: https://kube-api.re8ch.com/release-executor-identity-access
+    signer: https://github.com/biziops/identity-gitops/.github/workflows/static-release.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+  authorization:
+    fieldManager: re8ch-release/main-data-storage-supabase-pg-re8ch
+    resources:
+    - batch/Job
+    - core/ConfigMap
+    objectNames:
+    - billing-catalog-approval-v1
+    - billing-catalog-direct-v1
+    - billing-catalog-eighti-meta-v1
+    - billing-catalog-invocation-v1
+    - billing-catalog-native-mcp-v1
+    - billing-catalog-openapi-grant-v1
+    - billing-catalog-provider-v1
+    - billing-catalog-publication-v1
+    - billing-eighti-confirm-v1
+    - billing-eighti-health-v1
+    - billing-eighti-inbox-v1
+    - billing-eighti-install-v2
+    - billing-eighti-meta-v1
+    - billing-eighti-read-v1
+    - billing-eighti-resolver-v1
+    - billing-eighti-resolver-v2
+    - billing-eighti-services-v1
+    - billing-eighti-subscription-v1
+    - billing-siren-preflight-v1
+    allowClusterScoped: false
+    requireExisting: false
+    forceConflictObjects: []
+  inventory:
+    digest: sha256:8cdc1d975d9233837ec07a7baca84cbc9c02542cfe88e5cb928012e7ae6d1b6a
+  lifecycle:
+    prune: false
+    healthTimeoutSeconds: 300
+    protectedKinds:
+    - Namespace
+    - CustomResourceDefinition
+    - PersistentVolume
+    - PersistentVolumeClaim
+    - StorageClass
+    deletionAllowlist: []

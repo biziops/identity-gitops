@@ -78,7 +78,6 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-pg-re8ch/billing-eighti-resolver-v2",
     "batch/Job/supabase-pg-re8ch/billing-eighti-services-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-subscription-v1",
-    "batch/Job/supabase-pg-re8ch/billing-siren-preflight-v1",
     "batch/Job/supabase-billing/biziops-invocation-rotation-verify-v2",
     'batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1',
     'batch/Job/supabase-pg-re8ch/supabase-billing-dynamic-mcp-catalog-v2',
@@ -164,11 +163,7 @@ def compile_outputs():
         files[package/'kustomization.yaml']=yaml.safe_dump({'apiVersion':'kustomize.config.k8s.io/v1beta1','kind':'Kustomization','resources':['resources.yaml']},sort_keys=False)
         files[ROOT/'contracts'/f'{name}.yaml']=yaml.safe_dump(contract,sort_keys=False)
         state=state_configmap_name(name);rules=defaultdict(set)
-        for d in objects:
-            # Only the dedicated owner-installed preflight grant may name this pair.
-            if namespace == 'supabase-pg-re8ch' and d['metadata']['name'] == 'billing-siren-preflight-v1':
-                continue
-            rules[(group(d),PLURALS.get(d['kind']) or CUSTOM_TYPES[group(d)+'/'+d['kind']])].add(d['metadata']['name'])
+        for d in objects:rules[(group(d),PLURALS.get(d['kind']) or CUSTOM_TYPES[group(d)+'/'+d['kind']])].add(d['metadata']['name'])
         rules[('core','configmaps')].add(state)
         role_rules=[]
         for (api,resource),names in sorted(rules.items()):

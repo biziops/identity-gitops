@@ -44,12 +44,11 @@ spec:
     - billing-eighti-resolver-v2
     - billing-eighti-services-v1
     - billing-eighti-subscription-v1
-    - billing-siren-preflight-v1
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:8cdc1d975d9233837ec07a7baca84cbc9c02542cfe88e5cb928012e7ae6d1b6a
+    digest: sha256:748c827b8d4e2590bc2788ebfd6a100b5749ad05249370eedbf519f05e1bc0a1
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
