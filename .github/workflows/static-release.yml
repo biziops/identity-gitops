@@ -36,6 +36,10 @@ on:
         description: Add the reviewed read-only Siren preflight pair only
         type: boolean
         default: false
+      workload_input_gateway_only:
+        description: Update only the pinned auth gateway and its two input decision routes
+        type: boolean
+        default: false
       payment_registry_only:
         description: Apply only a verified disabled PG Billing update without legacy retirement
         type: boolean
@@ -74,6 +78,9 @@ jobs:
           [[ '${{ inputs.siren_preflight_only }}' == true && '${{ inputs.mode }}' == publish ]]
           [[ '${{ inputs.force_takeover || inputs.payment_registry_only || inputs.dry_run }}' == false ]]
           [[ '${{ inputs.execute && (inputs.reuse_digest == '' || inputs.reuse_source_commit == '') }}' == false ]]
+      - name: Restrict workload input activation to the signed auth preview
+        if: inputs.workload_input_gateway_only && (inputs.contract != 'contracts/identity-access-domain-auth.yaml' || inputs.mode != 'publish' || inputs.force_takeover || inputs.payment_registry_only || inputs.siren_preflight_only || inputs.dry_run || !inputs.execute || inputs.reuse_digest == '' || inputs.reuse_source_commit == '')
+        run: exit 1
       - name: Reject incompatible payment registry operations
         if: inputs.payment_registry_only && (inputs.contract != 'contracts/identity-access-domain-payments.yaml' || inputs.mode != 'publish' || inputs.force_takeover || inputs.reuse_digest == '' || inputs.reuse_source_commit == '')
         run: exit 1
@@ -376,6 +383,8 @@ jobs:
           scope=()
           if [[ '${{ inputs.payment_registry_only }}' == true ]]; then
             scope+=(--payment-registry-only)
+          elif [[ '${{ inputs.workload_input_gateway_only }}' == true ]]; then
+            scope+=(--workload-input-gateway-only)
           elif [[ '${{ inputs.siren_preflight_only }}' == true ]]; then
             scope+=(--siren-preflight-only)
           else
