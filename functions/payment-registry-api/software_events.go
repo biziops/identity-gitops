@@ -78,6 +78,7 @@ func (e softwareEvidence) record() error {
 }
 
 func softwareWebhook(event nuclio.Event, provider string) nuclio.Response {
+	provider, usage := strings.CutPrefix(provider, "usage/")
 	m := liveMerchant(provider)
 	if m.ID == "" {
 		return softwareError(503, "merchant_unconfigured", "")
@@ -91,6 +92,9 @@ func softwareWebhook(event nuclio.Event, provider string) nuclio.Response {
 	var err error
 	if provider == "stripe" {
 		secret := env("SOFTWARE_STRIPE_SIGNING_SECRET", "")
+		if usage {
+			secret = env("SOFTWARE_USAGE_STRIPE_SIGNING_SECRET", "")
+		}
 		if secret == "" {
 			return softwareError(503, "destination_unconfigured", "")
 		}
@@ -98,9 +102,16 @@ func softwareWebhook(event nuclio.Event, provider string) nuclio.Response {
 			(text(envelope["account"]) != "" && envelope["account"] != m.ID) {
 			return softwareError(401, "invalid_signature_or_account", "")
 		}
-		err = e.stripeEvent(text(envelope["type"]), object(object(envelope["data"])["object"]))
+		if usage {
+			err = e.usageEvent(text(envelope["type"]), object(object(envelope["data"])["object"]))
+		} else {
+			err = e.stripeEvent(text(envelope["type"]), object(object(envelope["data"])["object"]))
+		}
 	} else {
 		hook := env("SOFTWARE_PAYPAL_WEBHOOK_ID", "")
+		if usage {
+			hook = env("SOFTWARE_USAGE_PAYPAL_WEBHOOK_ID", "")
+		}
 		if hook == "" {
 			return softwareError(503, "destination_unconfigured", "")
 		}
@@ -115,7 +126,11 @@ func softwareWebhook(event nuclio.Event, provider string) nuclio.Response {
 		if !ok {
 			return softwareError(401, "invalid_signature", "")
 		}
-		err = e.paypalEvent(text(envelope["event_type"]), object(envelope["resource"]), text(envelope["create_time"]))
+		if usage {
+			err = e.usageEvent(text(envelope["event_type"]), object(envelope["resource"]))
+		} else {
+			err = e.paypalEvent(text(envelope["event_type"]), object(envelope["resource"]), text(envelope["create_time"]))
+		}
 	}
 	// A payment may arrive before the contract claim. Only acknowledge durable
 	// acceptance, an exact replay, or an unrelated event type.

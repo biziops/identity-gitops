@@ -360,6 +360,120 @@
         }
       }
     },
+    "/v1/software-usage-checkouts": {
+      "post": {
+        "operationId": "startSoftwareUsageCheckout",
+        "description": "Request hosted approval for a closed Siren usage statement. The server resolves the signed obligation, payer, merchant and USD amount. Approval does not confirm settlement.",
+        "parameters": [
+          {
+            "name": "X-RE8CH-Tenant",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "obligation_id"
+                ],
+                "properties": {
+                  "obligation_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hosted checkout awaiting payer approval",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "environment",
+                    "status",
+                    "provider",
+                    "approval_url",
+                    "provider_id",
+                    "amount_minor",
+                    "currency"
+                  ],
+                  "properties": {
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "live"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "approval_required"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "stripe",
+                        "paypal"
+                      ]
+                    },
+                    "approval_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "provider_id": {
+                      "type": "string"
+                    },
+                    "amount_minor": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "USD"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/webhooks/software/stripe": {
       "post": {
         "operationId": "receiveStripeSoftwareWebhook",
@@ -433,6 +547,180 @@
       "post": {
         "operationId": "receivePayPalSoftwareWebhook",
         "description": "Signed PayPal software subscription events. Failed verification or unresolved evidence must not grant access.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "PayPal-Auth-Algo",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PayPal-Cert-Url",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PayPal-Transmission-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PayPal-Transmission-Sig",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PayPal-Transmission-Time",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted, replayed or unrelated event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "received"
+                  ],
+                  "properties": {
+                    "received": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/webhooks/software/usage/stripe": {
+      "post": {
+        "operationId": "receiveStripeSoftwareUsageWebhook",
+        "description": "Signed Stripe software usage payments and refunds. Only verified events for a bound order can update settlement.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted, replayed or unrelated event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "received"
+                  ],
+                  "properties": {
+                    "received": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/webhooks/software/usage/paypal": {
+      "post": {
+        "operationId": "receivePayPalSoftwareUsageWebhook",
+        "description": "Signed PayPal software usage payments and refunds. Only verified events for a bound order can update settlement.",
         "security": [],
         "parameters": [
           {

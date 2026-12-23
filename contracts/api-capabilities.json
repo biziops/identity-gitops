@@ -639,6 +639,17 @@
       "evidence": []
     },
     {
+      "key": "payment-credits:startSoftwareUsageCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
       "key": "payment-credits:receiveStripeSoftwareWebhook",
       "requires": [
         "schema",
@@ -651,6 +662,28 @@
     },
     {
       "key": "payment-credits:receivePayPalSoftwareWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receiveStripeSoftwareUsageWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receivePayPalSoftwareUsageWebhook",
       "requires": [
         "schema",
         "positive",
