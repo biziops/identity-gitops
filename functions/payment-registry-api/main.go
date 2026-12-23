@@ -95,7 +95,7 @@ func route(event nuclio.Event) nuclio.Response {
 		}
 		return response(200, map[string]any{"ok": true}, origin)
 	}
-	if method == "POST" && (path == "/v1/webhooks/software/stripe" || path == "/v1/webhooks/software/paypal") {
+	if method == "POST" && (path == "/v1/webhooks/software/stripe" || path == "/v1/webhooks/software/paypal" || path == "/v1/webhooks/software/usage/paypal" || path == "/v1/webhooks/software/usage/stripe") {
 		return softwareWebhook(event, strings.TrimPrefix(path, "/v1/webhooks/software/"))
 	}
 	if method == "POST" && path == "/v1/webhooks/wechat" {
@@ -145,6 +145,8 @@ func route(event nuclio.Event) nuclio.Response {
 	switch {
 	case method == "GET" && path == "/v1/software-access":
 		return readSoftwareAccess(event, id, selectedTenant, origin)
+	case method == "POST" && path == "/v1/software-usage-checkouts":
+		return usageCheckout(event, id, selectedTenant, origin)
 	case method == "POST" && path == "/v1/software-checkouts":
 		return contractCheckout(event, id, selectedTenant, origin)
 	case method == "POST" && path == "/v1/sandbox/software-checkouts":

@@ -8,8 +8,10 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -35,7 +37,6 @@ def jwt(claims):
 
 
 def upstream(repository):
-    import re
     images = (ROOT / 'postgres/upstream.images').read_text().splitlines()
     image, = [i for i in images if i.startswith('docker.io/' + repository + ':')]
     if not re.fullmatch(r'docker\.io/[a-z0-9/.-]+:[\w.-]+@sha256:[0-9a-f]{64}', image):
@@ -52,7 +53,22 @@ def docker(name, image, port=None, env=None):
         args += ['-p', f'127.0.0.1::{port}']
     for key, value in (env or {}).items():
         args += ['-e', f'{key}={value}']
-    run(*args, image, stdout=subprocess.DEVNULL)
+    if image.startswith('public.ecr.aws/docker/library/postgres:') and image == upstream('library/postgres'):
+        try:
+            run(*args, image, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        except subprocess.CalledProcessError as error:
+            message = error.stderr or ''
+            print(message, file=sys.stderr)
+            if error.returncode != 125 or not re.search(
+                r'(?i)\b(?:toomanyrequests|too many requests|(?:status(?: code)?[: ]+|http/2 )429)\b', message
+            ):
+                raise
+            # Keep the original tag and publisher digest. Never retry startup
+            # failures or fall back to a mutable image.
+            mirror = image.replace('public.ecr.aws/docker/', 'mirror.gcr.io/', 1)
+            run(*args, mirror, stdout=subprocess.DEVNULL)
+    else:
+        run(*args, image, stdout=subprocess.DEVNULL)
     containers.append(name)
     if port:
         binding = run('docker', 'port', name, str(port), capture_output=True).stdout.strip()

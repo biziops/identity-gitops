@@ -172,9 +172,20 @@ func (m softwareMerchant) stripe(b softwareBill) (checkoutApproval, error) {
 	} else {
 		form.Set("mode", "payment")
 		form.Set("payment_intent_data[metadata][obligation]", ref)
-		form.Set("line_items[0][price_data][currency]", "usd")
-		form.Set("line_items[0][price_data][unit_amount]", fmt.Sprint(b.AmountUSDMinor))
-		form.Set("line_items[0][price_data][product_data][name]", "Software services · "+b.Mode)
+		if !m.Sandbox && b.Mode == "usage" {
+			if b.Contract == "" || b.Customer == "" || b.AmountUSDMinor < 50 || b.AmountUSDMinor > 2000 {
+				return a, invalidBill
+			}
+			form.Set("customer", b.Customer)
+			form.Set("expires_at", fmt.Sprint(b.Expires))
+			form.Set("metadata[usage_obligation]", ref)
+			form.Set("line_items[0][price]", "price_1UpcVbIKuwqUGLEpdYKtZ1PA")
+			form.Set("line_items[0][quantity]", fmt.Sprint(b.AmountUSDMinor))
+		} else {
+			form.Set("line_items[0][price_data][currency]", "usd")
+			form.Set("line_items[0][price_data][unit_amount]", fmt.Sprint(b.AmountUSDMinor))
+			form.Set("line_items[0][price_data][product_data][name]", "Software services · "+b.Mode)
+		}
 	}
 	req, err := http.NewRequest(http.MethodPost, "https://api.stripe.com/v1/checkout/sessions", strings.NewReader(form.Encode()))
 	if err != nil {
