@@ -1,0 +1,107 @@
+"""Render one atomic SQL statement for review. No database connection."""
+import argparse
+import hashlib
+from pathlib import Path
+import re
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+TARGETS = {'billing': (124, 126, 128), 'payment': (122, 123, 125, 127, 129, 130, 131)}
+
+
+def sources(target):
+    locked = {}
+    for line in (HERE / 'sources.sha256').read_text().splitlines():
+        digest, path = line.split()
+        if not re.fullmatch(r'sql/\d{3}_[a-z_]+\.sql', path):
+            raise ValueError('Unexpected source path')
+        raw = (ROOT / path).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(f'Unreviewed source: {path}')
+        sql = raw.decode().strip()
+        if not sql.startswith('begin;') or not sql.endswith('commit;') or '$siren' in sql:
+            raise ValueError(f'Unexpected transaction boundary: {path}')
+        number = int(path[4:7])
+        if number in locked:
+            raise ValueError('Duplicate migration number')
+        locked[number] = path, digest, sql[6:-7].strip()
+    if sorted(locked) != list(range(122, 132)):
+        raise ValueError('Incomplete migration lock')
+    return [locked[n] for n in TARGETS[target]]
+
+
+def render(target, database, rw=None, ro=None):
+    if database != 're8ch_billing' and (target, database) != ('payment', 're8ch_payment_fixture'):
+        raise ValueError('Unexpected database target')
+    if target == 'payment':
+        if not all(re.fullmatch(r'[a-z][a-z0-9_]{0,62}', x or '') for x in (rw, ro)) or rw == ro:
+            raise ValueError('Explicit distinct payment RW and RO login roles required')
+        guard = f"""
+ if to_regclass('payment.payments') is null or
+    (select count(*) from pg_roles where rolname in ('{rw}','{ro}') and rolcanlogin
+      and not rolsuper and not rolcreaterole and not rolcreatedb)<>2
+    or not pg_has_role('{rw}','payment_pgrst','SET')
+    or not pg_has_role('{ro}','payment_app_ro','SET')
+    or pg_has_role('{ro}','payment_app_rw','SET') then
+   raise exception 'unverified payment target or authenticator';
+ end if;
+ perform set_config('payment.rw_authenticator','{rw}',true);"""
+        verify = f"""
+ if not pg_has_role('{rw}','software_event_writer','SET')
+    or pg_has_role('{rw}','software_event_writer','USAGE')
+    or pg_has_role('{ro}','software_event_writer','SET')
+    or pg_has_role('payment_pgrst','software_event_writer','SET')
+    or not has_function_privilege('payment_pgrst','payment_api.siren_usage_checkout(uuid,text,text)','EXECUTE')
+    or has_function_privilege('payment_pgrst','payment_api.import_siren_usage(jsonb)','EXECUTE')
+    or has_function_privilege('payment_pgrst','payment_api.siren_usage_order(text,text,text)','EXECUTE')
+    or not has_function_privilege('software_event_writer','payment_api.siren_usage_order(text,text,text)','EXECUTE')
+ then raise exception 'payment role boundary mismatch'; end if;"""
+    else:
+        if rw or ro:
+            raise ValueError('Payment logins are invalid on the billing path')
+        guard = """
+ if to_regclass('billing.accounts') is null or to_regclass('bifurcate_metering.quotas') is null
+ then raise exception 'missing billing prerequisites'; end if;"""
+        verify = """
+ if not has_schema_privilege('payment_app_ro','payment_api','USAGE')
+    or not has_function_privilege('payment_app_ro','payment_api.siren_consumer_quota(uuid,text[],text,text)','EXECUTE')
+    or has_function_privilege('payment_app_rw','payment_api.export_siren_usage(uuid,text,text)','EXECUTE')
+ then raise exception 'billing role boundary mismatch'; end if;"""
+
+    ledger = target + '.siren_schema_revisions'
+    bundle = f"""do $siren_bundle$
+declare prior text;
+begin
+ if current_database()<>'{database}' or current_user<>'supabase_admin' or pg_is_in_recovery()
+    or current_setting('server_version_num')::integer<160000
+ then raise exception 'unexpected Siren migration target'; end if;
+ perform set_config('search_path','pg_catalog,pg_temp',true);
+ perform set_config('lock_timeout','5s',true);
+ perform pg_advisory_xact_lock(hashtextextended('biziops-billing-schema',0));
+ {guard}
+ create table if not exists {ledger} (
+    source text primary key, sha256 text not null, installed_at timestamptz not null default now());
+ revoke all on {ledger} from public,payment_app_rw,payment_app_ro,payment_pgrst;
+"""
+    for path, digest, sql in sources(target):
+        bundle += f"""
+ select sha256 into prior from {ledger} where source='{path}';
+ if found then
+   if prior<>'{digest}' then raise exception 'revision conflict: {path}'; end if;
+ else
+   execute $siren_sql$
+{sql}
+$siren_sql$;
+   insert into {ledger}(source,sha256) values('{path}','{digest}');
+ end if;
+"""
+    return bundle + verify + "\nend $siren_bundle$;\n"
+
+
+if __name__ == '__main__':
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('target', choices=TARGETS)
+    cli.add_argument('--database', required=True)
+    cli.add_argument('--rw')
+    cli.add_argument('--ro')
+    print(render(**vars(cli.parse_args())), end='')
