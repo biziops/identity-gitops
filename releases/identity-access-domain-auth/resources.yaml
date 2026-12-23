@@ -505,6 +505,8 @@ spec:
           value: /var/run/secrets/kubernetes.io/serviceaccount/installation.json
         - name: INSTALLATION_IDENTITY_FILE
           value: /var/run/secrets/kubernetes.io/serviceaccount/workload.json
+        - name: WORKLOAD_INPUT_GRANTS_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/workload-inputs.json
         image: ghcr.io/biziops/pg-identity@sha256:8a645a9fd21d1e8c2f106b3802440e27066df62583e6e786c0e0f9db9d6e3384
         imagePullPolicy: IfNotPresent
         livenessProbe:
@@ -585,6 +587,12 @@ spec:
               - fieldRef:
                   fieldPath: metadata.annotations['identity.biziops.com/workload']
                 path: workload.json
+          - configMap:
+              items:
+              - key: grants.json
+                path: workload-inputs.json
+              name: workload-input-grants
+              optional: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -728,6 +736,10 @@ spec:
       path:
         type: Exact
         value: /auth/v1/job-decision
+    - method: POST
+      path:
+        type: Exact
+        value: /auth/v1/workload-input-decision
     - method: POST
       path:
         type: Exact
@@ -1026,6 +1038,10 @@ spec:
       path:
         type: Exact
         value: /auth/v1/job-decision
+    - method: POST
+      path:
+        type: Exact
+        value: /auth/v1/workload-input-decision
     - method: POST
       path:
         type: Exact
