@@ -29,7 +29,13 @@ def verify(commit, contract_path, root=Path('.')):
                     'releases/identity-access-domain-supabase-pg-re8ch','installations/siren-commerce-v1'],cwd=root)):
             raise ValueError('preflight reuse requires the exact unchanged supplier revision')
         return
-    if set(kustomization)-{'apiVersion','kind','resources'} or kustomization.get('resources')!=['resources.yaml']:
+    if path == Path('contracts/identity-access-workload-inputs.yaml'):
+        if (source != Path('releases/identity-access-workload-inputs') or kustomization != {
+                'apiVersion': 'kustomize.config.k8s.io/v1beta1', 'kind': 'Kustomization', 'namespace': 'auth',
+                'generatorOptions': {'disableNameSuffixHash': True},
+                'configMapGenerator': [{'name': 'workload-input-grants', 'files': ['grants.json']}]}):
+            raise ValueError('input grants require the single local policy file')
+    elif set(kustomization)-{'apiVersion','kind','resources'} or kustomization.get('resources')!=['resources.yaml']:
         raise ValueError('reuse requires a flat locked resource source without external rendering dependencies')
     if any(p.is_symlink() for p in (root/source).rglob('*')):
         raise ValueError('reuse source must not contain symlinks')
