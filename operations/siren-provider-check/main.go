@@ -142,7 +142,7 @@ func paypalRead() bool {
 	}
 	fmt.Println("PayPal active product and monthly terms matched")
 	if bound := os.Getenv("PP_APP"); bound != "" {
-		return oauth.App == bound
+		return oauth.App == bound && verifyRoutes(oauth.Token)
 	}
 	data, err := seal(oauth.App, environmentKey)
 	return err == nil && os.WriteFile("app.sealed.json", data, 0600) == nil
@@ -155,7 +155,7 @@ func main() {
 		ok = ok && result
 	}
 	result := paypalRead()
-	fmt.Println("PayPal app binding", result)
+	fmt.Println("PayPal app and callback binding", result)
 	if !ok || !result {
 		os.Exit(1)
 	}
