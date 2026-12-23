@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Private Unix sockets only. No host credentials or service file.
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+release=operations/migrations/siren-commerce-v1/release.py
+unset PGHOSTADDR PGSERVICE PGOPTIONS PGPASSWORD
+export PGDATABASE=postgres PGUSER=postgres
+sql(){ psql -Xq -v ON_ERROR_STOP=1 "$@"; }
+rehearse() (
+  payment=$1
+  PGHOST=$(mktemp -d /tmp/siren-release.XXXXXXXX)
+  export PGHOST PGPASSFILE="$PGHOST/no-password-file"
+  initdb -D "$PGHOST/db" -U postgres -A trust --no-locale -E UTF8 >/dev/null
+  pg_ctl -D "$PGHOST/db" -o "-k $PGHOST -c listen_addresses=''" -l "$PGHOST/log" start >/dev/null
+  trap 'pg_ctl -D "$PGHOST/db" -m fast stop >/dev/null && rm -rf "$PGHOST"' EXIT
+  sql -c 'create role supabase_admin createrole; create role authenticated; create role anon;
+    create role fixture_rw login noinherit; create role fixture_ro login noinherit;'
+  createdb -O supabase_admin re8ch_billing
+  if [[ $payment != re8ch_billing ]]; then createdb -O supabase_admin "$payment"; fi
+  sql -d re8ch_billing -c 'set role supabase_admin' -f postgres/billing.sql
+  sql -d "$payment" -f sql/021_re8ch_payment_registry.sql -c '
+    alter schema payment owner to supabase_admin;
+    alter schema payment_api owner to supabase_admin;
+    grant payment_pgrst to fixture_rw;
+    grant payment_app_ro to fixture_ro;'
+  sql -d re8ch_billing -c 'grant usage on schema payment_api to payment_app_ro,payment_app_rw'
+  python3 "$release" billing --database re8ch_billing > "$PGHOST/billing.sql"
+  python3 "$release" payment --database "$payment" --rw fixture_rw --ro fixture_ro > "$PGHOST/payment.sql"
+  apply(){ sql -d "$1" -c 'set role supabase_admin' -f "$PGHOST/$2.sql"; }
+  if apply postgres billing 2>"$PGHOST/error"; then exit 1; fi
+  grep -q 'unexpected Siren migration target' "$PGHOST/error"
+  apply re8ch_billing billing
+  apply re8ch_billing billing
+  # A read-only authenticator must not be able to assume the writer role.
+  sql -c 'grant payment_app_rw to fixture_ro with inherit false, set true'
+  if apply "$payment" payment 2>"$PGHOST/error"; then exit 1; fi
+  grep -q 'unverified payment target' "$PGHOST/error"
+  sql -c 'revoke payment_app_rw from fixture_ro'
+  # A late error must roll back both cluster-wide role creation and local DDL.
+  sql -d "$payment" -c 'create table payment.siren_usage_events(dummy int)'
+  if apply "$payment" payment 2>"$PGHOST/error"; then exit 1; fi
+  grep -q 'siren_usage_events.*already exists' "$PGHOST/error"
+  [[ $(sql -d "$payment" -Atc "select to_regrole('software_event_writer') is null and to_regclass('payment.software_sandbox_bills') is null") == t ]]
+  sql -d "$payment" -c 'drop table payment.siren_usage_events'
+  apply "$payment" payment
+  apply "$payment" payment
+  sql -d re8ch_billing -f sql/tests/124_payment_usage_closeout.sql
+  sql -d "$payment" -f sql/tests/122_* -f sql/tests/123_* -f sql/tests/125_* -f sql/tests/127_* -f sql/tests/130_*
+  sql -d re8ch_billing -Atc "select payment_api.export_siren_usage(quota_id,provider,merchant)
+    from bifurcate_metering.software_usage_terms where tenant in ('buyer-6','buyer-7')" |
+    sql -d "$payment" -c 'create table fixture(payload jsonb); copy fixture from stdin;' -f sql/tests/129_*
+  sql -d "$payment" -c "update payment.siren_schema_revisions set sha256=repeat('0',64)"
+  if apply "$payment" payment 2>"$PGHOST/error"; then exit 1; fi
+  grep -q 'revision conflict' "$PGHOST/error"
+  echo "Siren migration rehearsal passed: $payment"
+)
+rehearse re8ch_payment_fixture
+rehearse re8ch_billing
