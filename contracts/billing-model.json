@@ -840,6 +840,10 @@
     "sql/133_siren_quota_proof.sql": {
       "scope": "billing-structural",
       "reason": "Bind active Siren quota identifiers to signed consent evidence for access checks."
+    },
+    "sql/134_siren_provider_config.sql": {
+      "scope": "outside-billing",
+      "reason": "Provide service-scoped payment routing identifiers without accounting access or postings."
     }
   }
 }
