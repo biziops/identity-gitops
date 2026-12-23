@@ -89,6 +89,9 @@ func main() {
 	addr := ":" + env("PORT", "8080")
 	mux := http.NewServeMux()
 	userhub.Register(mux)
+	if file := os.Getenv("WORKLOAD_INPUT_GRANTS_FILE"); file != "" {
+		mux.HandleFunc("POST /auth/v1/workload-input-decision", inputDecisionHandler(file, reviewInstallation))
+	}
 	if os.Getenv("IDENTITY_JOB_GRANTS") != "" {
 		mux.HandleFunc("POST /auth/v1/job-decision", jobDecisionHandler())
 	}

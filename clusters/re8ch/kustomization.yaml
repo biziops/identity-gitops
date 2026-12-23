@@ -66,6 +66,20 @@ patches:
       value:
         name: INSTALLATION_IDENTITY_FILE
         value: /var/run/secrets/kubernetes.io/serviceaccount/workload.json
+    - op: add
+      path: /spec/template/spec/volumes/0/projected/sources/-
+      value:
+        configMap:
+          name: workload-input-grants
+          optional: true
+          items:
+          - key: grants.json
+            path: workload-inputs.json
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: WORKLOAD_INPUT_GRANTS_FILE
+        value: /var/run/secrets/kubernetes.io/serviceaccount/workload-inputs.json
 - target:
     kind: HTTPRoute
     name: re8ch-(user-center|auth-edgeone-origin)
@@ -80,6 +94,8 @@ patches:
         matches:
         - method: POST
           path: {type: Exact, value: /auth/v1/job-decision}
+        - method: POST
+          path: {type: Exact, value: /auth/v1/workload-input-decision}
         - method: POST
           path: {type: Exact, value: /internal/v1/installation/decision}
         - method: POST
