@@ -1,1 +1,28 @@
-[]
+[
+  {
+    "scope": {
+      "tenant": "re8ch",
+      "workload": "re8ch-payments/workload-inputs-proof",
+      "revision": "sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f",
+      "phase": "runtime",
+      "resourceRef": "binding://re8ch/provider/40d9e3326e4d4567aaabca8bc50eab34",
+      "version": "v1",
+      "operation": "read",
+      "audience": "workload-executor",
+      "kind": "file",
+      "target": "proof.json",
+      "templateSha256": "fc69981c9ffe9e0c522de1c9d470de0212e0400ec524c48f63bb7172d52ebd7a",
+      "sha256": "110e9b0ab4a39db1613cd7dff205c240a4ed55467e5b4f021a775ca2437bfa35",
+      "sizeBytes": 23
+    },
+    "identity": {
+      "Organization": "re8ch",
+      "Installation": "workload-executor",
+      "Namespace": "tenant-infrastructure",
+      "Account": "workload-executor",
+      "AccountUID": "079954bf-4871-4d7a-ab4e-f468e5c7e635",
+      "Issuer": "https://kubernetes.default.svc.cluster.local"
+    },
+    "expiresAt": "2026-12-23T21:00:00Z"
+  }
+]
