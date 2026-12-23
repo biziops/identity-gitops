@@ -1,0 +1,30 @@
+# Unbound, separate review gates. Never grant collection-wide create.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: billing-siren-preflight-v1
+  namespace: supabase-pg-re8ch
+rules:
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["get", "patch"]
+  resourceNames: ["billing-siren-preflight-v1"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "patch"]
+  resourceNames: ["billing-siren-preflight-v1"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: billing-siren-migration-v1
+  namespace: supabase-pg-re8ch
+rules:
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["get", "patch"]
+  resourceNames: ["billing-siren-migration-v1"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "patch"]
+  resourceNames: ["billing-siren-migration-v1"]
