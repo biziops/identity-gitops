@@ -556,6 +556,8 @@ class Executor:
                     raise Rejected("rollback bundle payload is unavailable or has the wrong digest")
                 store.cache_bundle(fetched, rollback_digest)
         _, rollback_objects = load_archive(rollback_path)
+        if any(object_identity(item) in PREFLIGHT for item in rollback_objects):
+            raise Rejected("rollback cannot replay a one-shot Siren preflight")
         rollback_objects = self.with_audit(rollback_objects, operation)
         if contract["spec"]["authorization"].get("requireExisting", False):
             initial_uids = {object_identity(item): item["metadata"].get("uid") for item in attempted_objects}
