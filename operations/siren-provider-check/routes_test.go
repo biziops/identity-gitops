@@ -20,3 +20,9 @@ func TestBoundRoutes(t *testing.T) {
 		t.Fatal("ambiguous or missing")
 	}
 }
+
+func TestExistingRoutesSkipped(t *testing.T) {
+	if !registerMissing("", []hook{{URL: callback + "paypal"}, {URL: callback + "usage/paypal"}}) {
+		t.Fatal("existing routes must be left unchanged")
+	}
+}
