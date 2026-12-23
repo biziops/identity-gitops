@@ -24,6 +24,19 @@ rehearse() (
     grant payment_pgrst to fixture_rw;
     grant payment_app_ro to fixture_ro;'
   sql -d re8ch_billing -c 'grant usage on schema payment_api to payment_app_ro,payment_app_rw'
+  proposal=installations/siren-commerce-v1
+  python3 -c 'import sys,yaml;print(next(yaml.safe_load_all(open(sys.argv[1])))["data"]["preflight.sql"])' \
+    "$proposal/preflight.yaml" > "$PGHOST/preflight.sql"
+  preflight(){
+    PGOPTIONS='-c default_transaction_read_only=on' sql -At -d re8ch_billing \
+      -c 'set role supabase_admin' -f "$PGHOST/preflight.sql" > "$PGHOST/facts" || exit 1
+    python3 "$proposal/verify.py" --rw fixture_rw --ro fixture_ro < "$PGHOST/facts"
+  }
+  if [[ $payment == re8ch_billing ]]; then
+    preflight
+  elif preflight; then
+    echo 'split database accepted as shared' >&2; exit 1
+  fi
   python3 "$release" billing --database re8ch_billing > "$PGHOST/billing.sql"
   python3 "$release" payment --database "$payment" --rw fixture_rw --ro fixture_ro > "$PGHOST/payment.sql"
   apply(){ sql -d "$1" -c 'set role supabase_admin' -f "$PGHOST/$2.sql"; }
@@ -44,6 +57,7 @@ rehearse() (
   sql -d "$payment" -c 'drop table payment.siren_usage_events'
   apply "$payment" payment
   apply "$payment" payment
+  if preflight; then echo 'existing installation accepted as fresh' >&2; exit 1; fi
   sql -d re8ch_billing -f sql/tests/124_payment_usage_closeout.sql
   sql -d "$payment" -f sql/tests/122_* -f sql/tests/123_* -f sql/tests/125_* -f sql/tests/127_* -f sql/tests/130_*
   sql -d re8ch_billing -Atc "select payment_api.export_siren_usage(quota_id,provider,merchant)

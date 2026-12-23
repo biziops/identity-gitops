@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROPOSAL = ROOT / 'installations/siren-commerce-v1'
 
 
-def test_siren_preflight_is_read_only_and_detached():
+def test_siren_preflight_is_read_only_and_access_is_detached():
     cm, job = yaml.safe_load_all((PROPOSAL / 'preflight.yaml').read_text())
     for obj in (cm, job):
         assert obj['metadata']['namespace'] == 'supabase-pg-re8ch'
@@ -29,7 +29,8 @@ def test_siren_preflight_is_read_only_and_detached():
     assert 'default_transaction_read_only=on' in container['env'][-1]['value']
     assert container['command'] == ['psql']
     assert container['args'] == ['-X', '-qAt', '-w', '-v', 'ON_ERROR_STOP=1', '-f', '/sql/preflight.sql']
-    assert 'siren-commerce' not in (ROOT / 'clusters/re8ch/kustomization.yaml').read_text()
+    assert yaml.safe_load((PROPOSAL / 'kustomization.yaml').read_text())['resources'] == ['preflight.yaml']
+    assert cm['metadata']['name'] not in (ROOT / 'operations/releases/domain-access.yaml').read_text()
 
 
 def test_unbound_grants_are_exact_and_separable():
