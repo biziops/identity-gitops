@@ -6,7 +6,7 @@ import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-TARGETS = {'billing': (124, 126, 128), 'payment': (122, 123, 125, 127, 129, 130, 131)}
+TARGETS = {'billing': (124, 126, 128, 133), 'payment': (122, 123, 125, 127, 129, 130, 131, 132)}
 
 
 def sources(target):
@@ -25,7 +25,7 @@ def sources(target):
         if number in locked:
             raise ValueError('Duplicate migration number')
         locked[number] = path, digest, sql[6:-7].strip()
-    if sorted(locked) != list(range(122, 132)):
+    if sorted(locked) != list(range(122, 134)):
         raise ValueError('Incomplete migration lock')
     return [locked[n] for n in TARGETS[target]]
 
@@ -51,6 +51,8 @@ def render(target, database, rw=None, ro=None):
     or pg_has_role('{rw}','software_event_writer','USAGE')
     or pg_has_role('{ro}','software_event_writer','SET')
     or pg_has_role('payment_pgrst','software_event_writer','SET')
+    or not has_function_privilege('payment_pgrst','payment_api.software_quota_state(text,text,text,jsonb,uuid)','EXECUTE')
+    or has_function_privilege('payment_app_ro','payment_api.software_quota_state(text,text,text,jsonb,uuid)','EXECUTE')
     or not has_function_privilege('payment_pgrst','payment_api.siren_usage_checkout(uuid,text,text)','EXECUTE')
     or has_function_privilege('payment_pgrst','payment_api.import_siren_usage(jsonb)','EXECUTE')
     or has_function_privilege('payment_pgrst','payment_api.siren_usage_order(text,text,text)','EXECUTE')

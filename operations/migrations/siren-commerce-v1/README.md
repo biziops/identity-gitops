@@ -7,8 +7,8 @@ The fixture uses a non-superuser with schema ownership and CREATEROLE.
 Confirm those privileges independently before considering delivery.
 
 `release.py` renders SQL to stdout and has no database client. Review the
-source pins with every change. The billing bundle contains 124, 126 and 128.
-The payment bundle contains 122, 123, 125, 127 and 129–131. Each bundle is
+source pins with every change. The billing bundle contains 124, 126, 128 and 133.
+The payment bundle contains 122, 123, 125, 127 and 129–132. Each bundle is
 one atomic statement with a local revision ledger. There is no distributed
 transaction. A digest mismatch or untracked pre-existing object requires
 inspection before retry. Keep checkout disabled until both sides are verified.

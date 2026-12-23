@@ -35,12 +35,13 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 		calls              string
 		allow              bool
 	}{
-		{"approved", checkout, "org:member", 200, "contract quota stripe", false},
+		{"approved", checkout, "org:member", 200, "contract quota access stripe", false},
 		{"different agreement", checkout, "org:member", 404, "contract quota", false},
+		{"missing payment consent", checkout, "org:member", 404, "contract quota access", false},
 		{"unsigned", checkout, "org:member", 404, "contract", false},
-		{"expired", checkout, "org:member", 502, "contract quota", false},
-		{"too soon", checkout, "org:member", 502, "contract quota", false},
-		{"too late", checkout, "org:member", 502, "contract quota", false},
+		{"expired", checkout, "org:member", 502, "contract quota access", false},
+		{"too soon", checkout, "org:member", 502, "contract quota access", false},
+		{"too late", checkout, "org:member", 502, "contract quota access", false},
 		{"no consent", checkout, "org:member", 404, "contract quota", false},
 		{"other contract tenant", checkout, "other:owner", 403, "", false},
 		{"consumer wrong tenant", consumer, "other:admin", 403, "", false},
@@ -49,10 +50,11 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 		{"consumer paid", consumer, "org:member", 200, "quota access", true},
 		{"consumer as provider", provider, "org:billing", 403, "", false},
 		{"provider member", provider, "siren-observer:member", 403, "", false},
-		{"provider unpaid", provider, "siren-observer:billing", 200, "access", false},
-		{"provider quota denied", provider, "siren-observer:billing", 200, "access provider", false},
-		{"wrong quota tenant", provider, "siren-observer:billing", 200, "access provider", false},
-		{"provider allowed", provider, "siren-observer:billing", 200, "access provider", true},
+		{"provider unpaid", provider, "siren-observer:billing", 200, "provider access", false},
+		{"provider quota denied", provider, "siren-observer:billing", 200, "provider", false},
+		{"wrong quota tenant", provider, "siren-observer:billing", 200, "provider", false},
+		{"wrong proof", provider, "siren-observer:billing", 200, "provider", false},
+		{"provider allowed", provider, "siren-observer:billing", 200, "provider access", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls []string
@@ -87,6 +89,10 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 						t.Fatal(body)
 					}
 				}
+				proof := fmt.Sprintf(`{"quota_id":"%s","obligation_id":"%s","signed_contract":"signed_A"}`, ref, buyer)
+				if tc.name == "wrong proof" {
+					proof = strings.Replace(proof, ref, buyer, 1)
+				}
 				var out string
 				switch r.URL.Path {
 				case "/v2/me":
@@ -105,16 +111,16 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 					}
 				case "/rpc/siren_consumer_quota":
 					calls = append(calls, "quota")
-					out = fmt.Sprintf(`{"provider":"stripe","merchant":"acct_fixture","provider_customer":"cus_fixture","signed_contract":"signed_A","allowed":%t}`, tc.name != "no consent" && tc.name != "consumer quota denied")
+					out = fmt.Sprintf(`{"proof":`+proof+`,"provider":"stripe","merchant":"acct_fixture","provider_customer":"cus_fixture","signed_contract":"signed_A","allowed":%t}`, tc.name != "no consent" && tc.name != "consumer quota denied")
 					if tc.name == "different agreement" {
-						out = strings.Replace(out, "signed_A", "signed_B", 1)
+						out = strings.ReplaceAll(out, "signed_A", "signed_B")
 					}
-				case "/rpc/software_access":
+				case "/rpc/software_quota_state":
 					calls = append(calls, "access")
-					if body["p_plan"] != sirenMonthly || body["p_service"] != sirenService {
+					if body["p_plan"] != sirenMonthly || object(body["p_proof"])["quota_id"] != ref || (tc.route == checkout && body["p_reference"] != ref) || (tc.route != checkout && body["p_reference"] != nil) {
 						t.Fatal(body)
 					}
-					out = fmt.Sprintf(`{"allowed":%t}`, !strings.HasSuffix(tc.name, "unpaid"))
+					out = fmt.Sprintf(`{"allowed":%t,"checkout_ready":%t}`, tc.route != checkout && !strings.HasSuffix(tc.name, "unpaid"), tc.route == checkout && tc.name != "missing payment consent")
 				case "/rpc/siren_software_quota":
 					calls = append(calls, "provider")
 					if body["p_payer"] != payer {
@@ -124,7 +130,7 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 					if tc.name == "wrong quota tenant" {
 						tenant = "other"
 					}
-					out = fmt.Sprintf(`{"allowed":%t,"tenant":"%s","payer":"%s","plan":"%s","quota_id":"%s","obligation_id":"%s"}`, tc.name != "provider quota denied", tenant, payer, sirenMonthly, ref, buyer)
+					out = fmt.Sprintf(`{"proof":`+proof+`,"allowed":%t,"tenant":"%s","payer":"%s","plan":"%s","quota_id":"%s","obligation_id":"%s"}`, tc.name != "provider quota denied", tenant, payer, sirenMonthly, ref, buyer)
 				case "/v1/checkout/sessions":
 					calls = append(calls, "stripe")
 					if r.URL.Host != "api.stripe.com" || r.Method != "POST" || r.Header.Get("Authorization") != "Bearer rk_live_fixture" || r.Header.Get("Idempotency-Key") != ref {
@@ -153,6 +159,9 @@ func TestSoftwareAccessBoundaries(t *testing.T) {
 			req.Header.Set("X-RE8CH-Tenant", "org")
 			w := httptest.NewRecorder()
 			registryHTTPHandler(w, req)
+			if strings.Contains(w.Body.String(), "signed_A") {
+				t.Fatal("private proof leaked")
+			}
 			if w.Code != tc.code || strings.Join(calls, " ") != tc.calls {
 				t.Fatalf("status=%d calls=%v body=%s", w.Code, calls, w.Body.String())
 			}

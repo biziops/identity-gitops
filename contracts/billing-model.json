@@ -85,7 +85,8 @@
     "sql/120_billing_free_software.sql": "e73d3dd62a4edb48c4950a673ee5ae7fde8e45ccdb3329ee6468358054ba0293",
     "sql/124_payment_usage_closeout.sql": "01c12b70dc2f37dad6b55c97d1320e94f3dd8169de2f6525923224387cfdd3a4",
     "sql/126_siren_consumer_quota.sql": "e9682b251937148748983fde42ab91a47660f8ebf74380e91202b09dbc1ddd29",
-    "sql/128_siren_usage_export.sql": "0085a081649c0ae90ad5c08aba4a8fd7e03a9b5e4500c4a5bf4c7bfab555f9cb"
+    "sql/128_siren_usage_export.sql": "0085a081649c0ae90ad5c08aba4a8fd7e03a9b5e4500c4a5bf4c7bfab555f9cb",
+    "sql/133_siren_quota_proof.sql": "aa5afba136911f39d22a2633f55536dad02e7e664b063c4a3fd7a46d8b89a0ea"
   },
   "invariants": [
     {
@@ -228,7 +229,8 @@
         "sql/112_billing_eighti_subscriptions.sql",
         "sql/124_payment_usage_closeout.sql",
         "sql/126_siren_consumer_quota.sql",
-        "sql/128_siren_usage_export.sql"
+        "sql/128_siren_usage_export.sql",
+        "sql/133_siren_quota_proof.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -830,6 +832,14 @@
     "sql/131_siren_usage_receipts.sql": {
       "scope": "outside-billing",
       "reason": "Verified external usage receipts and full refunds only. No internal accounting or wallet access."
+    },
+    "sql/132_siren_quota_access.sql": {
+      "scope": "outside-billing",
+      "reason": "Check signed payment coverage against the current approved consent without postings."
+    },
+    "sql/133_siren_quota_proof.sql": {
+      "scope": "billing-structural",
+      "reason": "Bind active Siren quota identifiers to signed consent evidence for access checks."
     }
   }
 }

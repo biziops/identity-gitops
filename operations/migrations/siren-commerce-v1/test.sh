@@ -49,6 +49,8 @@ rehearse() (
   sql -d re8ch_billing -Atc "select payment_api.export_siren_usage(quota_id,provider,merchant)
     from bifurcate_metering.software_usage_terms where tenant in ('buyer-6','buyer-7')" |
     sql -d "$payment" -c 'create table fixture(payload jsonb); copy fixture from stdin;' -f sql/tests/129_*
+  sql -d re8ch_billing -Atc "select payload from fixture_active_quota" |
+    sql -d "$payment" -c 'create table fixture_proof(payload jsonb); copy fixture_proof from stdin;' -f sql/tests/132_siren_quota_access.sql
   sql -d "$payment" -c "update payment.siren_schema_revisions set sha256=repeat('0',64)"
   if apply "$payment" payment 2>"$PGHOST/error"; then exit 1; fi
   grep -q 'revision conflict' "$PGHOST/error"

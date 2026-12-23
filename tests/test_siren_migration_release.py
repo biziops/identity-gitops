@@ -12,9 +12,9 @@ SPEC.loader.exec_module(release)
 def test_bundles_are_disjoint_and_locked():
     billing = release.render('billing', 're8ch_billing')
     payment = release.render('payment', 're8ch_billing', 'fixture_rw', 'fixture_ro')
-    for number in range(122, 132):
+    for number in range(122, 134):
         marker = f'sql/{number}_'
-        assert (marker in billing) == (number in (124, 126, 128))
+        assert (marker in billing) == (number in (124, 126, 128, 133))
         assert (marker in payment) != (marker in billing)
 
 
