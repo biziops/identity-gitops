@@ -13,6 +13,8 @@ const planFixture = `{"id":"P-1","product_id":"PROD-A","status":"ACTIVE","quanti
 
 func configureSirenPayPal(t *testing.T) {
 	t.Setenv("SOFTWARE_PAYPAL_MERCHANT", "AAAAAAAAAAAAA")
+	t.Setenv("SOFTWARE_PAYPAL_CLIENT_ID", "software-id")
+	t.Setenv("SOFTWARE_PAYPAL_CLIENT_SECRET", "software-secret")
 	t.Setenv("SOFTWARE_PAYPAL_APP_ID", "APP-A")
 	t.Setenv("SOFTWARE_PAYPAL_SIREN_PLAN", "P-1")
 	t.Setenv("SOFTWARE_PAYPAL_SIREN_PRODUCT", "PROD-A")
@@ -85,5 +87,16 @@ func TestSirenPayPalCheckout(t *testing.T) {
 				t.Fatal("unexpected acceptance")
 			}
 		})
+	}
+}
+
+func TestSoftwareNeverBorrowsLegacyPayPalCredentials(t *testing.T) {
+	oldID, oldSecret := paypalClientID, paypalSecret
+	defer func() { paypalClientID, paypalSecret = oldID, oldSecret }()
+	paypalClientID, paypalSecret = "legacy", "legacy"
+	t.Setenv("SOFTWARE_PAYPAL_CLIENT_ID", "")
+	t.Setenv("SOFTWARE_PAYPAL_CLIENT_SECRET", "")
+	if _, err := paypalTokenForApp("APP-A"); err == nil {
+		t.Fatal("missing software credentials accepted")
 	}
 }

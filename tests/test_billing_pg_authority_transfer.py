@@ -55,6 +55,14 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
             expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:96089ee3dc54438191fb72384007e6eb5f6ef063a97523b694af34470c668fb6"
             expected_object["spec"]["template"]["spec"]["imagePullSecrets"].insert(0, {"name":"ghcr-re8ch"})
             for c in expected_object['spec']['template']['spec']['containers']:c['env']=[e for e in c.get('env',[]) if not e['name'].startswith('HYPERSWITCH_')]
+            software_env = expected_object['spec']['template']['spec']['containers'][0]['env']
+            fixed = {'LIVE_CHECKOUT': 'disabled', 'USAGE_CHECKOUT': 'disabled', 'SANDBOX_CHECKOUT': 'disabled', 'STRIPE_ACCOUNT': 'acct_1RiefVIKuwqUGLEp', 'PAYPAL_SIREN_PRODUCT': 'PROD-6XB645962B158553X', 'PAYPAL_SIREN_PLAN': 'P-13532321JF201520ENMVQ4GQ'}
+            software_env.extend({'name': 'SOFTWARE_' + k, 'value': v} for k,v in fixed.items())
+            provider_keys = {'siren-stripe-live': ['STRIPE_RESTRICTED_KEY', 'STRIPE_SIGNING_SECRET', 'USAGE_STRIPE_SIGNING_SECRET'], 'siren-paypal-live': ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_APP_ID', 'PAYPAL_MERCHANT', 'PAYPAL_WEBHOOK_ID', 'USAGE_PAYPAL_WEBHOOK_ID']}
+            for secret, keys in provider_keys.items():
+                software_env.extend({'name': 'SOFTWARE_' + k, 'valueFrom': {'secretKeyRef': {
+                    'name': secret, 'key': k, 'optional': True
+                }}} for k in keys)
             assert current == expected_object
         else:
             assert current == original

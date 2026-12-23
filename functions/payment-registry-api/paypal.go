@@ -18,11 +18,16 @@ func paypalAccessToken() (string, error) {
 	return paypalTokenForApp("")
 }
 func paypalTokenForApp(expected string) (string, error) {
-	if paypalClientID == "" || paypalSecret == "" {
+	client, secret := paypalClientID, paypalSecret
+	if expected != "" {
+		client = env("SOFTWARE_PAYPAL_CLIENT_ID", "")
+		secret = env("SOFTWARE_PAYPAL_CLIENT_SECRET", "")
+	}
+	if client == "" || secret == "" {
 		return "", errors.New("PayPal is not configured")
 	}
 	req, _ := http.NewRequest(http.MethodPost, paypalURL+"/v1/oauth2/token", strings.NewReader("grant_type=client_credentials"))
-	req.SetBasicAuth(paypalClientID, paypalSecret)
+	req.SetBasicAuth(client, secret)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	res, err := httpClient.Do(req)
 	if err != nil {

@@ -353,6 +353,72 @@ spec:
             secretKeyRef:
               key: WX_PAY_APP_ID
               name: commerce-wechat-app-identities
+        - name: SOFTWARE_LIVE_CHECKOUT
+          value: disabled
+        - name: SOFTWARE_USAGE_CHECKOUT
+          value: disabled
+        - name: SOFTWARE_SANDBOX_CHECKOUT
+          value: disabled
+        - name: SOFTWARE_STRIPE_ACCOUNT
+          value: acct_1RiefVIKuwqUGLEp
+        - name: SOFTWARE_PAYPAL_SIREN_PRODUCT
+          value: PROD-6XB645962B158553X
+        - name: SOFTWARE_PAYPAL_SIREN_PLAN
+          value: P-13532321JF201520ENMVQ4GQ
+        - name: SOFTWARE_STRIPE_RESTRICTED_KEY
+          valueFrom:
+            secretKeyRef:
+              key: STRIPE_RESTRICTED_KEY
+              name: siren-stripe-live
+              optional: true
+        - name: SOFTWARE_STRIPE_SIGNING_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: STRIPE_SIGNING_SECRET
+              name: siren-stripe-live
+              optional: true
+        - name: SOFTWARE_USAGE_STRIPE_SIGNING_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: USAGE_STRIPE_SIGNING_SECRET
+              name: siren-stripe-live
+              optional: true
+        - name: SOFTWARE_PAYPAL_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              key: PAYPAL_CLIENT_ID
+              name: siren-paypal-live
+              optional: true
+        - name: SOFTWARE_PAYPAL_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: PAYPAL_CLIENT_SECRET
+              name: siren-paypal-live
+              optional: true
+        - name: SOFTWARE_PAYPAL_APP_ID
+          valueFrom:
+            secretKeyRef:
+              key: PAYPAL_APP_ID
+              name: siren-paypal-live
+              optional: true
+        - name: SOFTWARE_PAYPAL_MERCHANT
+          valueFrom:
+            secretKeyRef:
+              key: PAYPAL_MERCHANT
+              name: siren-paypal-live
+              optional: true
+        - name: SOFTWARE_PAYPAL_WEBHOOK_ID
+          valueFrom:
+            secretKeyRef:
+              key: PAYPAL_WEBHOOK_ID
+              name: siren-paypal-live
+              optional: true
+        - name: SOFTWARE_USAGE_PAYPAL_WEBHOOK_ID
+          valueFrom:
+            secretKeyRef:
+              key: USAGE_PAYPAL_WEBHOOK_ID
+              name: siren-paypal-live
+              optional: true
         envFrom:
         - secretRef:
             name: payment-registry-secrets
