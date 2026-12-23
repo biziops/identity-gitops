@@ -433,6 +433,15 @@ jobs:
             python operations/releases/refresh_kubeconfig.py
             kubectl patch configmap "$state_name" -n "$TARGET_NAMESPACE" --type merge --patch-file "$RUNNER_TEMP/state-patch.json"
           fi
+          if [[ "$RELEASE_ID" == identity-access-workload-inputs && "$executor_status" == 0 ]]; then
+            kubectl get configmap workload-input-grants -n auth -o json | python -c '
+          import json, pathlib, sys
+          obj = json.load(sys.stdin)
+          expected = pathlib.Path("releases/identity-access-workload-inputs/grants.json").read_text()
+          if obj.get("data") != {"grants.json": expected} or obj.get("binaryData"):
+              sys.exit("workload input policy readback differs")
+          print("Reviewed workload input policy confirmed")'
+          fi
           cp "$RUNNER_TEMP/result.json" static-release-result.json
           exit "$executor_status"
           RE8CH_WRITER_BODY
@@ -466,7 +475,7 @@ jobs:
 
   observe:
     needs: [validate, execute]
-    if: always() && (needs.execute.result == 'success' || needs.execute.result == 'failure')
+    if: always() && needs.validate.outputs.release-id != 'identity-access-workload-inputs' && (needs.execute.result == 'success' || needs.execute.result == 'failure')
     runs-on: ubuntu-24.04
     permissions: {actions: write, contents: read}
     steps:
