@@ -30,3 +30,15 @@ func TestSeal(t *testing.T) {
 		t.Fatal("accepted non-app value")
 	}
 }
+func TestMonthlyUSD(t *testing.T) {
+	for _, v := range []string{"9", "9.0", "9.00"} {
+		if !monthlyUSD.MatchString(v) {
+			t.Fatal(v)
+		}
+	}
+	for _, v := range []string{"", "9.01", "9.001", "9e0", "+9", "10", "90", "9x00"} {
+		if monthlyUSD.MatchString(v) {
+			t.Fatal(v)
+		}
+	}
+}

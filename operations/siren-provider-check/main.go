@@ -60,6 +60,8 @@ func seal(id string, key string) ([]byte, error) {
 	return json.Marshal(map[string]string{"key_id": "3380204578043523366", "encrypted_value": base64.StdEncoding.EncodeToString(sealed)})
 }
 
+var monthlyUSD = regexp.MustCompile(`^9([.]0{1,2})?$`)
+
 func paypalRead() bool {
 	id, secret := os.Getenv("PP_CLIENT"), os.Getenv("PP_SECRET")
 	if id == "" || secret == "" {
@@ -80,15 +82,26 @@ func paypalRead() bool {
 	req.Header.Set("Authorization", "Bearer "+oauth.Token)
 	var p struct {
 		ID, Status string
-		Product    string `json:"product_id"`
-		Cycles     []struct {
+		Quantity   *bool `json:"quantity_supported"`
+		Prefs      struct {
+			Auto    *bool `json:"auto_bill_outstanding"`
+			Failure int   `json:"payment_failure_threshold"`
+			Fee     *struct {
+				Currency string `json:"currency_code"`
+				Value    string
+			} `json:"setup_fee"`
+		} `json:"payment_preferences"`
+		Taxes   *struct{ Percentage string } `json:"taxes"`
+		Product string                       `json:"product_id"`
+		Cycles  []struct {
 			Tenure    string `json:"tenure_type"`
-			Total     int    `json:"total_cycles"`
+			Total     *int   `json:"total_cycles"`
 			Frequency struct {
 				Unit  string `json:"interval_unit"`
 				Count int    `json:"interval_count"`
 			}
 			Pricing struct {
+				Tiers any `json:"tiers"`
 				Price struct {
 					Currency string `json:"currency_code"`
 					Value    string
@@ -96,11 +109,35 @@ func paypalRead() bool {
 			} `json:"pricing_scheme"`
 		} `json:"billing_cycles"`
 	}
-	if !call(req, &p) || p.ID != plan || p.Product != product || p.Status != "ACTIVE" || len(p.Cycles) != 1 {
+	if !call(req, &p) {
+		fmt.Println("PayPal plan read failed")
+		return false
+	}
+	if len(p.Cycles) != 1 {
+		fmt.Println("unexpected cycle count")
 		return false
 	}
 	c := p.Cycles[0]
-	if c.Tenure != "REGULAR" || c.Total != 0 || c.Frequency.Unit != "MONTH" || c.Frequency.Count != 1 || c.Pricing.Price.Currency != "USD" || c.Pricing.Price.Value != "9.00" {
+	zero := regexp.MustCompile(`^0([.]0{1,2})?$`)
+	fee := p.Prefs.Fee
+	checks := map[string]bool{
+		"plan": p.ID == plan, "product": p.Product == product, "active": p.Status == "ACTIVE",
+		"fixed":   p.Quantity != nil && !*p.Quantity && c.Pricing.Tiers == nil,
+		"monthly": c.Frequency.Unit == "MONTH" && c.Frequency.Count == 1,
+		"regular": c.Tenure == "REGULAR", "unlimited": c.Total != nil && *c.Total == 0,
+		"currency": c.Pricing.Price.Currency == "USD", "amount": monthlyUSD.MatchString(c.Pricing.Price.Value),
+		"outstanding": p.Prefs.Auto != nil && !*p.Prefs.Auto, "threshold": p.Prefs.Failure == 1,
+		"setup": fee == nil || (zero.MatchString(fee.Value) && fee.Currency == "USD"),
+		"tax":   p.Taxes == nil || zero.MatchString(p.Taxes.Percentage),
+	}
+	ok := true
+	for field, valid := range checks {
+		if !valid {
+			fmt.Println("mismatch", field)
+			ok = false
+		}
+	}
+	if !ok {
 		return false
 	}
 	fmt.Println("PayPal active product and monthly terms matched")
