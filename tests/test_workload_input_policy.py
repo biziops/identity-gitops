@@ -68,3 +68,30 @@ def test_only_reviewed_grants_apply(tmp_path, monkeypatch, case):
         return
     result = executor.reconcile(contract, json.loads(request.read_text()), bundle, tmp_path, verify_signature=False)
     assert result["outcome"] == "applied" and writes == [True, False]
+
+
+@pytest.mark.parametrize("case", ["success", "mismatch", "binary", "forbidden"])
+def test_publisher_checks_live_policy_bytes(tmp_path, case):
+    import os
+    workflow = yaml.safe_load((ROOT / ".github/workflows/static-release.yml").read_text())
+    script = next(step["run"] for step in workflow["jobs"]["execute"]["steps"]
+                  if "Reviewed workload input policy confirmed" in step.get("run", ""))
+    start = script.index('if [[ "$RELEASE_ID" == identity-access-workload-inputs &&')
+    check = script[start:script.index('cp "$RUNNER_TEMP/result.json"', start)]
+    fake = tmp_path / "kubectl"
+    fake.write_text("""#!/bin/sh
+[ "$*" = 'get configmap workload-input-grants -n auth -o json' ] || exit 2
+cat
+exit "$GET_STATUS"
+""")
+    fake.chmod(0o755)
+    obj = {"data": {"grants.json": (SOURCE / "grants.json").read_text()}}
+    if case == "mismatch":
+        obj["data"]["grants.json"] += " "
+    if case == "binary":
+        obj["binaryData"] = {"unexpected": "YQ=="}
+    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+               RELEASE_ID=NAME, executor_status="0", GET_STATUS="1" if case == "forbidden" else "0")
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", check], input=json.dumps(obj),
+                            text=True, capture_output=True, cwd=ROOT, env=env)
+    assert (result.returncode == 0) == (case == "success")
