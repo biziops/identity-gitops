@@ -52,7 +52,7 @@ def test_transfer_uses_accepted_payload_without_new_routes_or_jobs(namespace, co
             expected_object = copy.deepcopy(original)
             expected_object["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"] = "/v1/healthz"
             expected_object["spec"]["strategy"]["rollingUpdate"] = {"maxSurge": 1, "maxUnavailable": 0}
-            expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:96089ee3dc54438191fb72384007e6eb5f6ef063a97523b694af34470c668fb6"
+            expected_object["spec"]["template"]["spec"]["containers"][0]["image"] = "ghcr.io/biziops/pg-billing@sha256:9371952ef036e86b32292ae081b8ff007f5ef7d26a9936c2bcc3a1e7f28bf79c"
             expected_object["spec"]["template"]["spec"]["imagePullSecrets"].insert(0, {"name":"ghcr-re8ch"})
             for c in expected_object['spec']['template']['spec']['containers']:c['env']=[e for e in c.get('env',[]) if not e['name'].startswith('HYPERSWITCH_')]
             software_env = expected_object['spec']['template']['spec']['containers'][0]['env']
