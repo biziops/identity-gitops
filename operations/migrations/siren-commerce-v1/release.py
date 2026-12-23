@@ -6,7 +6,8 @@ import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-TARGETS = {'billing': (124, 126, 128, 133), 'payment': (122, 123, 125, 127, 129, 130, 131, 132)}
+TARGETS = {'billing': (124, 126, 128, 133), 'payment': (122, 123, 125, 127, 129, 130, 131, 132),
+           'provider-config': (134,)}
 
 
 def sources(target):
@@ -25,7 +26,7 @@ def sources(target):
         if number in locked:
             raise ValueError('Duplicate migration number')
         locked[number] = path, digest, sql[6:-7].strip()
-    if sorted(locked) != list(range(122, 134)):
+    if sorted(locked) != list(range(122, 135)):
         raise ValueError('Incomplete migration lock')
     return [locked[n] for n in TARGETS[target]]
 
@@ -33,7 +34,28 @@ def sources(target):
 def render(target, database, rw=None, ro=None):
     if database != 're8ch_billing' and (target, database) != ('payment', 're8ch_payment_fixture'):
         raise ValueError('Unexpected database target')
-    if target == 'payment':
+    if target == 'provider-config':
+        if rw or ro:
+            raise ValueError('No login changes permitted on the provider configuration path')
+        required = ','.join(f"('{path}','{digest}')" for path, digest, _ in sources('payment'))
+        guard = f"""
+ if exists (
+   select * from (values {required}) as required(source,sha256)
+   except select source,sha256 from payment.siren_schema_revisions
+ ) then raise exception 'unverified Siren payment prerequisites'; end if;"""
+        verify = """
+ if not has_function_privilege('payment_app_ro','payment_api.payment_siren_provider_config()','EXECUTE')
+    or has_function_privilege('software_event_writer','payment_api.payment_siren_provider_config()','EXECUTE')
+    or exists (select from pg_proc p, lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+               where p.oid='payment_api.payment_siren_provider_config()'::regprocedure
+               and a.grantee=0 and a.privilege_type='EXECUTE')
+    or exists (select from pg_roles where rolname='anon'
+               and has_function_privilege(oid,'payment_api.payment_siren_provider_config()','EXECUTE'))
+    or has_table_privilege('payment_app_ro','payment.siren_provider_config','SELECT')
+    or has_table_privilege('payment_app_rw','payment.siren_provider_config','UPDATE')
+    or not exists (select from payment.siren_provider_config)
+ then raise exception 'invalid Siren provider configuration installation'; end if;"""
+    elif target == 'payment':
         if not all(re.fullmatch(r'[a-z][a-z0-9_]{0,62}', x or '') for x in (rw, ro)) or rw == ro:
             raise ValueError('Explicit distinct payment RW and RO login roles required')
         guard = f"""
@@ -70,7 +92,7 @@ def render(target, database, rw=None, ro=None):
     or has_function_privilege('payment_app_rw','payment_api.export_siren_usage(uuid,text,text)','EXECUTE')
  then raise exception 'billing role boundary mismatch'; end if;"""
 
-    ledger = target + '.siren_schema_revisions'
+    ledger = ('billing' if target == 'billing' else 'payment') + '.siren_schema_revisions'
     bundle = f"""do $siren_bundle$
 declare prior text;
 begin

@@ -57,6 +57,14 @@ rehearse() (
   sql -d "$payment" -c 'drop table payment.siren_usage_events'
   apply "$payment" payment
   apply "$payment" payment
+  if [[ $payment == re8ch_billing ]]; then
+    python3 "$release" provider-config --database re8ch_billing > "$PGHOST/provider.sql"
+    sql -d "$payment" -c 'begin; set local role supabase_admin' -f "$PGHOST/provider.sql" -c 'rollback'
+    [[ $(sql -d "$payment" -Atc "select to_regclass('payment.siren_provider_config') is null") == t ]]
+    apply "$payment" provider
+    apply "$payment" provider
+    sql -d "$payment" -f sql/tests/134_siren_provider_config.sql
+  fi
   if preflight; then echo 'existing installation accepted as fresh' >&2; exit 1; fi
   sql -d re8ch_billing -f sql/tests/124_payment_usage_closeout.sql
   sql -d "$payment" -f sql/tests/122_* -f sql/tests/123_* -f sql/tests/125_* -f sql/tests/127_* -f sql/tests/130_*
@@ -68,6 +76,10 @@ rehearse() (
   sql -d "$payment" -c "update payment.siren_schema_revisions set sha256=repeat('0',64)"
   if apply "$payment" payment 2>"$PGHOST/error"; then exit 1; fi
   grep -q 'revision conflict' "$PGHOST/error"
+  if [[ $payment == re8ch_billing ]]; then
+    if apply "$payment" provider 2>"$PGHOST/error"; then exit 1; fi
+    grep -q 'unverified Siren payment prerequisites' "$PGHOST/error"
+  fi
   echo "Siren migration rehearsal passed: $payment"
 )
 rehearse re8ch_payment_fixture
