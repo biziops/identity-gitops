@@ -32,6 +32,10 @@ on:
         description: Execute through the bounded SSA executor
         type: boolean
         default: false
+      payment_registry_only:
+        description: Apply only a verified disabled PG Billing update without legacy retirement
+        type: boolean
+        default: false
       force_takeover:
         description: Force only the reviewed Helm ownership conflicts during one-time takeover
         type: boolean
@@ -57,6 +61,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+      - name: Reject incompatible payment registry operations
+        if: inputs.payment_registry_only && (inputs.contract != 'contracts/identity-access-domain-payments.yaml' || inputs.mode != 'publish' || inputs.force_takeover || inputs.reuse_digest == '' || inputs.reuse_source_commit == '')
+        run: exit 1
       - name: Bind stable tag to reviewed source and contract
         if: inputs.version_tag != ''
         env:
@@ -353,7 +360,12 @@ jobs:
           cosign verify --certificate-identity '${{ needs.validate.outputs.signer }}' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
           flux pull artifact "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
-          python operations/releases/retire_legacy_runtime.py --contract "$CONTRACT"
+          scope=()
+          if [[ '${{ inputs.payment_registry_only }}' == true ]]; then
+            scope+=(--payment-registry-only)
+          else
+            python operations/releases/retire_legacy_runtime.py --contract "$CONTRACT"
+          fi
           python operations/releases/operation_materialize.py hydrate --configmap "$RUNNER_TEMP/state-cm.json" --state-dir "$root" --release-id "$RELEASE_ID"
           request_args=(request --contract "$CONTRACT" --metadata "$RUNNER_TEMP/pulled/bundle-metadata.json" \
             --state-dir "$root" --reference "$OCI_REFERENCE" --digest "$OCI_DIGEST" --output "$RUNNER_TEMP/operation.json")
@@ -371,7 +383,7 @@ jobs:
           fi
           python operations/releases/operation_materialize.py "${request_args[@]}"
           executor_status=0
-          python operations/releases/ssa_executor.py --apply-only --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
+          python operations/releases/ssa_executor.py --apply-only "${scope[@]}" --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
             --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json" || executor_status=$?
           python operations/releases/operation_materialize.py state-patch --configmap "$RUNNER_TEMP/state-cm.json" \
             --state-dir "$root" --release-id "$RELEASE_ID" --result "$RUNNER_TEMP/result.json" --output "$RUNNER_TEMP/state-patch.json"
