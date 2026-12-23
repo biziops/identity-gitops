@@ -1,6 +1,6 @@
 # Supplier installation proposal
 
-These objects are disconnected from the live roots. No RoleBinding, migration
+Only the preflight pair is packaged. No RoleBinding, migration
 workload or installation is included. The successor installation authority must
 review and bind each phase separately. Retired writers stay disabled.
 
@@ -21,3 +21,22 @@ review and bind each phase separately. Retired writers stay disabled.
 4. Keep the migration Role unbound until a separate reviewed migration payload,
    backup and rollback evidence, and approved bounded delivery contract exist.
    Remove temporary grants after each phase. Never extend a retired platform role.
+
+## First-install evidence
+
+`verify.py --rw ROLE --ro ROLE` reads the four unmodified psql JSON rows from
+standard input. Obtain both login names independently from the approved
+installation owner. Keep the observation and role mapping outside Git. Do not
+pass connection strings. The verifier checks the reviewed #602 files and
+requires a shared database with no existing Siren markers. Split layouts,
+partial installations and previously created event roles require independent
+review. A successful comparison cannot attest the provenance or freshness of
+the input, authorize a grant, or confirm that the live Pod matches the template.
+
+The previous supplier handoff is documented in
+[platform #5558](https://github.com/re8ch/service-backend/issues/5558) and
+[supplier #511](https://github.com/biziops/identity-gitops/issues/511).
+That approval covered only the named inbox objects. For Siren require an
+independent installation review, exact access receipt and closure of the
+temporary installation window before supplier publication. Inspect the
+approved subject and workload admission separately from these database facts.

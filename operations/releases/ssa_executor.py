@@ -152,6 +152,25 @@ class Store:
         atomic_json(self.state_path, state)
 
 
+PREFLIGHT_RELEASE = "identity-access-domain-supabase-pg-re8ch"
+PREFLIGHT = {
+    "core/ConfigMap/supabase-pg-re8ch/billing-siren-preflight-v1":
+        "sha256:93c472f4f3308b79b185893684a39f94994ee81255a61946c5398be1979a1854",
+    "batch/Job/supabase-pg-re8ch/billing-siren-preflight-v1":
+        "sha256:929681e8afdd24c2467d4cd7ffa6e7b93d1a1dddb2457c85668a70faed1a0a5b",
+}
+
+
+def verify_preflight_diff(prior, objects):
+    before = {object_identity(d): d for d in prior}
+    after = {object_identity(d): d for d in objects}
+    if (not before or before.keys() & PREFLIGHT.keys() or len(before) != len(prior)
+            or len(after) != len(objects) or after.keys() != before.keys() | PREFLIGHT.keys()
+            or any(canonical(after[k]) != canonical(v) for k, v in before.items())
+            or any(digest(canonical(after[k])) != pin for k, pin in PREFLIGHT.items())):
+        raise Rejected("only the exact preflight Job and immutable SQL may be added")
+
+
 REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
 # The initial migration may append only the reviewed, disabled bindings from #595.
 DISABLED_BINDINGS = "sha256:f767412c25af0e0afc5dd646d95b0dd9ef4cf2a4f00e93f9bc9e9ca9b6014fd4"
@@ -186,6 +205,7 @@ class Executor:
         self.sleeper = sleeper
         self.apply_only = False
         self.payment_registry_only = False
+        self.siren_preflight_only = False
         self._kube_token: str | None = None
         self._kube_token_refresh_at = 0.0
 
@@ -477,6 +497,28 @@ class Executor:
                 manifest["metadata"]["namespace"] = ref["namespace"]
             self.command(["kubectl", "delete", "--wait=true", "-f", "-"], json.dumps(manifest), timeout=120)
 
+    def verify_preflight(self, previous, operation, contract, objects):
+        if (not previous or not self.apply_only or operation["action"] != "reconcile"
+                or operation["releaseId"] != PREFLIGHT_RELEASE
+                or operation["target"] != "re8ch/supabase-pg-re8ch"
+                or contract["spec"]["lifecycle"]["prune"]
+                or operation["github"]["environment"] != "release-executor-identity-access"
+                or previous["releaseId"] != PREFLIGHT_RELEASE
+                or previous.get("acceptedDigest") != previous["appliedDigest"]
+                or previous["bundleReference"] != operation["bundle"]["reference"]
+                or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", PREFLIGHT_RELEASE)):
+            raise Rejected("preflight requires the accepted supplier baseline and publisher")
+        with tempfile.TemporaryDirectory(prefix="preflight-baseline-") as directory:
+            self.command(["flux", "pull", "artifact", previous["bundleReference"] + "@" + previous["appliedDigest"],
+                          "--output", directory], timeout=300)
+            baseline = Path(directory) / "release.bundle"
+            if digest(baseline.read_bytes()) != previous["payloadDigest"]:
+                raise Rejected("preflight baseline payload mismatch")
+            manifest, prior = load_archive(baseline)
+            if manifest["inventoryDigest"] != previous["inventoryDigest"]:
+                raise Rejected("preflight baseline inventory mismatch")
+            verify_preflight_diff(prior, objects)
+
     def verify_registry_update(self, previous, operation, contract, objects):
         if (not previous or not self.apply_only or operation["action"] != "reconcile"
                 or operation["releaseId"] != "identity-access-domain-payments"
@@ -612,6 +654,11 @@ class Executor:
         if verify_signature:
             self.verify_signature(operation)
         previous = store.state()
+        if self.siren_preflight_only or any(object_identity(item) in PREFLIGHT for item in objects):
+            if (not self.siren_preflight_only or self.payment_registry_only or selected_stages is not None
+                    or not finalize or manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]):
+                raise Rejected("database release requires explicit scoped preflight")
+            self.verify_preflight(previous, operation, contract, objects)
         if self.payment_registry_only:
             if selected_stages is not None or not finalize:
                 raise Rejected("registry update requires full bundle validation")
@@ -663,6 +710,9 @@ class Executor:
             raise Rejected("protected objects cannot use force-conflicts")
         by_identity = {object_identity(item): item for item in audited}
         stages = manifest.get("stages", [{"name": "runtime", "inventory": list(by_identity)}])
+        if self.siren_preflight_only:
+            # Never replay, dry-run or roll back historical migration Jobs.
+            stages = [{"name": "preflight", "inventory": list(PREFLIGHT)}]
         if selected_stages is not None:
             unknown = selected_stages - {stage["name"] for stage in stages}
             if unknown:
@@ -710,8 +760,9 @@ class Executor:
         outcome = "healthy"
         rollback_digest = None
         if not healthy:
-            if not previous or self.payment_registry_only:
-                failure = ("registry update failed without domain rollback; " if self.payment_registry_only
+            if not previous or self.payment_registry_only or self.siren_preflight_only:
+                failure = ("preflight failed without domain rollback; " if self.siren_preflight_only
+                           else "registry update failed without domain rollback; " if self.payment_registry_only
                            else "no accepted rollback bundle; ")
                 complete = not command_timed_out and set(applied_inventory) == set(manifest["inventory"])
                 result = {
@@ -805,6 +856,7 @@ def main() -> int:
     parser.add_argument("--current-bundle", type=Path)
     parser.add_argument("--rollback-stage", action="append", default=[])
     parser.add_argument("--apply-only", action="store_true", help="Execute SSA; observe runtime health in a separate read-only step")
+    parser.add_argument("--siren-preflight-only", action="store_true")
     parser.add_argument("--payment-registry-only", action="store_true")
     args = parser.parse_args()
     if args.no_stage_apply and args.stage:
@@ -817,6 +869,7 @@ def main() -> int:
     executor = Executor()
     executor.apply_only = args.apply_only
     executor.payment_registry_only = args.payment_registry_only
+    executor.siren_preflight_only = args.siren_preflight_only
     result = executor.reconcile(contract, operation, args.bundle, args.state_dir,
                                   stages=selected_stages, finalize=not args.partial,
                                   current_bundle_path=args.current_bundle,
