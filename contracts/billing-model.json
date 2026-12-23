@@ -86,7 +86,9 @@
     "sql/124_payment_usage_closeout.sql": "01c12b70dc2f37dad6b55c97d1320e94f3dd8169de2f6525923224387cfdd3a4",
     "sql/126_siren_consumer_quota.sql": "e9682b251937148748983fde42ab91a47660f8ebf74380e91202b09dbc1ddd29",
     "sql/128_siren_usage_export.sql": "0085a081649c0ae90ad5c08aba4a8fd7e03a9b5e4500c4a5bf4c7bfab555f9cb",
-    "sql/133_siren_quota_proof.sql": "aa5afba136911f39d22a2633f55536dad02e7e664b063c4a3fd7a46d8b89a0ea"
+    "sql/133_siren_quota_proof.sql": "aa5afba136911f39d22a2633f55536dad02e7e664b063c4a3fd7a46d8b89a0ea",
+    "sql/135_siren_wallet.sql": "986f6a085328a1c098d27f9c1c339db109be32fbc12c5fea1277ac15edfb626f",
+    "sql/136_siren_periods.sql": "4e8efbe40b0a18599ec7e1d55ef101e58b03dfc3fb11a6eefe86826001cf689b"
   },
   "invariants": [
     {
@@ -230,7 +232,9 @@
         "sql/124_payment_usage_closeout.sql",
         "sql/126_siren_consumer_quota.sql",
         "sql/128_siren_usage_export.sql",
-        "sql/133_siren_quota_proof.sql"
+        "sql/133_siren_quota_proof.sql",
+        "sql/135_siren_wallet.sql",
+        "sql/136_siren_periods.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -844,6 +848,14 @@
     "sql/134_siren_provider_config.sql": {
       "scope": "outside-billing",
       "reason": "Provide service-scoped payment routing identifiers without accounting access or postings."
+    },
+    "sql/135_siren_wallet.sql": {
+      "scope": "billing-structural",
+      "reason": "Shared Siren wallet settlement and capped successful request accounting."
+    },
+    "sql/136_siren_periods.sql": {
+      "scope": "billing-structural",
+      "reason": "Shared Siren wallet settlement and capped successful request accounting."
     }
   }
 }

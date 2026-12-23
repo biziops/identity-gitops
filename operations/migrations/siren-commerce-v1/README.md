@@ -41,3 +41,39 @@ Rehearse the approved statement inside a transaction ending in ROLLBACK.
 After application verify the new ledger digest, refresh the PostgREST schema
 cache on both listeners and probe the read-only RPC with the service identity.
 Keep checkout disabled pending verified merchant, app and webhook identifiers.
+
+## Shared settlement upgrade
+
+Render `python3 operations/migrations/siren-commerce-v1/release.py settlement --database re8ch_billing`.
+It requires both original revision ledgers (122 through 134), an atomic
+PostgreSQL 16+ session under the verified installer, a current protected
+backup and a rollback rehearsal before commit. The same command can be
+replayed. A different source digest aborts. Checkout switches remain separate.
+
+The approved provider must exist and be enabled in
+`bifurcate_metering.siren_merchants`. Bind the PayPal merchant and app from
+verified protected provider settings with the installer-only
+`payment.configure_siren_paypal`. The two non-secret destinations are locked
+to the reviewed provider evidence. No client can update provider routing.
+Ensure the buyer's CREDITS account and Siren's public zero-atom measurement
+model are provisioned. Never use a model charging Credits for cash metering.
+
+After signature verification the contract approver calls
+`payment.siren_enroll` with the signed reference, evidence hash, tenant,
+payer, provider, merchant, provider customer and revision. The monthly plan
+also requires the matching unclaimed approval. Only verified paid events open
+monthly windows. Pure usage enrollment returns the obligation for the wallet.
+Use the current obligation returned by wallet status after a calendar rollover.
+
+The existing measurement RPC records successful calls. It debits prepayment
+atomically with the successful measurement. Rollback releases the entire
+operation. Reuse the original event ID. Never submit failed requests.
+The default approved automatic amount is 500 USD cents. Changes to
+`payment.siren_settings` cannot exceed the customer's authorized maximum.
+The worker must poll `siren_wallet_due` with the provider's merchant.
+It also closes fully settled windows and carries subminimum charges forward.
+Unclaimed or ambiguous orders require reconciliation if no response was
+recorded in the five-hour dispatch window. Never replay with a new order ID.
+Do not collect these periods with the legacy usage importer. Enrolled USD
+windows have one collector. Keep evidence of mandate, route, agreement and
+provider event IDs with the accounting audit.
