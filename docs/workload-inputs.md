@@ -35,3 +35,28 @@ and expiresAt bounded by 60 seconds, token expiry and grant expiry. A secret
 decision also contains secretName and secretKey. Reject every other result.
 Consumers must bind the returned reference to the same request and enforce
 the local namespace, target, version, byte limit and digest before use.
+
+## Policy delivery
+
+The initial platform profile `initial-input-grant-access` creates empty policy
+and state ConfigMaps once. The protected supplier can get and patch those
+two names. The policy has its own release and is excluded from scheduled
+replay. The gateway denies reads until the policy contains a matching grant.
+
+Submit the complete approved set in
+`releases/identity-access-workload-inputs/grants.json`. Review the tenant
+approval, consumer service account UID, exact binding and workload template
+against the source systems before merging. Never include secret contents.
+Use the gateway's Go JSON field order from `inputGrant`, `inputScope` and
+`workloadBinding`. Whitespace is flexible. Remove expired entries when
+publishing. Validate with
+`PUBLISH_INPUT_POLICY=true go test -count=1 -tags server ./functions/re8ch-auth-gateway -run '^TestReviewedInputPolicy$'`.
+
+Dispatch `static-release.yml` on main with
+`contract=contracts/identity-access-workload-inputs.yaml`, `mode=publish`,
+`dry_run=true`, `execute=false`. After successful server preview, dispatch
+with the same contract and mode, `dry_run=false`, `execute=true` and the
+preview's `reuse_digest` and `reuse_source_commit`. The executor checks
+the current main revision, signed bytes and existing object UID. Verify an
+authorized request and a mismatched one after propagation. For revocation
+remove the exact grant and republish. An empty array revokes all new reads.

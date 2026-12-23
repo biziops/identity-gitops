@@ -8,7 +8,7 @@ persists accepted state, and prunes only explicitly authorized stale objects.
 """
 from __future__ import annotations
 
-from profile import replay_provenance, REPLAY_AUDIENCE
+from profile import replay_provenance, REPLAY_AUDIENCE, INPUTS, ROOT
 from repository_provenance import reference as artifact_reference
 import argparse
 import contextlib
@@ -369,7 +369,9 @@ class Executor:
         annotated = json.loads(json.dumps(objects))
         for item in annotated:
             annotations = item.setdefault("metadata", {}).setdefault("annotations", {})
-            annotations["delivery.re8ch.com/release-id"] = operation["releaseId"]
+            # The create-only bootstrap owns release-id on the empty ConfigMap.
+            audit_key = "policy-release-id" if operation["releaseId"] == INPUTS else "release-id"
+            annotations["delivery.re8ch.com/" + audit_key] = operation["releaseId"]
             # Attempt identity belongs in durable state/results, not shared resource fields.
             annotations.pop("delivery.re8ch.com/operation-id", None)
         return annotated
@@ -683,6 +685,13 @@ class Executor:
                           finalize: bool, current_bundle_path: Path | None,
                           rollback_stages: set[str]) -> dict:
         manifest, objects, request_digest = self.validate(contract, operation, bundle_path, store)
+        if contract["metadata"]["name"] == INPUTS:
+            # Never restore revoked grants from a stale signed artifact.
+            expected = (ROOT / "releases" / INPUTS / "grants.json").read_text()
+            if objects != [{"apiVersion": "v1", "kind": "ConfigMap",
+                            "metadata": {"namespace": "auth", "name": "workload-input-grants"},
+                            "data": {"grants.json": expected}}]:
+                raise Rejected("signed grant policy differs from the reviewed input file")
         cached = store.result(operation["operationId"])
         if cached:
             return cached

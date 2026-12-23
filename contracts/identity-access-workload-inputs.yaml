@@ -1,0 +1,43 @@
+apiVersion: delivery.re8ch.com/v1alpha1
+kind: ReleaseContract
+metadata:
+  name: identity-access-workload-inputs
+spec:
+  authorityDomain: identity-access
+  target:
+    cluster: re8ch
+    namespace: auth
+  source:
+    renderer: kustomize
+    revision: github-main-reviewed
+    repository: biziops/identity-gitops
+    path: releases/identity-access-workload-inputs
+  provenance:
+    repository: biziops/identity-gitops
+    workflow: .github/workflows/static-release.yml
+    ref: refs/heads/main
+    environment: release-executor-identity-access
+    audience: https://kube-api.re8ch.com/release-executor-identity-access
+    signer: https://github.com/biziops/identity-gitops/.github/workflows/static-release.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+  authorization:
+    fieldManager: re8ch-release/identity-access-workload-inputs
+    resources:
+    - core/ConfigMap
+    objectNames:
+    - workload-input-grants
+    allowClusterScoped: false
+    requireExisting: true
+    forceConflictObjects: []
+  inventory:
+    digest: sha256:b18768c05098d978728cb6404e6a4f4f0aaf673c6b79bc074c73cc6b1288d7a9
+  lifecycle:
+    prune: false
+    healthTimeoutSeconds: 300
+    protectedKinds:
+    - Namespace
+    - CustomResourceDefinition
+    - PersistentVolume
+    - PersistentVolumeClaim
+    - StorageClass
+    deletionAllowlist: []

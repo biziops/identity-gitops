@@ -78,6 +78,11 @@ jobs:
           [[ '${{ inputs.siren_preflight_only }}' == true && '${{ inputs.mode }}' == publish ]]
           [[ '${{ inputs.force_takeover || inputs.payment_registry_only || inputs.dry_run }}' == false ]]
           [[ '${{ inputs.execute && (inputs.reuse_digest == '' || inputs.reuse_source_commit == '') }}' == false ]]
+      - name: Require signed reuse for workload input policy activation
+        if: inputs.contract == 'contracts/identity-access-workload-inputs.yaml'
+        run: |
+          [[ '${{ inputs.mode }}' == publish && '${{ inputs.force_takeover }}' == false ]]
+          [[ '${{ inputs.execute && (inputs.dry_run || inputs.reuse_digest == '' || inputs.reuse_source_commit == '') }}' == false ]]
       - name: Restrict workload input activation to the signed auth preview
         if: inputs.workload_input_gateway_only && (inputs.contract != 'contracts/identity-access-domain-auth.yaml' || inputs.mode != 'publish' || inputs.force_takeover || inputs.payment_registry_only || inputs.siren_preflight_only || inputs.dry_run || !inputs.execute || inputs.reuse_digest == '' || inputs.reuse_source_commit == '')
         run: exit 1
@@ -136,6 +141,14 @@ jobs:
           username: '${{ github.actor }}'
           password: '${{ secrets.GITHUB_TOKEN }}'
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        if: needs.validate.outputs.release-id == 'identity-access-workload-inputs'
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Validate the reviewed policy against gateway scope and expiry
+        if: needs.validate.outputs.release-id == 'identity-access-workload-inputs'
+        run: PUBLISH_INPUT_POLICY=true go test -count=1 -tags server ./functions/re8ch-auth-gateway -run '^TestReviewedInputPolicy$'
       - id: publish
         name: Publish or reuse signed bundle
         env: {CONTRACT: '${{ inputs.contract }}', REUSE_DIGEST: '${{ inputs.reuse_digest }}', REUSE_SOURCE_COMMIT: '${{ inputs.reuse_source_commit }}'}
@@ -359,6 +372,10 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
+          if [[ "$RELEASE_ID" == identity-access-workload-inputs ]]; then
+            [[ "$CONTRACT" == contracts/identity-access-workload-inputs.yaml ]]
+            [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          fi
           root="$RUNNER_TEMP/executor-state"
           install -d "$RUNNER_TEMP/pulled" "$root/state" "$root/results/$RELEASE_ID"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
@@ -416,6 +433,15 @@ jobs:
             python operations/releases/refresh_kubeconfig.py
             kubectl patch configmap "$state_name" -n "$TARGET_NAMESPACE" --type merge --patch-file "$RUNNER_TEMP/state-patch.json"
           fi
+          if [[ "$RELEASE_ID" == identity-access-workload-inputs && "$executor_status" == 0 ]]; then
+            kubectl get configmap workload-input-grants -n auth -o json | python -c '
+          import json, pathlib, sys
+          obj = json.load(sys.stdin)
+          expected = pathlib.Path("releases/identity-access-workload-inputs/grants.json").read_text()
+          if obj.get("data") != {"grants.json": expected} or obj.get("binaryData"):
+              sys.exit("workload input policy readback differs")
+          print("Reviewed workload input policy confirmed")'
+          fi
           cp "$RUNNER_TEMP/result.json" static-release-result.json
           exit "$executor_status"
           RE8CH_WRITER_BODY
@@ -449,7 +475,7 @@ jobs:
 
   observe:
     needs: [validate, execute]
-    if: always() && (needs.execute.result == 'success' || needs.execute.result == 'failure')
+    if: always() && needs.validate.outputs.release-id != 'identity-access-workload-inputs' && (needs.execute.result == 'success' || needs.execute.result == 'failure')
     runs-on: ubuntu-24.04
     permissions: {actions: write, contents: read}
     steps:

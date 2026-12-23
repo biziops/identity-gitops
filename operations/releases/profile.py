@@ -32,7 +32,8 @@ ACTIVE_RELEASES = frozenset({
 })
 
 
-PUBLISHABLE_RELEASES = ACTIVE_RELEASES | {"identity-access-domain-supabase-pg-re8ch"}
+INPUTS = "identity-access-workload-inputs"
+PUBLISHABLE_RELEASES = ACTIVE_RELEASES | {INPUTS, "identity-access-domain-supabase-pg-re8ch"}
 
 
 def sha256(path: Path) -> str:
@@ -49,6 +50,15 @@ def validate_contract(path: Path) -> dict[str, str]:
     spec = contract["spec"]
     if contract["metadata"]["name"] not in PUBLISHABLE_RELEASES:
         raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
+    if INPUTS in (resolved.stem, contract["metadata"]["name"]):
+        if (resolved != CONTRACT_ROOT / (INPUTS + ".yaml") or contract["metadata"]["name"] != INPUTS
+                or spec["target"]["namespace"] != "auth" or spec["source"]["path"] != "releases/" + INPUTS
+                or spec["authorization"] != {
+                    "fieldManager": "re8ch-release/" + INPUTS, "resources": ["core/ConfigMap"],
+                    "objectNames": ["workload-input-grants"], "allowClusterScoped": False,
+                    "requireExisting": True, "forceConflictObjects": []}
+                or spec["lifecycle"]["prune"] is not False):
+            raise ValueError("input grants require the dedicated existing-only ConfigMap contract")
     billing = "identity-access-domain-supabase-pg-re8ch"
     if billing in (resolved.stem, contract["metadata"]["name"]) or spec["target"].get("namespace") == "supabase-pg-re8ch":
         auth = spec.get("authorization", {})
