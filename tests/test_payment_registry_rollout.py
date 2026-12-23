@@ -33,7 +33,7 @@ def test_payment_registry_rollout(tmp_path, monkeypatch, case):
     container = registry["spec"]["template"]["spec"]["containers"][0]
     bindings = container["env"][-8:]
     assert [item["value"] for item in bindings[:3]] == ["disabled"] * 3
-    desired_image = container["image"]
+    desired_image = ssa.DB_REGISTRY_IMAGE
     if case != "image only":
         container["env"][-5:-5] = [
             {"name": "SOFTWARE_STRIPE_ACCOUNT", "value": "acct_1RiefVIKuwqUGLEp"},
