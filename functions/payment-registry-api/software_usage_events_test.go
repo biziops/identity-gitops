@@ -21,6 +21,8 @@ func TestSoftwareUsageSettlement(t *testing.T) {
 	paypalURL, paypalClientID, paypalSecret = "https://api-m.paypal.com", "fixture", "fixture"
 	const merchant = "ABCDEFGHJKLMN"
 	const ref = "11111111-1111-4111-8111-111111111111"
+	t.Setenv("SOFTWARE_PAYPAL_CLIENT_ID", "software-id")
+	t.Setenv("SOFTWARE_PAYPAL_CLIENT_SECRET", "software-secret")
 	t.Setenv("SOFTWARE_PAYPAL_APP_ID", "app")
 	t.Setenv("SOFTWARE_PAYPAL_MERCHANT", merchant)
 	t.Setenv("SOFTWARE_STRIPE_ACCOUNT", merchant)
