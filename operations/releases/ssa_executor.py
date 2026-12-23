@@ -369,7 +369,9 @@ class Executor:
         annotated = json.loads(json.dumps(objects))
         for item in annotated:
             annotations = item.setdefault("metadata", {}).setdefault("annotations", {})
-            annotations["delivery.re8ch.com/release-id"] = operation["releaseId"]
+            # The create-only bootstrap owns release-id on the empty ConfigMap.
+            audit_key = "policy-release-id" if operation["releaseId"] == INPUTS else "release-id"
+            annotations["delivery.re8ch.com/" + audit_key] = operation["releaseId"]
             # Attempt identity belongs in durable state/results, not shared resource fields.
             annotations.pop("delivery.re8ch.com/operation-id", None)
         return annotated

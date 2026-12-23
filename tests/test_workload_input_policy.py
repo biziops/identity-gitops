@@ -53,6 +53,7 @@ def test_only_reviewed_grants_apply(tmp_path, monkeypatch, case):
             item = json.loads(kwargs["input"])
             assert object_identity(item) == "core/ConfigMap/auth/workload-input-grants"
             assert item["metadata"]["uid"] == "original-uid"
+            assert item["metadata"]["annotations"] == {"delivery.re8ch.com/policy-release-id": NAME}
             writes.append("--dry-run=server" in args)
         else:
             assert args[:2] == ["kubectl", "get"]
