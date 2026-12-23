@@ -1,6 +1,7 @@
 -- Disposable postgres/billing.sql + migrations 124, 126 and 128.
 begin isolation level serializable;
 set local timezone='UTC';
+create table fixture_active_quota(payload jsonb);
 insert into billing.platform_fee_versions values(now(),0);
 do $$
 declare buyer uuid:=gen_random_uuid(); seller uuid:=gen_random_uuid(); wallet uuid; supplier uuid;
@@ -45,6 +46,12 @@ begin
   assert (result->>'allowed')::boolean=(i not in (1,3));
   if i not in (1,3) then
    assert result->>'provider_customer'='customer' and result->>'signed_contract'='contract-'||i;
+  end if;
+  if i in (2,4) then
+   assert result->'proof'->>'quota_id'=quota::text and result->'proof'->>'obligation_id'=obligation::text;
+   assert result->'proof'=payment_api.siren_software_quota(seller,array['siren-observer'],tenant,'re8ch:user:'||buyer,rev)->'proof';
+   insert into fixture_active_quota values(jsonb_build_object('tenant',tenant,'payer','re8ch:user:'||buyer,
+      'revision',rev,'proof',result->'proof'));
   end if;
   assert payment_api.siren_consumer_quota(seller,array[tenant],tenant,rev)='{"allowed":false}'::jsonb;
   assert payment_api.siren_consumer_quota(buyer,array['other'],tenant,rev)='{"allowed":false}'::jsonb;

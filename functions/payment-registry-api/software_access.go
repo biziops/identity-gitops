@@ -15,12 +15,21 @@ const sirenUsage = "siren-usage-v1"
 func softwareError(status int, reason, origin string) nuclio.Response {
 	return response(status, map[string]any{"error": reason}, origin)
 }
-func softwareAccess(tenant, payer, service, plan string) (bool, error) {
-	result, err := rpc(rwURL, "software_access", map[string]any{"p_tenant": tenant, "p_payer": payer, "p_service": service, "p_plan": plan})
-	if err != nil {
-		return false, err
+
+// Each database independently checks the same signed period and customer.
+// A preflight response can only start checkout, never grant access.
+func softwareQuotaState(tenant, payer, plan string, proof map[string]any, reference string) (bool, error) {
+	if !softwareID.MatchString(text(proof["quota_id"])) || !softwareID.MatchString(text(proof["obligation_id"])) {
+		return false, nil
 	}
-	return result["allowed"] == true, nil
+	args := map[string]any{"p_tenant": tenant, "p_payer": payer, "p_plan": plan, "p_proof": proof, "p_reference": nil}
+	field := "allowed"
+	if reference != "" {
+		args["p_reference"] = reference
+		field = "checkout_ready"
+	}
+	result, err := rpc(rwURL, "software_quota_state", args)
+	return result[field] == true, err
 }
 
 func consumerQuota(id identity, tenant, plan string) (map[string]any, error) {
@@ -47,8 +56,8 @@ func readSoftwareAccess(event nuclio.Event, id identity, tenant, origin string) 
 	}
 	quota, err := consumerQuota(id, tenant, plan)
 	allowed := quota["allowed"] == true
-	if err == nil && allowed && plan == sirenMonthly {
-		allowed, err = softwareAccess(tenant, id.Subject, service, plan)
+	if err == nil && allowed {
+		allowed, err = softwareQuotaState(tenant, id.Subject, plan, object(quota["proof"]), "")
 	}
 	if err != nil {
 		return softwareError(503, "access_unavailable", origin)
@@ -75,21 +84,23 @@ func providerAccess(event nuclio.Event, id identity, origin string) nuclio.Respo
 		return softwareError(400, "invalid_payer", origin)
 	}
 	denied := response(200, map[string]bool{"allowed": false}, origin)
-	if in.Plan == sirenMonthly {
-		allowed, err := softwareAccess(in.Tenant, in.Payer, in.Service, in.Plan)
-		if err != nil {
-			return softwareError(503, "access_unavailable", origin)
-		}
-		if !allowed {
-			return denied
-		}
-	}
 	// A paid subscription alone is insufficient without dedicated usage consent.
 	result, err := billingReadRPC("siren_software_quota", map[string]any{"p_actor": actor, "p_tenants": tenants, "p_tenant": in.Tenant, "p_payer": in.Payer, "p_plan": in.Plan})
 	if err != nil {
 		return softwareError(503, "quota_unavailable", origin)
 	}
 	if result["allowed"] != true || result["tenant"] != in.Tenant || result["payer"] != in.Payer || result["plan"] != in.Plan || !softwareID.MatchString(text(result["quota_id"])) || !softwareID.MatchString(text(result["obligation_id"])) {
+		return denied
+	}
+	proof := object(result["proof"])
+	if proof["quota_id"] != result["quota_id"] || proof["obligation_id"] != result["obligation_id"] {
+		return denied
+	}
+	allowed, err := softwareQuotaState(in.Tenant, in.Payer, in.Plan, proof, "")
+	if err != nil {
+		return softwareError(503, "access_unavailable", origin)
+	}
+	if !allowed {
 		return denied
 	}
 	return response(200, map[string]any{"allowed": true, "service": in.Service, "tenant": in.Tenant, "payer": in.Payer, "plan": in.Plan, "quota_id": result["quota_id"], "obligation_id": result["obligation_id"]}, origin)
@@ -131,6 +142,13 @@ func contractCheckout(event nuclio.Event, id identity, tenant, origin string) nu
 	}
 	if quota["allowed"] != true || quota["merchant"] != merchant.ID || quota["provider"] != merchant.Provider ||
 		quota["provider_customer"] != bill.Customer || text(record["signed_contract"]) == "" || quota["signed_contract"] != record["signed_contract"] {
+		return softwareError(404, "not_found", origin)
+	}
+	ready, err := softwareQuotaState(tenant, id.Subject, sirenMonthly, object(quota["proof"]), in.Reference)
+	if err != nil {
+		return softwareError(503, "contract_unavailable", origin)
+	}
+	if !ready {
 		return softwareError(404, "not_found", origin)
 	}
 	bill.Expires = epoch(record["checkout_expires"]).Unix()
