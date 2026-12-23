@@ -30,3 +30,14 @@ the retired platform Billing route or expand the historical host peer migration
 allowlist. After authorized delivery, compare each schema's
 `siren_schema_revisions` rows with `sources.sha256`, verify effective role
 permissions and exercise each consumer through the intended PostgREST adapter.
+
+## Provider configuration upgrade
+
+After verifying the backup and the existing payment installation, render only
+migration 134 with `python3 operations/migrations/siren-commerce-v1/release.py
+provider-config --database re8ch_billing`. This checks the eight payment
+source hashes in the installed ledger and requires no login or role changes.
+Rehearse the approved statement inside a transaction ending in ROLLBACK.
+After application verify the new ledger digest, refresh the PostgREST schema
+cache on both listeners and probe the read-only RPC with the service identity.
+Keep checkout disabled pending verified merchant, app and webhook identifiers.
