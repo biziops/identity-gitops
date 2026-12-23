@@ -1,6 +1,14 @@
 name: Siren provider verification
 on:
   workflow_dispatch:
+    inputs:
+      register_missing:
+        description: Register only missing Siren Live PayPal webhook destinations
+        type: boolean
+        default: false
+concurrency:
+  group: siren-provider-verification
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -24,12 +32,20 @@ jobs:
           STRIPE_KEY: ${{ secrets.SIREN_STRIPE_RESTRICTED_KEY }}
           PP_CLIENT: ${{ secrets.SIREN_PAYPAL_CLIENT_ID }}
           PP_SECRET: ${{ secrets.SIREN_PAYPAL_CLIENT_SECRET }}
+          REGISTER_MISSING: ${{ inputs.register_missing }}
           PP_APP: ${{ secrets.SIREN_PAYPAL_APP_ID }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
           name: sealed-siren-app
           path: ${{ runner.temp }}/app.sealed.json
+          retention-days: 1
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: success()
+        with:
+          name: siren-paypal-routes
+          path: ${{ runner.temp }}/routes.json
           retention-days: 1
           if-no-files-found: ignore
       - name: Preserve workflow failure evidence
