@@ -26,6 +26,7 @@ done
 # Feed only the private production export to an independent disposable database.
 createdb usage_payments
 sql -d usage_payments -c 'create schema payment; create schema payment_api;' \
-  -f sql/123_software_access.sql -f sql/125_siren_contract_approval.sql -f sql/129_siren_usage_import.sql -f sql/131_siren_usage_receipts.sql
+  -f sql/123_software_access.sql -f sql/125_siren_contract_approval.sql -f sql/129_siren_usage_import.sql \
+  -f sql/130_siren_paypal_offer.sql -f sql/131_siren_usage_receipts.sql
 sql -Atc "select payment_api.export_siren_usage(quota_id,provider,merchant) from bifurcate_metering.software_usage_terms where tenant in ('buyer-6','buyer-7')" |
   sql -d usage_payments -c 'create table fixture(payload jsonb); copy fixture from stdin;' -f sql/tests/129_siren_usage_import.sql

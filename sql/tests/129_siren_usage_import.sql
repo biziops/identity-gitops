@@ -97,7 +97,10 @@ begin
   exception when raise_exception then assert sqlerrm='usage receipt mismatch'; end;
   reset role;
   assert payment_api.siren_usage_checkout(o,s->>'tenant',s->>'payer')='{}';
+  -- Refund notifications may arrive long after the checkout has expired.
+  update payment.siren_usage_statements set checkout_expires=1 where obligation=o;
   set local role software_event_writer;
+  assert payment_api.siren_usage_order(channel,'group',pid)->>'paid_charge'='charge';
   assert payment_api.siren_usage_event(channel,'group','','charge','','r','refunded',amount,'USD')->>'result'='accepted';
   assert payment_api.siren_usage_event(channel,'group',null,'charge',null,'r','refunded',amount,'USD')->>'result'='replay';
   assert payment_api.siren_usage_event(channel,'group',pid,'charge','customer','p','paid',amount,'USD')->>'result'='replay';
