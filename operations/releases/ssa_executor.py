@@ -171,6 +171,33 @@ def verify_preflight_diff(prior, objects):
         raise Rejected("only the exact preflight Job and immutable SQL may be added")
 
 
+# One reviewed transition. Pin both sides of the full inventory, including
+# all unrelated resources, while limiting actual writes to the three changes.
+INPUT_GATEWAY_BASELINE = "sha256:6b7fe66ad6cf5abc008b407e5fa861ac0888523614d088f30ce4c48b60658373"
+INPUT_GATEWAY_RENDER = "sha256:fe6a9cb2cc82158109c6ad7cc1cdae3081de62ec4f74f054325b179ff73ad658"
+INPUT_GATEWAY_TARGETS = (
+    "apps/Deployment/auth/re8ch-auth-gateway",
+    "gateway.networking.k8s.io/HTTPRoute/auth/re8ch-auth-edgeone-origin",
+    "gateway.networking.k8s.io/HTTPRoute/auth/re8ch-user-center",
+)
+
+
+def verify_input_gateway(previous, operation, contract, manifest):
+    release = "identity-access-domain-auth"
+    if (not previous or previous["releaseId"] != release or operation["releaseId"] != release
+            or operation["action"] != "reconcile" or operation["target"] != "re8ch/auth"
+            or previous.get("acceptedDigest") != previous["appliedDigest"]
+            or previous["payloadDigest"] != INPUT_GATEWAY_BASELINE
+            or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", release)
+            or operation["bundle"]["reference"] != previous["bundleReference"]
+            or previous["inventoryDigest"] != manifest["inventoryDigest"]
+            or manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]
+            or manifest["renderedDigest"] != INPUT_GATEWAY_RENDER
+            or contract["spec"]["lifecycle"]["prune"]
+            or not contract["spec"]["authorization"].get("requireExisting")):
+        raise Rejected("unreviewed workload input gateway transition")
+
+
 REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
 # Full environment pins cover both the disabled checkout switches and every Secret reference.
 LEGACY_REGISTRY_ENV = "sha256:70486a24e61ef0bc5e364acc84aaef7143dba34348e1829d4a65c6f16e47aaf8"
@@ -209,6 +236,7 @@ class Executor:
         self.now = now
         self.sleeper = sleeper
         self.apply_only = False
+        self.workload_input_gateway_only = False
         self.payment_registry_only = False
         self.siren_preflight_only = False
         self._kube_token: str | None = None
@@ -661,6 +689,11 @@ class Executor:
         if verify_signature:
             self.verify_signature(operation)
         previous = store.state()
+        if self.workload_input_gateway_only:
+            if (not self.apply_only or self.payment_registry_only or self.siren_preflight_only
+                    or selected_stages is not None or not finalize or rollback_stages):
+                raise Rejected("incompatible workload input gateway options")
+            verify_input_gateway(previous, operation, contract, manifest)
         if self.siren_preflight_only or any(object_identity(item) in PREFLIGHT for item in objects):
             if (not self.siren_preflight_only or self.payment_registry_only or selected_stages is not None
                     or not finalize or manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]):
@@ -717,6 +750,8 @@ class Executor:
             raise Rejected("protected objects cannot use force-conflicts")
         by_identity = {object_identity(item): item for item in audited}
         stages = manifest.get("stages", [{"name": "runtime", "inventory": list(by_identity)}])
+        if self.workload_input_gateway_only:
+            stages = [{"name": "gateway", "inventory": list(INPUT_GATEWAY_TARGETS)}]
         if self.siren_preflight_only:
             # Never replay, dry-run or roll back historical migration Jobs.
             stages = [{"name": "preflight", "inventory": list(PREFLIGHT)}]
@@ -767,9 +802,10 @@ class Executor:
         outcome = "healthy"
         rollback_digest = None
         if not healthy:
-            if not previous or self.payment_registry_only or self.siren_preflight_only:
+            if not previous or self.payment_registry_only or self.siren_preflight_only or self.workload_input_gateway_only:
                 failure = ("preflight failed without domain rollback; " if self.siren_preflight_only
                            else "registry update failed without domain rollback; " if self.payment_registry_only
+                           else "gateway update failed without domain rollback; " if self.workload_input_gateway_only
                            else "no accepted rollback bundle; ")
                 complete = not command_timed_out and set(applied_inventory) == set(manifest["inventory"])
                 result = {
@@ -864,6 +900,7 @@ def main() -> int:
     parser.add_argument("--rollback-stage", action="append", default=[])
     parser.add_argument("--apply-only", action="store_true", help="Execute SSA; observe runtime health in a separate read-only step")
     parser.add_argument("--siren-preflight-only", action="store_true")
+    parser.add_argument("--workload-input-gateway-only", action="store_true")
     parser.add_argument("--payment-registry-only", action="store_true")
     args = parser.parse_args()
     if args.no_stage_apply and args.stage:
@@ -875,6 +912,7 @@ def main() -> int:
     selected_stages = set() if args.no_stage_apply else (set(args.stage) if args.stage else None)
     executor = Executor()
     executor.apply_only = args.apply_only
+    executor.workload_input_gateway_only = args.workload_input_gateway_only
     executor.payment_registry_only = args.payment_registry_only
     executor.siren_preflight_only = args.siren_preflight_only
     result = executor.reconcile(contract, operation, args.bundle, args.state_dir,
