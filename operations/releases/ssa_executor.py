@@ -17,6 +17,7 @@ import fcntl
 import io
 import json
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -151,6 +152,32 @@ class Store:
         atomic_json(self.state_path, state)
 
 
+REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
+# The initial migration may append only the reviewed, disabled bindings from #595.
+DISABLED_BINDINGS = "sha256:f767412c25af0e0afc5dd646d95b0dd9ef4cf2a4f00e93f9bc9e9ca9b6014fd4"
+
+
+def verify_registry_diff(previous_objects, objects):
+    before = {object_identity(item): item for item in json.loads(canonical(previous_objects))}
+    after = {object_identity(item): item for item in objects}
+    if (len(before) != len(previous_objects) or len(after) != len(objects)
+            or before.keys() != after.keys() or REGISTRY not in before):
+        raise Rejected("registry update cannot change inventory")
+    old = before[REGISTRY]["spec"]["template"]["spec"]["containers"][0]
+    new = after[REGISTRY]["spec"]["template"]["spec"]["containers"][0]
+    if new["name"] != "payment-registry-api" or not re.fullmatch(
+            r"ghcr[.]io/biziops/pg-billing@sha256:[0-9a-f]{64}", new["image"]):
+        raise Rejected("registry update requires an immutable PG Billing image")
+    env = new["env"]
+    if digest(canonical(env[-15:])) != DISABLED_BINDINGS:
+        raise Rejected("registry update requires the reviewed disabled bindings")
+    if old["env"] == env[:-15] and not any(entry["name"].startswith("SOFTWARE_") for entry in old["env"]):
+        old["env"] = env
+    old["image"] = new["image"]
+    if canonical(before) != canonical(after):
+        raise Rejected("registry update includes unrelated changes")
+
+
 class Executor:
     def __init__(self, runner: Runner = subprocess.run, now: Callable[[], dt.datetime] = utc_now,
                  sleeper: Callable[[float], None] = time.sleep):
@@ -158,6 +185,7 @@ class Executor:
         self.now = now
         self.sleeper = sleeper
         self.apply_only = False
+        self.payment_registry_only = False
         self._kube_token: str | None = None
         self._kube_token_refresh_at = 0.0
 
@@ -449,6 +477,27 @@ class Executor:
                 manifest["metadata"]["namespace"] = ref["namespace"]
             self.command(["kubectl", "delete", "--wait=true", "-f", "-"], json.dumps(manifest), timeout=120)
 
+    def verify_registry_update(self, previous, operation, contract, objects):
+        if (not previous or not self.apply_only or operation["action"] != "reconcile"
+                or operation["releaseId"] != "identity-access-domain-payments"
+                or operation["target"] != "re8ch/payments" or contract["spec"]["lifecycle"]["prune"]
+                or previous["releaseId"] != operation["releaseId"]
+                or previous.get("acceptedDigest") != previous["appliedDigest"]
+                or previous["inventoryDigest"] != operation["inventoryDigest"]
+                or previous["bundleReference"] != operation["bundle"]["reference"]
+                or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", operation["releaseId"])):
+            raise Rejected("registry update requires a matching accepted payments release")
+        with tempfile.TemporaryDirectory(prefix="registry-baseline-") as directory:
+            self.command(["flux", "pull", "artifact", previous["bundleReference"] + "@" + previous["appliedDigest"],
+                          "--output", directory], timeout=300)
+            baseline = Path(directory) / "release.bundle"
+            if digest(baseline.read_bytes()) != previous["payloadDigest"]:
+                raise Rejected("accepted registry bundle payload mismatch")
+            manifest, prior = load_archive(baseline)
+            if manifest["contractDigest"] != operation["contractDigest"]:
+                raise Rejected("registry update cannot change the contract")
+            verify_registry_diff(prior, objects)
+
     def rollback(self, previous: dict, attempted_manifest: dict, attempted_objects: list[dict],
                  contract: dict, operation: dict, manager: str, store: Store, reason: str) -> tuple[str, str]:
         rollback_digest = previous["appliedDigest"]
@@ -563,6 +612,13 @@ class Executor:
         if verify_signature:
             self.verify_signature(operation)
         previous = store.state()
+        if self.payment_registry_only:
+            if selected_stages is not None or not finalize:
+                raise Rejected("registry update requires full bundle validation")
+            if (manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]
+                    or [key for stage in manifest["stages"] for key in stage["inventory"]].count(REGISTRY) != 1):
+                raise Rejected("registry update requires the reviewed inventory and one target")
+            self.verify_registry_update(previous, operation, contract, objects)
         if operation["action"] == "rollback":
             self.validate_explicit_rollback(
                 previous, operation, manifest, objects, current_bundle_path, rollback_stages)
@@ -617,6 +673,8 @@ class Executor:
         replay = replay_provenance(contract)
         require_existing = contract["spec"]["authorization"].get("requireExisting", False) or (
             replay is not None and all(operation["github"][key] == value for key, value in replay.items()))
+        if self.payment_registry_only:
+            require_existing = True
         if require_existing:
             selected_objects = self.with_existing_versions(selected_objects)
             by_identity.update({object_identity(item): item for item in selected_objects})
@@ -632,6 +690,8 @@ class Executor:
                 # Mount the reviewed SQL before creating or retrying the one-shot migration.
                 oauth = "batch/Job/supabase-identity/supabase-oauth-application-runtime-v2"
                 for identity in sorted(stage["inventory"], key=lambda key: key == oauth):
+                    if self.payment_registry_only and identity != REGISTRY:
+                        continue
                     attempted_inventory.append(identity)
                     if identity == oauth and not require_existing:
                         if "core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v2" not in applied_inventory:
@@ -650,7 +710,9 @@ class Executor:
         outcome = "healthy"
         rollback_digest = None
         if not healthy:
-            if not previous:
+            if not previous or self.payment_registry_only:
+                failure = ("registry update failed without domain rollback; " if self.payment_registry_only
+                           else "no accepted rollback bundle; ")
                 complete = not command_timed_out and set(applied_inventory) == set(manifest["inventory"])
                 result = {
                     "apiVersion": "delivery.re8ch.com/release-result/v1alpha1",
@@ -659,7 +721,7 @@ class Executor:
                     "observedDigest": operation["bundle"]["digest"] if complete else None,
                     "inventoryDigest": manifest["inventoryDigest"], "startedAt": started.isoformat(),
                     "finishedAt": self.now().isoformat(), "outcome": "failed",
-                    "health": {"status": "unknown" if command_timed_out else "unhealthy", "reason": ("no accepted rollback bundle; " + reason)[:512]},
+                    "health": {"status": "unknown" if command_timed_out else "unhealthy", "reason": (failure + reason)[:512]},
                     "application": {"status": "complete" if complete else "partial-or-unknown",
                                     "attemptedInventory": sorted(set(attempted_inventory)),
                                     "appliedInventory": sorted(set(applied_inventory))},
@@ -743,6 +805,7 @@ def main() -> int:
     parser.add_argument("--current-bundle", type=Path)
     parser.add_argument("--rollback-stage", action="append", default=[])
     parser.add_argument("--apply-only", action="store_true", help="Execute SSA; observe runtime health in a separate read-only step")
+    parser.add_argument("--payment-registry-only", action="store_true")
     args = parser.parse_args()
     if args.no_stage_apply and args.stage:
         parser.error("--no-stage-apply cannot be combined with --stage")
@@ -753,6 +816,7 @@ def main() -> int:
     selected_stages = set() if args.no_stage_apply else (set(args.stage) if args.stage else None)
     executor = Executor()
     executor.apply_only = args.apply_only
+    executor.payment_registry_only = args.payment_registry_only
     result = executor.reconcile(contract, operation, args.bundle, args.state_dir,
                                   stages=selected_stages, finalize=not args.partial,
                                   current_bundle_path=args.current_bundle,
