@@ -16,20 +16,24 @@ func TestSoftwarePayPalSaleWebhook(t *testing.T) {
 		httpClient, paypalURL, paypalClientID, paypalSecret, rwURL, jwtSecret = client, base, id, secret, db, key
 	}()
 	paypalURL, paypalClientID, paypalSecret, rwURL, jwtSecret = "https://api-m.paypal.com", "fixture", "fixture", "https://db.invalid", strings.Repeat("x", 48)
-	t.Setenv("SOFTWARE_PAYPAL_MERCHANT", "merchant")
-	t.Setenv("SOFTWARE_PAYPAL_WEBHOOK_ID", "software-hook")
+	configureSirenPayPal(t)
 	const sale = `{"id":"WH-1","event_type":"PAYMENT.SALE.COMPLETED","create_time":"2026-01-01T00:00:01Z","resource":{"id":"SALE-1","billing_agreement_id":"I-1","state":"completed","amount":{"currency":"USD","total":"9.00"},"create_time":"2026-01-01T00:00:00Z"}}`
-	const subscription = `{"id":"I-1","status":"ACTIVE","plan_id":"P-1","subscriber":{"payer_id":"buyer"},"billing_info":{"last_payment":{"time":"2026-01-01T00:00:00Z","amount":{"currency_code":"USD","value":"9.00"}},"next_billing_time":"2026-02-01T00:00:00Z"}}`
-	const binding = `{"subscription":"I-1","customer":"buyer","provider_plan":"P-1","amount_minor":900,"currency":"USD","period_months":1}`
+	const subscription = `{"id":"I-1","custom_id":"12345678-1234-1234-1234-123456789abc","status":"ACTIVE","plan_id":"P-1","subscriber":{"payer_id":"BBBBBBBBBBBBB"},"billing_info":{"last_payment":{"time":"2026-01-01T00:00:00Z","amount":{"currency_code":"USD","value":"9.00"}},"next_billing_time":"2026-02-01T00:00:00Z"}}`
+	const binding = `{"subscription":"I-1","customer":"BBBBBBBBBBBBB","provider_plan":"P-1","amount_minor":900,"currency":"USD","period_months":1}`
 	for _, tc := range []struct {
 		name         string
 		code, writes int
 	}{
-		{"sale and replay", 200, 2}, {"invalid signature", 401, 0}, {"pending", 503, 0}, {"wrong currency", 503, 0}, {"inactive", 503, 0}, {"stale sale", 503, 0}, {"wrong customer", 503, 0}, {"wrong plan", 503, 0}, {"wrong amount", 503, 0}, {"unclaimed", 503, 0}, {"ledger rejection", 503, 1},
+		{"activation", 200, 2}, {"wrong subscriber", 503, 0}, {"sale and replay", 200, 2}, {"invalid signature", 401, 0}, {"pending", 503, 0}, {"wrong currency", 503, 0}, {"inactive", 503, 0}, {"stale sale", 503, 0}, {"wrong customer", 503, 0}, {"wrong plan", 503, 0}, {"wrong amount", 503, 0}, {"unclaimed", 503, 0}, {"ledger rejection", 503, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			payload, sub, bound := sale, subscription, binding
 			switch tc.name {
+			case "activation", "wrong subscriber":
+				payload = `{"id":"WH-1","event_type":"BILLING.SUBSCRIPTION.ACTIVATED","create_time":"2026-01-01T00:00:01Z","resource":` + subscription + "}"
+				if tc.name == "wrong subscriber" {
+					sub = strings.Replace(sub, "BBBBBBBBBBBBB", "CCCCCCCCCCCCC", 1)
+				}
 			case "pending":
 				payload = strings.Replace(payload, "completed", "pending", 1)
 			case "wrong currency":
@@ -39,7 +43,7 @@ func TestSoftwarePayPalSaleWebhook(t *testing.T) {
 			case "stale sale":
 				payload = strings.Replace(payload, "2026-01-01T00:00:00Z", "2025-12-01T00:00:00Z", 1)
 			case "wrong customer":
-				bound = strings.Replace(bound, "buyer", "other", 1)
+				bound = strings.Replace(bound, "BBBBBBBBBBBBB", "other", 1)
 			case "wrong plan":
 				bound = strings.Replace(bound, "P-1", "P-2", 1)
 			case "wrong amount":
@@ -57,7 +61,7 @@ func TestSoftwarePayPalSaleWebhook(t *testing.T) {
 					}
 				}
 				if strings.HasPrefix(r.URL.Path, "/rpc/") {
-					if r.URL.Host != "db.invalid" || body["p_merchant"] != "merchant" || body["p_provider"] != "paypal" || body["p_subscription"] != "I-1" {
+					if r.URL.Host != "db.invalid" || body["p_merchant"] != "AAAAAAAAAAAAA" || body["p_provider"] != "paypal" || body["p_subscription"] != "I-1" {
 						t.Fatalf("invalid scope %v", body)
 					}
 				} else if r.URL.Host != "api-m.paypal.com" {
@@ -66,7 +70,7 @@ func TestSoftwarePayPalSaleWebhook(t *testing.T) {
 				var out string
 				switch r.Method + " " + r.URL.Path {
 				case "POST /v1/oauth2/token":
-					out = `{"access_token":"mock"}`
+					out = `{"app_id":"APP-A","access_token":"mock"}`
 				case "POST /v1/notifications/verify-webhook-signature":
 					if body["webhook_id"] != "software-hook" || body["transmission_sig"] != "sig" || object(body["webhook_event"])["id"] != "WH-1" {
 						t.Fatal("invalid verification request")
@@ -76,11 +80,22 @@ func TestSoftwarePayPalSaleWebhook(t *testing.T) {
 					if tc.name == "invalid signature" {
 						out = `{"verification_status":"FAILURE"}`
 					}
+				case "GET /v1/billing/plans/P-1":
+					out = planFixture
 				case "GET /v1/billing/subscriptions/I-1":
 					if verified == 0 || tc.code == 401 || r.Header.Get("Authorization") != "Bearer mock" {
 						t.Fatal("unexpected subscription request")
 					}
 					out = sub
+				case "POST /rpc/software_access_claim":
+					if body["p_customer"] != "BBBBBBBBBBBBB" || body["p_provider_plan"] != "P-1" || body["p_reference"] != "12345678-1234-1234-1234-123456789abc" || body["p_checkout"] != "I-1" {
+						t.Fatal(body)
+					}
+					writes++
+					out = `{"result":"accepted"}`
+					if writes > 1 {
+						out = `{"result":"replay"}`
+					}
 				case "POST /rpc/software_access_binding":
 					if body["p_charge"] != "SALE-1" {
 						t.Fatal(body)

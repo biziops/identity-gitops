@@ -134,14 +134,18 @@ func contractCheckout(event nuclio.Event, id identity, tenant, origin string) nu
 		return softwareError(404, "not_found", origin)
 	}
 	bill.Expires = epoch(record["checkout_expires"]).Unix()
-	// PayPal requires an approved plan and a verified subscriber binding.
-	if merchant.Provider != "stripe" {
-		return softwareError(503, "paypal_not_configured", origin)
+	var approval checkoutApproval
+	if merchant.Provider == "paypal" {
+		if bill.Plan != env("SOFTWARE_PAYPAL_SIREN_PLAN", "") {
+			return softwareError(503, "paypal_not_configured", origin)
+		}
+		approval, err = merchant.paypal(bill)
+	} else {
+		if env("SOFTWARE_STRIPE_SIGNING_SECRET", "") == "" || !strings.HasPrefix(bill.Customer, "cus_") {
+			return softwareError(503, "stripe_not_configured", origin)
+		}
+		approval, err = merchant.stripe(bill)
 	}
-	if env("SOFTWARE_STRIPE_SIGNING_SECRET", "") == "" || !strings.HasPrefix(bill.Customer, "cus_") {
-		return softwareError(503, "stripe_not_configured", origin)
-	}
-	approval, err := merchant.stripe(bill)
 	if err != nil || !merchant.valid(approval, bill.Mode) {
 		return softwareError(502, "checkout_unavailable", origin)
 	}
