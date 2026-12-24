@@ -30,6 +30,10 @@ tenant map can be empty. OpenCost reports allocation, not ownership. The
 customer control-plane operator reads current Tenant status, namespace UID,
 controller labels and active Identity organizations every two minutes.
 It records only matching owners and OpenCost coverage in native_ledger.
+Personal organizations share the personal-standard runtime and have no Tenant
+of their own. Their namespaces are matched through the TenantNamespace record
+of the controller instead, including the namespace UID. Resources in the
+namespace of an organization are never split between its members.
 Run 097 as the administrative migration operator with SET LOCAL ROLE
 re8ch_billing_owner immediately after BEGIN. Only index creation resets role.
 
