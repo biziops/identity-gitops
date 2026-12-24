@@ -22,6 +22,15 @@ begin
     'siren-usage-v1','catalog.siren.request','successful request',1,0,true);
  perform payment_api.bifurcate_model_register(seller,array['siren-observer'],owner_account,'siren-observer/observability.v1',
     'siren-monthly-v1','catalog.siren.request','successful request',1,0,true);
+ begin
+   perform payment_api.bifurcate_quota_create(actor_id,array[org],
+    (select id from bifurcate_metering.models where revision='siren-usage-v1' and price_atoms=0 limit 1),
+    (select id from billing.accounts where owner_ref=org and unit='CREDITS'),
+    'siren-observer/observability.v1',100,now(),now()+interval '1 month',true,0,'unsigned-request');
+   raise exception 'unsigned cash quota accepted';
+ exception when insufficient_privilege then
+   if sqlerrm<>'signed Siren window required' then raise; end if;
+ end;
  w:=payment.siren_enroll('example-contract',repeat('e',64),org,who,'stripe',m,customer_id,'siren-usage-v1');
  assert w=payment.siren_enroll('example-contract',repeat('e',64),org,who,'stripe',m,customer_id,'siren-usage-v1');
 end $$;
