@@ -126,9 +126,6 @@ func verifyRoutes(token string) bool {
 			routes["paypal_usage_webhook_id"] = h.ID
 		}
 	}
-	if os.Getenv("BIND_ROUTING") == "true" {
-		return deliverRouting(routes)
-	}
 	data, err := json.Marshal(routes)
 	return err == nil && os.WriteFile("routes.json", data, 0600) == nil
 }
