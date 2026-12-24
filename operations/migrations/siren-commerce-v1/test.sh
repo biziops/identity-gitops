@@ -66,6 +66,10 @@ rehearse() (
     sql -d "$payment" -f sql/tests/134_siren_provider_config.sql
   fi
   if preflight; then echo 'existing installation accepted as fresh' >&2; exit 1; fi
+  # Legacy fixtures claim the same immutable revisions. Clone before they do.
+  if [[ $payment == re8ch_billing ]]; then
+    createdb -O supabase_admin -T re8ch_billing cash_fixture
+  fi
   sql -d re8ch_billing -f sql/tests/124_payment_usage_closeout.sql
   sql -d "$payment" -f sql/tests/122_* -f sql/tests/123_* -f sql/tests/125_* -f sql/tests/127_* -f sql/tests/130_*
   sql -d re8ch_billing -Atc "select payment_api.export_siren_usage(quota_id,provider,merchant)
@@ -79,6 +83,12 @@ rehearse() (
     [[ $(sql -d "$payment" -Atc "select to_regclass('payment.siren_accounts') is null") == t ]]
     apply "$payment" settlement
     apply "$payment" settlement
+    sql -c 'alter database re8ch_billing rename to legacy_fixture'
+    sql -c 'alter database cash_fixture rename to re8ch_billing'
+    apply "$payment" settlement
+    # Rehearse with the deployed Catalog publication and resource guards.
+    sed -n '/^create function bifurcate_metering.check_service_binding()/,/^create index service_quota_model/{ /^alter function/d; /^create index/d; p; }' \
+      sql/087_service_metering.sql | sql -d "$payment" -c 'set role supabase_admin' -f -
     sql -d "$payment" -f sql/tests/136_siren_periods.sql
   fi
   sql -d "$payment" -c "update payment.siren_schema_revisions set sha256=repeat('0',64)"

@@ -56,7 +56,10 @@ verified protected provider settings with the installer-only
 `payment.configure_siren_paypal`. The two non-secret destinations are locked
 to the reviewed provider evidence. No client can update provider routing.
 Ensure the buyer's CREDITS account and Siren's public zero-atom measurement
-model are provisioned. Never use a model charging Credits for cash metering.
+model are provisioned. The signed cash meter is `software.siren.request`
+with revisions `siren-monthly-v1` and `siren-usage-v1`. Keep the separate
+`catalog.siren.request` tariff at its published Credit rate. Existing model
+revisions are immutable. Never use a model charging Credits for cash metering.
 
 After signature verification the contract approver calls
 `payment.siren_enroll` with the signed reference, evidence hash, tenant,

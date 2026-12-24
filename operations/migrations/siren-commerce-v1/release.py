@@ -7,7 +7,7 @@ import re
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TARGETS = {'billing': (124, 126, 128, 133), 'payment': (122, 123, 125, 127, 129, 130, 131, 132),
-           'provider-config': (134,), 'settlement': (135, 136, 137)}
+           'provider-config': (134,), 'settlement': (135, 136, 137, 138)}
 
 
 def sources(target):
@@ -26,7 +26,7 @@ def sources(target):
         if number in locked:
             raise ValueError('Duplicate migration number')
         locked[number] = path, digest, sql[6:-7].strip()
-    if sorted(locked) != list(range(122, 138)):
+    if sorted(locked) != list(range(122, 139)):
         raise ValueError('Incomplete migration lock')
     return [locked[n] for n in TARGETS[target]]
 

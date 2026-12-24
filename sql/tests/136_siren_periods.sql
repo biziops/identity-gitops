@@ -10,6 +10,7 @@ declare
  k uuid; ref uuid; q uuid; w uuid; t timestamptz; result jsonb; req jsonb;
  author jsonb; due jsonb; evidence jsonb; approval_id text; n integer;
 begin
+ assert (select count(*)=2 from pg_trigger where tgname in ('check_service_quota','check_service_model') and tgenabled='O');
  assert not has_function_privilege('payment_app_ro','payment_api.siren_wallet_due(text,text)','execute');
  assert not has_function_privilege('payment_pgrst','payment_api.siren_wallet_event(text,text,text,jsonb)','execute');
  assert not has_function_privilege('software_event_writer','payment_api.siren_wallet_request(text,text,text,jsonb)','execute');
@@ -19,9 +20,9 @@ begin
  insert into billing.accounts(owner_kind,owner_ref,unit) values('organization',org,'CREDITS'),('organization','siren-monthly-example','CREDITS');
  insert into bifurcate_metering.siren_merchants values('stripe',m,true) on conflict do nothing;
  perform payment_api.bifurcate_model_register(seller,array['siren-observer'],owner_account,'siren-observer/observability.v1',
-    'siren-usage-v1','catalog.siren.request','successful request',1,0,true);
+    'siren-usage-v1','software.siren.request','successful request',1,0,true);
  perform payment_api.bifurcate_model_register(seller,array['siren-observer'],owner_account,'siren-observer/observability.v1',
-    'siren-monthly-v1','catalog.siren.request','successful request',1,0,true);
+    'siren-monthly-v1','software.siren.request','successful request',1,0,true);
  begin
    perform payment_api.bifurcate_quota_create(actor_id,array[org],
     (select id from bifurcate_metering.models where revision='siren-usage-v1' and price_atoms=0 limit 1),
@@ -97,6 +98,8 @@ begin
  perform payment_api.siren_wallet_event('stripe',m,'automatic',due||'{"kind":"paid","charge":"pi_auto"}');
  perform payment_api.bifurcate_measurement_record(actor_id,array[org],q,'cross-cap',98500,t,t+interval '1 second',repeat('b',64));
  perform payment_api.bifurcate_measurement_record(actor_id,array[org],q,'free',1,t,t+interval '1 second',repeat('c',64));
+ assert exists(select from bifurcate_metering.measurements x where x.quota_id=q);
+ assert not exists(select from bifurcate_metering.measurements x where x.quota_id=q and x.charge_atoms<>0);
  assert payment_api.siren_wallet_request(org,who,'status',req)->>'balance_minor'='0';
  assert payment_api.siren_wallet_due('stripe',m)='{}';
  assert payment_api.software_quota_state(org,who,'siren-usage-v1',result->'proof',null)->>'allowed'='true';
