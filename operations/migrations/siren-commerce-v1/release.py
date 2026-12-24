@@ -7,7 +7,7 @@ import re
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TARGETS = {'billing': (124, 126, 128, 133), 'payment': (122, 123, 125, 127, 129, 130, 131, 132),
-           'provider-config': (134,), 'settlement': (135, 136)}
+           'provider-config': (134,), 'settlement': (135, 136, 137)}
 
 
 def sources(target):
@@ -26,7 +26,7 @@ def sources(target):
         if number in locked:
             raise ValueError('Duplicate migration number')
         locked[number] = path, digest, sql[6:-7].strip()
-    if sorted(locked) != list(range(122, 137)):
+    if sorted(locked) != list(range(122, 138)):
         raise ValueError('Incomplete migration lock')
     return [locked[n] for n in TARGETS[target]]
 
@@ -67,7 +67,9 @@ def render(target, database, rw=None, ro=None):
    except select source,sha256 from {scope}.siren_schema_revisions
  ) then raise exception 'unverified Siren {scope} prerequisites'; end if;"""
         verify = """
- if not has_function_privilege('payment_pgrst','payment_api.siren_wallet_request(text,text,text,jsonb)','EXECUTE')
+ if not exists(select from pg_trigger where tgrelid='bifurcate_metering.quotas'::regclass and tgenabled='O'
+     and tgname='siren_cash_window' and tgfoid='payment.check_siren_cash_window()'::regprocedure)
+    or not has_function_privilege('payment_pgrst','payment_api.siren_wallet_request(text,text,text,jsonb)','EXECUTE')
     or not has_function_privilege('software_event_writer','payment_api.siren_wallet_event(text,text,text,jsonb)','EXECUTE')
     or not has_function_privilege('payment_app_ro','payment_api.siren_checkout_quota(uuid,text[],text,text)','EXECUTE')
     or has_function_privilege('payment_pgrst','payment_api.siren_wallet_due(text,text)','EXECUTE')

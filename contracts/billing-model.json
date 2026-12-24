@@ -88,7 +88,8 @@
     "sql/128_siren_usage_export.sql": "0085a081649c0ae90ad5c08aba4a8fd7e03a9b5e4500c4a5bf4c7bfab555f9cb",
     "sql/133_siren_quota_proof.sql": "aa5afba136911f39d22a2633f55536dad02e7e664b063c4a3fd7a46d8b89a0ea",
     "sql/135_siren_wallet.sql": "986f6a085328a1c098d27f9c1c339db109be32fbc12c5fea1277ac15edfb626f",
-    "sql/136_siren_periods.sql": "4e8efbe40b0a18599ec7e1d55ef101e58b03dfc3fb11a6eefe86826001cf689b"
+    "sql/136_siren_periods.sql": "4e8efbe40b0a18599ec7e1d55ef101e58b03dfc3fb11a6eefe86826001cf689b",
+    "sql/137_siren_cash_guard.sql": "b7279aa0690fa9a27b98dfa24c81abfabdb1aa03584ddfd2458b0847b27a132e"
   },
   "invariants": [
     {
@@ -234,7 +235,8 @@
         "sql/128_siren_usage_export.sql",
         "sql/133_siren_quota_proof.sql",
         "sql/135_siren_wallet.sql",
-        "sql/136_siren_periods.sql"
+        "sql/136_siren_periods.sql",
+        "sql/137_siren_cash_guard.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -856,6 +858,10 @@
     "sql/136_siren_periods.sql": {
       "scope": "billing-structural",
       "reason": "Shared Siren wallet settlement and capped successful request accounting."
+    },
+    "sql/137_siren_cash_guard.sql": {
+      "scope": "billing-structural",
+      "reason": "Require signed Siren USD windows for cash quota allocation."
     }
   }
 }

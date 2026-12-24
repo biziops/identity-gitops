@@ -22,6 +22,15 @@ begin
     'siren-usage-v1','catalog.siren.request','successful request',1,0,true);
  perform payment_api.bifurcate_model_register(seller,array['siren-observer'],owner_account,'siren-observer/observability.v1',
     'siren-monthly-v1','catalog.siren.request','successful request',1,0,true);
+ begin
+   perform payment_api.bifurcate_quota_create(actor_id,array[org],
+    (select id from bifurcate_metering.models where revision='siren-usage-v1' and price_atoms=0 limit 1),
+    (select id from billing.accounts where owner_ref=org and unit='CREDITS'),
+    'siren-observer/observability.v1',100,now(),now()+interval '1 month',true,0,'unsigned-request');
+   raise exception 'unsigned cash quota accepted';
+ exception when insufficient_privilege then
+   if sqlerrm<>'signed Siren window required' then raise; end if;
+ end;
  w:=payment.siren_enroll('example-contract',repeat('e',64),org,who,'stripe',m,customer_id,'siren-usage-v1');
  assert w=payment.siren_enroll('example-contract',repeat('e',64),org,who,'stripe',m,customer_id,'siren-usage-v1');
 end $$;
@@ -35,6 +44,12 @@ declare
 begin
  select obligation,split_part(payer,':',3)::uuid,payer into strict w,actor_id,who from payment.siren_usage_consents where tenant=org;
  select quota_id,period_start into strict q,t from payment.siren_usage_consents where obligation=w;
+ begin
+   update bifurcate_metering.quotas set actor=gen_random_uuid() where id=q;
+   raise exception 'accepted changed actor';
+ exception when insufficient_privilege then
+   if sqlerrm<>'signed Siren quota binding is immutable' then raise; end if;
+ end;
  result:=payment_api.siren_consumer_quota(actor_id,array[org],org,'siren-usage-v1');
  assert result->>'allowed'='true';
  assert payment_api.software_quota_state(org,who,'siren-usage-v1',result->'proof',null)->>'allowed'='false';
