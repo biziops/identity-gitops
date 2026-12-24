@@ -1532,6 +1532,17 @@
       "evidence": []
     },
     {
+      "key": "native-ledger:bifurcate_resource_tree",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
       "key": "native-ledger:bifurcate_resource_usage",
       "requires": [
         "schema",

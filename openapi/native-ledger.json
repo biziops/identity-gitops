@@ -1576,6 +1576,114 @@
     }
    }
   },
+  "/bifurcate_resource_tree": {
+   "post": {
+    "operationId": "bifurcate_resource_tree",
+    "summary": "Read bifurcate resource tree",
+    "description": "Identity api.bifurcate_resource_tree (sql/140_identity_resource_tree.sql), dispatched to the billing ledger by native_ledger.call.",
+    "tags": [
+     "read"
+    ],
+    "x-native-ledger": {
+     "source": "sql/140_identity_resource_tree.sql",
+     "liveFixture": true
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "description": "Ignored: the function takes no parameters"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "allocations",
+          "organizations"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "allocations": {
+           "type": "array"
+          },
+          "organizations": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid input (SQLSTATE 22023, 22P02, 22007, 22008, P0001)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer session",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Session, membership, scope or ownership denied (SQLSTATE 42501)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown resource or not exposed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Idempotency conflict (SQLSTATE 23505)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/bifurcate_resource_usage": {
    "post": {
     "operationId": "bifurcate_resource_usage",

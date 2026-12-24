@@ -806,6 +806,11 @@
         },
         {
           "method": "POST",
+          "path": "/bifurcate_resource_tree",
+          "operationId": "bifurcate_resource_tree"
+        },
+        {
+          "method": "POST",
           "path": "/bifurcate_resource_usage",
           "operationId": "bifurcate_resource_usage"
         },
@@ -895,7 +900,7 @@
           "operationId": "my_wallets"
         }
       ],
-      "sha256": "7eb72f217a7082d93e4a83e64c77a71fb1214d7dcd476d3fe022eec94a94c87d",
+      "sha256": "0f2196363395face8f24821bf3cc48b1be5f6e1328d429bd32b950e45f001328",
       "projectionSha256": "2584b087ab61427a0a0658a500d6dfcacf6a70ef636a2d7cc521c210e51c1668"
     }
   ]
