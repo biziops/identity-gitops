@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 181,
+  "sourceObjects": 183,
   "releases": [
     {
       "name": "identity-access-domain-auth",
@@ -29,7 +29,7 @@
     {
       "name": "identity-access-domain-supabase-identity",
       "namespace": "supabase-identity",
-      "objects": 61,
+      "objects": 52,
       "contract": "contracts/identity-access-domain-supabase-identity.yaml"
     },
     {
@@ -39,10 +39,34 @@
       "contract": "contracts/identity-access-domain-supabase-pg-re8ch.yaml"
     }
   ],
-  "publishableObjects": 175,
+  "publishableObjects": 166,
   "deferred": [
     {
+      "identity": "batch/Job/supabase-identity/supabase-centurion-retire-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-harbor-membership-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-harbor-membership-v2",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-harbor-membership-v3",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-harbor-membership-v4",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
       "identity": "batch/Job/supabase-identity/supabase-identity-broker-groups-v2",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-identity-node-device-v1",
       "reason": "one-shot-job-platform-owned"
     },
     {
@@ -55,6 +79,26 @@
     },
     {
       "identity": "batch/Job/supabase-identity/supabase-platform-admin-api-v5",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-tenant-agent-channel-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-tenant-agent-directory-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-tenant-agent-enrollment-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-tenant-agent-grants-v1",
+      "reason": "one-shot-job-platform-owned"
+    },
+    {
+      "identity": "batch/Job/supabase-identity/supabase-tenant-agent-key-v1",
       "reason": "one-shot-job-platform-owned"
     },
     {
