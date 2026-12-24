@@ -44,6 +44,12 @@ declare
 begin
  select obligation,split_part(payer,':',3)::uuid,payer into strict w,actor_id,who from payment.siren_usage_consents where tenant=org;
  select quota_id,period_start into strict q,t from payment.siren_usage_consents where obligation=w;
+ begin
+   update bifurcate_metering.quotas set actor=gen_random_uuid() where id=q;
+   raise exception 'accepted changed actor';
+ exception when insufficient_privilege then
+   if sqlerrm<>'signed Siren quota binding is immutable' then raise; end if;
+ end;
  result:=payment_api.siren_consumer_quota(actor_id,array[org],org,'siren-usage-v1');
  assert result->>'allowed'='true';
  assert payment_api.software_quota_state(org,who,'siren-usage-v1',result->'proof',null)->>'allowed'='false';
