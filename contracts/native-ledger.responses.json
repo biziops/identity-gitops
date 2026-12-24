@@ -924,6 +924,30 @@
     }
    }
   },
+  "bifurcate_resource_tree": {
+   "type": "object",
+   "required": [
+    "items",
+    "organizations"
+   ],
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    },
+    "allocations": {
+     "type": "array"
+    },
+    "organizations": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
   "bifurcate_resource_usage": {
    "type": "object",
    "required": [

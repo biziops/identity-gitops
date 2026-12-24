@@ -670,6 +670,7 @@ rules:
   - supabase-oauth-application-runtime-v2
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
+  - supabase-resource-tree-v1
   - supabase-sign-in-feedback-v1
   verbs:
   - get
@@ -702,6 +703,7 @@ rules:
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
   - supabase-platform-admin-api-v5
+  - supabase-resource-tree-v1
   - supabase-sign-in-feedback-v1
   - supabase-tenant-agent-channel-v1
   - supabase-tenant-agent-directory-v1

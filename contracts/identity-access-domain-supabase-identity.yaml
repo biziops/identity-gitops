@@ -65,6 +65,7 @@ spec:
     - supabase-oauth-client-gitops-cli-v1
     - supabase-oauth-client-type-v1
     - supabase-platform-admin-api-v5
+    - supabase-resource-tree-v1
     - supabase-sign-in-feedback-v1
     - supabase-tenant-agent-channel-v1
     - supabase-tenant-agent-directory-v1
@@ -87,6 +88,7 @@ spec:
     - batch/Job/supabase-identity/supabase-oauth-application-runtime-v2
     - batch/Job/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - batch/Job/supabase-identity/supabase-oauth-client-type-v1
+    - batch/Job/supabase-identity/supabase-resource-tree-v1
     - batch/Job/supabase-identity/supabase-sign-in-feedback-v1
     - core/ConfigMap/supabase-identity/supabase-centurion-retire-v1
     - core/ConfigMap/supabase-identity/supabase-harbor-membership-v1
@@ -103,6 +105,7 @@ spec:
     - core/ConfigMap/supabase-identity/supabase-oauth-client-gitops-cli-v1
     - core/ConfigMap/supabase-identity/supabase-oauth-client-type-v1
     - core/ConfigMap/supabase-identity/supabase-platform-admin-api-v5
+    - core/ConfigMap/supabase-identity/supabase-resource-tree-v1
     - core/ConfigMap/supabase-identity/supabase-sign-in-feedback-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-agent-channel-v1
     - core/ConfigMap/supabase-identity/supabase-tenant-agent-directory-v1
@@ -129,7 +132,7 @@ spec:
     - gateway.networking.k8s.io/ReferenceGrant/supabase-identity/allow-auth-route-to-supabase-auth
     - networking.k8s.io/Ingress/supabase-identity/supabase-identity-studio-dns
   inventory:
-    digest: sha256:4467030bbd6c650f9b7eeb0bb6afdbf50108b40d51b3ee592fcc8575d6d50ab0
+    digest: sha256:ff7e059efa671c4ce26e44a9d4efc570889b06fdaa1fcf3e1cae3af3b31f8192
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

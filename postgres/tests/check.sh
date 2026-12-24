@@ -107,4 +107,16 @@ sql -d native_identity <<'SQL'
 set role installer;
 \ir ../sql/119_identity_native_ledger_errors.sql
 SQL
+sql -d native_identity <<'SQL'
+set role installer;
+alter table core.organizations add column kind text not null default 'enterprise',add column parent_ref text;
+create function core.require_admin_step_up() returns void language plpgsql as $$
+begin
+ if coalesce(current_setting('request.jwt.claims',true)::jsonb->>'aal','')<>'aal2' then
+  raise exception 'verify your authenticator' using errcode='42501';
+ end if;
+end$$;
+\ir ../sql/140_identity_resource_tree.sql
+SQL
+sql -d native_identity -f tests/resource_tree.sql
 if [ -n "${NATIVE_LEDGER_LIVE:-}" ]; then bash tests/native_ledger_live.sh; fi

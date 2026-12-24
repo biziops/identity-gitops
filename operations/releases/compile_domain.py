@@ -50,6 +50,8 @@ RETIREMENTS = {
 # A finished Job with a TTL disappears, and the next release would create it and run its SQL again.
 # Remove such a Job from this list once it has succeeded, unless its SQL is safe to repeat.
 PUBLISHABLE_ONE_SHOT_JOBS = {
+    "batch/Job/supabase-identity/supabase-resource-tree-v1",
+    "batch/Job/supabase-identity/supabase-resource-tree-rollback-v1",
     "batch/Job/supabase-identity/supabase-sign-in-feedback-v1",
     "batch/Job/supabase-identity/supabase-sign-in-feedback-rollback-v1",
     "batch/Job/supabase-identity/supabase-oauth-client-type-v1",
