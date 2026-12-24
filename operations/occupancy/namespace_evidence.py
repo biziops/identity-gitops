@@ -1,6 +1,7 @@
 """Reconcile current namespace ownership and read-only OpenCost evidence."""
 import json
 import math
+import re
 import subprocess
 import time
 import uuid
@@ -11,8 +12,40 @@ def kube(path):
         ['kubectl','--request-timeout=18s','get','--raw',path],timeout=22))
 
 
-def memberships(tenants, namespaces, active):
+PERSONAL = re.compile('personal-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}')
+
+
+def ready(row):
+    status = row.get('status',{})
+    return (not row['metadata'].get('deletionTimestamp')
+            and status.get('observedGeneration') == row['metadata']['generation']
+            and any(x['type']=='Ready' and x['status']=='True' for x in status.get('conditions',[])))
+
+
+def personal(tenants, claims, active):
+    """Namespaces of personal organizations that share a runtime, as {name: (organization, uid, runtime uid)}.
+
+    Such an organization has no Tenant of its own, so managedNamespaces never names its namespaces.
+    The controller records each of them in a TenantNamespace, including the UID it created.
+    """
+    own = {row['metadata']['name'] for row in tenants}
+    runtime = next((row['metadata']['uid'] for row in tenants if row['metadata']['name']=='personal-standard'
+                    and row['spec'].get('lifecycle')=='Active' and ready(row)), None)
+    found = {}
+    for row in claims:
+        spec = row['spec']
+        org, name = spec['tenantRef'], spec['namespaceName']
+        if (not runtime or org in own or org not in active or not PERSONAL.fullmatch(org)
+            or spec.get('operation') != 'EnsurePresent' or not ready(row)):
+            continue
+        entry = (org, row['status'].get('namespaceUID'), runtime)
+        found[name] = entry if found.get(name,entry)==entry else None
+    return found
+
+
+def memberships(tenants, namespaces, active, claims=()):
     confirmed = {}
+    shared = personal(tenants, claims, active)
     for row in tenants:
         meta, spec, status = row['metadata'], row['spec'], row.get('status',{})
         org = meta['name']
@@ -27,6 +60,10 @@ def memberships(tenants, namespaces, active):
         meta = row['metadata']
         name, labels = meta['name'], meta.get('labels',{})
         tenant = confirmed.get(name)
+        if name not in confirmed and shared.get(name):
+            org, uid, runtime = shared[name]
+            if meta['uid']==uid and meta.get('annotations',{}).get('tenancy.re8ch.com/tenant-uid')==runtime:
+                tenant = org
         if (not tenant or meta.get('deletionTimestamp') or row['status']['phase']!='Active'
             or labels.get('tenancy.re8ch.com/managed')!='true'
             or labels.get('tenancy.re8ch.com/managed-by')!='tenant-control-controller'
@@ -74,7 +111,8 @@ def allocation_path(now):
 def main():
     active=query('re8ch_identity',"select coalesce(json_agg(tenant_ref),'[]') from core.organizations where status='active';")
     group=kube('/apis/tenancy.re8ch.com')['preferredVersion']['groupVersion']
-    owners=list(memberships(kube('/apis/'+group+'/tenants')['items'],kube('/api/v1/namespaces')['items'],active))
+    owners=list(memberships(kube('/apis/'+group+'/tenants')['items'],kube('/api/v1/namespaces')['items'],active,
+                            kube('/apis/'+group+'/tenantnamespaces')['items']))
     try:
         cost=read_cost(kube(allocation_path(time.time())))
     except (ValueError,KeyError,TypeError,subprocess.SubprocessError):
