@@ -667,20 +667,10 @@ rules:
   resources:
   - jobs
   resourceNames:
-  - supabase-centurion-retire-v1
-  - supabase-harbor-membership-v1
-  - supabase-harbor-membership-v2
-  - supabase-harbor-membership-v3
-  - supabase-harbor-membership-v4
-  - supabase-identity-node-device-v1
   - supabase-oauth-application-runtime-v2
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
-  - supabase-tenant-agent-channel-v1
-  - supabase-tenant-agent-directory-v1
-  - supabase-tenant-agent-enrollment-v1
-  - supabase-tenant-agent-grants-v1
-  - supabase-tenant-agent-key-v1
+  - supabase-sign-in-feedback-v1
   verbs:
   - get
   - patch
@@ -712,6 +702,7 @@ rules:
   - supabase-oauth-client-gitops-cli-v1
   - supabase-oauth-client-type-v1
   - supabase-platform-admin-api-v5
+  - supabase-sign-in-feedback-v1
   - supabase-tenant-agent-channel-v1
   - supabase-tenant-agent-directory-v1
   - supabase-tenant-agent-enrollment-v1

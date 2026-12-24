@@ -32,6 +32,7 @@ resources:
 - tenant-agent-key.yaml
 - tenant-agent-enrollment.yaml
 - identity-node-device.yaml
+- identity-sign-in-feedback.yaml
 - centurion-retire.yaml
 - harbor-membership.yaml
 - harbor-self-review.yaml

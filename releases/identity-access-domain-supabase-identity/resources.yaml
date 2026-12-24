@@ -828,379 +828,6 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: supabase-centurion-retire-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      initContainers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 "$GOTRUE_DB_DATABASE_URL" -f /sql/auth-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: GOTRUE_DB_DATABASE_URL
-          valueFrom:
-            secretKeyRef:
-              key: GOTRUE_DB_DATABASE_URL
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: auth-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-centurion-retire-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-harbor-membership-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-harbor-membership-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-harbor-membership-v2
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-harbor-membership-v2
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-harbor-membership-v3
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-harbor-membership-v3
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-harbor-membership-v4
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-harbor-membership-v4
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-identity-node-device-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-identity-node-device-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
   annotations:
     biziops.com/retry-failed-migration: oauth-ownership-v1
   name: supabase-oauth-application-runtime-v2
@@ -1382,7 +1009,7 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: supabase-tenant-agent-channel-v1
+  name: supabase-sign-in-feedback-v1
   namespace: supabase-identity
 spec:
   backoffLimit: 0
@@ -1433,241 +1060,8 @@ spec:
         value: pg-re8ch
       volumes:
       - configMap:
-          name: supabase-tenant-agent-channel-v1
+          name: supabase-sign-in-feedback-v1
         name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-tenant-agent-directory-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-tenant-agent-directory-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-tenant-agent-enrollment-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-tenant-agent-enrollment-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-tenant-agent-grants-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-tenant-agent-grants-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: supabase-tenant-agent-key-v1
-  namespace: supabase-identity
-spec:
-  backoffLimit: 0
-  template:
-    spec:
-      automountServiceAccountToken: false
-      containers:
-      - args:
-        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
-        command:
-        - /bin/sh
-        - -ceu
-        env:
-        - name: PGHOST
-          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
-        - name: PGDATABASE
-          value: re8ch_identity
-        - name: PGUSER
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_USER_READ_WRITE
-              name: supabase-identity-secrets
-        - name: PGPASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: POSTGRES_PASSWORD
-              name: supabase-identity-secrets
-        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
-        name: identity-owner
-        resources:
-          limits:
-            cpu: 250m
-            memory: 128Mi
-          requests:
-            cpu: 10m
-            memory: 32Mi
-        volumeMounts:
-        - mountPath: /sql
-          name: sql
-          readOnly: true
-      nodeSelector:
-        kubernetes.io/hostname: r640
-      restartPolicy: Never
-      tolerations:
-      - effect: NoSchedule
-        key: dedicated
-        operator: Equal
-        value: pg-re8ch
-      volumes:
-      - configMap:
-          name: supabase-tenant-agent-key-v1
-        name: sql
-  ttlSecondsAfterFinished: 604800
 ---
 apiVersion: v1
 data:
@@ -2971,6 +2365,59 @@ data:
 kind: ConfigMap
 metadata:
   name: supabase-platform-admin-api-v5
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\n\n-- A failed sign-in has no session, so anyone may report\
+    \ one. A report therefore names a step and an\n-- error code, never a person,\
+    \ an address or a device. The note is whatever the person chose to write.\ncreate\
+    \ table core.sign_in_problems (\n report_id uuid primary key,\n reported_at timestamptz\
+    \ not null default clock_timestamp(),\n stage text not null check(stage in ('start','provider','callback','code','password','passkey','session','consent','handoff')),\n\
+    \ code text not null check(code ~ '^[a-z][a-z0-9_]{0,63}$'),\n provider text check(provider\
+    \ ~ '^[a-z]{2,20}$'),\n status integer check(status between 100 and 599),\n site\
+    \ text check(length(site)<=253 and site ~ '^[a-z0-9.-]+$'),\n note text check(length(note)\
+    \ between 1 and 1000)\n);\ncreate index sign_in_problems_time on core.sign_in_problems(reported_at);\n\
+    alter table core.sign_in_problems owner to supabase_admin;\nrevoke all on core.sign_in_problems\
+    \ from public,anon,authenticated,service_role;\n\n-- True when the report is kept.\
+    \ The page chooses the ID, so a repeated call adds the note, not a row.\ncreate\
+    \ function api.report_sign_in_problem(p_report uuid,p_stage text,p_code text,p_provider\
+    \ text default null,\n p_status integer default null,p_site text default null,p_note\
+    \ text default null)\nreturns boolean language plpgsql volatile security definer\
+    \ set search_path=pg_catalog,pg_temp as $$\ndeclare written text:=nullif(btrim(p_note),'');\n\
+    begin\n delete from core.sign_in_problems where reported_at<clock_timestamp()-interval\
+    \ '90 days';\n update core.sign_in_problems set note=coalesce(note,written)\n\
+    \ where report_id=p_report and reported_at>clock_timestamp()-interval '1 hour';\n\
+    \ if found then return true; end if;\n -- Callers are anonymous, so bound how\
+    \ much an hour can add.\n if (select count(*) from core.sign_in_problems where\
+    \ reported_at>clock_timestamp()-interval '1 hour')>=1000 then\n  return false;\n\
+    \ end if;\n insert into core.sign_in_problems(report_id,stage,code,provider,status,site,note)\n\
+    \ values(p_report,p_stage,p_code,p_provider,p_status,lower(p_site),written) on\
+    \ conflict do nothing;\n return found;\nend $$;\n\ncreate function api.admin_sign_in_problems(p_days\
+    \ integer default 7)\nreturns jsonb language plpgsql stable security definer set\
+    \ search_path=pg_catalog,pg_temp as $$\ndeclare actor uuid:=api.current_user_id();\
+    \ since timestamptz;\nbegin\n if actor is null or auth.platform_session_active()\
+    \ is not true or core.is_platform_admin(actor) is not true then\n  raise exception\
+    \ 'permission denied' using errcode='42501';\n end if;\n if p_days is null or\
+    \ p_days not between 1 and 90 then raise exception 'invalid days' using errcode='22023';\
+    \ end if;\n since:=clock_timestamp()-make_interval(days=>p_days);\n return jsonb_build_object('since',since,\n\
+    \  'groups',(select coalesce(jsonb_agg(to_jsonb(g) order by g.reports desc,g.stage,g.code),'[]')\
+    \ from (\n    select stage,code,provider,status,site,count(*) reports,count(note)\
+    \ notes,max(reported_at) \"lastReportedAt\"\n    from core.sign_in_problems where\
+    \ reported_at>=since group by stage,code,provider,status,site) g),\n  'notes',(select\
+    \ coalesce(jsonb_agg(to_jsonb(n) order by n.\"reportedAt\" desc),'[]') from (\n\
+    \    select reported_at \"reportedAt\",stage,code,provider,site,note\n    from\
+    \ core.sign_in_problems where reported_at>=since and note is not null order by\
+    \ reported_at desc limit 200) n));\nend $$;\n\nalter function api.report_sign_in_problem(uuid,text,text,text,integer,text,text)\
+    \ owner to supabase_admin;\nalter function api.admin_sign_in_problems(integer)\
+    \ owner to supabase_admin;\nrevoke all on function api.report_sign_in_problem(uuid,text,text,text,integer,text,text),\n\
+    \ api.admin_sign_in_problems(integer) from public,anon,authenticated,service_role;\n\
+    grant execute on function api.report_sign_in_problem(uuid,text,text,text,integer,text,text)\
+    \ to anon,authenticated;\ngrant execute on function api.admin_sign_in_problems(integer)\
+    \ to authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-sign-in-feedback-v1
   namespace: supabase-identity
 ---
 apiVersion: v1

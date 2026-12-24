@@ -47,22 +47,15 @@ RETIREMENTS = {
         'gateway.networking.k8s.io/HTTPRoute/payments/hyperswitch-web-public',
     },
 }
+# A finished Job with a TTL disappears, and the next release would create it and run its SQL again.
+# Remove such a Job from this list once it has succeeded, unless its SQL is safe to repeat.
 PUBLISHABLE_ONE_SHOT_JOBS = {
+    "batch/Job/supabase-identity/supabase-sign-in-feedback-v1",
+    "batch/Job/supabase-identity/supabase-sign-in-feedback-rollback-v1",
     "batch/Job/supabase-identity/supabase-oauth-client-type-v1",
-    "batch/Job/supabase-identity/supabase-tenant-agent-grants-v1",
-    "batch/Job/supabase-identity/supabase-tenant-agent-directory-v1",
-    "batch/Job/supabase-identity/supabase-tenant-agent-channel-v1",
-    "batch/Job/supabase-identity/supabase-tenant-agent-key-v1",
-    "batch/Job/supabase-identity/supabase-tenant-agent-enrollment-v1",
-    "batch/Job/supabase-identity/supabase-identity-node-device-v1",
-    "batch/Job/supabase-identity/supabase-centurion-retire-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-approval-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-direct-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-eighti-meta-v1",
-    "batch/Job/supabase-identity/supabase-harbor-membership-v1",
-    "batch/Job/supabase-identity/supabase-harbor-membership-v2",
-    "batch/Job/supabase-identity/supabase-harbor-membership-v3",
-    "batch/Job/supabase-identity/supabase-harbor-membership-v4",
     "batch/Job/supabase-pg-re8ch/billing-catalog-invocation-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-native-mcp-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-openapi-grant-v1",

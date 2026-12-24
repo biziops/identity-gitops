@@ -801,6 +801,10 @@
       "scope": "outside-billing",
       "reason": "Sandbox approval links in the payment registry only; no ledger, pricing mutation, or settlement privileges."
     },
+    "sql/139_identity_sign_in_feedback.sql": {
+      "scope": "outside-billing",
+      "reason": "Anonymous sign-in failure reports and their administrator summary. No billing or model privileges."
+    },
     "sql/121_identity_node_device.sql": {
       "scope": "outside-billing",
       "reason": "Owner approval and key proof for personal computers. No billing or model privileges."
