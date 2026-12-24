@@ -2,6 +2,10 @@ name: Siren provider verification
 on:
   workflow_dispatch:
     inputs:
+      bind_routing:
+        description: Seal verified PayPal routing IDs to the fixed billing migration recipient
+        type: boolean
+        default: false
       register_missing:
         description: Register only missing Siren Live PayPal webhook destinations
         type: boolean
@@ -13,7 +17,7 @@ permissions:
   contents: read
 jobs:
   check:
-    if: github.repository == 'biziops/identity-gitops' && github.ref == 'refs/heads/main'
+    if: '!(inputs.bind_routing && inputs.register_missing) && github.repository == ''biziops/identity-gitops'' && github.ref == ''refs/heads/main'''
     runs-on: ubuntu-24.04
     environment: release-executor-identity-access
     timeout-minutes: 5
@@ -33,6 +37,8 @@ jobs:
           PP_CLIENT: ${{ secrets.SIREN_PAYPAL_CLIENT_ID }}
           PP_SECRET: ${{ secrets.SIREN_PAYPAL_CLIENT_SECRET }}
           REGISTER_MISSING: ${{ inputs.register_missing }}
+          BIND_ROUTING: ${{ inputs.bind_routing }}
+          PP_MERCHANT: ${{ inputs.bind_routing && secrets.SIREN_PAYPAL_MERCHANT || '' }}
           PP_APP: ${{ secrets.SIREN_PAYPAL_APP_ID }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
@@ -48,6 +54,13 @@ jobs:
           path: ${{ runner.temp }}/routes.json
           retention-days: 1
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: success() && inputs.bind_routing
+        with:
+          name: siren-billing-routing
+          path: ${{ runner.temp }}/routing.oaep
+          retention-days: 1
+          if-no-files-found: error
       - name: Preserve workflow failure evidence
         if: failure()
         run: |
