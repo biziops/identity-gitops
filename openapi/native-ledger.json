@@ -1607,7 +1607,6 @@
          "type": "object",
          "required": [
           "items",
-          "allocations",
           "organizations"
          ],
          "properties": {

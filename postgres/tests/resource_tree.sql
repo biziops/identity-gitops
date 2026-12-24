@@ -24,7 +24,7 @@ begin
  set local role authenticated;
  r:=api.bifurcate_resource_tree();
  reset role;
- if jsonb_typeof(r->'items')<>'array' or jsonb_typeof(r->'allocations')<>'array' then raise exception 'shape %',r; end if;
+ if jsonb_typeof(r->'items')<>'array' then raise exception 'shape %',r; end if;
  return (select string_agg(x,',' order by x) from jsonb_array_elements_text(r->'organizations') x);
 end$$;
 create function pg_temp.expect(actual text,wanted text) returns void language plpgsql as $$
