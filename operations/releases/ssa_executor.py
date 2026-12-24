@@ -204,7 +204,7 @@ REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
 # Full environment pins cover both the disabled checkout switches and every Secret reference.
 LEGACY_REGISTRY_ENV = "sha256:70486a24e61ef0bc5e364acc84aaef7143dba34348e1829d4a65c6f16e47aaf8"
 DB_REGISTRY_ENV = siren_profile.BASELINE
-WALLET_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:12705a7cfd860d7875c963ced941b86ab5156f134e2f65a6939d3fb3884f977d"
+WALLET_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:259008da12ca1335b884efd6a5666ff246b3d553e81bc39e0a5f3cb8c981f1f6"
 LEGACY_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:cb4f36e8706591ca6341aa06b3509db7242c0c9432272154c9beffce29d75a94"
 DB_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:17c46f21075be3145653a062c0b227246f314f7a9f55c775c2f2f47a70650532"
 
