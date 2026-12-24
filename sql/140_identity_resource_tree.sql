@@ -1,5 +1,4 @@
--- Apply in re8ch_identity after 096_identity_native_books.sql, as the owner of
--- api.bifurcate_resource_quotas(). It does not depend on 117 or 119.
+-- Apply in re8ch_identity after 096_identity_native_books.sql. It does not depend on 117 or 119.
 -- An owner or admin of an organization reads the resource quotas of every organization below it.
 -- Same reach as api.credits_spend_report (045): below admin it needs the administrator step-up.
 -- Other people's personal organizations are left out. Read-only; memberships do not change, and
@@ -37,5 +36,19 @@ begin
 end$$;
 revoke all on function api.bifurcate_resource_tree() from public,anon,authenticated,service_role;
 grant execute on function api.bifurcate_resource_tree() to authenticated;
+-- The billing connection belongs to the role that owns the existing read, so this function needs the
+-- same owner. That role must be able to check the step-up; otherwise administrators would silently
+-- read less than intended.
+do $$declare owner_name name:=(select proowner::regrole::text from pg_proc
+ where oid='api.bifurcate_resource_quotas()'::regprocedure);
+begin
+ execute format('alter function api.bifurcate_resource_tree() owner to %s',owner_name);
+ if not has_function_privilege(owner_name,'core.require_admin_step_up()','execute')
+  or not has_table_privilege(owner_name,'core.organizations','select')
+  or not has_table_privilege(owner_name,'core.organization_members','select')
+  or not has_table_privilege(owner_name,'native_ledger.calls','insert') then
+  raise exception 'the ledger owner lacks a privilege this function needs';
+ end if;
+end$$;
 notify pgrst,'reload schema';
 commit;
