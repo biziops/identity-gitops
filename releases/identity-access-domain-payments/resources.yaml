@@ -354,9 +354,9 @@ spec:
               key: WX_PAY_APP_ID
               name: commerce-wechat-app-identities
         - name: SOFTWARE_LIVE_CHECKOUT
-          value: disabled
+          value: enabled
         - name: SOFTWARE_USAGE_CHECKOUT
-          value: disabled
+          value: enabled
         - name: SOFTWARE_SANDBOX_CHECKOUT
           value: disabled
         - name: SOFTWARE_STRIPE_RESTRICTED_KEY
@@ -364,31 +364,37 @@ spec:
             secretKeyRef:
               key: STRIPE_RESTRICTED_KEY
               name: siren-stripe-live
-              optional: true
+              optional: false
         - name: SOFTWARE_STRIPE_SIGNING_SECRET
           valueFrom:
             secretKeyRef:
               key: STRIPE_SIGNING_SECRET
               name: siren-stripe-live
-              optional: true
+              optional: false
         - name: SOFTWARE_USAGE_STRIPE_SIGNING_SECRET
           valueFrom:
             secretKeyRef:
               key: USAGE_STRIPE_SIGNING_SECRET
               name: siren-stripe-live
-              optional: true
+              optional: false
         - name: SOFTWARE_PAYPAL_CLIENT_ID
           valueFrom:
             secretKeyRef:
               key: PAYPAL_CLIENT_ID
               name: siren-paypal-live
-              optional: true
+              optional: false
         - name: SOFTWARE_PAYPAL_CLIENT_SECRET
           valueFrom:
             secretKeyRef:
               key: PAYPAL_CLIENT_SECRET
               name: siren-paypal-live
-              optional: true
+              optional: false
+        - name: SOFTWARE_WALLET_CHECKOUT
+          value: enabled
+        - name: SOFTWARE_STRIPE_OFF_SESSION
+          value: disabled
+        - name: SOFTWARE_PAYPAL_VAULT
+          value: disabled
         envFrom:
         - secretRef:
             name: payment-registry-secrets
