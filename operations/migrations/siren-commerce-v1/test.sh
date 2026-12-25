@@ -102,6 +102,16 @@ rehearse() (
       -c 'do $$begin assert (select count(*)=2 from bifurcate_metering.siren_merchants where enabled); end$$; rollback'
     sql -d "$payment" -f sql/tests/136_siren_periods.sql
     sql -d "$payment" -f sql/tests/141_siren_self_checkout.sql
+    python3 "$release" prepaid-discovery --database re8ch_billing > "$PGHOST/prepaid-discovery.sql"
+    sql -d "$payment" -c 'begin; set local role supabase_admin' -f "$PGHOST/prepaid-discovery.sql" -c 'rollback'
+    [[ $(sql -d "$payment" -Atc "select to_regprocedure('payment.siren_wallet_request(text,text,text,jsonb)') is null and
+      has_function_privilege('payment_pgrst','payment_api.siren_wallet_request(text,text,text,jsonb)','execute')") == t ]]
+    apply "$payment" prepaid-discovery
+    apply "$payment" prepaid-discovery
+    sql -d "$payment" -f sql/tests/136_siren_periods.sql
+    # Preserve the existing 141 fixture and test its refunded wallets in the same transaction.
+    sed '$d' sql/tests/141_siren_self_checkout.sql > "$PGHOST/refunded.sql"
+    sql -d "$payment" -f "$PGHOST/refunded.sql" -f sql/tests/142_siren_prepaid_discovery.sql
   fi
   sql -d "$payment" -c "update payment.siren_schema_revisions set sha256=repeat('0',64)"
   if apply "$payment" payment 2>"$PGHOST/error"; then exit 1; fi

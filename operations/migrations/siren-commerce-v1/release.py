@@ -7,7 +7,7 @@ import re
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TARGETS = {'billing': (124, 126, 128, 133), 'payment': (122, 123, 125, 127, 129, 130, 131, 132),
-           'provider-config': (134,), 'settlement': (135, 136, 137, 138), 'self-checkout': (141,)}
+           'provider-config': (134,), 'settlement': (135, 136, 137, 138), 'self-checkout': (141,), 'prepaid-discovery': (142,)}
 
 
 def sources(target):
@@ -26,7 +26,7 @@ def sources(target):
         if number in locked:
             raise ValueError('Duplicate migration number')
         locked[number] = path, digest, sql[6:-7].strip()
-    if sorted(locked) != list(range(122, 139)) + [141]:
+    if sorted(locked) != list(range(122, 139)) + [141, 142]:
         raise ValueError('Incomplete migration lock')
     return [locked[n] for n in TARGETS[target]]
 
@@ -55,13 +55,15 @@ def render(target, database, rw=None, ro=None):
     or has_table_privilege('payment_app_rw','payment.siren_provider_config','UPDATE')
     or not exists (select from payment.siren_provider_config)
  then raise exception 'invalid Siren provider configuration installation'; end if;"""
-    elif target in ('settlement', 'self-checkout'):
+    elif target in ('settlement', 'self-checkout', 'prepaid-discovery'):
         if rw or ro:
             raise ValueError('No login changes permitted on settlement')
         guard = ''
         payment_parts = ['payment', 'provider-config']
-        if target == 'self-checkout':
+        if target in ('self-checkout', 'prepaid-discovery'):
             payment_parts.append('settlement')
+        if target == 'prepaid-discovery':
+            payment_parts.append('self-checkout')
         for scope, parts in [('billing', ['billing']), ('payment', payment_parts)]:
             required = ','.join(f"('{path}','{digest}')" for part in parts for path, digest, _ in sources(part))
             guard += f"""
@@ -82,7 +84,7 @@ def render(target, database, rw=None, ro=None):
     or exists(select from pg_roles where rolname in ('anon','authenticated')
        and has_function_privilege(oid,'payment_api.siren_wallet_request(text,text,text,jsonb)','EXECUTE'))
  then raise exception 'Siren settlement privilege mismatch'; end if;"""
-        if target == 'self-checkout':
+        if target in ('self-checkout', 'prepaid-discovery'):
             verify += """
  if not has_function_privilege('payment_pgrst','payment_api.siren_self_checkout(text,text,text,text,text)','EXECUTE')
     or not has_function_privilege('payment_pgrst','payment_api.siren_self_bind(uuid,text,text,text)','EXECUTE')
@@ -97,6 +99,11 @@ def render(target, database, rw=None, ro=None):
         or has_function_privilege('software_event_writer',p.oid,'EXECUTE')<>(p.proname not in ('siren_self_checkout','siren_self_bind'))
         or has_function_privilege('payment_pgrst',p.oid,'EXECUTE')<>(p.proname in ('siren_self_checkout','siren_self_bind'))))
  then raise exception 'Siren self-checkout privilege mismatch'; end if;"""
+        if target == 'prepaid-discovery':
+            verify += """
+ if has_function_privilege('payment_pgrst','payment.siren_wallet_request(text,text,text,jsonb)','EXECUTE')
+    or has_function_privilege('software_event_writer','payment_api.siren_wallet_request(text,text,text,jsonb)','EXECUTE')
+ then raise exception 'Siren wallet discovery privilege mismatch'; end if;"""
     elif target == 'payment':
         if not all(re.fullmatch(r'[a-z][a-z0-9_]{0,62}', x or '') for x in (rw, ro)) or rw == ro:
             raise ValueError('Explicit distinct payment RW and RO login roles required')
