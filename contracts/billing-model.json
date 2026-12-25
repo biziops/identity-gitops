@@ -92,7 +92,8 @@
     "sql/137_siren_cash_guard.sql": "b7279aa0690fa9a27b98dfa24c81abfabdb1aa03584ddfd2458b0847b27a132e",
     "sql/138_siren_contract_meter.sql": "73ab3d0e87ee30992f386e717e2735c0af7d8f7a7c9bbb4092495a7c72f7bbb2",
     "sql/140_identity_resource_tree.sql": "092760ff36b2df88b741dcc2692261e0107957d891934e9d8f104c8a9ccd768e",
-    "sql/141_siren_self_checkout.sql": "60df3d2d67741101df456e25172c39e334b4d5a98b1e87b32dd6915f1d8f282b"
+    "sql/141_siren_self_checkout.sql": "60df3d2d67741101df456e25172c39e334b4d5a98b1e87b32dd6915f1d8f282b",
+    "sql/142_siren_prepaid_discovery.sql": "24314bde06991e7ad8b1c92b1c967f08995e49935810d2fde06c11df421a0b37"
   },
   "invariants": [
     {
@@ -241,7 +242,8 @@
         "sql/136_siren_periods.sql",
         "sql/137_siren_cash_guard.sql",
         "sql/138_siren_contract_meter.sql",
-        "sql/141_siren_self_checkout.sql"
+        "sql/141_siren_self_checkout.sql",
+        "sql/142_siren_prepaid_discovery.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -883,6 +885,10 @@
     "sql/141_siren_self_checkout.sql": {
       "scope": "billing-structural",
       "reason": "Bind Siren self-service orders to the authenticated tenant and payer before a verified subscription or prepaid capture can enroll the account."
+    },
+    "sql/142_siren_prepaid_discovery.sql": {
+      "scope": "billing-structural",
+      "reason": "Scope prepaid wallet discovery and resumption to the authenticated tenant and payer."
     }
   }
 }
