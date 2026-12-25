@@ -89,7 +89,19 @@ rehearse() (
     # Rehearse with the deployed Catalog publication and resource guards.
     sed -n '/^create function bifurcate_metering.check_service_binding()/,/^create index service_quota_model/{ /^alter function/d; /^create index/d; p; }' \
       sql/087_service_metering.sql | sql -d "$payment" -c 'set role supabase_admin' -f -
+    python3 "$release" self-checkout --database re8ch_billing > "$PGHOST/self-checkout.sql"
+    sql -d "$payment" -c 'begin; set local role supabase_admin' -f "$PGHOST/self-checkout.sql" -c 'rollback'
+    [[ $(sql -d "$payment" -Atc "select to_regclass('payment.siren_self_orders') is null and
+      has_function_privilege('software_event_writer','payment_api.software_access_claim(uuid,text,text,text,text,text,text)','execute')") == t ]]
+    apply "$payment" self-checkout
+    apply "$payment" self-checkout
+    sql -d "$payment" -c "begin; set local role supabase_admin;
+      set local siren.stripe_account='acct_1RiefVIKuwqUGLEp';
+      set local siren.paypal_merchant='23456789ABCDE'; set local siren.paypal_app='APP-EXAMPLE';" \
+      -f operations/migrations/siren-commerce-v1/merchant-enable.sql \
+      -c 'do $$begin assert (select count(*)=2 from bifurcate_metering.siren_merchants where enabled); end$$; rollback'
     sql -d "$payment" -f sql/tests/136_siren_periods.sql
+    sql -d "$payment" -f sql/tests/141_siren_self_checkout.sql
   fi
   sql -d "$payment" -c "update payment.siren_schema_revisions set sha256=repeat('0',64)"
   if apply "$payment" payment 2>"$PGHOST/error"; then exit 1; fi
