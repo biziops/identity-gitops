@@ -2,10 +2,6 @@ name: static-release
 on:
   workflow_dispatch:
     inputs:
-      siren_initial_delivery:
-        description: One-time initialization of the two reviewed Siren payment targets
-        type: boolean
-        default: false
       version_tag:
         description: Stable service tag for automatic publication
         type: string
@@ -59,7 +55,7 @@ env:
   CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main' && !inputs.siren_initial_delivery
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {contents: read, actions: read}
@@ -488,40 +484,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ needs.validate.outputs.release-id }}
         run: gh workflow run identity-access-reconcile.yml --repo "$GITHUB_REPOSITORY" --ref main -f release_id="$RELEASE_ID" -f delivery_id="$GITHUB_RUN_ID"
-      - name: Preserve workflow failure evidence
-        if: failure()
-        run: |
-          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        if: failure()
-        with:
-          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
-          path: '${{ runner.temp }}/workflow-failure.json'
-          retention-days: 30
-          if-no-files-found: error
-
-  siren-initial-delivery:
-    if: inputs.siren_initial_delivery && github.repository == 'biziops/identity-gitops' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && !inputs.execute && !inputs.dry_run && inputs.contract == 'contracts/identity-access-domain-payments.yaml'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 14
-    environment: release-executor-identity-access
-    permissions: {contents: read, id-token: write}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {persist-credentials: false}
-      - name: Initialize fixed empty targets under a single-run grant
-        env:
-          KUBE_API_SERVER: ${{ vars.KUBE_API_SERVER }}
-          KUBE_API_CA_PEM: ${{ secrets.KUBE_API_CA_PEM }}
-          SIREN_STRIPE_RESTRICTED_KEY: ${{ secrets.SIREN_STRIPE_RESTRICTED_KEY }}
-          SIREN_STRIPE_SIGNING_SECRET: ${{ secrets.SIREN_STRIPE_SIGNING_SECRET }}
-          SIREN_USAGE_STRIPE_SIGNING_SECRET: ${{ secrets.SIREN_USAGE_STRIPE_SIGNING_SECRET }}
-          SIREN_PAYPAL_CLIENT_ID: ${{ secrets.SIREN_PAYPAL_CLIENT_ID }}
-          SIREN_PAYPAL_CLIENT_SECRET: ${{ secrets.SIREN_PAYPAL_CLIENT_SECRET }}
-        run: |
-          set +x
-          ulimit -c 0
-          python3 -I operations/releases/siren_once.py
       - name: Preserve workflow failure evidence
         if: failure()
         run: |
