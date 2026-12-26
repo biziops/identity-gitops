@@ -180,3 +180,26 @@ def test_product_rollout_keeps_checkout_and_all_other_objects():
     c["env"] = ssa.siren_profile.settings(baseline, "stripe-mandates")
     with pytest.raises(ssa.Rejected):
         ssa.verify_registry_diff(prior, objects)
+
+
+def test_discovery_image_requires_current_checkout_and_exact_environment():
+    import copy
+
+    objects = list(yaml.safe_load_all(SOURCE.read_text()))
+    target = next(obj for obj in objects if object_identity(obj) == ssa.REGISTRY)
+    container = target["spec"]["template"]["spec"]["containers"][0]
+    assert container["image"] == ssa.DISCOVERY_IMAGE
+    baseline, profile = ssa.siren_profile.resolve(container["env"])
+    assert profile == "checkout"
+    discovery = copy.deepcopy(objects)
+    container["image"] = ssa.WALLET_REGISTRY_IMAGE
+    ssa.verify_registry_diff(objects, discovery)
+    ssa.verify_registry_diff(discovery, objects)
+    ssa.verify_registry_diff(discovery, discovery)
+    container["image"] = ssa.PREVIOUS_WALLET_IMAGE
+    with pytest.raises(ssa.Rejected):
+        ssa.verify_registry_diff(objects, discovery)
+    container["image"] = ssa.WALLET_REGISTRY_IMAGE
+    container["env"] = ssa.siren_profile.settings(baseline, "stripe-mandates")
+    with pytest.raises(ssa.Rejected):
+        ssa.verify_registry_diff(objects, discovery)
