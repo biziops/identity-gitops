@@ -28,6 +28,8 @@ def bind_existing(objects, command):
                 raise ValueError()
             if metadata.get('uid') and metadata['uid'] != uid:
                 raise ValueError()
+        except subprocess.TimeoutExpired:
+            raise
         except (OSError, subprocess.SubprocessError, ValueError):
             identity = f"{api}/{item['kind']}/{metadata.get('namespace', '_')}/{metadata['name']}"
             raise ExistingObjectError('existing-only adoption missing or replaced object: ' + identity) from None

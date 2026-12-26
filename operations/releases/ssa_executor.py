@@ -396,8 +396,25 @@ class Executor:
         return annotated
 
     def with_existing_versions(self, objects: list[dict]) -> list[dict]:
+        return [self._read_existing(item) for item in objects]
+
+    def _read_existing(self, item: dict) -> dict:
+        # Selection has no outer retry. Do not re-read previously bound objects.
+        for attempt in range(3):
+            try:
+                return self._bind_once(item)
+            except subprocess.TimeoutExpired:
+                if attempt == 2:
+                    raise
+            except Rejected as error:
+                if attempt == 2 or not transient_failure(None, str(error)):
+                    raise
+            self.sleeper(2 ** attempt)
+        raise AssertionError("unreachable")
+
+    def _bind_once(self, item: dict) -> dict:
         try:
-            return bind_existing(objects, self.command)
+            return bind_existing([item], self.command)[0]
         except ExistingObjectError as error:
             raise Rejected(str(error)) from None
 
@@ -444,8 +461,9 @@ class Executor:
                 argv.append("--dry-run=server")
             argv += ["-f", "-"]
             for attempt in range(3):
-                current = self.with_existing_versions([item])[0] if require_existing else item
                 try:
+                    # A failed read and a failed write consume the same attempt budget.
+                    current = self._bind_once(item) if require_existing else item
                     self.command(argv, json.dumps(current), timeout=120)
                     break
                 except subprocess.TimeoutExpired:
