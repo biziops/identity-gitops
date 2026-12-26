@@ -38,7 +38,11 @@ function source(t, change = {}) {
     if (address === `${issuer}/oauth/token`) {
       seen.token = { form: new URLSearchParams(options.body), authorization: options.headers.Authorization };
       const claims = { iss: issuer, aud: 'pillars', sub: 'u1', exp: Date.now() / 1000 + 300, nonce: seen.nonce, email: 'a@example.org', email_verified: true, name: 'Ann', ...change.claims };
-      return Response.json({ access_token: 'TOKEN', id_token: change.token ? await change.token(claims) : await idToken(claims) });
+      return Response.json({ access_token: change.access ?? 'TOKEN', expires_in: 3600, id_token: change.token ? await change.token(claims) : await idToken(claims) });
+    }
+    if (address.startsWith('https://api.example/')) {
+      seen.service = url;
+      return new Response('served', { status: 200, headers: { 'Set-Cookie': 'theirs=1', 'Cache-Control': 'public' } });
     }
     throw new Error(`unexpected request to ${address}`);
   });
@@ -46,7 +50,7 @@ function source(t, change = {}) {
 }
 
 const jar = (response) => response.headers.getSetCookie().filter((c) => !c.includes('Max-Age=0')).map((c) => c.split(';')[0]).join('; ');
-const get = (path, cookie = '', options = {}) => signIn(options.sites ?? sites).fetch(new Request(`${options.site ?? 'https://pilrs.org'}${path}`, { headers: { Cookie: cookie, ...options.headers }, method: options.method }), options.env ?? env);
+const get = (path, cookie = '', options = {}) => signIn(options.sites ?? sites).fetch(new Request(`${options.site ?? 'https://pilrs.org'}${path}`, { headers: { Cookie: cookie, ...options.headers }, method: options.method, body: options.body }), options.env ?? env);
 
 async function begin(seen, path = '/auth/start?source=re8ch&return_to=/en/account/') {
   const response = await get(path);
@@ -163,9 +167,78 @@ test('nobody signs in on an unknown site or without a key', async (t) => {
   assert.equal((await get('/auth/start', '', { site: 'http://pilrs.org' })).status, 400);
 });
 
+const forwarding = { ...sites, sites: { 'pilrs.org': { ...sites.sites['pilrs.org'], forward: [{ path: '/api/', to: 'https://api.example', source: 're8ch' }, { path: '/list', to: 'https://api.example', source: 'other' }] } } };
+
+test('a service behind the site gets the token, and the browser never does', async (t) => {
+  const seen = source(t);
+  const { state, cookie } = await begin(seen);
+  const back = await get(`/auth/callback/re8ch?code=c&state=${state}`, cookie, { sites: forwarding });
+  assert.ok(back.headers.getSetCookie().every((value) => !value.includes('TOKEN')));
+  assert.match(back.headers.getSetCookie()[2], /^__Host-access=.*HttpOnly; SameSite=Lax; Max-Age=3600$/);
+  const both = jar(back);
+  const [person, access] = both.split('; ');
+  const ask = async (path, cookies, options = {}) => {
+    seen.service = null;
+    const response = await get(path, cookies, { sites: forwarding, ...options });
+    return [response, seen.service?.headers.get('Authorization') ?? null];
+  };
+  const ours = { Origin: 'https://pilrs.org', 'Sec-Fetch-Site': 'same-origin' };
+
+  let [response, token] = await ask('/api/a?b=1', both);
+  assert.equal(token, 'Bearer TOKEN');
+  assert.equal(seen.service.url, 'https://api.example/api/a?b=1');
+  assert.equal(seen.service.headers.get('Cookie'), null);
+  assert.equal(await response.text(), 'served');
+  assert.equal(response.headers.get('Set-Cookie'), null);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+
+  [response, token] = await ask('/api/a', both, { method: 'POST', headers: ours, body: '{"x":1}' });
+  assert.equal(token, 'Bearer TOKEN');
+  assert.equal(await seen.service.text(), '{"x":1}');
+
+  // Another site can neither write nor read as this person.
+  for (const headers of [{}, { Origin: 'https://evil.example' }, { ...ours, 'Sec-Fetch-Site': 'cross-site' }]) {
+    [response] = await ask('/api/a', both, { method: 'POST', headers });
+    assert.equal(response.status, 403);
+    assert.equal(seen.service, null);
+  }
+  for (const headers of [{ Origin: 'https://evil.example' }, { 'Sec-Fetch-Site': 'cross-site' }, { 'Sec-Fetch-Site': 'same-site' }]) {
+    assert.equal((await ask('/api/a', both, { headers }))[1], null);
+  }
+  // Apps that bring their own token keep it, and need no page of this site.
+  assert.equal((await ask('/api/a', both, { method: 'POST', headers: { Authorization: 'Bearer APP' } }))[1], 'Bearer APP');
+  // Another site may ask the service what it allows.
+  [response, token] = await ask('/api/a', both, { method: 'OPTIONS', headers: { Origin: 'https://mirror.example', 'Sec-Fetch-Site': 'cross-site' } });
+  assert.equal(response.status, 200);
+  assert.equal(token, null);
+  const signedIn = async (cookies) => (await (await get('/auth/session', cookies, { sites: forwarding })).json()).user?.subject;
+  assert.equal(await signedIn(both), 'u1');
+  assert.equal(await signedIn(person), undefined);
+  // Each source's token stays with that source's services, and both cookies are needed.
+  assert.equal((await ask('/list', both))[1], null);
+  assert.equal((await ask('/api/a', person))[1], null);
+  assert.equal((await ask('/api/a', access))[1], null);
+  assert.equal((await get('/listing', both, { sites: forwarding })).status, 404);
+
+  const out = await get('/auth/logout', both, { sites: forwarding, method: 'POST', headers: ours });
+  assert.match(out.headers.getSetCookie()[1], /^__Host-access=;.*Max-Age=0/);
+});
+
+test('a token that cannot be kept fails the sign-in instead of half working', async (t) => {
+  for (const access of ['x'.repeat(4000), 'two words', '']) {
+    const seen = source(t, { access });
+    const { state, cookie } = await begin(seen);
+    const response = await get(`/auth/callback/re8ch?code=c&state=${state}`, cookie, { sites: forwarding });
+    assert.match(response.headers.get('Location'), /login=failed$/);
+    assert.equal(jar(response), '');
+    t.mock.restoreAll();
+  }
+});
+
 test('the registry is complete and every site has its route', async () => {
   const settings = JSON.parse((await readFile(new URL('wrangler.jsonc', import.meta.url), 'utf8')).replace(/^\s*\/\/.*$/gm, ''));
-  assert.deepEqual(settings.routes.map((route) => route.pattern).sort(), Object.keys(registry.sites).map((host) => `${host}/auth/*`).sort());
+  assert.deepEqual(settings.routes.map((route) => route.pattern).sort(), Object.entries(registry.sites)
+    .flatMap(([host, { forward = [] }]) => ['/auth/', ...forward.map((rule) => rule.path)].map((path) => `${host}${path}${path.endsWith('/') ? '*' : ''}`)).sort());
   for (const [id, { owner, issuer: address }] of Object.entries(registry.sources)) {
     assert.match(id, /^[a-z0-9-]{1,32}$/);
     assert.ok(owner, id);
@@ -176,5 +249,10 @@ test('the registry is complete and every site has its route', async () => {
     assert.ok(sources[defaultSource], host);
     for (const [id, { clientId }] of Object.entries(sources)) assert.ok(registry.sources[id] && clientId, `${host} ${id}`);
     assert.equal(site.defaultSource, defaultSource);
+    for (const { path, to, source } of site.forward ?? []) {
+      assert.ok(path.startsWith('/') && path.length > 1 && !path.startsWith('/auth/'), `${host} ${path}`);
+      assert.equal(to, new URL(to).origin);
+      assert.ok(to.startsWith('https://') && sources[source], `${host} ${path}`);
+    }
   }
 });

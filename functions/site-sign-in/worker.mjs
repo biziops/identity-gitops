@@ -1,11 +1,13 @@
 // Sign-in for product sites, on each site's own domain. The browser never sees a
-// token: this Worker talks to the identity source and keeps only who signed in,
-// sealed in a cookie for that host. Every sign-in names its source. sites.json
+// token: this Worker talks to the identity source and keeps who signed in, sealed in
+// a cookie for that host. A site that names a service to forward to also keeps the
+// access token there, sealed the same way, and only that service receives it. Every sign-in names its source. sites.json
 // says which sites exist, which sources each one offers and who owns a source.
 import registry from './sites.json' with { type: 'json' };
 
 const attemptCookie = '__Host-sign-in';
 const sessionCookie = '__Host-session';
+const accessCookie = '__Host-access';
 const attemptSeconds = 600;
 const sessionSeconds = 12 * 3600;
 const clockSkew = 60;
@@ -28,7 +30,7 @@ export function siteConfig({ sources, sites }, env, host) {
     const key = fromBase64url(env.AUTH_COOKIE_KEY);
     if (key.length !== 32) return null;
     return {
-      host, origin: `https://${host}`, key, defaultSource: site.defaultSource,
+      host, origin: `https://${host}`, key, defaultSource: site.defaultSource, forward: site.forward ?? [],
       sources: Object.fromEntries(Object.entries(site.clients)
         .map(([id, clientId]) => [id, { issuer: sources[id].issuer, clientId, secret: own(secrets, id) }])),
     };
@@ -176,20 +178,71 @@ async function callback(config, request, url, id) {
       source: id, issuer: source.issuer, subject: claims.sub, name: text(claims.name),
       email: claims.email_verified === true ? text(claims.email) : null, exp: now() + sessionSeconds,
     };
-    return answer(302, null, { location: config.origin + attempt.back, cookies: [forget, cookie(sessionCookie, await seal(config, sessionCookie, session), sessionSeconds)] });
+    const cookies = [forget, cookie(sessionCookie, await seal(config, sessionCookie, session), sessionSeconds)];
+    if (config.forward.some((rule) => rule.source === id)) cookies.push(await accessTokenCookie(config, id, session, token));
+    return answer(302, null, { location: config.origin + attempt.back, cookies });
   } catch (error) {
     console.error('sign-in failed', id, error.message);
     return answer(302, null, { location: failed(config, attempt.back), cookies: [forget] });
   }
 }
 
+async function accessTokenCookie(config, id, { issuer, subject }, token) {
+  const seconds = Math.min(Number(token.expires_in) || 0, sessionSeconds);
+  if (typeof token.access_token !== 'string' || !/^[\x21-\x7e]+$/.test(token.access_token) || seconds <= 0) throw new Error('no usable access token');
+  const value = cookie(accessCookie, await seal(config, accessCookie, { source: id, issuer, subject, token: token.access_token, exp: now() + seconds }), seconds);
+  // Browsers drop a larger cookie without a word.
+  if (value.length > 4096) throw new Error('the access token does not fit in a cookie');
+  return value;
+}
+
+// A source that was removed or replaced no longer vouches for anyone.
+async function vouched(config, purpose, request) {
+  const value = await unseal(config, purpose, request);
+  return value && own(config.sources, value.source)?.issuer === value.issuer ? value : null;
+}
+
+// Passes a request on to the service behind this site. The person's token goes along only
+// when a page of this site asked, and only to a service of the source that issued it.
+// A caller that brings its own token keeps it.
+async function forward(config, request, url, rule) {
+  const headers = new Headers(request.headers);
+  headers.delete('Cookie');
+  // A preflight carries nobody's identity; the service answers it for the pages that it allows.
+  if (!headers.has('Authorization') && request.method !== 'OPTIONS') {
+    const reading = ['GET', 'HEAD'].includes(request.method);
+    const from = request.headers.get('Origin');
+    const site = request.headers.get('Sec-Fetch-Site');
+    const ours = (from ? from === config.origin : reading) && (!site || site === 'same-origin' || (reading && site === 'none'));
+    if (!reading && !ours) return answer(403, { error: 'wrong_origin' });
+    const [person, access] = await Promise.all([vouched(config, sessionCookie, request), vouched(config, accessCookie, request)]);
+    if (ours && person && access?.source === rule.source && person.source === access.source && person.subject === access.subject) {
+      headers.set('Authorization', `Bearer ${access.token}`);
+    }
+  }
+  let response;
+  try {
+    response = await fetch(new Request(rule.to + url.pathname + url.search, { method: request.method, headers, body: request.body, redirect: 'manual', ...(request.body && { duplex: 'half' }) }));
+  } catch (error) {
+    console.error('the service did not answer', rule.to, error.message);
+    return answer(502, { error: 'service_unavailable' });
+  }
+  const passed = new Response(response.body, response);
+  passed.headers.delete('Set-Cookie');
+  if (headers.has('Authorization')) passed.headers.set('Cache-Control', 'private, no-store');
+  return passed;
+}
+
 async function session(config, request) {
-  const value = await unseal(config, sessionCookie, request);
-  // A source that was removed or replaced no longer vouches for anyone.
-  const valid = value && own(config.sources, value.source)?.issuer === value.issuer;
+  let value = await vouched(config, sessionCookie, request);
+  // Where a service needs the token, nobody is signed in without it: the page then starts again.
+  if (value && config.forward.some((rule) => rule.source === value.source)) {
+    const access = await vouched(config, accessCookie, request);
+    if (access?.source !== value.source || access.subject !== value.subject) value = null;
+  }
   return answer(200, {
     sources: Object.keys(config.sources), defaultSource: config.defaultSource,
-    user: valid ? { source: value.source, subject: value.subject, name: value.name, email: value.email } : null,
+    user: value ? { source: value.source, subject: value.subject, name: value.name, email: value.email } : null,
   });
 }
 
@@ -197,17 +250,19 @@ export const signIn = (sites) => ({
   async fetch(request, env) {
     const url = new URL(request.url);
     const returning = /^\/auth\/callback\/([a-z0-9-]{1,32})$/.exec(url.pathname);
-    if (!returning && !['/auth/start', '/auth/session', '/auth/logout'].includes(url.pathname)) return answer(404, { error: 'not_found' });
+    const rule = own(sites.sites, url.host)?.forward?.find(({ path }) => (path.endsWith('/') ? url.pathname.startsWith(path) : url.pathname === path));
+    if (!rule && !returning && !['/auth/start', '/auth/session', '/auth/logout'].includes(url.pathname)) return answer(404, { error: 'not_found' });
     if (url.protocol !== 'https:') return answer(400, { error: 'https_required' });
     const config = siteConfig(sites, env, url.host);
     if (!config) return answer(503, { error: 'sign_in_not_configured' });
+    if (rule) return forward(config, request, url, rule);
     const method = url.pathname === '/auth/logout' ? 'POST' : 'GET';
     if (request.method !== method) return answer(405, { error: 'method_not_allowed' });
     if (returning) return callback(config, request, url, returning[1]);
     if (url.pathname === '/auth/start') return start(config, url);
     if (url.pathname === '/auth/session') return session(config, request);
     if (request.headers.get('Origin') !== config.origin) return answer(403, { error: 'wrong_origin' });
-    return answer(204, null, { cookies: [cookie(sessionCookie, '', 0)] });
+    return answer(204, null, { cookies: [cookie(sessionCookie, '', 0), cookie(accessCookie, '', 0)] });
   },
 });
 

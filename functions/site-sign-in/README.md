@@ -15,12 +15,25 @@ A person is identified by source and subject together, never by email address.
 A session lasts 12 hours and is sealed in a cookie, so it cannot be ended for one
 person; a new `AUTH_COOKIE_KEY` ends all sessions on all sites.
 
+## Services behind a site
+
+A site can list `forward` rules: `{"path": "/hive/", "to": "https://service.example", "source": "re8ch"}`.
+Requests under that path go to the same path of the service. When a page of the
+site asks and the person signed in with that source, the Worker adds their access
+token. A caller that sends its own `Authorization` keeps it. The service then
+decides, as it does for any other caller.
+
+For such a site the access token is kept too, sealed in a second cookie, so it
+never reaches the page or another source's service. It is not renewed: when it
+expires, `/auth/session` names nobody any more and the page starts signing in again. A service
+that belongs to a customer should get its token from the browser directly, not here.
+
 ## Registry
 
 [`sites.json`](sites.json) lists the `sources` (with their `owner` organization
 and issuer) and the `sites` (with the client ID each source gave them, and the
 default source). To add a site: register its callback address with the source, add
-the site here and add its route in [`wrangler.jsonc`](wrangler.jsonc). The issuer
+the site here and add its routes in [`wrangler.jsonc`](wrangler.jsonc). The issuer
 must support OpenID Connect discovery and be reachable from the internet.
 
 Only RE8CH is an owner today. Before an outside owner is added, sessions must be
