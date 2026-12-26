@@ -21,7 +21,7 @@ class Batch(unittest.TestCase):
                     request("POST", "/v1/products", {}, "id")
 
     @patch("register.client")
-    @patch("stripe_live.ensure_product")
+    @patch("register.pinned_stripe")
     def test_conflict_before_first_write(self, ensure, client):
         ensure.side_effect = [{"state":"missing"}, {"state":"missing"}, RuntimeError()]
         with self.assertRaises(RuntimeError):
@@ -35,3 +35,19 @@ class Batch(unittest.TestCase):
         with self.assertRaises(ValueError):
             register.client("paypal", True)
         self.assertEqual(exchange.call_count, 1)
+
+    def test_registered_stripe_products_are_read_only(self):
+        from unittest.mock import Mock
+        self.assertEqual(set(register.PRODUCTS), set(register.STRIPE_PRICES))
+        for key, (product, price) in register.STRIPE_PRICES.items():
+            row = dict(id=price, product=product, unit_amount=500, currency="usd",
+                       type="one_time", active=True, livemode=True)
+            request = Mock(return_value=row)
+            self.assertEqual(register.pinned_stripe(request, key, "", True)["id"], product)
+            request.assert_called_once_with("GET", "/v1/prices/" + price)
+            for bad in [None, dict(row, unit_amount=900), dict(row, type="recurring"),
+                        dict(row, product="other"), dict(row, livemode=False)]:
+                request.return_value = bad
+                with self.assertRaises(RuntimeError):
+                    register.pinned_stripe(request, key, "", True)
+            self.assertTrue(all(c.args[0] == "GET" for c in request.call_args_list))
