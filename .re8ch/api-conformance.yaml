@@ -29,7 +29,7 @@ targets:
   schemaPath: functions/payment-registry-api/openapi.yaml
   baseUrl: https://api.re8ch.com/payment
   schemaUrl: https://api.re8ch.com/payment/v1/openapi.yaml
-  schemaSha256: 816dfda10298d748d0e8ce76098120b9b8a0f5c375a421f94ea47a617d57ca20
+  schemaSha256: 62f4ac27de0a7dbb62af75235708b45523b07aa05cecef5393718e55b60281b7
   readOperationIds:
   - paymentHealth
   - paymentReady
@@ -51,7 +51,7 @@ targets:
   schemaPath: functions/commerce-api/openapi.yaml
   baseUrl: https://api.re8ch.com/commerce
   schemaUrl: https://api.re8ch.com/commerce/v1/openapi.yaml
-  schemaSha256: 12289d7a9d23de71ca2223edf0b37979dfb97615a9240526a429b85b889e48e2
+  schemaSha256: 49ce9dac7ac535430725e3dd6d2feb85b1da0ffc9d0ef4e661f447db1bfa7316
   readOperationIds:
   - commerceHealth
   - commerceReady

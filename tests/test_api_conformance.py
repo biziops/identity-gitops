@@ -1,10 +1,12 @@
 """Contract drift and incomplete execution claims must fail closed."""
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
 import shutil
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('api_conformance', ROOT / 'operations/api/conformance.py')
@@ -77,3 +79,13 @@ def test_scoped_receipts_are_not_peer_service_evidence():
     assert conformance.verify(receipts=receipts(), service='identity-session')['runtimeCompleteness'] == 'scoped receipts complete'
     with pytest.raises(ValueError):
         conformance.verify(receipts=receipts(), service='commerce')
+
+
+@pytest.mark.parametrize('name', ['payment-credits', 'commerce'])
+def test_payment_target_schema_matches_owned_contract(name):
+    targets = yaml.safe_load((ROOT / '.re8ch/api-conformance.yaml').read_text())['targets']
+    target, = (t for t in targets if t['name'] == name)
+    contracts = json.loads((ROOT / 'api/contracts.json').read_text())['contracts']
+    contract, = (c for c in contracts if c['id'] == name)
+    assert target['schemaPath'] == contract['source']
+    assert target['schemaSha256'] == hashlib.sha256((ROOT / contract['source']).read_bytes()).hexdigest()
