@@ -1626,6 +1626,77 @@
           }
         }
       }
+    },
+    "/v1/sandbox/topup-channels": {
+      "get": {
+        "operationId": "listSandboxTopupChannels",
+        "description": "Discover the test checkout. Check eligibility with Commerce before displaying a payment action.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Tenant"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sandbox checkout links for the bound payer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "channel",
+                          "sandbox",
+                          "discovery",
+                          "checkout"
+                        ],
+                        "properties": {
+                          "channel": {
+                            "type": "string",
+                            "enum": [
+                              "usdt_tron_nile"
+                            ]
+                          },
+                          "sandbox": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "discovery": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "checkout": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {

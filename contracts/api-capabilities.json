@@ -822,6 +822,16 @@
       "evidence": []
     },
     {
+      "key": "payment-credits:listSandboxTopupChannels",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
       "key": "commerce:commerceHealth",
       "requires": [
         "schema",

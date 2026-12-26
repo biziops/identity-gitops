@@ -316,7 +316,7 @@
     {
       "id": "payment-credits",
       "source": "functions/payment-registry-api/openapi.yaml",
-      "sha256": "816dfda10298d748d0e8ce76098120b9b8a0f5c375a421f94ea47a617d57ca20",
+      "sha256": "62f4ac27de0a7dbb62af75235708b45523b07aa05cecef5393718e55b60281b7",
       "owner": "billing",
       "server": "https://api.re8ch.com/payment",
       "operations": [
@@ -444,9 +444,14 @@
           "method": "POST",
           "path": "/v1/credits/service-quotes",
           "operationId": "createCreditServiceQuote"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/sandbox/topup-channels",
+          "operationId": "listSandboxTopupChannels"
         }
       ],
-      "projectionSha256": "d2b221446d6e2ecce8cf763bdeaa41a6d8315f84ad85ac66364a1e036759d6fd"
+      "projectionSha256": "c2ad30ce0d2d1978bb6ed1150f1b5e7e07d53b090b1f9dc14acb7e8afd269150"
     },
     {
       "id": "commerce",
