@@ -1398,6 +1398,58 @@
       "evidence": []
     },
     {
+      "key": "commerce:listNileChannels",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:getNileCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:createNileTopup",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:getNileTopup",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:submitNileReceipt",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
       "key": "native-ledger:bifurcate_measurement_record",
       "requires": [
         "schema",
