@@ -414,3 +414,14 @@ theorem self_use_preserves_duration_without_sale (payer provider : String) (seco
   simp [closeSelfUse]
 
 end Biziops.Billing.SelfUse
+
+namespace Biziops.Billing.RootCost
+
+def rootDue (paid target : Nat) := target - paid
+
+theorem root_cost_conservation (paid target : Nat) (h : paid ≤ target) :
+    paid + rootDue paid target = target ∧ rootDue target target = 0 := by
+  unfold rootDue
+  omega
+
+end Biziops.Billing.RootCost
