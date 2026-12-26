@@ -32,6 +32,8 @@ sql -v installer=installer -f session.sql
 export PGOPTIONS='-c role=installer'
 sql -f identity.sql
 sql -f billing.sql
+PGOPTIONS= createdb -T postgres probe_test
+sql -d probe_test -f tests/credit_probe.sql
 if sql -f billing.sql 2>/dev/null; then exit 1; fi
 unset PGOPTIONS
 sql -f tests/check.sql

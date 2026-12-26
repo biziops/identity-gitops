@@ -84,3 +84,20 @@ The two permanently inactive internal units HC_FXA and HC_FXB are barred from
 quotes with other units. The existing HOTCHECK pool prohibition remains intact.
 The operator recovers interrupted test balances under the financial lock.
 There is no cash conversion. Postings and reconciliation evidence remain in PG.
+
+## Non-cash validation in the admin organization
+
+Use the audited Billing operator session as re8ch_billing_owner in re8ch_billing.
+No application role or public endpoint is granted. Use a fresh UUID for a new
+authorized batch and retain it for retries. Run psql with -X, -v run_id=UUID
+and -f operations/live/credit_probe.sql. The default pair commits a 10 CREDITS
+adjustment and its reversal atomically. Both remain in the journal. No
+payment, revenue or provider callback is created.
+
+Only for a separately authorized spendable grant, pass -v action=grant.
+This makes 10 real transferable Credits available to admin. Repeat the same
+UUID with -v action=reverse to return the full amount from available funds.
+If funds were spent or reserved, reconcile them before reversal. Do not issue
+a replacement batch to fund a reversal. Replaying a reversed grant cannot
+reopen it. Reconcile both source references under credit-validation:UUID:admin:
+and verify both transfers with billing.gnc_transfer_valid.
