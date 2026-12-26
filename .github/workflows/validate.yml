@@ -50,6 +50,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y elan
           elan toolchain install leanprover/lean4:v4.19.0
           python3 formal/assurance/check.py
+      - name: Verify the sign-in program of the product sites
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- functions/site-sign-in/ .github/workflows/validate.yml; then exit 0; fi
+          node --test functions/site-sign-in/*.test.mjs
       - id: delta
         if: github.event_name != 'pull_request'
         env:

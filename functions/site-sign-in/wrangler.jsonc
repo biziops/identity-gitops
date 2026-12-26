@@ -1,0 +1,9 @@
+{
+  "name": "biziops-site-sign-in",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-12",
+  "workers_dev": false,
+  "preview_urls": false,
+  // One route per site in sites.json. AUTH_COOKIE_KEY is a secret, see README.md.
+  "routes": [{ "pattern": "pilrs.org/auth/*", "zone_name": "pilrs.org" }]
+}
