@@ -25,7 +25,7 @@ decides, as it does for any other caller.
 
 For such a site the access token is kept too, sealed in a second cookie, so it
 never reaches the page or another source's service. It is not renewed: when it
-expires, requests go on without it and the page starts signing in again. A service
+expires, `/auth/session` names nobody any more and the page starts signing in again. A service
 that belongs to a customer should get its token from the browser directly, not here.
 
 ## Registry

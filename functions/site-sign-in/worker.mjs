@@ -208,7 +208,8 @@ async function vouched(config, purpose, request) {
 async function forward(config, request, url, rule) {
   const headers = new Headers(request.headers);
   headers.delete('Cookie');
-  if (!headers.has('Authorization')) {
+  // A preflight carries nobody's identity; the service answers it for the pages that it allows.
+  if (!headers.has('Authorization') && request.method !== 'OPTIONS') {
     const reading = ['GET', 'HEAD'].includes(request.method);
     const from = request.headers.get('Origin');
     const site = request.headers.get('Sec-Fetch-Site');
@@ -233,7 +234,12 @@ async function forward(config, request, url, rule) {
 }
 
 async function session(config, request) {
-  const value = await vouched(config, sessionCookie, request);
+  let value = await vouched(config, sessionCookie, request);
+  // Where a service needs the token, nobody is signed in without it: the page then starts again.
+  if (value && config.forward.some((rule) => rule.source === value.source)) {
+    const access = await vouched(config, accessCookie, request);
+    if (access?.source !== value.source || access.subject !== value.subject) value = null;
+  }
   return answer(200, {
     sources: Object.keys(config.sources), defaultSource: config.defaultSource,
     user: value ? { source: value.source, subject: value.subject, name: value.name, email: value.email } : null,

@@ -207,6 +207,13 @@ test('a service behind the site gets the token, and the browser never does', asy
   }
   // Apps that bring their own token keep it, and need no page of this site.
   assert.equal((await ask('/api/a', both, { method: 'POST', headers: { Authorization: 'Bearer APP' } }))[1], 'Bearer APP');
+  // Another site may ask the service what it allows.
+  [response, token] = await ask('/api/a', both, { method: 'OPTIONS', headers: { Origin: 'https://mirror.example', 'Sec-Fetch-Site': 'cross-site' } });
+  assert.equal(response.status, 200);
+  assert.equal(token, null);
+  const signedIn = async (cookies) => (await (await get('/auth/session', cookies, { sites: forwarding })).json()).user?.subject;
+  assert.equal(await signedIn(both), 'u1');
+  assert.equal(await signedIn(person), undefined);
   // Each source's token stays with that source's services, and both cookies are needed.
   assert.equal((await ask('/list', both))[1], null);
   assert.equal((await ask('/api/a', person))[1], null);
