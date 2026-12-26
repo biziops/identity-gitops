@@ -396,11 +396,13 @@ class Executor:
         return annotated
 
     def with_existing_versions(self, objects: list[dict]) -> list[dict]:
+        return [self._read_existing(item) for item in objects]
+
+    def _read_existing(self, item: dict) -> dict:
+        # Selection has no outer retry. Do not re-read previously bound objects.
         for attempt in range(3):
             try:
-                return bind_existing(objects, self.command)
-            except ExistingObjectError as error:
-                raise Rejected(str(error)) from None
+                return self._bind_once(item)
             except subprocess.TimeoutExpired:
                 if attempt == 2:
                     raise
@@ -408,7 +410,13 @@ class Executor:
                 if attempt == 2 or not transient_failure(None, str(error)):
                     raise
             self.sleeper(2 ** attempt)
-        raise AssertionError("bounded existing-object read retry exhausted")
+        raise AssertionError("unreachable")
+
+    def _bind_once(self, item: dict) -> dict:
+        try:
+            return bind_existing([item], self.command)[0]
+        except ExistingObjectError as error:
+            raise Rejected(str(error)) from None
 
     def retry_failed_oauth(self, item, manager):
         """Expire the terminal pre-patch Job only. Kubernetes cannot restart it in place."""
@@ -454,12 +462,8 @@ class Executor:
             argv += ["-f", "-"]
             for attempt in range(3):
                 try:
-                    # Existing-object adoption is a read-before-write guard. A
-                    # transient API transport failure during that read is just
-                    # as retryable as one during the following SSA request.
-                    # Keep both inside the same bounded retry envelope; UID and
-                    # resourceVersion are refreshed on every attempt.
-                    current = self.with_existing_versions([item])[0] if require_existing else item
+                    # A failed read and a failed write consume the same attempt budget.
+                    current = self._bind_once(item) if require_existing else item
                     self.command(argv, json.dumps(current), timeout=120)
                     break
                 except subprocess.TimeoutExpired:

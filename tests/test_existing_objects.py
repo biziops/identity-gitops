@@ -169,3 +169,43 @@ def test_rollback_rejects_objects_outside_initial_adoption_snapshot(tmp_path):
         executor.Executor(runner=runner, now=lambda: NOW).rollback(
             previous, manifest, [], value, op, "re8ch-release/demo", store, "health failed")
     assert runner.reads == runner.applies == runner.writes == 0
+
+
+@pytest.mark.parametrize("phase", ["select", "dry-run", "write"])
+@pytest.mark.parametrize("fault", ["timeout", "tls", "forbidden"])
+def test_adoption_read_budget(phase, fault):
+    calls, sleeps = [], []
+
+    def runner(argv, **kwargs):
+        calls.append(argv[:2])
+        if fault == "timeout":
+            raise subprocess.TimeoutExpired(argv, 60)
+        message = "TLS handshake timeout" if fault == "tls" else "Forbidden"
+        return subprocess.CompletedProcess(argv, 1, "", message)
+
+    obj = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "sample"}}
+    client = executor.Executor(runner=runner, sleeper=sleeps.append)
+    with pytest.raises(subprocess.TimeoutExpired if fault == "timeout" else executor.Rejected):
+        if phase == "select":
+            client.with_existing_versions([obj])
+        else:
+            client.apply([obj], "test", phase == "dry-run", require_existing=True)
+    assert calls == [["kubectl", "get"]] * (1 if fault == "forbidden" else 3)
+    assert sleeps == ([] if fault == "forbidden" else [1, 2])
+
+
+def test_read_and_apply_share_one_budget():
+    calls, sleeps = [], []
+
+    def runner(argv, **kwargs):
+        calls.append(argv[1])
+        if argv[1] == "get" and len(calls) != 1:
+            return subprocess.CompletedProcess(argv, 0, "original-uid 17", "")
+        raise subprocess.TimeoutExpired(argv, 60)
+
+    client = executor.Executor(runner=runner, sleeper=sleeps.append)
+    obj = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "sample"}}
+    with pytest.raises(subprocess.TimeoutExpired):
+        client.apply([obj], "test", False, require_existing=True)
+    assert calls == ["get", "get", "apply", "get", "apply"]
+    assert sleeps == [1, 2]
