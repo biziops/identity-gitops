@@ -403,3 +403,14 @@ theorem consumer_admission_scope {actor owner tenant organization plan revision 
   exact ⟨ha.symm, ht ▸ hm, hp.symm, hx, by omega⟩
 
 end Biziops.Billing.Siren
+
+namespace Biziops.Billing.SelfUse
+
+def closeSelfUse (payer provider : String) (seconds : Nat) : Option (Nat × Nat × Nat) :=
+  if payer = provider then some (seconds, 0, 0) else none
+
+theorem self_use_preserves_duration_without_sale (payer provider : String) (seconds : Nat) :
+    closeSelfUse payer provider seconds = some (seconds, 0, 0) ↔ payer = provider := by
+  simp [closeSelfUse]
+
+end Biziops.Billing.SelfUse

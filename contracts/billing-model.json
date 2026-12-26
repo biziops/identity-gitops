@@ -5,7 +5,7 @@
   "normativeContract": "contracts/billing-model.md",
   "compiler": "leanprover/lean4:v4.19.0",
   "modelSources": {
-    "formal/billing/Structure.lean": "a05fc8127502e9394f8351efdebbee689298d6e99d53c2ac7e624be4ec3e49f3"
+    "formal/billing/Structure.lean": "c161678842c3fdc5b90027e3fa934f6f3d6123801a9030f76a8324bd6328f3f8"
   },
   "structuralSourcePatterns": [
     "functions/payment-registry-api/billing_credits.go",
@@ -17,7 +17,8 @@
     "functions/commerce-api/catalog.go",
     "operations/migrations/catalog-public-v1/migration.sql",
     "operations/migrations/siren-observer-v1/tariff.sql",
-    "operations/migrations/eighti-services-v1/tariff.sql"
+    "operations/migrations/eighti-services-v1/tariff.sql",
+    "operations/migrations/ledger-self-use-v1/close.sql"
   ],
   "structuralSources": {
     "sql/048_billing_credit_settlement.sql": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301",
@@ -94,7 +95,8 @@
     "sql/140_identity_resource_tree.sql": "092760ff36b2df88b741dcc2692261e0107957d891934e9d8f104c8a9ccd768e",
     "sql/141_siren_self_checkout.sql": "60df3d2d67741101df456e25172c39e334b4d5a98b1e87b32dd6915f1d8f282b",
     "sql/142_siren_prepaid_discovery.sql": "24314bde06991e7ad8b1c92b1c967f08995e49935810d2fde06c11df421a0b37",
-    "sql/143_product_wallet.sql": "50b9d45e49fb31ea4d9ce2b638a97ba609b45784a637ca349d862766a302a0dd"
+    "sql/143_product_wallet.sql": "50b9d45e49fb31ea4d9ce2b638a97ba609b45784a637ca349d862766a302a0dd",
+    "operations/migrations/ledger-self-use-v1/close.sql": "df1f2c0e4d41479062c452757f8d744a5e8a1a67f98f0be419122ce6258b87b8"
   },
   "invariants": [
     {
@@ -328,7 +330,9 @@
         "RevenueSplit",
         "allocateRevenue",
         "computed_revenue_split_conserved",
-        "revenue_legs_bounded"
+        "revenue_legs_bounded",
+        "closeSelfUse",
+        "self_use_preserves_duration_without_sale"
       ],
       "implementationSources": [
         "sql/059_billing_catalog_marketplace.sql",
@@ -338,7 +342,8 @@
         "sql/079_billing_exact_credit_rationals.sql",
         "sql/080_billing_pool_treasury.sql",
         "sql/081_billing_gnucash_schema.sql",
-        "sql/082_billing_gnucash_cutover.sql"
+        "sql/082_billing_gnucash_cutover.sql",
+        "operations/migrations/ledger-self-use-v1/close.sql"
       ],
       "implementationStatus": "refinement-required",
       "requiredEvidence": [
@@ -346,7 +351,8 @@
         "basis-point floor and 0..10000 bounds",
         "positive-only posting legs",
         "allocation sum equals charge",
-        "repeat settlement yields no extra allocations"
+        "repeat settlement yields no extra allocations",
+        "historical Ledger self-use binds the same organization wallet and exact duration without charge or revenue"
       ]
     }
   ],
