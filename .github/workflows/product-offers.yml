@@ -1,0 +1,53 @@
+name: Live product catalog
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Register unpriced products only after seller approval
+        type: choice
+        options: [inspect, register]
+        default: inspect
+      provider:
+        type: choice
+        description: Live merchant catalog
+        options: [both, stripe, paypal]
+        default: both
+permissions:
+  contents: read
+concurrency:
+  group: live-product-catalog
+  cancel-in-progress: false
+jobs:
+  catalog:
+    if: github.repository == 'biziops/identity-gitops' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: release-executor-identity-access
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: operations/product-offers
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - id: tests
+        run: python3 -B -m unittest discover
+      - name: Stripe catalog
+        if: inputs.provider != 'paypal'
+        env:
+          STRIPE_KEY: ${{ secrets.SIREN_STRIPE_RESTRICTED_KEY }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          args=()
+          if [[ "$ACTION" == register ]]; then args+=(--register); fi
+          python3 -B register.py stripe "${args[@]}"
+      - name: PayPal catalog
+        if: always() && !cancelled() && inputs.provider != 'stripe' && steps.tests.outcome == 'success'
+        env:
+          PP_CLIENT: ${{ secrets.SIREN_PAYPAL_CLIENT_ID }}
+          PP_SECRET: ${{ secrets.SIREN_PAYPAL_CLIENT_SECRET }}
+          PP_APP: ${{ secrets.SIREN_PAYPAL_APP_ID }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          args=()
+          if [[ "$ACTION" == register ]]; then args+=(--register); fi
+          python3 -B register.py paypal "${args[@]}"
