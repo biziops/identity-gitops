@@ -36,6 +36,7 @@ PGOPTIONS= createdb -T postgres probe_test
 sql -d probe_test -f tests/credit_probe.sql
 if sql -f billing.sql 2>/dev/null; then exit 1; fi
 unset PGOPTIONS
+sql -f tests/service_loops.sql
 sql -f tests/check.sql
 PGOPTIONS="-c role=installer" sql -f self_service.sql
 sql -f tests/self_service.sql
