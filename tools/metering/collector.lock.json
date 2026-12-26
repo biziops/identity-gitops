@@ -1,7 +1,7 @@
 {
   "repository": "biziops/bifurcate",
-  "version": "0.4.4",
-  "wheel": "bifurcate_collector-0.4.4-py3-none-any.whl",
-  "sha256": "76b01c885d2548f65194ccf9ebe903d00fa55fce668f30314a3721fd027a3f52",
-  "module_sha256": "3da3b1256ea88c4d5534c1a3eb5ef342ff30e34f67e8039f924723b392d9d583"
+  "version": "0.6.0",
+  "wheel": "bifurcate_collector-0.6.0-py3-none-any.whl",
+  "sha256": "81ff5531a4417a7ab8d319a6df95d6d88c8649b753af04de4f120f9f1164797a",
+  "module_sha256": "b9b64f21f6ec41e05169b0d34dbd2c1f2bb3edfa2e047967f9cbda8f4ecd1eb5"
 }

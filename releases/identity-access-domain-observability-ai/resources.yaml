@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/instance: birfucate-metering
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: birfucate-metering
-    app.kubernetes.io/version: 0.4.4
+    app.kubernetes.io/version: 0.6.0
   name: birfucate-metering
   namespace: observability-ai
 spec:
@@ -20,13 +20,13 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/collector: 3da3b1256ea88c4d5534c1a3eb5ef342ff30e34f67e8039f924723b392d9d583
+        checksum/collector: b9b64f21f6ec41e05169b0d34dbd2c1f2bb3edfa2e047967f9cbda8f4ecd1eb5
         checksum/config: 537ba58bed3677cc0ead9a79b07164d2a27e3768dbab98059029463d764b2133
       labels:
         app.kubernetes.io/instance: birfucate-metering
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: birfucate-metering
-        app.kubernetes.io/version: 0.4.4
+        app.kubernetes.io/version: 0.6.0
     spec:
       affinity: {}
       automountServiceAccountToken: false
@@ -215,18 +215,19 @@ apiVersion: v1
 data:
   collector.py: "#!/usr/bin/env python3\n\"\"\"Prometheus-backed Occupancy and Bifurcation\
     \ usage collector.\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\n\
-    from http.client import HTTPException\nfrom decimal import Decimal, InvalidOperation,\
-    \ localcontext\nfrom datetime import datetime, timezone\nimport json\nimport math\n\
-    import os\nimport re\nimport sqlite3\nimport threading\nimport time\nimport urllib.error\n\
-    import urllib.parse\nimport urllib.request\nfrom http.server import BaseHTTPRequestHandler,\
-    \ ThreadingHTTPServer\nfrom pathlib import Path\nfrom typing import Any\n\nCONFIG_PATH\
-    \ = Path(os.getenv(\"BIRFUCATE_CONFIG\", \"/etc/birfucate/config.json\"))\nOUTBOX_PATH\
-    \ = Path(os.getenv(\"BIRFUCATE_OUTBOX\", \"/var/lib/birfucate/outbox.db\"))\n\
-    USAGE_TOKEN_PATH = Path(os.getenv(\"BIRFUCATE_USAGE_TOKEN_PATH\", \"/var/run/secrets/re8ch-usage/token\"\
-    ))\nLOCK = threading.Lock()\nMETRICS: dict[tuple[str, tuple[tuple[str, str], ...]],\
-    \ float] = {}\nREADY = False\nLAST_SUCCESS = 0.0\nBROWSER_METRICS = frozenset({\n\
-    \    \"birfucate_occupancy_current\",\n    \"birfucate_occupancy_units_total\"\
-    ,\n    \"birfucate_usage_total\",\n    \"birfucate_bifurcation_occurrences_total\"\
+    from http.client import HTTPConnection, HTTPException, HTTPSConnection\nfrom decimal\
+    \ import Decimal, InvalidOperation, localcontext\nfrom datetime import datetime,\
+    \ timezone\nimport json\nimport math\nimport os\nimport re\nimport sqlite3\nimport\
+    \ ssl\nimport threading\nimport time\nimport urllib.error\nimport urllib.parse\n\
+    import urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
+    from pathlib import Path\nfrom typing import Any\n\nCONFIG_PATH = Path(os.getenv(\"\
+    BIRFUCATE_CONFIG\", \"/etc/birfucate/config.json\"))\nOUTBOX_PATH = Path(os.getenv(\"\
+    BIRFUCATE_OUTBOX\", \"/var/lib/birfucate/outbox.db\"))\nUSAGE_TOKEN_PATH = Path(os.getenv(\"\
+    BIRFUCATE_USAGE_TOKEN_PATH\", \"/var/run/secrets/re8ch-usage/token\"))\nLOCK =\
+    \ threading.Lock()\nMETRICS: dict[tuple[str, tuple[tuple[str, str], ...]], float]\
+    \ = {}\nREADY = False\nLAST_SUCCESS = 0.0\nBROWSER_METRICS = frozenset({\n   \
+    \ \"birfucate_occupancy_current\",\n    \"birfucate_occupancy_units_total\",\n\
+    \    \"birfucate_usage_total\",\n    \"birfucate_bifurcation_occurrences_total\"\
     ,\n    \"birfucate_bifurcation_intensity\",\n    \"birfucate_bifurcation_fanout\"\
     ,\n    \"birfucate_bifurcation_score_total\",\n    \"birfucate_metered_cost_total\"\
     ,\n    \"birfucate_tenant_cost_total\",\n    \"birfucate_unallocated_cost_total\"\
@@ -657,9 +658,136 @@ data:
     }', 404, \"application/json\"\n        self.send_response(status); self.send_header(\"\
     Content-Type\", content_type); self.send_header(\"Content-Length\", str(len(body)));\
     \ self.end_headers(); self.wfile.write(body)\n\n    def log_message(self, fmt:\
-    \ str, *args: Any) -> None:\n        return\n\n\ndef loop(config: dict[str, Any],\
-    \ outbox: Outbox) -> None:\n    global READY, LAST_SUCCESS\n    interval = max(10,\
-    \ int(config.get(\"collectionIntervalSeconds\", 60)))\n    start = outbox.restart_start(int(time.time()),\
+    \ str, *args: Any) -> None:\n        return\n\n\n# Ledger uses two different projected\
+    \ credentials. Neither token is configurable\n# via the customer-provided sink\
+    \ or Prometheus settings.\nLEDGER_MOUNT = Path(\"/var/run/secrets/re8ch-usage\"\
+    )\nLEDGER_CLASS = \"application.ledger.v1\"\nLEDGER_KIND = \"ledger-runtime\"\n\
+    LEDGER_API = \"tenancy.re8ch.com/v1alpha1\"\nLEDGER_HOST = \"nuclio-payment-registry-api.payments.svc.cluster.local\"\
+    \nLEDGER_PATH = \"/v1/internal/credits/usage-events\"\n\n\ndef ledger_targets(config):\n\
+    \    section = config.get(\"ledgerRuntime\")\n    if not isinstance(section, dict)\
+    \ or section.get(\"enabled\") is not True:\n        return []\n    buyers = section.get(\"\
+    buyers\")\n    if set(section) != {\"enabled\", \"buyers\"} or not isinstance(buyers,\
+    \ list) or not 1 <= len(buyers) <= 32:\n        raise ValueError(\"invalid Ledger\
+    \ buyer list\")\n    targets, names, uids = [], set(), set()\n    for row in buyers:\n\
+    \        if not isinstance(row, dict) or set(row) != {\"tenant\", \"namespace\"\
+    , \"name\", \"uid\"}:\n            raise ValueError(\"invalid Ledger target\"\
+    )\n        tenant, namespace, name, uid = (row[k] for k in (\"tenant\", \"namespace\"\
+    , \"name\", \"uid\"))\n        if (not all(isinstance(s, str) and re.fullmatch(r\"\
+    [a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\", s)\n                    for s in (tenant,\
+    \ namespace, name))\n                or not isinstance(uid, str) or not re.fullmatch(r\"\
+    [a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\", uid)\n                or (tenant,\
+    \ name) in names or uid in uids):\n            raise ValueError(\"invalid or duplicate\
+    \ Ledger buyer\")\n        names.add((tenant, name))\n        uids.add(uid)\n\
+    \        targets.append((tenant, namespace, name, uid))\n    return targets\n\n\
+    \ndef ledger_sample(target, item, now):\n    tenant, namespace, name, uid = target\n\
+    \    meta, spec, status = item[\"metadata\"], item[\"spec\"], item.get(\"status\"\
+    ) or {}\n    generation = meta.get(\"generation\")\n    access = status.get(\"\
+    access\") or {}\n    if (item.get(\"kind\") != \"TenantServiceInstance\" or item.get(\"\
+    apiVersion\") != LEDGER_API\n            or (meta.get(\"namespace\"), meta.get(\"\
+    name\"), meta.get(\"uid\")) != (namespace, name, uid)\n            or meta.get(\"\
+    deletionTimestamp\") or meta.get(\"labels\", {}).get(\"tenancy.re8ch.com/tenant\"\
+    ) != tenant\n            or spec.get(\"tenantRef\") != tenant or spec.get(\"serviceClass\"\
+    ) != LEDGER_CLASS\n            or spec.get(\"plan\") != \"managed-access\" or\
+    \ spec.get(\"parameters\") != {}\n            or spec.get(\"lifecycle\") != \"\
+    Requested\" or status.get(\"phase\") != \"Ready\"\n            or type(generation)\
+    \ is not int or generation < 1 or type(status.get(\"observedGeneration\")) is\
+    \ not int\n            or status[\"observedGeneration\"] != generation or access.get(\"\
+    authentication\") != \"oauth\"\n            or access.get(\"endpointRef\") !=\
+    \ \"https://cn.ledger.re8ch.com\"\n            or access.get(\"runtimeRef\") !=\
+    \ \"service://re8ch-ledger/ledger-api-gateway-local\"):\n        return None\n\
+    \    ready = [c for c in status.get(\"conditions\", []) if c.get(\"type\") ==\
+    \ \"Ready\"]\n    if len(ready) != 1 or ready[0].get(\"status\") != \"True\" or\
+    \ ready[0].get(\"reason\") != \"ExistingServiceEndpointReady\":\n        return\
+    \ None\n    stamp = datetime.strptime(ready[0][\"lastTransitionTime\"], \"%Y-%m-%dT%H:%M:%SZ\"\
+    ).replace(tzinfo=timezone.utc)\n    end = int(stamp.timestamp())\n    return (generation,\
+    \ end) if 0 <= now - end <= 45 else None\n\n\ndef ledger_event(target, start,\
+    \ end):\n    tenant, namespace, name, uid = target\n    event = usage_event(tenant,\
+    \ f\"service://{tenant}/{name}\", \"application\", \"usage.instance_runtime\"\
+    ,\n                        end-start, \"second\", start, end,\n              \
+    \          {\"resourceType\": \"service-instance\", \"purpose\": \"instance-runtime\"\
+    ,\n                         \"billingEligible\": True, \"namespace\": namespace,\
+    \ \"instanceUID\": uid},\n                        service_class=LEDGER_CLASS)\n\
+    \    key = event_id([LEDGER_CLASS, tenant, namespace, name, uid, start, end])\n\
+    \    event.update(eventId=key, sourceOperationId=\"birfucate:\" + key[3:])\n \
+    \   return {\"eventId\": key, \"kind\": LEDGER_KIND, \"start\": start, \"end\"\
+    : end, \"event\": event}\n\n\nclass LedgerWindow:\n    def __init__(self, target,\
+    \ box):\n        self.target, self.box = target, box\n        self.previous =\
+    \ None\n        with box.connect() as db:\n            db.execute(\"CREATE TABLE\
+    \ IF NOT EXISTS watermark(uid TEXT PRIMARY KEY, end INTEGER NOT NULL)\")\n\n \
+    \   def observe(self, item, now):\n        previous, self.previous = self.previous,\
+    \ None\n        sample = ledger_sample(self.target, item, now)\n        if not\
+    \ sample:\n            return\n        generation, end = sample\n        if previous\
+    \ and previous[0] == generation and 0 < end - previous[1] <= 45:\n           \
+    \ start = previous[1]\n            record = ledger_event(self.target, start, end)\n\
+    \            uid = self.target[3]\n            with self.box.connect() as db:\n\
+    \                db.execute(\"BEGIN IMMEDIATE\")\n                saved = db.execute(\"\
+    SELECT end FROM watermark WHERE uid=?\", (uid,)).fetchone()\n                if\
+    \ not saved or start >= saved[0]:\n                    db.execute(\"INSERT INTO\
+    \ events(event_id,event_json,created_at,kind) VALUES(?,?,?,?)\",\n           \
+    \                    (record[\"eventId\"], json.dumps(record, sort_keys=True),\
+    \ now, LEDGER_KIND))\n                    db.execute(\"INSERT OR REPLACE INTO\
+    \ watermark VALUES(?,?)\", (uid, end))\n        self.previous = sample\n\n\ndef\
+    \ ledger_token(filename):\n    token = (LEDGER_MOUNT / filename).read_text().strip()\n\
+    \    if not token:\n        raise ValueError(\"missing Ledger projection\")\n\
+    \    return \"Bearer \" + token\n\n\ndef ledger_watch(target, box):\n    # Start\
+    \ with a named GET for the watch cursor only. No time before the\n    # first\
+    \ fresh MODIFIED heartbeat is charged, including reconnect gaps.\n    _, namespace,\
+    \ name, _ = target\n    path = f\"/apis/{LEDGER_API}/namespaces/{namespace}/tenantserviceinstances\"\
+    \n    ctx = ssl.create_default_context(cafile=str(LEDGER_MOUNT / \"ca.crt\"))\n\
+    \    window = LedgerWindow(target, box)\n    cursor = None\n    while True:\n\
+    \        conn = HTTPSConnection(\"kubernetes.default.svc\", timeout=60, context=ctx)\n\
+    \        try:\n            headers = {\"Authorization\": ledger_token(\"kube-token\"\
+    ), \"Accept\": \"application/json\"}\n            if not cursor:\n           \
+    \     conn.request(\"GET\", path + \"/\" + name, headers=headers)\n          \
+    \      response = conn.getresponse()\n                if response.status != 200:\n\
+    \                    raise ValueError(\"Ledger GET failed\")\n               \
+    \ cursor = json.loads(response.read(262145))[\"metadata\"][\"resourceVersion\"\
+    ]\n            if not isinstance(cursor, str) or not cursor:\n               \
+    \ raise ValueError(\"missing Ledger cursor\")\n            query = urllib.parse.urlencode({\"\
+    watch\": \"true\", \"timeoutSeconds\": 300,\n                                \
+    \            \"fieldSelector\": \"metadata.name=\" + name,\n                 \
+    \                           \"resourceVersion\": cursor})\n            conn.request(\"\
+    GET\", path + \"?\" + query, headers=headers)\n            response = conn.getresponse()\n\
+    \            if response.status != 200:\n                raise ValueError(\"Ledger\
+    \ watch unavailable\")\n            opened = time.monotonic()\n            while\
+    \ line := response.readline(262145):\n                if len(line) > 262144:\n\
+    \                    raise ValueError(\"oversized Ledger observation\")\n    \
+    \            change = json.loads(line)\n                if change[\"type\"] !=\
+    \ \"MODIFIED\":\n                    raise ValueError(\"Ledger watch interrupted\"\
+    )\n                item = change[\"object\"]\n                cursor = item[\"\
+    metadata\"][\"resourceVersion\"]\n                window.observe(item, int(time.time()))\n\
+    \            # A full watch timeout can resume at its last observed version.\n\
+    \            # Early disconnects require a new GET and a fresh baseline.\n   \
+    \         if time.monotonic() - opened < 299:\n                raise ValueError(\"\
+    short Ledger watch\")\n        finally:\n            conn.close()\n        time.sleep(1)\n\
+    \n\ndef ledger_deliver(target, box):\n    for key, record in box.pending(limit=25,\
+    \ kind=LEDGER_KIND):\n        start, end = record[\"start\"], record[\"end\"]\n\
+    \        if (type(start) is not int or type(end) is not int or not 0 < end-start\
+    \ <= 45\n                or record != ledger_event(target, start, end) or record[\"\
+    eventId\"] != key):\n            raise ValueError(\"unexpected Ledger envelope\"\
+    )\n        body = {\"event\": record[\"event\"], \"service_ref\": \"platform/\"\
+    \ + LEDGER_CLASS,\n                \"meter_code\": \"instance_runtime\"}\n   \
+    \     headers = {\"Authorization\": ledger_token(\"token\"), \"Content-Type\"\
+    : \"application/json\",\n                   \"Idempotency-Key\": key}\n      \
+    \  # Internal service only. No proxy, redirect, configurable URL or shared sink.\n\
+    \        conn = HTTPConnection(LEDGER_HOST, 8080, timeout=5)\n        try:\n \
+    \           conn.request(\"POST\", LEDGER_PATH, json.dumps(body).encode(), headers)\n\
+    \            response = conn.getresponse()\n            if response.status !=\
+    \ 202 or json.loads(response.read(65536)).get(\"event_id\") != key:\n        \
+    \        raise ValueError(\"unconfirmed Ledger usage\")\n            box.delivered(key)\n\
+    \        finally:\n            conn.close()\n    box.prune(30)\n\n\ndef ledger_worker(target,\
+    \ path, operation):\n    while True:\n        try:\n            operation(target,\
+    \ Outbox(path))\n        except Exception:\n            # Never log bearer material,\
+    \ tenant names or provider responses.\n            add_metric(\"birfucate_sink_failures_total\"\
+    , {\"sink\": operation.__name__}, 1)\n        time.sleep(10)\n\n\ndef start_ledger(config,\
+    \ outbox):\n    try:\n        targets = ledger_targets(config)\n    except ValueError:\n\
+    \        print('{\"level\":\"error\",\"event\":\"invalid_ledger_targets\"}', flush=True)\n\
+    \        return\n    for target in targets:\n        path = outbox.path.with_name(\"\
+    ledger-\" + target[3] + \".db\")\n        for operation in (ledger_watch, ledger_deliver):\n\
+    \            threading.Thread(target=ledger_worker, args=(target, path, operation),\
+    \ daemon=True).start()\n\n\ndef loop(config: dict[str, Any], outbox: Outbox) ->\
+    \ None:\n    global READY, LAST_SUCCESS\n    interval = max(10, int(config.get(\"\
+    collectionIntervalSeconds\", 60)))\n    start = outbox.restart_start(int(time.time()),\
     \ interval)\n    while True:\n        end = int(time.time())\n        if end <=\
     \ start:\n            time.sleep(interval)\n            continue\n        try:\n\
     \            try:\n                collect_once(config, outbox, start, end)\n\
@@ -675,9 +803,9 @@ data:
     \ usage with a durable outbox.\")\n    parser.add_argument(\"--config\", type=Path,\
     \ default=CONFIG_PATH)\n    parser.add_argument(\"--outbox\", type=Path, default=OUTBOX_PATH)\n\
     \    args = parser.parse_args()\n    config, outbox = json.loads(args.config.read_text()),\
-    \ Outbox(args.outbox)\n    threading.Thread(target=loop, args=(config, outbox),\
-    \ daemon=True).start()\n    ThreadingHTTPServer((\"0.0.0.0\", 9791), Handler).serve_forever()\n\
-    \n\nif __name__ == \"__main__\":\n    main()\n"
+    \ Outbox(args.outbox)\n    start_ledger(config, outbox)\n    threading.Thread(target=loop,\
+    \ args=(config, outbox), daemon=True).start()\n    ThreadingHTTPServer((\"0.0.0.0\"\
+    , 9791), Handler).serve_forever()\n\n\nif __name__ == \"__main__\":\n    main()\n"
   config.json: "{\n  \"browserAPI\": {\n    \"enabled\": false,\n    \"lookbackSeconds\"\
     : 600\n  },\n  \"collectionIntervalSeconds\": 60,\n  \"lookbackSeconds\": 300,\n\
     \  \"meters\": {\n    \"bifurcation\": [\n      {\n        \"billingUnitSize\"\
