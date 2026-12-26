@@ -6,6 +6,21 @@
     "pilrs.org": {
       "defaultSource": "re8ch",
       "clients": { "re8ch": "3680cd01-9185-453d-981a-0945fe520a3e" }
+    },
+    "stsil.com": {
+      "defaultSource": "re8ch",
+      "clients": { "re8ch": "9b297f7e-c910-447d-ab79-e1829e67fcff" },
+      "forward": [
+        { "path": "/api/space/", "to": "https://stsil.com", "source": "re8ch" }
+      ]
+    },
+    "8i.fyi": {
+      "defaultSource": "re8ch",
+      "clients": { "re8ch": "87a9f64f-57f8-4a83-a3ec-208cbd948688" },
+      "forward": [
+        { "path": "/hive/", "to": "https://eighti.service.re8ch.com", "source": "re8ch" },
+        { "path": "/public/agents", "to": "https://eighti.service.re8ch.com", "source": "re8ch" }
+      ]
     }
   }
 }
