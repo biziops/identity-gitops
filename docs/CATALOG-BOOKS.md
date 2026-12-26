@@ -20,3 +20,13 @@ Ceph PVC capacity. Retain idle and unmapped costs in shared overhead.
 CNY management margin uses opening purchase rates and settled postings. Missing prices
 or pending events prevent a final result. Allocations never debit a wallet.
 Balances cover organization Credit only. Cash flows require pool receipts.
+
+For platform-bifurcate only, the R640 root-cost supplier job reimburses admin
+from re8ch for attributed platform cost. This settles existing expense, without
+adding it again to P&L. Use the opening CNY purchase rate and round cumulative
+Credits once, less paid atoms. Exclude shared, Ledger and missing values.
+The one-time bootstrap includes three pinned windows and a noncash grant.
+Never schedule bootstrap. From 2026-12-26 Shanghai time, daily.py imports each
+closed day and settles in one serializable transaction. Failed days retry at
+the next run. No automatic funding. Check journalctl -t re8ch-root-cost for
+failures. Disable the supplier cron to pause. Never delete posted receipts.

@@ -117,7 +117,7 @@ def allocate(nodes, metrics, mapping, hours=24):
         for k in sorted((set(charges)|set(missing))-{'_storage'})})
 
 
-def run(day,namespace,catalog_name,mapping,source=None):
+def run(day,namespace,catalog_name,mapping,source=None,*,collect_only=False):
     import yaml
     start=datetime.fromisoformat(day)
     if not start.tzinfo or start.hour or start.minute or start.second or start.microsecond:
@@ -137,12 +137,14 @@ def run(day,namespace,catalog_name,mapping,source=None):
                  stdin='end='+str(int(end.timestamp()))+'\n'+PROBE.replace('24h',str(hours)+'h').replace('/288','/'+str(hours*12)))
     report=allocate(catalog['nodes'],metrics,mapping,hours)
     report['hours']=hours
-    if not source:
+    if not source and not collect_only:
         print(json.dumps(report))
         return
     import hashlib
     report['mapping']=mapping
     report['evidence']=hashlib.sha256(json.dumps([catalog,metrics,mapping],sort_keys=True,default=str).encode()).hexdigest()
+    if collect_only:
+        return report
     sql="""insert into bifurcate_metering.service_cost_days(source_ref,starts,report)
         values (:'source',:'day',convert_from(decode('%s','base64'),'UTF8')::jsonb);"""%base64.b64encode(json.dumps(report).encode()).decode()
     subprocess.run(['sudo','-u','postgres','psql','-Xq','-v','ON_ERROR_STOP=1','-v','source='+source,
