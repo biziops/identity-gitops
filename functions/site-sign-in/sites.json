@@ -1,0 +1,11 @@
+{
+  "sources": {
+    "re8ch": { "owner": "re8ch", "issuer": "https://db-rw.re8ch.com/auth/v1" }
+  },
+  "sites": {
+    "pilrs.org": {
+      "defaultSource": "re8ch",
+      "clients": { "re8ch": "3680cd01-9185-453d-981a-0945fe520a3e" }
+    }
+  }
+}
