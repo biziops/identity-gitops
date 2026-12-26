@@ -25,10 +25,13 @@ begin
  for i in 1..2 loop
  measurement:=(payment_api.bifurcate_measurement_record(buyer,'{}',quota,'example',2,now()-interval '1 minute',now(),repeat('a',64))->>'id')::uuid;
  perform payment_api.bifurcate_measurement_settle(buyer,'{}',measurement);
+ perform payment_api.bifurcate_measurement_settle(buyer,'{}',measurement);
+ if (select count(*) from billing.gnc_transfer_refs where source_ref='measurement:'||measurement||':provider')<>1 then raise exception 'settlement replay trace missing or duplicated'; end if;
  perform payment_api.bifurcate_measurement_refund(seller,'{}',measurement,5,'test-refund');
  end loop;
  perform payment_api.bifurcate_quota_close(buyer,'{}',quota);
  result:=payment_api.bifurcate_quota_reconcile(buyer,'{}',quota);
+ if (result->>'balanced')::boolean is distinct from true then raise exception 'reconciliation mismatch %',result; end if;
  if (result->>'escrow_difference')::bigint is distinct from 0 or billing.gnc_balance(wallet)<>85 or billing.gnc_balance(provider)<>15 then raise exception 'unexpected balances %',result;end if;
  begin
  perform payment_api.credit_journal_page(seller,'{}',wallet,'available','start');
