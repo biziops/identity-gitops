@@ -73,6 +73,9 @@ func route(event nuclio.Event) nuclio.Response {
 		result.Headers["Allow"] = allow
 		return result
 	}
+	if method == "GET" && path == "/v1/sandbox/topup-channels" {
+		return sandboxTopupChannels(event, origin)
+	}
 	if path == "/v1/internal/bifurcate/occupancy-observations" {
 		return nativeOccupancyObservation(event, method, origin)
 	}
@@ -160,6 +163,33 @@ func route(event nuclio.Event) nuclio.Response {
 	default:
 		return response(404, map[string]any{"error": "not_found"}, origin)
 	}
+}
+
+// Registry advertises a checkout only. Commerce rechecks the active tenant
+// and wallet binding before creating any test order.
+func sandboxTopupChannels(event nuclio.Event, origin string) nuclio.Response {
+	if os.Getenv("PAYMENT_NILE_SANDBOX") != "true" {
+		return response(404, map[string]string{"error": "channel_disabled"}, origin)
+	}
+	bearer := event.GetHeaderString("Authorization")
+	if !strings.HasPrefix(bearer, "Bearer ") {
+		return response(401, map[string]string{"error": "bearer_required"}, origin)
+	}
+	id, err := authenticateHeaders(bearer, "")
+	if err != nil {
+		return response(401, map[string]string{"error": "unauthorized"}, origin)
+	}
+	tenant, err := authorizedTenant(event.GetHeaderString("X-RE8CH-Tenant"), id)
+	if err != nil || tenant == "" || tenant == "admin" || tenant != os.Getenv("PAYMENT_NILE_TENANT") ||
+		id.Subject != "re8ch:user:"+os.Getenv("PAYMENT_NILE_PAYER_UUID") {
+		return response(403, map[string]string{"error": "channel_denied"}, origin)
+	}
+	return response(200, map[string]any{"items": []map[string]any{{
+		"channel":   "usdt_tron_nile",
+		"sandbox":   true,
+		"discovery": "https://api.re8ch.com/commerce/v1/crypto/channels",
+		"checkout":  "https://api.re8ch.com/commerce/v1/crypto/checkout",
+	}}}, origin)
 }
 
 func listMyPayments(event nuclio.Event, id identity) nuclio.Response {

@@ -50,7 +50,7 @@
     "sql/076_billing_internal_credit_units.sql": "12d5be1968a6b2e84087574bf53f50281ace276d1274ab41166dd54e863c5f88",
     "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
     "functions/payment-registry-api/bifurcate_api.go": "bc01984b4a0c51b586751ba5b88ee81011edae63d9f73a16d501e105b5b8085e",
-    "functions/payment-registry-api/main.go": "a25dcc74a044cb00f14f455d3da9eaa0051a90f2b72396b58b9113af416e010b",
+    "functions/payment-registry-api/main.go": "318e3dfe5ca34410ec1d35323b299a0f3f8632c2e67b50d15c02793ee934408c",
     "functions/commerce-api/main.go": "26c5aef07eeb53c520aee72710846edf8ee989855a0f54acafb7320a2c1d73dd",
     "functions/commerce-api/nile.go": "dcf3895f9511ec5b0c7920f989c3f553abf926dcbbd8b3ae62c64286a8d5fd78",
     "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",

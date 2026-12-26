@@ -26,7 +26,14 @@ disables new API access. Continue reconciling outstanding orders separately.
 
 ## Client contract
 
-Discover eligibility with GET /commerce/v1/crypto/channels using a bearer token.
+Payment Registry exposes GET /payment/v1/sandbox/topup-channels to the configured
+payer. Bind PAYMENT_NILE_TENANT and PAYMENT_NILE_PAYER_UUID to the same values
+as Commerce. Set PAYMENT_NILE_SANDBOX=true only after verifying Commerce.
+Disable Registry discovery first when pausing the channel. Use a bearer token
+and select X-RE8CH-Tenant when multiple memberships are available. Registry
+returns links only. Never put the bearer token in a URL.
+
+Before showing a payment action, verify eligibility with GET /commerce/v1/crypto/channels using a bearer token.
 Only show the checkout link returned for the active payer. A disabled channel
 returns 404. The checkout login page requires no session. All order operations
 require a bearer token and an active tenant membership.
