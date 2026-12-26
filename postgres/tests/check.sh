@@ -38,6 +38,7 @@ if sql -f billing.sql 2>/dev/null; then exit 1; fi
 unset PGOPTIONS
 sql -f tests/service_loops.sql
 sql -f tests/check.sql
+# Marketplace sandbox contracts are installed only in this disposable socket-only cluster.
 PGOPTIONS="-c role=installer" sql -f self_service.sql
 sql -f tests/self_service.sql
 sql -f tests/member.sql
@@ -123,3 +124,8 @@ end$$;
 SQL
 sql -d native_identity -f tests/resource_tree.sql
 if [ -n "${NATIVE_LEDGER_LIVE:-}" ]; then bash tests/native_ledger_live.sh; fi
+
+PGOPTIONS="-c role=installer -c marketplace.disposable_test=on" sql -f marketplace.sql
+PGOPTIONS="-c role=installer" sql -f marketplace_cancel.sql
+PGOPTIONS="-c role=installer" sql -f tests/marketplace.sql
+PGOPTIONS="-c role=installer" sql -f tests/marketplace_cancel.sql
