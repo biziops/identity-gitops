@@ -204,6 +204,7 @@ REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
 # Full environment pins cover both the disabled checkout switches and every Secret reference.
 LEGACY_REGISTRY_ENV = "sha256:70486a24e61ef0bc5e364acc84aaef7143dba34348e1829d4a65c6f16e47aaf8"
 DB_REGISTRY_ENV = siren_profile.BASELINE
+PREVIOUS_WALLET_IMAGE = "ghcr.io/biziops/pg-billing@sha256:97fd9d76b2a646c42d011cef44f539fabb295278729b6f9f7987ee2a8c05d946"
 WALLET_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:0f28a5e7e80f54a8bc118b961ae9f038964139d0b2e5906cbea0106b9f53150e"
 LEGACY_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:cb4f36e8706591ca6341aa06b3509db7242c0c9432272154c9beffce29d75a94"
 DB_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:17c46f21075be3145653a062c0b227246f314f7a9f55c775c2f2f47a70650532"
@@ -230,7 +231,12 @@ def verify_registry_diff(previous_objects, objects):
         else:
             _, previous_profile = siren_profile.resolve(old["env"])
             if previous_profile != "disabled" or next_profile != "disabled":
-                if old["image"] != WALLET_REGISTRY_IMAGE or new["image"] != WALLET_REGISTRY_IMAGE:
+                pinned_checkout = (
+                    previous_profile == next_profile == "checkout"
+                    and old["env"] == new["env"]
+                    and {old["image"], new["image"]} <= {WALLET_REGISTRY_IMAGE, PREVIOUS_WALLET_IMAGE}
+                )
+                if not pinned_checkout and not (old["image"] == new["image"] == WALLET_REGISTRY_IMAGE):
                     raise Rejected("Siren profile changes require the same reviewed wallet image")
                 if previous_profile == "disabled" and next_profile != "checkout":
                     raise Rejected("activate hosted checkout before enabling mandates")
