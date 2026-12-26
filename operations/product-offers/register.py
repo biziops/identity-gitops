@@ -4,25 +4,18 @@ import base64
 import http.client
 import json
 import os
+from pathlib import Path
 from urllib.parse import urlencode
 
 import paypal
 import stripe_live
 
-PRODUCTS = {
-    "eighti-agent-runtime-v1": ("8i Agent Runtime API", "8iops/agent-runtime.v1"),
-    "eighti-tool-catalog-v1": ("8i Tool Catalog API", "8iops/tool-catalog.v1"),
-    "ledger-instance-v1": ("RE8CH Ledger Instance", "platform/application.ledger.v1"),
-}
+from pricebook import load_prices
 
-
-# Registered through the merchant dashboard. A future retry must never
-# mint another product when a restricted API key cannot read these prices.
-STRIPE_PRICES = {
-    "eighti-agent-runtime-v1": ("prod_Vscqo3al9QxWma", "price_1Uqrb9IKuwqUGLEp84VHNUCL"),
-    "eighti-tool-catalog-v1": ("prod_VscrGCp3BIkdeh", "price_1UqrbeIKuwqUGLEp6KoutN1J"),
-    "ledger-instance-v1": ("prod_VscrU6DJUL3uKn", "price_1Uqrc5IKuwqUGLEpFFLM6YD8"),
-}
+PLANS = load_prices(Path(__file__).with_name("prices.json"))
+# Siren uses its own checkout and must never enter this registration batch.
+PRODUCTS = {k: (v["title"], v["service"]) for k, v in PLANS.items() if "stripe_price" in v}
+STRIPE_PRICES = {k: (PLANS[k]["stripe_product"], PLANS[k]["stripe_price"]) for k in PRODUCTS}
 
 
 def pinned_stripe(request, key, title, apply=False):
@@ -32,7 +25,7 @@ def pinned_stripe(request, key, title, apply=False):
     row = request("GET", "/v1/prices/" + price)
     if not row or row.get("id") != price or row.get("product") != product or (
         row.get("livemode") is not True or row.get("active") is not True
-        or row.get("currency") != "usd" or row.get("unit_amount") != 500
+        or row.get("currency") != "usd" or row.get("unit_amount") != PLANS[key]["checkout_usd_minor"]
         or row.get("type") != "one_time" or row.get("recurring") is not None
     ):
         raise RuntimeError("unexpected registered price")
