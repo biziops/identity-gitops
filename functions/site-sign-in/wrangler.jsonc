@@ -4,6 +4,13 @@
   "compatibility_date": "2026-06-12",
   "workers_dev": false,
   "preview_urls": false,
-  // One route per site in sites.json. AUTH_COOKIE_KEY is a secret, see README.md.
-  "routes": [{ "pattern": "pilrs.org/auth/*", "zone_name": "pilrs.org" }]
+  // For every site in sites.json: /auth/* and each path it forwards. AUTH_COOKIE_KEY is a secret, see README.md.
+  "routes": [
+    { "pattern": "pilrs.org/auth/*", "zone_name": "pilrs.org" },
+    { "pattern": "stsil.com/auth/*", "zone_name": "stsil.com" },
+    { "pattern": "stsil.com/api/space/*", "zone_name": "stsil.com" },
+    { "pattern": "8i.fyi/auth/*", "zone_name": "8i.fyi" },
+    { "pattern": "8i.fyi/hive/*", "zone_name": "8i.fyi" },
+    { "pattern": "8i.fyi/public/agents", "zone_name": "8i.fyi" }
+  ]
 }
