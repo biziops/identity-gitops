@@ -451,7 +451,7 @@
     {
       "id": "commerce",
       "source": "functions/commerce-api/openapi.yaml",
-      "sha256": "a0c87fe5840a4eb04573e113028607ff6e4375f211a769153cd49803aa92c4b5",
+      "sha256": "49ce9dac7ac535430725e3dd6d2feb85b1da0ffc9d0ef4e661f447db1bfa7316",
       "owner": "billing",
       "server": "https://api.re8ch.com/commerce",
       "operations": [
@@ -519,9 +519,34 @@
           "method": "GET",
           "path": "/v1/orders/{orderId}",
           "operationId": "getCommerceOrder"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/crypto/channels",
+          "operationId": "listNileChannels"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/crypto/checkout",
+          "operationId": "getNileCheckout"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/crypto/orders",
+          "operationId": "createNileTopup"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/crypto/orders/{id}",
+          "operationId": "getNileTopup"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/crypto/orders/{id}/receipts",
+          "operationId": "submitNileReceipt"
         }
       ],
-      "projectionSha256": "2797deaf58653f0a9c8fc072b3fa236eb5886d574ff9b2f1f81506ad8a58fb1f"
+      "projectionSha256": "8607e902b5100a1d0a9f04da15ca3e0137c878ce52135637e2ab7831e140bf81"
     },
     {
       "id": "tenant-native",

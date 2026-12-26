@@ -21,6 +21,10 @@ func commerceOpenAPIMethodAllowed(path, method string) (bool, bool, string) {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	allowed := map[string]bool{}
 	switch {
+	case path == "/v1/crypto/channels" || path == "/v1/crypto/checkout" || len(parts) == 4 && strings.HasPrefix(path, "/v1/crypto/orders/"):
+		allowed = map[string]bool{"GET": true}
+	case path == "/v1/crypto/orders" || len(parts) == 5 && strings.HasPrefix(path, "/v1/crypto/orders/") && parts[4] == "receipts":
+		allowed = map[string]bool{"POST": true}
 	case path == "/v1/openapi.yaml" || path == "/v1/healthz" || path == "/v1/readyz" || path == "/v1/catalog" || path == "/v1/services" || path == "/v1/wallet":
 		allowed = map[string]bool{"GET": true}
 	case path == "/v1/orders":

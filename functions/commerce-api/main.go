@@ -257,6 +257,9 @@ func route(event nuclio.Event) nuclio.Response {
 		result.Headers["Allow"] = allow
 		return result
 	}
+	if strings.HasPrefix(path, "/v1/crypto/") {
+		return nileTopup(event, method, strings.TrimPrefix(path, "/v1/crypto/"), origin)
+	}
 	if method == "GET" && path == "/v1/openapi.yaml" {
 		return commerceOpenAPIResponse(origin)
 	}
