@@ -72,3 +72,17 @@ Exit 1 means review required. Check the source and effective date in the
 audit output before accepting a changed tariff. Untracked entries include
 fixed or free services outside this baseline. Missing entries can reflect
 retirement or an incomplete export. No finding automatically changes prices.
+
+## Cross-check settlement terms
+
+On an installation with the product wallet migration, run
+`psql -X --csv -v ON_ERROR_STOP=1 -f terms.sql` in a read-only supplier
+session. Compare the wallet plan, meter and units per cent with prices.json.
+For a subscription, compare each provider separately. The usage rows show
+distinct non-revoked production terms, not customer counts or payment proof.
+The model rows cover active public models only. A zero Credit price may be a
+cash guard. Never infer that a service is free from that field.
+
+Divide amount_minor by 10^scale for the price per quantity in the specified
+unit. The cap is incremental usage in minor units. Never add provider options
+together or mix Credits, CNY and USD. Keep exports out of Git.
