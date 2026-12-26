@@ -22,6 +22,15 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - run: git diff --check HEAD^ HEAD
+      - name: Validate product prices and preserve published terms
+        working-directory: operations/product-offers
+        run: |
+          python3 -B -m unittest discover
+          file=operations/product-offers/prices.json
+          if git cat-file -e "HEAD^:$file" 2>/dev/null; then
+            git show "HEAD^:$file" > "$RUNNER_TEMP/previous-prices.json"
+            python3 -B pricebook.py "$RUNNER_TEMP/previous-prices.json" prices.json
+          fi
       - name: Verify empty SQL install, recovery and upstream session lifecycle
         if: github.event_name == 'pull_request'
         run: |
