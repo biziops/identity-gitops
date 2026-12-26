@@ -26,3 +26,21 @@ def test_only_the_key_local_catalog_can_vary(tmp_path, monkeypatch):
     before = scope(old)
     (tmp_path/'grant.json').write_bytes(b'changed')
     assert before != scope(old)
+
+
+def test_schema_drift_during_check_discards_receipt(monkeypatch):
+    for directory in ('subscription', 'billing-acceptance', 'live'):
+        monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]/'operations'/directory))
+    subscriber = importlib.import_module('subscriber')
+    observations = iter([b'api|owner|grant', b'api|owner|revoked'])
+
+    def observe(config, query):
+        assert 'repeatable read read only' in query
+        assert 'nspname,nspowner,nspacl' in query
+        assert "('api','biziops_prefs','auth')" in query
+        return next(observations)
+
+    monkeypatch.setattr(subscriber, 'sql', observe)
+    monkeypatch.setattr(subscriber, 'check', lambda *args: {'receipt': 'candidate'})
+    with pytest.raises(RuntimeError, match='runtime changed'):
+        subscriber.verify({}, {'choices': {}}, {})
