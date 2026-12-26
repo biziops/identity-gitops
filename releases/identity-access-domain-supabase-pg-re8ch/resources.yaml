@@ -1,82 +1,2951 @@
 ---
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: batch/v1
+kind: Job
 metadata:
-  annotations:
-    delivery.re8ch.com/reconciler: native-flux
-  name: supabase-rest
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-approval-v1
   namespace: supabase-pg-re8ch
 spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/component: rest
-  strategy:
-    type: Recreate
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
   template:
-    metadata:
-      annotations:
-        re8ch.com/recovery-rollout: 2026-10-21-search-path
-      labels:
-        app.kubernetes.io/component: rest
-        app.kubernetes.io/part-of: supabase-pg-re8ch
     spec:
+      automountServiceAccountToken: false
       containers:
-      - env:
-        - name: PGRST_DB_URI
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
           valueFrom:
             secretKeyRef:
-              key: PGRST_DB_URI
+              key: POSTGRES_USER_READ_WRITE
               name: supabase-pg-re8ch-secrets
-        - name: PGRST_DB_SCHEMAS
-          value: public,storage
-        - name: PGRST_DB_EXTRA_SEARCH_PATH
-          value: public
-        - name: PGRST_DB_ANON_ROLE
-          value: anon
-        - name: PGRST_ADMIN_SERVER_PORT
-          value: '3001'
-        - name: PGRST_ADMIN_SERVER_HOST
-          value: 127.0.0.1
-        - name: PGRST_JWT_SECRET
+        - name: PGPASSWORD
           valueFrom:
             secretKeyRef:
-              key: JWT_SECRET
+              key: POSTGRES_PASSWORD
               name: supabase-pg-re8ch-secrets
-        - name: PGRST_DB_USE_LEGACY_GUCS
-          value: 'false'
-        - name: PGRST_APP_SETTINGS_JWT_SECRET
-          valueFrom:
-            secretKeyRef:
-              key: JWT_SECRET
-              name: supabase-pg-re8ch-secrets
-        - name: PGRST_APP_SETTINGS_JWT_EXP
-          valueFrom:
-            configMapKeyRef:
-              key: JWT_EXPIRY
-              name: supabase-pg-re8ch-env
-        envFrom:
-        - configMapRef:
-            name: supabase-pg-re8ch-env
-        - secretRef:
-            name: supabase-pg-re8ch-secrets
-        image: docker.io/postgrest/postgrest:v14.12@sha256:54000f24847d01a2c2302e0041cf0618b875c57fb48507d743cfa9aaa50bf43c
-        imagePullPolicy: IfNotPresent
-        name: rest
-        ports:
-        - containerPort: 3000
-          name: http
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
         resources:
           limits:
-            cpu: 100m
-            memory: 512Mi
-          requests:
-            cpu: 40m
+            cpu: 250m
             memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
       nodeSelector:
         kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
       tolerations:
       - effect: NoSchedule
         key: dedicated
         operator: Equal
         value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-approval-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-direct-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-direct-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-eighti-meta-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-invocation-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-invocation-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-native-mcp-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-native-mcp-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-openapi-grant-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-openapi-grant-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-provider-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-provider-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-publication-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-publication-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-confirm-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-confirm-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-health-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-health-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-inbox-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-inbox-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-install-v2
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        - name: INSTALL_ORGANIZATION
+          valueFrom:
+            configMapKeyRef:
+              key: organization
+              name: billing-eighti-install-input-v1
+        - name: INSTALL_INSTALLATION
+          valueFrom:
+            configMapKeyRef:
+              key: installation
+              name: billing-eighti-install-input-v1
+        - name: INSTALL_ACCOUNTUID
+          valueFrom:
+            configMapKeyRef:
+              key: accountUID
+              name: billing-eighti-install-input-v1
+        - name: INSTALL_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              key: issuer
+              name: billing-eighti-install-input-v1
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-install-v2
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-meta-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-read-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-read-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-resolver-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-resolver-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-resolver-v2
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-resolver-v2
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-services-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-services-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-subscription-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-subscription-v1
+        name: sql
+---
+apiVersion: v1
+data:
+  migration.sql: "begin;\nset local role re8ch_billing_migrator;\n-- Tenant choice\
+    \ only. It conveys no membership, tool access or manager role.\ncreate table if\
+    \ not exists bifurcate.catalog_owner_review (\n  org_ref text primary key check(org_ref\
+    \ ~ '^[a-z0-9][a-z0-9_-]{0,127}$'),\n  configured_by uuid not null check(configured_by\
+    \ <> '00000000-0000-0000-0000-000000000000'),\n  configured_at timestamptz not\
+    \ null default now()\n);\nrevoke all on bifurcate.catalog_owner_review from public,billing_commerce_runtime;\n\
+    \n-- Supplier-only operation. The caller verifies the live organization manager.\n\
+    create or replace function bifurcate.configure_owner_review(tenant text, manager\
+    \ uuid)\nreturns void language sql security invoker set search_path=pg_catalog,pg_temp\
+    \ as $$\n  insert into bifurcate.catalog_owner_review(org_ref,configured_by)\n\
+    \    values(tenant,manager) on conflict(org_ref) do nothing;\n$$;\nrevoke all\
+    \ on function bifurcate.configure_owner_review(text,uuid) from public,billing_commerce_runtime;\n\
+    \n-- The admin insert trigger still starts requests pending. Bind each subsequent\n\
+    -- owner decision to the exact publication, target and requesting manager.\ncreate\
+    \ or replace function bifurcate.guard_admin_owner_review()\nreturns trigger language\
+    \ plpgsql security definer set search_path=pg_catalog,pg_temp as $$\nbegin\n \
+    \ if new.audience_kind='admin' and new.state='active'\n     and new.approved_by_subject=new.requested_by_subject\
+    \ and not exists (\n       select from bifurcate.tool_publications p join bifurcate.catalog_owner_review\
+    \ o\n         on o.org_ref=p.owner_org_ref\n        where p.publication_ref=new.publication_ref\
+    \ and p.owner_org_ref=new.target_org_ref\n          and new.target_org_ref='admin'\n\
+    \     ) then\n    raise exception 'admin owner review unavailable' using errcode='42501';\n\
+    \  end if;\n  return new;\nend $$;\nrevoke all on function bifurcate.guard_admin_owner_review()\
+    \ from public;\ncreate or replace trigger guard_admin_owner_review before insert\
+    \ or update on bifurcate.tool_audiences\nfor each row execute function bifurcate.guard_admin_owner_review();\n\
+    alter table bifurcate.tool_audiences drop constraint if exists tool_audiences_check1;\n\
+    \ncreate or replace function bifurcate.approve_own_audience(tenant text,manager\
+    \ uuid,publication text)\nreturns text language plpgsql security invoker set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare a bifurcate.tool_audiences%rowtype;\nbegin\n  select t.* into\
+    \ strict a from bifurcate.tool_audiences t\n    join bifurcate.tool_publications\
+    \ p using(publication_ref)\n    join bifurcate.catalog_owner_review o on o.org_ref=p.owner_org_ref\n\
+    \   where p.publication_ref=publication and p.owner_org_ref=tenant and t.target_org_ref=tenant\n\
+    \     and p.created_by_subject=manager and t.requested_by_subject=manager\n  \
+    \   and t.audience_kind=case when tenant='admin' then 'admin' else 'organization'\
+    \ end\n     and p.lifecycle in ('draft','published') and t.state in ('pending_approval','active')\n\
+    \     and (t.state='pending_approval' or t.approved_by_subject=manager) for update\
+    \ of t,p;\n  if a.state='pending_approval' then\n    update bifurcate.tool_audiences\
+    \ set state='active',approved_by_subject=manager,approved_at=now()\n      where\
+    \ audience_ref=a.audience_ref returning * into strict a;\n  end if;\n  return\
+    \ a.state;\nexception when no_data_found then\n  raise exception 'own audience\
+    \ unavailable' using errcode='42501';\nend $$;\nrevoke all on function bifurcate.approve_own_audience(text,uuid,text)\
+    \ from public,billing_commerce_runtime;\n\n-- Catalog ownership differs on new\
+    \ installations and upgraded clusters.\nreset role;\ndo $$\ndeclare owner_role\
+    \ regrole;\nbegin\n  select proowner::regrole into strict owner_role from pg_proc\
+    \ where oid=\n    'bifurcate_api.transition_mcp_catalog_registration(text,text,text,uuid,text)'::regprocedure;\n\
+    \  execute format('grant select on bifurcate.catalog_owner_review to %s',owner_role);\n\
+    end $$;\nalter table bifurcate.mcp_catalog_registrations drop constraint if exists\
+    \ mcp_catalog_registrations_check;\nalter table bifurcate.mcp_catalog_registrations\
+    \ drop constraint if exists catalog_reviewer_recorded;\nalter table bifurcate.mcp_catalog_registrations\
+    \ add constraint catalog_reviewer_recorded\n  check(state not in ('approved','published')\
+    \ or reviewed_by_subject is not null);\ncreate or replace function bifurcate_api.transition_mcp_catalog_registration(\n\
+    \  p_registration_ref text, p_expected_state text, p_next_state text,\n  p_actor_subject\
+    \ uuid, p_reason text default null\n) returns table(registration_ref text, state\
+    \ text)\nlanguage plpgsql security definer\nset search_path = bifurcate, pg_catalog,\
+    \ pg_temp\nas $$\ndeclare v_row bifurcate.mcp_catalog_registrations%rowtype;\n\
+    declare v_allowed boolean := false;\nbegin\n  select * into strict v_row from\
+    \ mcp_catalog_registrations\n   where mcp_catalog_registrations.registration_ref\
+    \ = p_registration_ref for update;\n  if v_row.state <> p_expected_state then\n\
+    \    raise exception 'registration state changed' using errcode = '40001';\n \
+    \ end if;\n  v_allowed := (v_row.state = 'requested' and p_next_state in ('validated','rejected'))\n\
+    \    or (v_row.state = 'validated' and p_next_state in ('approved','rejected'))\n\
+    \    or (v_row.state = 'approved' and p_next_state in ('published','revoked'))\n\
+    \    or (v_row.state = 'published' and p_next_state = 'revoked');\n  if not v_allowed\
+    \ then\n    raise exception 'invalid registration state transition' using errcode\
+    \ = '22023';\n  end if;\n  if p_next_state in ('approved','published') and p_actor_subject\
+    \ = v_row.requested_by_subject\n     and not exists (\n       select from bifurcate.catalog_owner_review\
+    \ o\n        where o.org_ref=v_row.owner_org_ref and\n          (select array_agg(a.audience_org_ref::text)\
+    \ from bifurcate.mcp_revision_audiences a\n            where a.revision_ref=v_row.revision_ref\
+    \ and a.server_ref=v_row.server_ref\n              and a.owner_org_ref=v_row.owner_org_ref)=array[o.org_ref]\n\
+    \     ) then\n    raise exception 'registration approval requires a different\
+    \ subject' using errcode = '42501';\n  end if;\n  if p_next_state in ('rejected','revoked')\
+    \ and p_reason is null then\n    raise exception 'rejection and revocation require\
+    \ a reason' using errcode = '22023';\n  end if;\n  if p_next_state = 'published'\
+    \ and not exists (\n    select 1 from mcp_server_revisions r where r.revision_ref\
+    \ = v_row.revision_ref\n      and r.server_ref = v_row.server_ref and r.owner_org_ref\
+    \ = v_row.owner_org_ref\n      and r.state = 'sealed') then\n    raise exception\
+    \ 'only a sealed revision can be published' using errcode = '55000';\n  end if;\n\
+    \  update mcp_catalog_registrations set state = p_next_state,\n    reviewed_by_subject\
+    \ = case when p_next_state in ('approved','published','rejected')\n      then\
+    \ p_actor_subject else reviewed_by_subject end,\n    review_reason = case when\
+    \ p_next_state in ('rejected','revoked') then p_reason else review_reason end,\n\
+    \    published_at = case when p_next_state = 'published' then now() else published_at\
+    \ end,\n    revoked_at = case when p_next_state = 'revoked' then now() else revoked_at\
+    \ end,\n    updated_at = now()\n  where mcp_catalog_registrations.registration_ref\
+    \ = p_registration_ref;\n  insert into mcp_catalog_outbox(aggregate_kind, aggregate_ref,\
+    \ event_type, payload,\n    deduplication_key)\n  values('registration', p_registration_ref,\
+    \ 'catalog.registration.' || p_next_state,\n    jsonb_build_object('registrationRef',\
+    \ p_registration_ref, 'ownerOrgRef', v_row.owner_org_ref,\n      'serverRef',\
+    \ v_row.server_ref, 'revisionRef', v_row.revision_ref,\n      'state', p_next_state),\n\
+    \    'catalog.registration.' || p_next_state || ':' || p_registration_ref);\n\
+    \  return query select p_registration_ref, p_next_state;\nend;\n$$;\n\nset local\
+    \ role re8ch_billing_migrator;\ncreate or replace function bifurcate.stage_native_mcp(\n\
+    \  tenant text, manager uuid, service_slug text, origin text,\n  image_digest\
+    \ text, required_scope text, resolver_ref text,\n  expected_plan text default\
+    \ null\n) returns jsonb language plpgsql security invoker\nset search_path = pg_catalog,\
+    \ pg_temp as $$\ndeclare\n  service_ref text := 'service://'||tenant||'/'||service_slug;\n\
+    \  doc jsonb;\n  digest text;\n  plan jsonb;\n  seal text;\n  id text;\nbegin\n\
+    \  if current_user <> 're8ch_billing_migrator' or manager is null\n     or manager='00000000-0000-0000-0000-000000000000'\n\
+    \     or coalesce(tenant,'') !~ '^[a-z0-9][a-z0-9-]{0,62}$' or tenant='admin'\n\
+    \     or coalesce(service_slug,'') !~ '^[a-z][a-z0-9-]{0,62}$'\n     or coalesce(origin,'')\
+    \ !~ '^https://[a-z0-9][a-z0-9-]{0,62}[.]apps[.]re8ch[.]com$'\n     or not starts_with(origin,'https://'||tenant||'-')\n\
+    \     or coalesce(image_digest,'') !~ '^sha256:[a-f0-9]{64}$'\n     or coalesce(required_scope,'')\
+    \ !~ '^[a-z][a-z0-9_.:-]{0,95}$'\n     or coalesce(resolver_ref,'') !~ '^binding://[a-z0-9-]+/[a-zA-Z0-9][a-zA-Z0-9_/.-]{0,191}$'\n\
+    \     or not starts_with(resolver_ref,'binding://'||tenant||'/') then\n    raise\
+    \ exception 'invalid native MCP plan' using errcode='42501';\n  end if;\n  doc:=jsonb_build_object('toolRef','tool://'||tenant||'/'||service_slug,\n\
+    \    'providerAudience',origin,'endpoint',origin||'/mcp',\n    'protocol','streamable-http','upstreamRevision',image_digest,\n\
+    \    'allowedScopes',jsonb_build_array(required_scope));\n  digest:=encode(sha256(convert_to(doc::text,'UTF8')),'hex');\n\
+    \  plan:=jsonb_build_object('owner',tenant,'service',service_ref,'resolver',resolver_ref,\n\
+    \    'definition',doc,'definitionSha256',digest,'expected','absent');\n  seal:=encode(sha256(convert_to((plan||jsonb_build_object('actor',manager))::text,'UTF8')),'hex');\n\
+    \  id:=left(seal,32);\n  plan:=plan||jsonb_build_object('planSha256',seal,'publicationRef','toolpub_'||id,\n\
+    \    'bindingRef','toolbind_'||id);\n  if expected_plan is null then\n    if exists(select\
+    \ from bifurcate.tool_publications where owner_org_ref=tenant and slug=service_slug)\
+    \ then\n      raise exception 'publication already exists' using errcode='23505';\n\
+    \    end if;\n    return plan;\n  end if;\n  if expected_plan<>seal then\n   \
+    \ raise exception 'stale native MCP plan' using errcode='42501';\n  end if;\n\n\
+    \  insert into bifurcate.tool_publications(publication_ref,owner_org_ref,slug,display_name,created_by_subject)\n\
+    \    values('toolpub_'||id,tenant,service_slug,service_slug,manager)\n    on conflict\
+    \ (owner_org_ref,slug) do nothing;\n  if found then\n    insert into bifurcate.tool_revisions(revision_ref,publication_ref,revision_number,definition,definition_sha256,created_by_subject)\n\
+    \      values('toolrev_'||id,'toolpub_'||id,1,doc,digest,manager);\n    insert\
+    \ into bifurcate.tool_audiences(audience_ref,publication_ref,target_org_ref,audience_kind,requested_by_subject)\n\
+    \      values('toolaud_'||id,'toolpub_'||id,tenant,'organization',manager);\n\
+    \    insert into bifurcate.tool_installations(installation_ref,audience_ref,publication_ref,installed_org_ref,revision_ref,installed_by_subject)\n\
+    \      values('toolins_'||id,'toolaud_'||id,'toolpub_'||id,tenant,'toolrev_'||id,manager);\n\
+    \    insert into bifurcate.tool_bindings(binding_ref,installation_ref,owner_org_ref,service_instance_ref,service_binding_ref,provider_kind)\n\
+    \      values('toolbind_'||id,'toolins_'||id,tenant,service_ref,resolver_ref,'mcp');\n\
+    \  end if;\n  perform from bifurcate.tool_publications p\n    join bifurcate.tool_revisions\
+    \ r using(publication_ref)\n    join bifurcate.tool_audiences a using(publication_ref)\n\
+    \    join bifurcate.tool_installations i using(publication_ref,revision_ref,audience_ref)\n\
+    \    join bifurcate.tool_bindings b using(installation_ref)\n    where p.owner_org_ref=tenant\
+    \ and p.slug=service_slug and p.publication_ref='toolpub_'||id\n      and p.created_by_subject=manager\
+    \ and p.lifecycle='draft'\n      and r.revision_ref='toolrev_'||id and r.definition=doc\
+    \ and r.definition_sha256=digest\n      and r.created_by_subject=manager and r.lifecycle='draft'\
+    \ and r.revision_number=1\n      and a.audience_ref='toolaud_'||id and a.target_org_ref=tenant\
+    \ and (a.state='pending_approval' or (a.state='active' and a.approved_by_subject=manager\n\
+    \        and exists(select from bifurcate.catalog_owner_review where org_ref=tenant)))\n\
+    \      and a.audience_kind='organization' and a.requested_by_subject=manager\n\
+    \      and i.installation_ref='toolins_'||id and i.installed_org_ref=tenant and\
+    \ i.state='pending'\n      and i.installed_by_subject=manager and b.binding_ref='toolbind_'||id\n\
+    \      and b.owner_org_ref=tenant and b.service_instance_ref=service_ref and b.service_binding_ref=resolver_ref\n\
+    \      and b.provider_kind='mcp' and b.state='pending' for update;\n  if not found\
+    \ then raise exception 'conflicting native MCP publication'; end if;\n  if exists(select\
+    \ from bifurcate.catalog_owner_review where org_ref=tenant) then\n    return plan||jsonb_build_object('bindingState','pending','audienceState',\n\
+    \      bifurcate.approve_own_audience(tenant,manager,'toolpub_'||id));\n  end\
+    \ if;\n  return plan||jsonb_build_object('bindingState','pending','audienceState','pending_approval');\n\
+    end $$;\nrevoke all on function bifurcate.stage_native_mcp(text,uuid,text,text,text,text,text,text)\n\
+    \  from public,billing_commerce_runtime;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-approval-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "begin isolation level serializable;\nset local lock_timeout='5s';\n\
+    set local statement_timeout='45s';\ndo $$begin\n if current_database()<>'re8ch_billing'\
+    \ or current_user<>'supabase_admin' or pg_is_in_recovery()\n   or pg_has_role('re8ch_catalog_owner','SET')\n\
+    \   or has_schema_privilege('re8ch_catalog_owner','bifurcate_api','CREATE')\n\
+    \ then raise exception 'wrong target or unexpected catalog privileges'; end if;\n\
+    if not exists (select from pg_proc where oid='bifurcate_api.active_openapi_operations(text)'::regprocedure\n\
+    \    and proowner='re8ch_catalog_owner'::regrole and encode(sha256(convert_to(prosrc,'UTF8')),'hex')\n\
+    \    in ('2253c246fa5e4fa7f10184c034b0489ffa510c92c5ec4b5e763a77a48a425b3b','2f5c8c6eb096d6d38c6a8fc2179c57cca755acbe047fda9740f36ea2ea9351ea'))\n\
+    \ then raise exception 'unexpected function bifurcate_api.active_openapi_operations(text)';\
+    \ end if;\nif not exists (select from pg_proc where oid='bifurcate_api.openapi_revision_ready(text,text)'::regprocedure\n\
+    \    and proowner='re8ch_catalog_owner'::regrole and encode(sha256(convert_to(prosrc,'UTF8')),'hex')\n\
+    \    in ('e917c39caf3964e21108480014f2e1f7a4ab8770d1805b73a1bd8061ef522660','59b3b42d1e9ad2989b05db675ec0b1f3f6bb8260775798bae3d58e25fa83e9cd'))\n\
+    \ then raise exception 'unexpected function bifurcate_api.openapi_revision_ready(text,text)';\
+    \ end if;\nif not exists (select from pg_proc where oid='bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)'::regprocedure\n\
+    \    and proowner='re8ch_billing_migrator'::regrole and encode(sha256(convert_to(prosrc,'UTF8')),'hex')\n\
+    \    in ('423916252ffcfe8ee41edf7b7723bfedf0f8856c50590e84e28461f3ca0acb7b','166b4300efec8dd85b9c50f597c45e0538e901d5012b4501d8a27cf2b4ca2f49'))\n\
+    \ then raise exception 'unexpected function bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)';\
+    \ end if;\nend$$;\ngrant create on schema bifurcate_api to re8ch_catalog_owner;\n\
+    grant re8ch_catalog_owner to current_user with set true;\nset local role re8ch_catalog_owner;\n\
+    create or replace function bifurcate_api.active_openapi_operations(org text)\n\
+    returns table (binding_ref text, revision_ref text, owner_org_ref text, tool_ref\
+    \ text,\n  audience text, scopes jsonb, operation_id text, method text, path text,\n\
+    \  description text, input_schema jsonb, definition_sha256 text)\nlanguage sql\
+    \ stable security definer set search_path=pg_catalog,pg_temp as $$\n  with candidates\
+    \ as (\n    select b.binding_ref,b.revision_ref,b.owner_org_ref,b.tool_ref,b.provider_audience,\n\
+    \      b.allowed_scopes,substr(a.tool_name,5) operation_id,m.method,p.path,r.definition_sha256,\n\
+    \      r.definition->'openapi' doc,a.input_schema approved_schema\n    from bifurcate.ready_tool_bindings\
+    \ b\n    join bifurcate.tool_revisions r using(revision_ref)\n    join bifurcate.active_mcp_catalog\
+    \ a on a.audience_org_ref=b.active_org_ref\n      and a.owner_org_ref=b.active_org_ref\
+    \ and a.service_instance_ref=b.service_instance_ref\n      and a.revision_definition->>'upstreamRevision'='sha256:'||r.definition_sha256\n\
+    \    join bifurcate.mcp_public_bindings pb on pb.server_ref=a.server_ref\n   \
+    \   and pb.enabled and pb.owner_org_ref=a.owner_org_ref and pb.slug=a.slug\n \
+    \     and pb.service_instance_ref=a.service_instance_ref and pb.definition=a.revision_definition\n\
+    \    cross join lateral jsonb_each(case when jsonb_typeof(r.definition#>'{openapi,paths}')='object'\n\
+    \      then r.definition#>'{openapi,paths}' else '{}'::jsonb end) p(path,item)\n\
+    \    cross join (values ('get'),('post')) m(method)\n    where b.active_org_ref=org\
+    \ and b.provider_kind='openapi'\n      and a.revision_definition->>'endpoint'\
+    \ in ('https://tools.service.re8ch.com/tenant-plugin/mcp', 'https://db-rw.re8ch.com/catalog/v1/mcp')\n\
+    \      and a.tool_name ~ '^oas_[a-z][a-z0-9_]{0,58}$'\n      and p.item->m.method->>'operationId'=substr(a.tool_name,5)\n\
+    \      and r.definition_sha256=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex')\n\
+    \  ), ops as (\n    select *, doc->'paths'->path->method op, count(*) over(partition\
+    \ by operation_id) copies\n    from candidates\n  )\n  select binding_ref,revision_ref,owner_org_ref,tool_ref,provider_audience,op->'x-re8ch-scopes',\n\
+    \    operation_id,method,path,coalesce(op->>'summary',operation_id),\n    case\
+    \ when method='get' then '{\"type\":\"object\",\"additionalProperties\":false}'::jsonb\n\
+    \      else op #> '{requestBody,content,application/json,schema}' end, definition_sha256\n\
+    \  from ops where copies=1 and doc->>'openapi' like '3.1.%'\n    and path ~ '^(/[a-zA-Z0-9_-]+)+$'\n\
+    \    and approved_schema=case when method='get' then '{\"type\":\"object\",\"\
+    additionalProperties\":false}'::jsonb\n      else op #> '{requestBody,content,application/json,schema}'\
+    \ end\n    and tool_ref ~ '^[a-z][a-z0-9+.-]*://[^[:space:]]+$' and length(substr(tool_ref,strpos(tool_ref,'://')+3))<=512\n\
+    \    and (select count(*) between 1 and 16 and bool_and(jsonb_typeof(v)='string'\n\
+    \      and v#>>'{}' ~ '^[a-z][a-z0-9:._/-]{0,127}$')\n      from jsonb_array_elements(case\
+    \ when jsonb_typeof(op->'x-re8ch-scopes')='array'\n        then op->'x-re8ch-scopes'\
+    \ else '[]'::jsonb end) v)\n    and doc->'servers'=jsonb_build_array(jsonb_build_object('url',provider_audience))\n\
+    \    and provider_audience ~ '^https://(api|[a-z0-9][a-z0-9-]*[.]service)[.]re8ch[.]com$'\n\
+    \    and op->>'operationId'=operation_id\n    and jsonb_typeof(op->'x-re8ch-scopes')='array'\n\
+    \    and op->'x-re8ch-scopes' <> '[]'::jsonb\n    and allowed_scopes @> (op->'x-re8ch-scopes')\n\
+    \    and not (op ?| array['parameters','servers','$ref'])\n    and not ((doc->'paths'->path)\
+    \ ?| array['parameters','servers','$ref'])\n    and ((method='get' and not op\
+    \ ? 'requestBody') or\n      (method='post' and op #>> '{requestBody,content,application/json,schema,type}'='object'))\n\
+    \  order by operation_id;\n$$;\ncreate or replace function bifurcate_api.openapi_revision_ready(tenant\
+    \ text,rev text)\nreturns boolean language sql stable security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\n  select not exists (\n    select from bifurcate.mcp_revision_tools rt\
+    \ join bifurcate.mcp_tools t using(tool_ref,server_ref,owner_org_ref)\n    where\
+    \ rt.revision_ref=rev and rt.owner_org_ref=tenant and left(t.tool_name,4)='oas_'\n\
+    \      and not exists (\n        select from bifurcate.active_mcp_catalog a\n\
+    \        join bifurcate_api.active_openapi_operations(tenant) o\n          on\
+    \ 'oas_'||o.operation_id=a.tool_name\n          and 'sha256:'||o.definition_sha256=a.revision_definition->>'upstreamRevision'\n\
+    \          and o.input_schema=a.input_schema\n        where a.revision_ref=rev\
+    \ and a.audience_org_ref=tenant and a.tool_ref=t.tool_ref\n          and a.revision_definition->>'endpoint'\
+    \ in ('https://tools.service.re8ch.com/tenant-plugin/mcp', 'https://db-rw.re8ch.com/catalog/v1/mcp')\n\
+    \      )\n  );\n$$;\nreset role;\ngrant re8ch_catalog_owner to current_user with\
+    \ set false;\nrevoke create on schema bifurcate_api from re8ch_catalog_owner;\n\
+    set local role re8ch_billing_migrator;\ncreate or replace function bifurcate.prebind_openapi_service(\n\
+    \  tenant text, server_id text, service_slug text, service_ref text,\n  ready_binding\
+    \ text, resolver_ref text, expected_audience text, revision_digest text\n) returns\
+    \ boolean language plpgsql security invoker\nset search_path = pg_catalog, pg_temp\
+    \ as $$\ndeclare\n  upstream jsonb;\nbegin\n  -- Resolve the exact current provider\
+    \ binding, never a caller-selected endpoint.\n  select jsonb_build_object(\n \
+    \   'class','integration.mcp.managed.v1','protocol','streamable-http',\n    'endpoint','https://db-rw.re8ch.com/catalog/v1/mcp',\n\
+    \    'upstreamRevision','sha256:'||r.definition_sha256,\n    'authMode','binding-reference','bindingRef',b.service_binding_ref,\n\
+    \    'health','ready','meters',jsonb_build_object('requests','request'),'shared',false)\n\
+    \  into strict upstream\n  from bifurcate.ready_tool_bindings b\n  join bifurcate.tool_revisions\
+    \ r using(revision_ref)\n  where b.active_org_ref=tenant and b.binding_ref=ready_binding\n\
+    \    and b.provider_kind='openapi' and b.service_instance_ref=service_ref\n  \
+    \  and b.service_binding_ref=resolver_ref and resolver_ref like 'binding://%'\n\
+    \    and b.provider_audience=expected_audience\n    and expected_audience ~ '^https://[a-z0-9][a-z0-9-]*[.]service[.]re8ch[.]com$'\n\
+    \    and r.definition#>'{openapi,servers}'=jsonb_build_array(jsonb_build_object('url',expected_audience))\n\
+    \    and r.definition_sha256=revision_digest\n    and revision_digest=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex');\n\
+    \n  insert into bifurcate.mcp_public_bindings\n    (owner_org_ref,server_ref,service_instance_ref,slug,definition,enabled)\n\
+    \  values(tenant,server_id,service_ref,service_slug,upstream,true)\n  on conflict\
+    \ do nothing;\n  if found then return true; end if;\n  perform from bifurcate.mcp_public_bindings\n\
+    \    where server_ref=server_id and owner_org_ref=tenant and service_instance_ref=service_ref\n\
+    \      and slug=service_slug and (definition=upstream or definition=jsonb_set(upstream,'{endpoint}',to_jsonb('https://tools.service.re8ch.com/tenant-plugin/mcp'::text)))\
+    \ and enabled for share;\n  if not found then raise exception 'conflicting or\
+    \ disabled binding'; end if;\n  return false;\nexception when no_data_found or\
+    \ too_many_rows then\n  raise exception 'requires a unique reviewed ready binding'\
+    \ using errcode='42501';\nend $$;\nreset role;\ndo $$begin\n if not has_function_privilege('mcp_catalog_runtime','bifurcate_api.active_openapi_operations(text)','EXECUTE')\n\
+    \ or has_function_privilege('billing_commerce_runtime','bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)','EXECUTE')\n\
+    \ then raise exception 'unexpected runtime grants'; end if;\nend$$;\nselect audience,\
+    \ count(*) from bifurcate_api.active_openapi_operations('re8ch') group by audience;\n\
+    commit;"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-direct-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Supplier transaction only. The trusted caller verifies live manager\
+    \ identities\n-- and resolves the existing installation and resolver before calling.\n\
+    begin;\nset local role re8ch_billing_migrator;\n\ncreate or replace function bifurcate.eighti_meta_publication(\n\
+    \  active_org text, manager uuid, service_ref text, resolver_ref text,\n  definition_input\
+    \ jsonb, action text, expected_plan text default null\n) returns jsonb language\
+    \ plpgsql security invoker\nset search_path = pg_catalog, pg_temp as $$\ndeclare\n\
+    \  digest constant text := 'fe96ad95faf74e8989e0111a3ab3601fdb4a165739060fae04b53f528ed42e04';\n\
+    \  plan jsonb;\n  seal text;\n  id text;\n  pub text;\n  requester uuid;\n  audience\
+    \ bifurcate.tool_audiences%rowtype;\nbegin\n  if current_user <> 're8ch_billing_migrator'\
+    \ or manager is null or manager = '00000000-0000-0000-0000-000000000000'\n   \
+    \  or coalesce(active_org,'') !~ '^[a-z0-9][a-z0-9_-]{0,127}$' or active_org='admin'\n\
+    \     or coalesce(service_ref,'') !~ '^[a-zA-Z0-9][a-zA-Z0-9_:/.-]{1,255}$'\n\
+    \     or coalesce(resolver_ref,'') !~ '^binding://[a-zA-Z0-9][a-zA-Z0-9_/.-]{0,191}$'\n\
+    \     or coalesce(action,'') not in ('plan','apply','approve')\n     or encode(sha256(convert_to(definition_input::text,'UTF8')),'hex')\
+    \ is distinct from digest then\n    raise exception 'invalid publication contract'\
+    \ using errcode='42501';\n  end if;\n\n  if action='approve' then\n    select\
+    \ created_by_subject into strict requester from bifurcate.tool_publications\n\
+    \      where owner_org_ref=active_org and slug='eighti-meta';\n  else\n    requester:=manager;\n\
+    \  end if;\n  plan:=jsonb_build_object('owner',active_org,'service',service_ref,'resolver',resolver_ref,\n\
+    \    'provider','https://eighti.service.re8ch.com','tool','tool://8iops/agent-meta',\n\
+    \    'scope','agents.self.manage','definitionSha256',digest,'revision',1,'expected','absent');\n\
+    \  seal:=encode(sha256(convert_to((plan||jsonb_build_object('actor',requester))::text,'UTF8')),'hex');\n\
+    \  id:=left(seal,32);\n  pub:='toolpub_'||id;\n  plan:=plan||jsonb_build_object('planSha256',seal,'publicationRef',pub,'bindingRef','toolbind_'||id);\n\
+    \  if action='plan' then\n    if expected_plan is not null or exists(select 1\
+    \ from bifurcate.tool_publications\n        where owner_org_ref=active_org and\
+    \ slug='eighti-meta') then\n      raise exception 'requires absent publication'\
+    \ using errcode='23505';\n    end if;\n    return plan;\n  end if;\n  if expected_plan\
+    \ is distinct from seal then\n    raise exception 'stale publication plan' using\
+    \ errcode='42501';\n  end if;\n\n  if action='apply' then\n    insert into bifurcate.tool_publications(publication_ref,owner_org_ref,slug,display_name,created_by_subject)\n\
+    \      values(pub,active_org,'eighti-meta','8i Agent self-management',requester)\n\
+    \      on conflict (owner_org_ref,slug) do nothing;\n    if found then\n     \
+    \ insert into bifurcate.tool_revisions(revision_ref,publication_ref,revision_number,definition,definition_sha256,created_by_subject)\n\
+    \        values('toolrev_'||id,pub,1,definition_input,digest,requester);\n   \
+    \   insert into bifurcate.tool_audiences(audience_ref,publication_ref,target_org_ref,audience_kind,requested_by_subject)\n\
+    \        values('toolaud_'||id,pub,active_org,'organization',requester);\n   \
+    \   insert into bifurcate.tool_installations(installation_ref,audience_ref,publication_ref,installed_org_ref,revision_ref,installed_by_subject)\n\
+    \        values('toolins_'||id,'toolaud_'||id,pub,active_org,'toolrev_'||id,requester);\n\
+    \      insert into bifurcate.tool_bindings(binding_ref,installation_ref,owner_org_ref,service_instance_ref,service_binding_ref,provider_kind)\n\
+    \        values('toolbind_'||id,'toolins_'||id,active_org,service_ref,resolver_ref,'openapi');\n\
+    \    end if;\n  end if;\n\n  select a.* into strict audience from bifurcate.tool_publications\
+    \ p\n    join bifurcate.tool_revisions r using(publication_ref)\n    join bifurcate.tool_audiences\
+    \ a using(publication_ref)\n    join bifurcate.tool_installations i using(publication_ref,revision_ref,audience_ref)\n\
+    \    join bifurcate.tool_bindings b using(installation_ref)\n    where p.publication_ref=pub\
+    \ and p.owner_org_ref=active_org and p.slug='eighti-meta'\n      and p.created_by_subject=requester\
+    \ and r.created_by_subject=requester\n      and p.lifecycle='draft' and r.lifecycle='draft'\
+    \ and r.revision_number=1\n      and r.definition=definition_input and r.definition_sha256=digest\
+    \ and r.revision_ref='toolrev_'||id\n      and a.target_org_ref=active_org and\
+    \ a.requested_by_subject=requester\n      and a.audience_kind='organization' and\
+    \ a.audience_ref='toolaud_'||id\n      and a.state in ('pending_approval','active')\n\
+    \      and i.installed_org_ref=active_org and i.installed_by_subject=requester\n\
+    \      and i.installation_ref='toolins_'||id and i.state='pending'\n      and\
+    \ b.owner_org_ref=active_org and b.binding_ref='toolbind_'||id and b.state='pending'\n\
+    \      and b.service_instance_ref=service_ref and b.service_binding_ref=resolver_ref\
+    \ and b.provider_kind='openapi'\n    for update;\n  if action='approve' then\n\
+    \    if audience.state='pending_approval' then\n      update bifurcate.tool_audiences\
+    \ set approved_by_subject=manager,approved_at=now(),state='active'\n        where\
+    \ audience_ref=audience.audience_ref returning * into strict audience;\n    elsif\
+    \ audience.approved_by_subject is distinct from manager then\n      raise exception\
+    \ 'reviewer conflict' using errcode='42501';\n    end if;\n  end if;\n  return\
+    \ plan||jsonb_build_object('audienceState',audience.state,'bindingState','pending');\n\
+    end $$;\nrevoke all on function bifurcate.eighti_meta_publication(text,uuid,text,text,jsonb,text,text)\n\
+    \  from public,billing_commerce_runtime;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "begin;\nset local role re8ch_billing_migrator;\ncreate or replace\
+    \ function bifurcate_api.resolve_tool_invocation(p_binding_ref text, p_active_org_ref\
+    \ text)\nreturns table(binding_ref text, tool_ref text, active_org_ref text, owner_org_ref\
+    \ text,\n  provider_audience text, allowed_scopes jsonb, max_ttl_seconds integer)\n\
+    language sql stable security definer\nset search_path = pg_catalog, pg_temp as\
+    \ $$\n  select b.binding_ref, b.tool_ref, p_active_org_ref, b.owner_org_ref,\n\
+    \         b.provider_audience, b.allowed_scopes, 300\n    from bifurcate.ready_tool_bindings\
+    \ b\n   where b.binding_ref = p_binding_ref\n     and b.active_org_ref = p_active_org_ref\n\
+    \     -- PostgreSQL limits regex repetition counts to 255.\n     and b.tool_ref\
+    \ ~ '^[a-z][a-z0-9+.-]*://[^[:space:]]+$'\n     and length(b.tool_ref) - strpos(b.tool_ref,\
+    \ '://') - 2 between 1 and 512\n     and length(b.provider_audience) between 1\
+    \ and 512\n     and jsonb_typeof(b.allowed_scopes) = 'array'\n     and jsonb_array_length(b.allowed_scopes)\
+    \ between 1 and 16;\n$$;\nrevoke all on function bifurcate_api.resolve_tool_invocation(text,text)\
+    \ from public;\ngrant execute on function bifurcate_api.resolve_tool_invocation(text,text)\
+    \ to billing_commerce_runtime;\n-- The issuer sends no Content-Profile. Its private\
+    \ REST listener exposes\n-- this schema only, without exposing the Catalog mutation\
+    \ functions.\ncreate schema if not exists invocation_api authorization re8ch_billing_migrator;\n\
+    revoke all on schema invocation_api from public;\ngrant usage on schema invocation_api\
+    \ to billing_commerce_runtime;\ncreate or replace function invocation_api.resolve_tool_invocation(p_binding_ref\
+    \ text, p_active_org_ref text)\nreturns table(binding_ref text, tool_ref text,\
+    \ active_org_ref text, owner_org_ref text,\n  provider_audience text, allowed_scopes\
+    \ jsonb, max_ttl_seconds integer)\nlanguage sql stable security invoker\nset search_path\
+    \ = pg_catalog, pg_temp as $$\n  select * from bifurcate_api.resolve_tool_invocation(p_binding_ref,p_active_org_ref)\n\
+    \   where nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'iss'\n\
+    \         = 'tenant-invocation-credential-rotator';\n$$;\nrevoke all on function\
+    \ invocation_api.resolve_tool_invocation(text,text) from public;\ngrant execute\
+    \ on function invocation_api.resolve_tool_invocation(text,text) to billing_commerce_runtime;\n\
+    commit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-invocation-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Resolve the upstream exclusively from a published, installed\
+    \ native MCP.\nbegin;\nset local role re8ch_billing_migrator;\ncreate or replace\
+    \ function bifurcate.prebind_native_mcp(\n  tenant text, server_id text, service_slug\
+    \ text, ready_binding text,\n  resolver_ref text, revision_digest text\n) returns\
+    \ boolean language plpgsql security invoker\nset search_path = pg_catalog, pg_temp\
+    \ as $$\ndeclare\n  upstream jsonb;\n  service_ref text := 'service://'||tenant||'/'||service_slug;\n\
+    begin\n  select jsonb_build_object(\n    'class','integration.mcp.managed.v1','protocol','streamable-http',\n\
+    \    'endpoint',b.provider_audience||'/mcp',\n    'upstreamRevision',r.definition->>'upstreamRevision',\n\
+    \    'authMode','binding-reference','bindingRef',b.service_binding_ref,\n    'health','ready','meters',jsonb_build_object('requests','request'),'shared',false)\n\
+    \  into strict upstream\n  from bifurcate.ready_tool_bindings b\n  join bifurcate.tool_revisions\
+    \ r using(revision_ref)\n  where b.active_org_ref=tenant and b.owner_org_ref=tenant\
+    \ and tenant<>'admin'\n    and b.provider_kind='mcp' and b.binding_ref=ready_binding\n\
+    \    and b.tool_ref='tool://'||tenant||'/'||service_slug\n    and b.service_instance_ref=service_ref\
+    \ and b.service_binding_ref=resolver_ref\n    and starts_with(resolver_ref,'binding://'||tenant||'/')\n\
+    \    and b.provider_audience ~ '^https://[a-z0-9][a-z0-9-]*[.]apps[.]re8ch[.]com$'\n\
+    \    and starts_with(b.provider_audience,'https://'||tenant||'-')\n    and r.definition->>'endpoint'=b.provider_audience||'/mcp'\n\
+    \    and r.definition->>'protocol'='streamable-http'\n    and r.definition->>'upstreamRevision'\
+    \ ~ '^sha256:[a-f0-9]{64}$'\n    and r.definition_sha256=revision_digest\n   \
+    \ and revision_digest=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex');\n\
+    \n  insert into bifurcate.mcp_public_bindings\n    (owner_org_ref,server_ref,service_instance_ref,slug,definition,enabled)\n\
+    \  values(tenant,server_id,service_ref,service_slug,upstream,true)\n  on conflict\
+    \ do nothing;\n  if found then return true; end if;\n  perform from bifurcate.mcp_public_bindings\n\
+    \    where server_ref=server_id and owner_org_ref=tenant and service_instance_ref=service_ref\n\
+    \      and slug=service_slug and definition=upstream and enabled for share;\n\
+    \  if not found then raise exception 'conflicting or disabled binding'; end if;\n\
+    \  return false;\nexception when no_data_found or too_many_rows then\n  raise\
+    \ exception 'requires one ready native MCP binding' using errcode='42501';\nend\
+    \ $$;\nrevoke all on function bifurcate.prebind_native_mcp(text,text,text,text,text,text)\n\
+    \  from public,billing_commerce_runtime;\ngrant execute on function bifurcate.prebind_native_mcp(text,text,text,text,text,text)\n\
+    \  to re8ch_catalog_migrator;\n\n-- The supplier verifies the operator, managed\
+    \ exposure, digest and resolver.\n-- A plan does not reserve a name. Applying\
+    \ it cannot make a tool callable.\ncreate or replace function bifurcate.stage_native_mcp(\n\
+    \  tenant text, manager uuid, service_slug text, origin text,\n  image_digest\
+    \ text, required_scope text, resolver_ref text,\n  expected_plan text default\
+    \ null\n) returns jsonb language plpgsql security invoker\nset search_path = pg_catalog,\
+    \ pg_temp as $$\ndeclare\n  service_ref text := 'service://'||tenant||'/'||service_slug;\n\
+    \  doc jsonb;\n  digest text;\n  plan jsonb;\n  seal text;\n  id text;\nbegin\n\
+    \  if current_user <> 're8ch_billing_migrator' or manager is null\n     or manager='00000000-0000-0000-0000-000000000000'\n\
+    \     or coalesce(tenant,'') !~ '^[a-z0-9][a-z0-9-]{0,62}$' or tenant='admin'\n\
+    \     or coalesce(service_slug,'') !~ '^[a-z][a-z0-9-]{0,62}$'\n     or coalesce(origin,'')\
+    \ !~ '^https://[a-z0-9][a-z0-9-]{0,62}[.]apps[.]re8ch[.]com$'\n     or not starts_with(origin,'https://'||tenant||'-')\n\
+    \     or coalesce(image_digest,'') !~ '^sha256:[a-f0-9]{64}$'\n     or coalesce(required_scope,'')\
+    \ !~ '^[a-z][a-z0-9_.:-]{0,95}$'\n     or coalesce(resolver_ref,'') !~ '^binding://[a-z0-9-]+/[a-zA-Z0-9][a-zA-Z0-9_/.-]{0,191}$'\n\
+    \     or not starts_with(resolver_ref,'binding://'||tenant||'/') then\n    raise\
+    \ exception 'invalid native MCP plan' using errcode='42501';\n  end if;\n  doc:=jsonb_build_object('toolRef','tool://'||tenant||'/'||service_slug,\n\
+    \    'providerAudience',origin,'endpoint',origin||'/mcp',\n    'protocol','streamable-http','upstreamRevision',image_digest,\n\
+    \    'allowedScopes',jsonb_build_array(required_scope));\n  digest:=encode(sha256(convert_to(doc::text,'UTF8')),'hex');\n\
+    \  plan:=jsonb_build_object('owner',tenant,'service',service_ref,'resolver',resolver_ref,\n\
+    \    'definition',doc,'definitionSha256',digest,'expected','absent');\n  seal:=encode(sha256(convert_to((plan||jsonb_build_object('actor',manager))::text,'UTF8')),'hex');\n\
+    \  id:=left(seal,32);\n  plan:=plan||jsonb_build_object('planSha256',seal,'publicationRef','toolpub_'||id,\n\
+    \    'bindingRef','toolbind_'||id);\n  if expected_plan is null then\n    if exists(select\
+    \ from bifurcate.tool_publications where owner_org_ref=tenant and slug=service_slug)\
+    \ then\n      raise exception 'publication already exists' using errcode='23505';\n\
+    \    end if;\n    return plan;\n  end if;\n  if expected_plan<>seal then\n   \
+    \ raise exception 'stale native MCP plan' using errcode='42501';\n  end if;\n\n\
+    \  insert into bifurcate.tool_publications(publication_ref,owner_org_ref,slug,display_name,created_by_subject)\n\
+    \    values('toolpub_'||id,tenant,service_slug,service_slug,manager)\n    on conflict\
+    \ (owner_org_ref,slug) do nothing;\n  if found then\n    insert into bifurcate.tool_revisions(revision_ref,publication_ref,revision_number,definition,definition_sha256,created_by_subject)\n\
+    \      values('toolrev_'||id,'toolpub_'||id,1,doc,digest,manager);\n    insert\
+    \ into bifurcate.tool_audiences(audience_ref,publication_ref,target_org_ref,audience_kind,requested_by_subject)\n\
+    \      values('toolaud_'||id,'toolpub_'||id,tenant,'organization',manager);\n\
+    \    insert into bifurcate.tool_installations(installation_ref,audience_ref,publication_ref,installed_org_ref,revision_ref,installed_by_subject)\n\
+    \      values('toolins_'||id,'toolaud_'||id,'toolpub_'||id,tenant,'toolrev_'||id,manager);\n\
+    \    insert into bifurcate.tool_bindings(binding_ref,installation_ref,owner_org_ref,service_instance_ref,service_binding_ref,provider_kind)\n\
+    \      values('toolbind_'||id,'toolins_'||id,tenant,service_ref,resolver_ref,'mcp');\n\
+    \  end if;\n  perform from bifurcate.tool_publications p\n    join bifurcate.tool_revisions\
+    \ r using(publication_ref)\n    join bifurcate.tool_audiences a using(publication_ref)\n\
+    \    join bifurcate.tool_installations i using(publication_ref,revision_ref,audience_ref)\n\
+    \    join bifurcate.tool_bindings b using(installation_ref)\n    where p.owner_org_ref=tenant\
+    \ and p.slug=service_slug and p.publication_ref='toolpub_'||id\n      and p.created_by_subject=manager\
+    \ and p.lifecycle='draft'\n      and r.revision_ref='toolrev_'||id and r.definition=doc\
+    \ and r.definition_sha256=digest\n      and r.created_by_subject=manager and r.lifecycle='draft'\
+    \ and r.revision_number=1\n      and a.audience_ref='toolaud_'||id and a.target_org_ref=tenant\
+    \ and a.state='pending_approval'\n      and a.audience_kind='organization' and\
+    \ a.requested_by_subject=manager\n      and i.installation_ref='toolins_'||id\
+    \ and i.installed_org_ref=tenant and i.state='pending'\n      and i.installed_by_subject=manager\
+    \ and b.binding_ref='toolbind_'||id\n      and b.owner_org_ref=tenant and b.service_instance_ref=service_ref\
+    \ and b.service_binding_ref=resolver_ref\n      and b.provider_kind='mcp' and\
+    \ b.state='pending' for update;\n  if not found then raise exception 'conflicting\
+    \ native MCP publication'; end if;\n  return plan||jsonb_build_object('bindingState','pending');\n\
+    end $$;\nrevoke all on function bifurcate.stage_native_mcp(text,uuid,text,text,text,text,text,text)\n\
+    \  from public,billing_commerce_runtime;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-native-mcp-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "BEGIN;\nSET LOCAL lock_timeout='3s';\nSET LOCAL statement_timeout='15s';\n\
+    DO $$\nBEGIN\n IF current_database()<>'re8ch_billing' OR current_user<>'supabase_admin'\
+    \ OR pg_is_in_recovery()\n    OR NOT EXISTS (\n      SELECT FROM pg_proc WHERE\
+    \ oid='bifurcate_api.active_openapi_operations(text)'::regprocedure\n      AND\
+    \ proowner='re8ch_catalog_owner'::regrole AND prosecdef\n      AND proconfig=ARRAY['search_path=pg_catalog,\
+    \ pg_temp']\n      AND encode(sha256(convert_to(prosrc,'UTF8')),'hex')='2253c246fa5e4fa7f10184c034b0489ffa510c92c5ec4b5e763a77a48a425b3b')\n\
+    \    OR NOT has_schema_privilege('mcp_catalog_runtime','bifurcate_api','USAGE')\n\
+    \    OR NOT has_table_privilege('mcp_catalog_runtime','bifurcate.active_mcp_catalog','SELECT')\n\
+    \    OR NOT has_function_privilege(current_user,'bifurcate_api.active_openapi_operations(text)','EXECUTE\
+    \ WITH GRANT OPTION')\n THEN RAISE EXCEPTION 'unexpected Catalog authority or\
+    \ projection'; END IF;\nEND $$;\nGRANT EXECUTE ON FUNCTION bifurcate_api.active_openapi_operations(text)\
+    \ TO mcp_catalog_runtime;\nDO $$ BEGIN\n IF NOT has_function_privilege('mcp_catalog_runtime','bifurcate_api.active_openapi_operations(text)','EXECUTE')\n\
+    \    OR has_function_privilege('mcp_catalog_runtime','bifurcate_api.active_openapi_operations(text)','EXECUTE\
+    \ WITH GRANT OPTION')\n THEN RAISE EXCEPTION 'Catalog runtime grant mismatch';\
+    \ END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-openapi-grant-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Supplier release only. No grants to Commerce or tenant roles.\n\
+    begin;\nset local role re8ch_billing_migrator;\ncreate or replace function bifurcate.prebind_openapi_service(\n\
+    \  tenant text, server_id text, service_slug text, service_ref text,\n  ready_binding\
+    \ text, resolver_ref text, expected_audience text, revision_digest text\n) returns\
+    \ boolean language plpgsql security invoker\nset search_path = pg_catalog, pg_temp\
+    \ as $$\ndeclare\n  upstream jsonb;\nbegin\n  -- Resolve the exact current provider\
+    \ binding, never a caller-selected endpoint.\n  select jsonb_build_object(\n \
+    \   'class','integration.mcp.managed.v1','protocol','streamable-http',\n    'endpoint','https://tools.service.re8ch.com/tenant-plugin/mcp',\n\
+    \    'upstreamRevision','sha256:'||r.definition_sha256,\n    'authMode','binding-reference','bindingRef',b.service_binding_ref,\n\
+    \    'health','ready','meters',jsonb_build_object('requests','request'),'shared',false)\n\
+    \  into strict upstream\n  from bifurcate.ready_tool_bindings b\n  join bifurcate.tool_revisions\
+    \ r using(revision_ref)\n  where b.active_org_ref=tenant and b.binding_ref=ready_binding\n\
+    \    and b.provider_kind='openapi' and b.service_instance_ref=service_ref\n  \
+    \  and b.service_binding_ref=resolver_ref and resolver_ref like 'binding://%'\n\
+    \    and b.provider_audience=expected_audience\n    and expected_audience ~ '^https://[a-z0-9][a-z0-9-]*[.]service[.]re8ch[.]com$'\n\
+    \    and r.definition#>'{openapi,servers}'=jsonb_build_array(jsonb_build_object('url',expected_audience))\n\
+    \    and r.definition_sha256=revision_digest\n    and revision_digest=encode(sha256(convert_to(r.definition::text,'UTF8')),'hex');\n\
+    \n  insert into bifurcate.mcp_public_bindings\n    (owner_org_ref,server_ref,service_instance_ref,slug,definition,enabled)\n\
+    \  values(tenant,server_id,service_ref,service_slug,upstream,true)\n  on conflict\
+    \ do nothing;\n  if found then return true; end if;\n  perform from bifurcate.mcp_public_bindings\n\
+    \    where server_ref=server_id and owner_org_ref=tenant and service_instance_ref=service_ref\n\
+    \      and slug=service_slug and definition=upstream and enabled for share;\n\
+    \  if not found then raise exception 'conflicting or disabled binding'; end if;\n\
+    \  return false;\nexception when no_data_found or too_many_rows then\n  raise\
+    \ exception 'requires a unique reviewed ready binding' using errcode='42501';\n\
+    end $$;\nrevoke all on function bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)\n\
+    \  from public,billing_commerce_runtime;\ngrant execute on function bifurcate.prebind_openapi_service(text,text,text,text,text,text,text,text)\n\
+    \  to re8ch_catalog_migrator;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-provider-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Supplier transaction only. The trusted caller verifies live manager\
+    \ identities\n-- and resolves the existing installation and resolver before calling.\n\
+    begin;\nset local role re8ch_billing_migrator;\n\ncreate or replace function bifurcate.readonly_publication(\n\
+    \  catalog boolean, active_org text, manager uuid, service_ref text, resolver_ref\
+    \ text,\n  definition_input jsonb, action text, expected_plan text default null\n\
+    ) returns jsonb language plpgsql security invoker\nset search_path = pg_catalog,\
+    \ pg_temp as $$\ndeclare\n  digest constant text := case when catalog then '48f47db26b6a4630fc2f26587dc234f0c544d3334b3d8a647df0a77b330706cf'\n\
+    \    else '1c0e0d1a289590ed9909d062e3bfc3f17edcaaf8592d655af7d7f31c26726e33' end;\n\
+    \  product_slug constant text := case when catalog then 'eighti-tool-catalog'\
+    \ else 'eighti-directory' end;\n  product_name constant text := case when catalog\
+    \ then '8i Tool Catalog' else '8i Live Directory' end;\n  product_tool constant\
+    \ text := case when catalog then 'tool://8iops/tool-catalog' else 'tool://8iops/agent-directory'\
+    \ end;\n  product_scope constant text := case when catalog then 'catalog.read'\
+    \ else 'agents.read' end;\n  plan jsonb;\n  seal text;\n  id text;\n  pub text;\n\
+    \  requester uuid;\n  audience bifurcate.tool_audiences%rowtype;\nbegin\n  if\
+    \ catalog is null or current_user <> 're8ch_billing_migrator' or manager is null\
+    \ or manager = '00000000-0000-0000-0000-000000000000'\n     or coalesce(active_org,'')\
+    \ !~ '^[a-z0-9][a-z0-9_-]{0,127}$' or active_org='admin'\n     or coalesce(service_ref,'')\
+    \ !~ '^[a-zA-Z0-9][a-zA-Z0-9_:/.-]{1,255}$'\n     or coalesce(resolver_ref,'')\
+    \ !~ '^binding://[a-zA-Z0-9][a-zA-Z0-9_/.-]{0,191}$'\n     or coalesce(action,'')\
+    \ not in ('plan','apply','approve')\n     or encode(sha256(convert_to(definition_input::text,'UTF8')),'hex')\
+    \ is distinct from digest then\n    raise exception 'invalid publication contract'\
+    \ using errcode='42501';\n  end if;\n\n  if exists (\n    select from bifurcate.tool_bindings\
+    \ b\n      join bifurcate.tool_installations i using(installation_ref)\n     \
+    \ join bifurcate.tool_publications p using(publication_ref)\n      where b.owner_org_ref=active_org\
+    \ and b.service_binding_ref=resolver_ref\n        and p.slug in ('eighti-directory','eighti-tool-catalog')\
+    \ and p.slug<>product_slug\n  ) then\n    raise exception 'directory and catalog\
+    \ require separate resolver bindings' using errcode='42501';\n  end if;\n\n  if\
+    \ action='approve' then\n    select created_by_subject into strict requester from\
+    \ bifurcate.tool_publications\n      where owner_org_ref=active_org and slug=product_slug;\n\
+    \  else\n    requester:=manager;\n  end if;\n  plan:=jsonb_build_object('owner',active_org,'service',service_ref,'resolver',resolver_ref,\n\
+    \    'provider','https://eighti.service.re8ch.com','tool',product_tool,\n    'scope',product_scope,'definitionSha256',digest,'revision',1,'expected','absent');\n\
+    \  seal:=encode(sha256(convert_to((plan||jsonb_build_object('actor',requester))::text,'UTF8')),'hex');\n\
+    \  id:=left(seal,32);\n  pub:='toolpub_'||id;\n  plan:=plan||jsonb_build_object('planSha256',seal,'publicationRef',pub,'bindingRef','toolbind_'||id);\n\
+    \  if action='plan' then\n    if expected_plan is not null or exists(select 1\
+    \ from bifurcate.tool_publications\n        where owner_org_ref=active_org and\
+    \ slug=product_slug) then\n      raise exception 'requires absent publication'\
+    \ using errcode='23505';\n    end if;\n    return plan;\n  end if;\n  if expected_plan\
+    \ is distinct from seal then\n    raise exception 'stale publication plan' using\
+    \ errcode='42501';\n  end if;\n\n  if action='apply' then\n    insert into bifurcate.tool_publications(publication_ref,owner_org_ref,slug,display_name,created_by_subject)\n\
+    \      values(pub,active_org,product_slug,product_name,requester)\n      on conflict\
+    \ (owner_org_ref,slug) do nothing;\n    if found then\n      insert into bifurcate.tool_revisions(revision_ref,publication_ref,revision_number,definition,definition_sha256,created_by_subject)\n\
+    \        values('toolrev_'||id,pub,1,definition_input,digest,requester);\n   \
+    \   insert into bifurcate.tool_audiences(audience_ref,publication_ref,target_org_ref,audience_kind,requested_by_subject)\n\
+    \        values('toolaud_'||id,pub,active_org,'organization',requester);\n   \
+    \   insert into bifurcate.tool_installations(installation_ref,audience_ref,publication_ref,installed_org_ref,revision_ref,installed_by_subject)\n\
+    \        values('toolins_'||id,'toolaud_'||id,pub,active_org,'toolrev_'||id,requester);\n\
+    \      insert into bifurcate.tool_bindings(binding_ref,installation_ref,owner_org_ref,service_instance_ref,service_binding_ref,provider_kind)\n\
+    \        values('toolbind_'||id,'toolins_'||id,active_org,service_ref,resolver_ref,'openapi');\n\
+    \    end if;\n  end if;\n\n  select a.* into strict audience from bifurcate.tool_publications\
+    \ p\n    join bifurcate.tool_revisions r using(publication_ref)\n    join bifurcate.tool_audiences\
+    \ a using(publication_ref)\n    join bifurcate.tool_installations i using(publication_ref,revision_ref,audience_ref)\n\
+    \    join bifurcate.tool_bindings b using(installation_ref)\n    where p.publication_ref=pub\
+    \ and p.owner_org_ref=active_org and p.slug=product_slug\n      and p.created_by_subject=requester\
+    \ and r.created_by_subject=requester\n      and p.lifecycle='draft' and r.lifecycle='draft'\
+    \ and r.revision_number=1\n      and r.definition=definition_input and r.definition_sha256=digest\
+    \ and r.revision_ref='toolrev_'||id\n      and a.target_org_ref=active_org and\
+    \ a.requested_by_subject=requester\n      and a.audience_kind='organization' and\
+    \ a.audience_ref='toolaud_'||id\n      and a.state in ('pending_approval','active')\n\
+    \      and i.installed_org_ref=active_org and i.installed_by_subject=requester\n\
+    \      and i.installation_ref='toolins_'||id and i.state='pending'\n      and\
+    \ b.owner_org_ref=active_org and b.binding_ref='toolbind_'||id and b.state='pending'\n\
+    \      and b.service_instance_ref=service_ref and b.service_binding_ref=resolver_ref\
+    \ and b.provider_kind='openapi'\n    for update;\n  if action='approve' then\n\
+    \    if audience.state='pending_approval' then\n      update bifurcate.tool_audiences\
+    \ set approved_by_subject=manager,approved_at=now(),state='active'\n        where\
+    \ audience_ref=audience.audience_ref returning * into strict audience;\n    elsif\
+    \ audience.approved_by_subject is distinct from manager then\n      raise exception\
+    \ 'reviewer conflict' using errcode='42501';\n    end if;\n  end if;\n  return\
+    \ plan||jsonb_build_object('audienceState',audience.state,'bindingState','pending');\n\
+    end $$;\nrevoke all on function bifurcate.readonly_publication(boolean,text,uuid,text,text,jsonb,text,text)\n\
+    \  from public,billing_commerce_runtime;\n\n\ncreate or replace function bifurcate.directory_publication(\n\
+    \  active_org text, manager uuid, service_ref text, resolver_ref text,\n  definition_input\
+    \ jsonb, action text, expected_plan text default null\n) returns jsonb language\
+    \ sql security invoker\nset search_path = pg_catalog, pg_temp as $$\n  select\
+    \ bifurcate.readonly_publication(false, $1, $2, $3, $4, $5, $6, $7)\n$$;\nrevoke\
+    \ all on function bifurcate.directory_publication(text,uuid,text,text,jsonb,text,text)\n\
+    \  from public,billing_commerce_runtime;\n\ncreate or replace function bifurcate.tool_catalog_publication(\n\
+    \  active_org text, manager uuid, service_ref text, resolver_ref text,\n  definition_input\
+    \ jsonb, action text, expected_plan text default null\n) returns jsonb language\
+    \ sql security invoker\nset search_path = pg_catalog, pg_temp as $$\n  select\
+    \ bifurcate.readonly_publication(true, $1, $2, $3, $4, $5, $6, $7)\n$$;\nrevoke\
+    \ all on function bifurcate.tool_catalog_publication(text,uuid,text,text,jsonb,text,text)\n\
+    \  from public,billing_commerce_runtime;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-publication-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- The supplier installation must verify the pinned customer host\
+    \ before dispatch.\n\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    begin isolation level repeatable read read only;\nset local statement_timeout='10s';\n\
+    select min(m.user_id::text) as manager from core.organization_members m\n join\
+    \ core.organizations o using(tenant_ref)\n join auth.users u on u.id=m.user_id\n\
+    \ left join core.user_active_organizations a on a.user_id=m.user_id\n where m.tenant_ref='8iops'\
+    \ and o.status='active' and o.kind='enterprise'\n   and m.role in ('admin','owner')\
+    \ and m.status='active'\n   and u.deleted_at is null and (u.banned_until is null\
+    \ or u.banned_until<=now())\n having count(*)=1 and count(*) filter(where a.tenant_ref='8iops')=1\n\
+    \\gset\ncommit;\n\\connect re8ch_billing\nbegin isolation level serializable;\n\
+    set local lock_timeout='3s';\nset local statement_timeout='15s';\ndo $$\nbegin\n\
+    \ if current_user <> 'supabase_admin' or current_database()<>'re8ch_billing'\n\
+    \   or pg_has_role('eighti_owner','SET') then raise exception 'wrong supplier';\
+    \ end if;\nend $$;\ngrant eighti_owner to current_user with admin false, inherit\
+    \ false, set true granted by current_user;\nset local role eighti_owner;\n-- Require\
+    \ recent authenticated, successful round trips for the selected manager.\nselect\
+    \ count(distinct path)=2 as observed from eighti.operations\n where tenant='8iops'\
+    \ and subject=:'manager' and method='GET'\n   and path in ('/v1/agents','/v1/catalog')\
+    \ and state='Completed' and status=200\n   and finished_at between now()-interval\
+    \ '90 minutes' and now()\n   and response->>'operationId'=operation_id\n   and\
+    \ response#>>'{result,organizationRef}'='8iops'\n\\gset\nreset role;\nrevoke eighti_owner\
+    \ from current_user granted by current_user;\n\\if :observed\n\\else\ndo $$ begin\
+    \ raise exception 'two recent authenticated 8iops reads required'; end $$;\n\\\
+    endif\nset local role re8ch_billing_migrator;\nselect set_config('supplier.actor',\
+    \ :'manager', true) as actor\n\\gset\ndo $confirm$\ndeclare\n actor uuid:=current_setting('supplier.actor')::uuid;\n\
+    \ host_ref constant text:='11ed99fa27956f04891c3e2c3fb4d506d3ab1a97e87a5441fa1ab326e26a5433';\n\
+    \ product record;\n item record;\n plan jsonb;\n seal text;\nbegin\n perform bifurcate.configure_owner_review('8iops',actor);\n\
+    \ perform from bifurcate.catalog_owner_review where org_ref='8iops' and configured_by=actor;\n\
+    \ if not found then raise exception 'owner review configuration conflict'; end\
+    \ if;\n for product in select * from (values\n  ('8iops/agent-runtime.v1','/v1/agents',false,$dir${\"\
+    allowedScopes\": [\"agents.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Live Directory\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/agents\": {\"get\": {\"operationId\": \"list_agents\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"agents\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    activityCategory\": {\"type\": \"string\"}, \"agentRef\": {\"type\": \"string\"\
+    }, \"avatarUrl\": {\"type\": \"string\"}, \"displayName\": {\"type\": \"string\"\
+    }, \"expiresAt\": {\"format\": \"date-time\", \"type\": \"string\"}, \"heartbeatAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}, \"state\": {\"enum\": [\"\
+    idle\", \"working\", \"waiting\", \"degraded\", \"offline\"]}, \"statusStartedAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}}, \"required\": [\"activityCategory\"\
+    , \"agentRef\", \"displayName\", \"expiresAt\", \"heartbeatAt\", \"state\", \"\
+    statusStartedAt\"], \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\"\
+    : {\"type\": \"string\"}}, \"required\": [\"organizationRef\", \"agents\"], \"\
+    type\": \"object\"}}, \"required\": [\"operationId\", \"result\"], \"type\": \"\
+    object\"}}}, \"description\": \"Organization directory\"}}, \"summary\": \"List\
+    \ live agents in the authenticated active organization\", \"x-native-operation-id\"\
+    : \"listAgents\", \"x-re8ch-scopes\": [\"agents.read\"]}}}, \"security\": [{\"\
+    bearerAuth\": []}], \"servers\": [{\"url\": \"https://eighti.service.re8ch.com\"\
+    }]}, \"providerAudience\": \"https://eighti.service.re8ch.com\", \"toolRef\":\
+    \ \"tool://8iops/agent-directory\"}$dir$::jsonb),\n  ('8iops/tool-catalog.v1','/v1/catalog',true,$cat${\"\
+    allowedScopes\": [\"catalog.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Tool Catalog\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/catalog\": {\"get\": {\"operationId\": \"list_catalog\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"items\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    definition\": {\"type\": \"object\"}, \"inputSchema\": {\"type\": \"object\"},\
+    \ \"ownerOrganization\": {\"type\": \"string\"}, \"revision\": {\"type\": \"string\"\
+    }, \"sequence\": {\"type\": \"integer\"}, \"serverRef\": {\"type\": \"string\"\
+    }, \"toolName\": {\"type\": \"string\"}}, \"required\": [\"serverRef\", \"ownerOrganization\"\
+    , \"revision\", \"sequence\", \"toolName\", \"inputSchema\", \"definition\"],\
+    \ \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\": {\"type\"\
+    : \"string\"}}, \"required\": [\"organizationRef\", \"items\"], \"type\": \"object\"\
+    }}, \"required\": [\"operationId\", \"result\"], \"type\": \"object\"}}}, \"description\"\
+    : \"Organization directory\"}}, \"summary\": \"List tools visible to the active\
+    \ organization\", \"x-native-operation-id\": \"listCatalog\", \"x-re8ch-scopes\"\
+    : [\"catalog.read\"]}}}, \"security\": [{\"bearerAuth\": []}], \"servers\": [{\"\
+    url\": \"https://eighti.service.re8ch.com\"}]}, \"providerAudience\": \"https://eighti.service.re8ch.com\"\
+    , \"toolRef\": \"tool://8iops/tool-catalog\"}$cat$::jsonb)\n ) as t(ref,path,catalog,doc)\n\
+    \ loop\n  select b.*,i.publication_ref,i.revision_ref,r.definition_sha256 into\
+    \ strict item\n   from billing.services s join billing.service_resources x using(service_ref)\n\
+    \   join bifurcate.tool_bindings b on b.service_binding_ref='binding://8iops/'||x.id::text\n\
+    \   join bifurcate.tool_installations i using(installation_ref)\n   join bifurcate.tool_revisions\
+    \ r using(publication_ref,revision_ref)\n   where s.owner_tenant_ref='8iops' and\
+    \ s.service_ref=product.ref and s.lifecycle='paused'\n    and s.endpoint_ref='https://eighti.service.re8ch.com'||product.path\
+    \ and not s.provider_healthy\n    and x.provider_kind='bifurcate' and x.provider_ref='bifurcate://8iops/'||host_ref||product.path\n\
+    \    and x.resource_class=split_part(product.ref,'/',2) and not x.healthy and\
+    \ x.verified_at is null\n    and b.owner_org_ref='8iops' and b.service_instance_ref='service://8iops/eighti-'||host_ref||replace(product.path,'/','-')\n\
+    \    and b.state='pending' and b.revoked_at is null and i.installed_by_subject=actor\
+    \ and i.removed_at is null\n    and r.definition=product.doc for update;\n  plan:=jsonb_build_object('owner','8iops','service',item.service_instance_ref,'resolver',item.service_binding_ref,\n\
+    \   'provider',product.doc->>'providerAudience','tool',product.doc->>'toolRef','scope',product.doc#>>'{allowedScopes,0}',\n\
+    \   'definitionSha256',item.definition_sha256,'revision',1,'expected','absent','actor',actor);\n\
+    \  seal:=encode(sha256(convert_to(plan::text,'UTF8')),'hex');\n  if item.binding_ref<>'toolbind_'||left(seal,32)\
+    \ then raise exception 'changed plan'; end if;\n  perform bifurcate.readonly_publication(product.catalog,'8iops',actor,item.service_instance_ref,\n\
+    \   item.service_binding_ref,product.doc,'approve',seal);\n  update bifurcate.tool_publications\
+    \ set lifecycle='published',updated_at=now() where publication_ref=item.publication_ref;\n\
+    \  update bifurcate.tool_revisions set lifecycle='published' where revision_ref=item.revision_ref;\n\
+    \  update bifurcate.tool_installations set state='installed',installed_at=now()\
+    \ where installation_ref=item.installation_ref;\n  update bifurcate.tool_bindings\
+    \ set state='ready',ready_at=now(),updated_at=now() where binding_ref=item.binding_ref;\n\
+    \  perform set_config(case when product.catalog then 'supplier.catalog' else 'supplier.directory'\
+    \ end,item.binding_ref,true);\n end loop;\nend $confirm$;\nreset role;\ndo $prebind$\n\
+    declare\n item record;\nbegin\n if pg_has_role('eighti_owner','SET') then raise\
+    \ exception 'unexpected role'; end if;\n for item in select b.*,r.definition_sha256\
+    \ from bifurcate.ready_tool_bindings b\n  join bifurcate.tool_revisions r using(revision_ref)\n\
+    \  where b.binding_ref in (current_setting('supplier.catalog'),current_setting('supplier.directory'))\n\
+    \ loop\n  perform bifurcate.prebind_openapi_service('8iops','mcpsrv_'||right(item.binding_ref,32),\n\
+    \   case when item.binding_ref=current_setting('supplier.catalog') then 'eighti-tool-catalog'\
+    \ else 'eighti-agent-directory' end,\n   item.service_instance_ref,item.binding_ref,item.service_binding_ref,'https://eighti.service.re8ch.com',item.definition_sha256);\n\
+    \ end loop;\n if (select count(*) from bifurcate.mcp_public_bindings where owner_org_ref='8iops'\
+    \ and enabled and\n   server_ref in ('mcpsrv_'||right(current_setting('supplier.catalog'),32),'mcpsrv_'||right(current_setting('supplier.directory'),32)))<>2\n\
+    \ then raise exception 'missing prebinding'; end if;\nend $prebind$;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-confirm-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- The supplier installation must verify the pinned customer host\
+    \ before dispatch.\n\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    begin isolation level repeatable read read only;\nset local statement_timeout='10s';\n\
+    select min(m.user_id::text) as manager from core.organization_members m\n join\
+    \ core.organizations o using(tenant_ref)\n join auth.users u on u.id=m.user_id\n\
+    \ left join core.user_active_organizations a on a.user_id=m.user_id\n where m.tenant_ref='8iops'\
+    \ and o.status='active' and o.kind='enterprise'\n   and m.role in ('admin','owner')\
+    \ and m.status='active'\n   and u.deleted_at is null and (u.banned_until is null\
+    \ or u.banned_until<=now())\n having count(*)=1 and count(*) filter(where a.tenant_ref='8iops')=1\n\
+    \\gset\ncommit;\n\\connect re8ch_billing\nbegin isolation level serializable;\n\
+    set local lock_timeout='3s';\nset local statement_timeout='15s';\ndo $$\nbegin\n\
+    \ if current_user <> 'supabase_admin' or current_database()<>'re8ch_billing'\n\
+    \   or pg_has_role('eighti_owner','SET') then raise exception 'wrong supplier';\
+    \ end if;\nend $$;\ngrant eighti_owner to current_user with admin false, inherit\
+    \ false, set true granted by current_user;\nset local role eighti_owner;\n-- Keep\
+    \ only references and timing; no identities or response bodies leave the owner\
+    \ role.\nselect set_config('supplier.receipts',coalesce(jsonb_agg(to_jsonb(t)),'[]')::text,true)\
+    \ as receipts\nfrom (\n select u.service_ref,u.binding_ref,u.revision_ref,o.path,max(o.finished_at)\
+    \ as observed\n from eighti.delegated_read_usage u join eighti.operations o using(operation_id)\n\
+    \ where u.tenant='8iops' and u.owner_org='8iops' and o.tenant=u.tenant\n  and\
+    \ u.meter_code='successful_calls' and u.quantity=1\n  and o.method='GET' and o.path\
+    \ in ('/v1/agents','/v1/catalog') and o.state='Completed' and o.status=200\n \
+    \ and o.response->>'operationId'=o.operation_id and o.response#>>'{result,organizationRef}'='8iops'\n\
+    \  and o.finished_at between now()-interval '30 minutes' and now()\n  and u.observed_at\
+    \ between now()-interval '30 minutes' and now()\n group by u.service_ref,u.binding_ref,u.revision_ref,o.path\n\
+    ) t\n\\gset\nreset role;\nrevoke eighti_owner from current_user granted by current_user;\n\
+    do $$ begin\n if pg_has_role('eighti_owner','SET') then raise exception 'unexpected\
+    \ role'; end if;\nend $$;\nset local role re8ch_billing_migrator;\nselect set_config('supplier.actor',\
+    \ :'manager', true) as actor\n\\gset\ndo $health$\ndeclare\n host_ref constant\
+    \ text:='11ed99fa27956f04891c3e2c3fb4d506d3ab1a97e87a5441fa1ab326e26a5433';\n\
+    \ product record;\n resource uuid;\n checked timestamptz;\nbegin\n for product\
+    \ in select * from (values\n  ('8iops/agent-runtime.v1','/v1/agents',$dir${\"\
+    allowedScopes\": [\"agents.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Live Directory\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/agents\": {\"get\": {\"operationId\": \"list_agents\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"agents\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    activityCategory\": {\"type\": \"string\"}, \"agentRef\": {\"type\": \"string\"\
+    }, \"avatarUrl\": {\"type\": \"string\"}, \"displayName\": {\"type\": \"string\"\
+    }, \"expiresAt\": {\"format\": \"date-time\", \"type\": \"string\"}, \"heartbeatAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}, \"state\": {\"enum\": [\"\
+    idle\", \"working\", \"waiting\", \"degraded\", \"offline\"]}, \"statusStartedAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}}, \"required\": [\"activityCategory\"\
+    , \"agentRef\", \"displayName\", \"expiresAt\", \"heartbeatAt\", \"state\", \"\
+    statusStartedAt\"], \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\"\
+    : {\"type\": \"string\"}}, \"required\": [\"organizationRef\", \"agents\"], \"\
+    type\": \"object\"}}, \"required\": [\"operationId\", \"result\"], \"type\": \"\
+    object\"}}}, \"description\": \"Organization directory\"}}, \"summary\": \"List\
+    \ live agents in the authenticated active organization\", \"x-native-operation-id\"\
+    : \"listAgents\", \"x-re8ch-scopes\": [\"agents.read\"]}}}, \"security\": [{\"\
+    bearerAuth\": []}], \"servers\": [{\"url\": \"https://eighti.service.re8ch.com\"\
+    }]}, \"providerAudience\": \"https://eighti.service.re8ch.com\", \"toolRef\":\
+    \ \"tool://8iops/agent-directory\"}$dir$::jsonb),\n  ('8iops/tool-catalog.v1','/v1/catalog',$cat${\"\
+    allowedScopes\": [\"catalog.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Tool Catalog\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/catalog\": {\"get\": {\"operationId\": \"list_catalog\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"items\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    definition\": {\"type\": \"object\"}, \"inputSchema\": {\"type\": \"object\"},\
+    \ \"ownerOrganization\": {\"type\": \"string\"}, \"revision\": {\"type\": \"string\"\
+    }, \"sequence\": {\"type\": \"integer\"}, \"serverRef\": {\"type\": \"string\"\
+    }, \"toolName\": {\"type\": \"string\"}}, \"required\": [\"serverRef\", \"ownerOrganization\"\
+    , \"revision\", \"sequence\", \"toolName\", \"inputSchema\", \"definition\"],\
+    \ \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\": {\"type\"\
+    : \"string\"}}, \"required\": [\"organizationRef\", \"items\"], \"type\": \"object\"\
+    }}, \"required\": [\"operationId\", \"result\"], \"type\": \"object\"}}}, \"description\"\
+    : \"Organization directory\"}}, \"summary\": \"List tools visible to the active\
+    \ organization\", \"x-native-operation-id\": \"listCatalog\", \"x-re8ch-scopes\"\
+    : [\"catalog.read\"]}}}, \"security\": [{\"bearerAuth\": []}], \"servers\": [{\"\
+    url\": \"https://eighti.service.re8ch.com\"}]}, \"providerAudience\": \"https://eighti.service.re8ch.com\"\
+    , \"toolRef\": \"tool://8iops/tool-catalog\"}$cat$::jsonb)\n ) as t(ref,path,doc)\n\
+    \ loop\n  select x.id,e.observed into strict resource,checked\n   from billing.services\
+    \ s join billing.service_resources x using(service_ref)\n   join bifurcate.tool_bindings\
+    \ b on b.service_binding_ref='binding://8iops/'||x.id::text\n   join bifurcate.tool_installations\
+    \ i using(installation_ref)\n   join bifurcate.tool_revisions r using(publication_ref,revision_ref)\n\
+    \   join bifurcate.tool_audiences a using(publication_ref,audience_ref)\n   join\
+    \ bifurcate_api.active_openapi_operations('8iops') op on op.binding_ref=b.binding_ref\n\
+    \     and op.revision_ref=i.revision_ref\n   join jsonb_to_recordset(current_setting('supplier.receipts')::jsonb)\n\
+    \     as e(service_ref text,binding_ref text,revision_ref text,path text,observed\
+    \ timestamptz)\n     on e.service_ref=s.service_ref and e.binding_ref=b.binding_ref\
+    \ and e.revision_ref=i.revision_ref\n     and e.path=op.path and e.observed>=b.ready_at\n\
+    \   where s.service_ref=product.ref and s.owner_tenant_ref='8iops' and s.lifecycle='paused'\n\
+    \    and s.endpoint_ref='https://eighti.service.re8ch.com'||product.path and not\
+    \ s.provider_healthy\n    and s.service_kind='software' and s.pricing_mode='metered'\n\
+    \    and x.provider_kind='bifurcate' and x.provider_ref='bifurcate://8iops/'||host_ref||product.path\n\
+    \    and x.resource_class=split_part(product.ref,'/',2) and not x.healthy and\
+    \ x.verified_at is null\n    and b.owner_org_ref='8iops' and b.service_instance_ref='service://8iops/eighti-'||host_ref||replace(product.path,'/','-')\n\
+    \    and b.state='ready' and b.revoked_at is null and i.state='installed' and\
+    \ i.removed_at is null\n    and a.state='active' and a.target_org_ref='8iops'\
+    \ and a.revoked_at is null\n    and a.approved_by_subject=current_setting('supplier.actor')::uuid\n\
+    \    and r.definition=product.doc and op.owner_org_ref='8iops'\n    and op.path=product.path\
+    \ and op.method='get' and op.scopes=product.doc->'allowedScopes'\n    and op.audience=product.doc->>'providerAudience'\
+    \ and op.tool_ref=product.doc->>'toolRef'\n    and op.definition_sha256=r.definition_sha256\n\
+    \    for update of s,x,b,i,r,a;\n  if exists(select from billing.service_resources\
+    \ where service_ref=product.ref and id<>resource)\n    then raise exception 'conflicting\
+    \ resource'; end if;\n  update billing.service_resources set healthy=true,verified_at=checked\
+    \ where id=resource;\n end loop;\nend $health$;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-health-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='10s';\n\
+    -- UserHub verifies the UUID subject. Do not infer it from the public alias.\n\
+    WITH expected(id,alias) AS (VALUES\n ('a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd'::uuid,'aurora'),\n\
+    \ ('789281c2-4061-4e77-b9fd-39d7cec19a86'::uuid,'eclipse'),\n ('01c1f48a-4dbb-41c3-b40f-91eaf95601d3'::uuid,'magnetar'),\n\
+    \ ('684ba73e-9b76-4304-a596-b1b79369503c'::uuid,'nebula'),\n ('c0205824-f743-4fb2-829e-fc5787c37332'::uuid,'pulsar'),\n\
+    \ ('45904ee8-df18-48f2-b5aa-0366a8631a47'::uuid,'quasar'),\n ('c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82'::uuid,'redshift'),\n\
+    \ ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris'),\n ('89231e9b-a323-4034-80a3-c04e068269f7'::uuid,'supernova'),\n\
+    \ ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith')\n)\nSELECT jsonb_object_agg(e.alias,e.id)\
+    \ AS accounts\nFROM expected e\nJOIN core.managed_admin_agent_targets t ON t.user_id=e.id\
+    \ AND t.email=e.alias||'@re8ch.com'\nJOIN auth.users u ON u.id=t.user_id AND lower(u.email)=t.email\n\
+    JOIN core.organization_members m ON m.user_id=u.id AND m.tenant_ref='re8ch'\n\
+    JOIN core.organizations o USING (tenant_ref)\nWHERE m.status='active' AND o.status='active'\
+    \ AND u.deleted_at IS NULL\n AND (u.banned_until IS NULL OR u.banned_until<=now())\n\
+    HAVING count(*)=10 AND count(DISTINCT e.id)=10 AND count(DISTINCT e.alias)=10\n\
+    \\gset\nCOMMIT;\n\\connect re8ch_billing\nBEGIN ISOLATION LEVEL SERIALIZABLE;\n\
+    SET LOCAL lock_timeout='3s';\nSET LOCAL statement_timeout='20s';\nSELECT pg_advisory_xact_lock(732846103);\n\
+    DO $$\nBEGIN\n IF current_user<>'supabase_admin' OR current_database()<>'re8ch_billing'\
+    \ OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET')\n    OR NOT\
+    \ pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR (SELECT\
+    \ nspowner FROM pg_namespace WHERE nspname='eighti') IS DISTINCT FROM 'eighti_owner'::regrole\n\
+    \    OR EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\n\
+    \       WHERE n.nspname='eighti' AND c.relname IN ('inbox_routes','inbox_grants','inbox_messages','inbox_pending'))\n\
+    \ THEN RAISE EXCEPTION 'unexpected supplier, role, or prior inbox installation';\
+    \ END IF;\nEND $$;\nGRANT eighti_owner TO CURRENT_USER WITH ADMIN FALSE, INHERIT\
+    \ FALSE, SET TRUE GRANTED BY CURRENT_USER;\nSET LOCAL ROLE eighti_owner;\nCREATE\
+    \ TABLE IF NOT EXISTS eighti.inbox_routes (\n tenant text NOT NULL, route_ref\
+    \ text NOT NULL, recipient text NOT NULL,\n thread_ref text NOT NULL, expires_at\
+    \ timestamptz NOT NULL,\n agent_ref text NOT NULL CHECK (btrim(agent_ref) <> ''),\n\
+    \ route_kind text NOT NULL CHECK (route_kind IN ('agent','thread')),\n label text\
+    \ NOT NULL CHECK (length(label) BETWEEN 1 AND 120),\n CHECK ((route_kind='agent'\
+    \ AND thread_ref='') OR (route_kind='thread' AND btrim(thread_ref)<>'')),\n CHECK\
+    \ (length(route_ref) BETWEEN 1 AND 128),\n PRIMARY KEY (tenant, route_ref), UNIQUE\
+    \ (tenant, route_ref, recipient, thread_ref)\n);\nCREATE TABLE IF NOT EXISTS eighti.inbox_grants\
+    \ (\n tenant text NOT NULL, route_ref text NOT NULL, sender text NOT NULL, expires_at\
+    \ timestamptz NOT NULL,\n PRIMARY KEY (tenant, route_ref, sender),\n FOREIGN KEY\
+    \ (tenant, route_ref) REFERENCES eighti.inbox_routes\n);\nCREATE TABLE IF NOT\
+    \ EXISTS eighti.inbox_messages (\n message_ref text PRIMARY KEY, tenant text NOT\
+    \ NULL, sender text NOT NULL,\n request_key text NOT NULL, route_ref text NOT\
+    \ NULL, recipient text NOT NULL,\n thread_ref text NOT NULL, body text NOT NULL,\
+    \ reply_to text REFERENCES eighti.inbox_messages(message_ref), created_at timestamptz\
+    \ NOT NULL DEFAULT now(),\n acked_at timestamptz, UNIQUE (tenant, sender, request_key),\n\
+    \ FOREIGN KEY (tenant, route_ref, recipient, thread_ref)\n REFERENCES eighti.inbox_routes\
+    \ (tenant, route_ref, recipient, thread_ref)\n);\nCREATE INDEX IF NOT EXISTS inbox_pending\
+    \ ON eighti.inbox_messages\n (tenant, recipient, route_ref, created_at, message_ref)\
+    \ WHERE acked_at IS NULL;\n\nREVOKE ALL ON eighti.inbox_routes,eighti.inbox_grants,eighti.inbox_messages\
+    \ FROM PUBLIC,eighti_runtime;\nGRANT SELECT ON eighti.inbox_routes,eighti.inbox_grants\
+    \ TO eighti_runtime;\nGRANT SELECT,INSERT,UPDATE(acked_at) ON eighti.inbox_messages\
+    \ TO eighti_runtime;\nINSERT INTO eighti.inbox_routes(tenant,route_ref,recipient,thread_ref,expires_at,agent_ref,route_kind,label)\n\
+    \ SELECT 're8ch','direct:centurion-'||alias,subject,'',now()+interval '168 hours',\n\
+    \        'centurion-'||alias,'agent',initcap(alias)\n FROM jsonb_each_text(:'accounts'::jsonb)\
+    \ AS account(alias,subject);\nINSERT INTO eighti.inbox_grants(tenant,route_ref,sender,expires_at)\n\
+    \ SELECT a.tenant,a.route_ref,b.recipient,a.expires_at FROM eighti.inbox_routes\
+    \ a\n JOIN eighti.inbox_routes b ON a.tenant=b.tenant AND a.recipient<>b.recipient\n\
+    \ WHERE a.tenant='re8ch' AND a.agent_ref IN ('centurion-aurora','centurion-eclipse')\n\
+    \ AND b.agent_ref IN ('centurion-aurora','centurion-eclipse');\nDO $$\nBEGIN\n\
+    \ IF (SELECT count(*) FROM eighti.inbox_routes)<>10 OR (SELECT count(*) FROM eighti.inbox_grants)<>2\n\
+    \    OR EXISTS(SELECT FROM eighti.inbox_messages)\n    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_routes','INSERT,UPDATE,DELETE')\n\
+    \    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_grants','INSERT,UPDATE,DELETE')\n\
+    \    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_messages','UPDATE,DELETE')\n\
+    \    OR NOT has_column_privilege('mcp_catalog_runtime','eighti.inbox_messages','acked_at','UPDATE')\n\
+    \ THEN RAISE EXCEPTION 'inbox grants differ'; END IF;\nEND $$;\nRESET ROLE;\n\
+    REVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\nDO $$\nBEGIN\n\
+    \ IF pg_has_role('eighti_owner','SET') THEN RAISE EXCEPTION 'residual owner access';\
+    \ END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-inbox-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Customer-owned immutable projection of the reviewed workload\
+    \ binding.\n\\getenv org INSTALL_ORGANIZATION\n\\getenv installation INSTALL_INSTALLATION\n\
+    \\getenv account_uid INSTALL_ACCOUNTUID\n\\getenv issuer INSTALL_ISSUER\nBEGIN\
+    \ ISOLATION LEVEL SERIALIZABLE;\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout\
+    \ = '30s';\nSET LOCAL search_path = pg_catalog, pg_temp;\nSET LOCAL eighti.org\
+    \ = :'org';\nSET LOCAL eighti.installation = :'installation';\nSET LOCAL eighti.uid\
+    \ = :'account_uid';\nSET LOCAL eighti.issuer = :'issuer';\nDO $gate$\nBEGIN\n\
+    \ IF current_database()<>'re8ch_billing' OR current_user NOT IN ('supabase_admin','postgres')\
+    \ OR pg_is_in_recovery()\n OR EXISTS (SELECT FROM pg_roles WHERE rolname='eighti_owner'\
+    \ AND (rolsuper OR rolcanlogin OR rolcreaterole OR rolcreatedb OR rolbypassrls\
+    \ OR rolreplication))\n OR (SELECT count(*) FROM pg_tables WHERE schemaname='eighti'\
+    \ AND tableowner='eighti_owner'\n AND tablename IN ('meta_instances','meta_objects','catalog_revisions','catalog_heads','catalog_audiences'))<>5\n\
+    \ -- The installer cannot resolve a schema-qualified regclass before SET ROLE.\n\
+    \ OR NOT EXISTS (\n  SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\n\
+    \  WHERE n.nspname='eighti' AND c.relname='meta_instances' AND c.relkind='r'\n\
+    \    AND c.relowner='eighti_owner'::regrole\n    AND NOT has_table_privilege('mcp_catalog_runtime',c.oid,'INSERT,UPDATE,DELETE')\n\
+    \ )\n THEN RAISE EXCEPTION 'installation target mismatch'; END IF;\n IF NOT (SELECT\
+    \ rolsuper FROM pg_roles WHERE rolname=current_user) THEN\n  IF pg_has_role(current_user,'eighti_owner','SET')\
+    \ THEN RAISE EXCEPTION 'unexpected existing owner grant'; END IF;\n  GRANT eighti_owner\
+    \ TO CURRENT_USER WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY CURRENT_USER;\n\
+    \ END IF;\nEND $gate$;\nSET LOCAL ROLE eighti_owner;\nDO $install$\nDECLARE\n\
+    \ org text := current_setting('eighti.org');\n inst text := current_setting('eighti.installation');\n\
+    \ uid text := current_setting('eighti.uid');\n issuer text := current_setting('eighti.issuer');\n\
+    \ principal text;\n server_id constant text := 'eighti-meta';\n tool_list constant\
+    \ text := $tools$[{\"name\":\"definition.update\",\"upstreamName\":\"definition.update\"\
+    ,\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"displayName\"\
+    :{\"maxLength\":80,\"minLength\":1,\"pattern\":\"^[^\\\\x00]*$\",\"type\":\"string\"\
+    }},\"required\":[\"displayName\"],\"type\":\"object\"}},{\"name\":\"agent.register\"\
+    ,\"upstreamName\":\"agent.register\",\"inputSchema\":{\"additionalProperties\"\
+    :false,\"properties\":{\"accountRef\":{\"maxLength\":256,\"minLength\":1,\"pattern\"\
+    :\"^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"},\"definition\":{\"additionalProperties\"\
+    :false,\"properties\":{\"displayName\":{\"maxLength\":80,\"minLength\":1,\"pattern\"\
+    :\"^[^\\\\x00]*$\",\"type\":\"string\"}},\"required\":[\"displayName\"],\"type\"\
+    :\"object\"},\"runtimeRef\":{\"maxLength\":256,\"minLength\":1,\"pattern\":\"\
+    ^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"}},\"required\":[\"accountRef\"\
+    ,\"runtimeRef\",\"definition\"],\"type\":\"object\"}},{\"name\":\"access.grant\"\
+    ,\"upstreamName\":\"access.grant\",\"inputSchema\":{\"additionalProperties\":false,\"\
+    oneOf\":[{\"required\":[\"expiresAt\"]},{\"required\":[\"lifetime\"]}],\"properties\"\
+    :{\"delegable\":{\"const\":false},\"expiresAt\":{\"format\":\"date-time\",\"type\"\
+    :\"string\"},\"grantee\":{\"additionalProperties\":false,\"properties\":{\"kind\"\
+    :{\"enum\":[\"instance\",\"agent\",\"account\",\"grant\",\"binding\"]},\"ref\"\
+    :{\"maxLength\":256,\"minLength\":1,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9._:/-]*$\"\
+    ,\"type\":\"string\"}},\"required\":[\"kind\",\"ref\"],\"type\":\"object\"},\"\
+    lifetime\":{\"const\":\"untilRevoked\",\"description\":\"Explicit continuing permission\
+    \ for self-definition only, tied to this publication revision.\"},\"operation\"\
+    :{\"additionalProperties\":false,\"properties\":{\"revisionRef\":{\"maxLength\"\
+    :68,\"pattern\":\"^rev_[a-f0-9]{64}$\",\"type\":\"string\"},\"serverRef\":{\"\
+    pattern\":\"^[a-z][a-z0-9-]{1,63}$\",\"type\":\"string\"},\"toolName\":{\"pattern\"\
+    :\"^[A-Za-z0-9_.-]{1,128}$\",\"type\":\"string\"}},\"required\":[\"serverRef\"\
+    ,\"revisionRef\",\"toolName\"],\"type\":\"object\"},\"resource\":{\"additionalProperties\"\
+    :false,\"properties\":{\"kind\":{\"enum\":[\"instance\",\"agent\",\"account\"\
+    ,\"grant\",\"binding\"]},\"ref\":{\"maxLength\":256,\"minLength\":1,\"pattern\"\
+    :\"^[A-Za-z0-9][A-Za-z0-9._:/-]*$\",\"type\":\"string\"}},\"required\":[\"kind\"\
+    ,\"ref\"],\"type\":\"object\"}},\"required\":[\"grantee\",\"resource\",\"operation\"\
+    ],\"type\":\"object\"}},{\"name\":\"access.revoke\",\"upstreamName\":\"access.revoke\"\
+    ,\"inputSchema\":{\"additionalProperties\":false,\"maxProperties\":0,\"type\"\
+    :\"object\"}}]$tools$;\n binding text;\n revision_id text;\nBEGIN\n IF org !~\
+    \ '^[a-z0-9][a-z0-9.-]{0,62}$' OR inst !~ '^[a-z][a-z0-9-]{1,62}$'\n OR uid !~\
+    \ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'\n OR issuer\
+    \ !~ '^https://[a-z0-9][a-z0-9.-]+$' THEN RAISE EXCEPTION 'invalid installation\
+    \ projection'; END IF;\n principal := 'svc:'||encode(sha256(convert_to(format('[\"\
+    %s\",\"%s\",\"%s\",\"%s\"]',issuer,org,inst,uid),'UTF8')),'hex');\n -- Match the\
+    \ catalogPublish struct field order and its compact JSON revision hash.\n binding\
+    \ := format('{\"class\":\"integration.mcp.meta\",\"endpoint\":\"/v1/meta/operations\"\
+    ,\"protocol\":\"local-openapi\",\"bindingRef\":\"%s\",\"authMode\":\"caller\"\
+    }',inst);\n revision_id := 'rev_'||encode(sha256(convert_to(format('[\"%s\",{\"\
+    serverRef\":\"%s\",\"definition\":%s,\"tools\":%s}]',org,server_id,binding,tool_list),'UTF8')),'hex');\n\
+    \ PERFORM pg_advisory_xact_lock(732846103);\n IF NOT EXISTS(SELECT FROM eighti.meta_instances\
+    \ WHERE tenant=org) THEN\n  INSERT INTO eighti.meta_instances(tenant,instance_ref,service_subject,owner_org,server_ref)\
+    \ VALUES(org,inst,principal,org,server_id);\n  INSERT INTO eighti.meta_objects(tenant,instance_ref,kind,ref,definition)\
+    \ VALUES(org,inst,'instance',inst,'{\"displayName\":\"8i\"}');\n  INSERT INTO\
+    \ eighti.catalog_revisions(owner_org,server_ref,revision_ref,definition,tools,created_by)\n\
+    \  VALUES(org,server_id,revision_id,binding::jsonb,tool_list::jsonb,current_user);\n\
+    \  INSERT INTO eighti.catalog_audiences(owner_org,server_ref,revision_ref,audience_org)\
+    \ VALUES(org,server_id,revision_id,org);\n  INSERT INTO eighti.catalog_heads(owner_org,server_ref,revision_ref,sequence,active)\
+    \ VALUES(org,server_id,revision_id,2,true);\n END IF;\n IF NOT EXISTS(SELECT FROM\
+    \ eighti.meta_instances i JOIN eighti.catalog_heads h USING(owner_org,server_ref)\n\
+    \ JOIN eighti.catalog_revisions r USING(owner_org,server_ref,revision_ref)\n JOIN\
+    \ eighti.catalog_audiences a USING(owner_org,server_ref,revision_ref)\n JOIN eighti.meta_objects\
+    \ m USING(tenant,instance_ref)\n WHERE i.tenant=org AND i.instance_ref=inst AND\
+    \ i.service_subject=principal AND i.owner_org=org\n AND i.server_ref=server_id\
+    \ AND a.audience_org=org AND h.active AND h.sequence=2 AND h.revision_ref=revision_id\n\
+    \ AND NOT r.revoked AND r.tools=tool_list::jsonb AND r.definition=binding::jsonb\n\
+    \ AND m.kind='instance' AND m.ref=inst AND NOT m.revoked)\n OR EXISTS(SELECT FROM\
+    \ eighti.catalog_audiences WHERE owner_org=org AND server_ref=server_id AND audience_org<>org)\n\
+    \ THEN RAISE EXCEPTION 'conflicting or inactive installation'; END IF;\nEND $install$;\n\
+    RESET ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\n\
+    COMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-install-v2
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "BEGIN ISOLATION LEVEL SERIALIZABLE;\n-- 8iops/agent-gitops@6c7b9dcd24e0686f4e6bc6df4b3c1e25a90ad60b\
+    \ migration 004\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout =\
+    \ '30s';\nSELECT pg_advisory_xact_lock(732846103);\nDO $gate$\nBEGIN\n IF current_database()<>'re8ch_billing'\
+    \ OR (current_user NOT IN ('supabase_admin','postgres') OR pg_is_in_recovery())\
+    \ THEN RAISE EXCEPTION 'unexpected target'; END IF;\n IF (SELECT count(*) FROM\
+    \ pg_tables WHERE schemaname='eighti' AND tableowner='eighti_owner')<>8 OR\n \
+    \   (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON a.attrelid=c.oid JOIN\
+    \ pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='eighti' AND c.relname='agent_sessions'\
+    \ AND a.attname IN ('reported_state','status_started_at') AND NOT a.attisdropped\
+    \ AND a.attnotnull)<>2 THEN RAISE EXCEPTION 'baseline differs'; END IF;\n IF to_regrole('eighti_migrator')\
+    \ IS NULL OR NOT pg_has_role('mcp_catalog_runtime','eighti_runtime','MEMBER')\
+    \ THEN RAISE EXCEPTION 'missing runtime grant'; END IF;\nEND $gate$;\nDO $guard$\n\
+    DECLARE item text; executor oid := current_user::regrole;\nBEGIN\n IF current_database()<>'re8ch_billing'\
+    \ OR current_user NOT IN ('supabase_admin','postgres') THEN RAISE EXCEPTION 'unreviewed\
+    \ database/executor'; END IF;\n IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='mcp_catalog_runtime'\
+    \ AND rolcanlogin AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication\
+    \ OR rolbypassrls)) THEN RAISE EXCEPTION 'unexpected transitional runtime identity';\
+    \ END IF;\n FOREACH item IN ARRAY ARRAY['eighti_owner','eighti_migrator','eighti_runtime']\
+    \ LOOP\n  IF EXISTS(SELECT FROM pg_roles WHERE rolname=item AND (rolcanlogin OR\
+    \ rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls))\
+    \ THEN RAISE EXCEPTION 'elevated product role %',item; END IF;\n END LOOP;\n IF\
+    \ EXISTS(SELECT FROM pg_auth_members WHERE roleid IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  (member=executor AND grantor=10 AND admin_option AND NOT inherit_option\
+    \ AND NOT set_option)\n  OR (roleid='eighti_owner'::regrole AND member='eighti_migrator'::regrole\
+    \ AND grantor=executor AND NOT admin_option AND NOT inherit_option AND set_option)\n\
+    \  OR (roleid='eighti_runtime'::regrole AND member='mcp_catalog_runtime'::regrole\
+    \ AND grantor=executor AND NOT admin_option AND inherit_option AND NOT set_option)))\n\
+    \  OR EXISTS(SELECT FROM pg_auth_members WHERE member IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(roleid='eighti_owner'::regrole AND member='eighti_migrator'::regrole))\
+    \ THEN RAISE EXCEPTION 'unexpected product role membership'; END IF;\n IF EXISTS(SELECT\
+    \ FROM pg_namespace WHERE nspname='eighti' AND nspowner<>'eighti_owner'::regrole)\n\
+    \ OR EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\
+    \ WHERE n.nspname='eighti' AND (c.relowner<>'eighti_owner'::regrole OR (c.relkind='r'\
+    \ AND c.relname NOT IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))))\
+    \ THEN RAISE EXCEPTION 'foreign product schema or relation'; END IF;\n IF pg_has_role('mcp_catalog_runtime','eighti_owner','MEMBER')\
+    \ OR pg_has_role('mcp_catalog_runtime','eighti_migrator','MEMBER')\n OR (to_regnamespace('eighti')\
+    \ IS NOT NULL AND has_schema_privilege('mcp_catalog_runtime',to_regnamespace('eighti'),'CREATE'))\
+    \ THEN RAISE EXCEPTION 'transitional login has migration authority'; END IF;\n\
+    \ -- Only exact product tables and their PostgreSQL-owned index/TOAST closure\
+    \ exist.\n IF EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\n\
+    \   WHERE n.nspname='eighti' AND NOT (\n    (c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))\n\
+    \    OR (c.relkind='i' AND EXISTS(SELECT FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid\
+    \ WHERE i.indexrelid=c.oid AND t.relnamespace=n.oid AND t.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))))\n\
+    \ OR EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace\
+    \ WHERE n.nspname='eighti')\n OR EXISTS(SELECT FROM pg_type t JOIN pg_namespace\
+    \ n ON n.oid=t.typnamespace WHERE n.nspname='eighti' AND NOT (\n   (t.typtype='c'\
+    \ AND EXISTS(SELECT FROM pg_class c WHERE c.oid=t.typrelid AND c.relnamespace=n.oid\
+    \ AND c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))\n\
+    \   OR (t.typelem<>0 AND EXISTS(SELECT FROM pg_type b JOIN pg_class c ON c.oid=b.typrelid\
+    \ WHERE b.oid=t.typelem AND b.typarray=t.oid AND c.relnamespace=n.oid AND c.relkind='r'\
+    \ AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))))\
+    \ THEN RAISE EXCEPTION 'unknown product object'; END IF;\n IF EXISTS(SELECT FROM\
+    \ pg_class c WHERE c.relowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  c.relowner='eighti_owner'::regrole AND (\n   (c.relnamespace=to_regnamespace('eighti')\
+    \ AND c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))\n\
+    \   OR EXISTS(SELECT FROM pg_class t WHERE t.relnamespace=to_regnamespace('eighti')\
+    \ AND t.relkind='r' AND t.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')\
+    \ AND (\n    c.oid=t.reltoastrelid OR EXISTS(SELECT FROM pg_index i WHERE i.indexrelid=c.oid\
+    \ AND i.indrelid IN (t.oid,t.reltoastrelid)))))))\n OR EXISTS(SELECT FROM pg_namespace\
+    \ WHERE nspowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(nspname='eighti' AND nspowner='eighti_owner'::regrole))\n OR EXISTS(SELECT\
+    \ FROM pg_proc WHERE proowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_database WHERE datdba IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE\
+    \ a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  c.relnamespace=to_regnamespace('eighti') AND c.relkind='r' AND\
+    \ c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')\
+    \ AND (\n   a.grantee='eighti_owner'::regrole OR (a.grantee='eighti_runtime'::regrole\
+    \ AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE') AND NOT a.is_grantable))))\n\
+    \ OR EXISTS(SELECT FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl)\
+    \ a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(n.nspname='eighti' AND (a.grantee='eighti_owner'::regrole OR (a.grantee='eighti_runtime'::regrole\
+    \ AND a.privilege_type='USAGE' AND NOT a.is_grantable))))\n OR EXISTS(SELECT FROM\
+    \ pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl)\
+    \ x WHERE x.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_type t WHERE t.typowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(t.typowner='eighti_owner'::regrole AND t.typnamespace=to_regnamespace('eighti')\
+    \ AND (t.typrelid<>0 OR t.typelem<>0)))\n OR EXISTS(SELECT FROM pg_default_acl\
+    \ d CROSS JOIN LATERAL aclexplode(d.defaclacl) a WHERE d.defaclrole IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ OR a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl)\
+    \ a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\
+    \ THEN RAISE EXCEPTION 'foreign role ownership or ACL'; END IF;\n IF NOT (SELECT\
+    \ rolsuper FROM pg_roles WHERE oid=executor) THEN GRANT eighti_owner TO CURRENT_USER\
+    \ WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY CURRENT_USER; END IF;\n\
+    \ IF has_database_privilege('eighti_owner',current_database(),'CREATE') THEN RAISE\
+    \ EXCEPTION 'unexpected product database CREATE'; END IF;\nEND $guard$;\nSET LOCAL\
+    \ ROLE eighti_owner;\n-- Only the installation authority supplies instance identity\
+    \ and its Catalog owner.\nCREATE TABLE eighti.meta_instances (\n tenant text PRIMARY\
+    \ KEY, instance_ref text NOT NULL, service_subject text NOT NULL,\n owner_org\
+    \ text NOT NULL, server_ref text NOT NULL,\n UNIQUE (tenant,instance_ref)\n);\n\
+    CREATE TABLE eighti.meta_objects (\n tenant text NOT NULL, instance_ref text NOT\
+    \ NULL,\n kind text NOT NULL CHECK(kind IN ('instance','agent','grant','binding','account')),\n\
+    \ ref text NOT NULL, subject text, revision bigint NOT NULL DEFAULT 1,\n definition\
+    \ jsonb NOT NULL CHECK(jsonb_typeof(definition)='object'),\n expires_at timestamptz,\
+    \ revoked boolean NOT NULL DEFAULT false,\n PRIMARY KEY(tenant,instance_ref,kind,ref),\n\
+    \ FOREIGN KEY(tenant,instance_ref) REFERENCES eighti.meta_instances(tenant,instance_ref)\n\
+    );\nCREATE UNIQUE INDEX meta_agent_owner ON eighti.meta_objects(tenant,instance_ref,subject)\n\
+    \ WHERE kind='agent' AND NOT revoked;\n\nGRANT SELECT ON eighti.meta_instances\
+    \ TO eighti_runtime;\nGRANT SELECT,INSERT,UPDATE ON eighti.meta_objects TO eighti_runtime;\n\
+    RESET ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\n\
+    DO $post$\nBEGIN\n IF NOT (has_table_privilege('mcp_catalog_runtime',(SELECT oid\
+    \ FROM pg_class WHERE relnamespace='eighti'::regnamespace AND relname='meta_instances'),'SELECT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'SELECT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'INSERT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'UPDATE'))\n\
+    \ THEN RAISE EXCEPTION 'missing runtime permissions'; END IF;\n IF has_table_privilege('mcp_catalog_runtime',(SELECT\
+    \ c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='eighti'\
+    \ AND c.relname='meta_instances'),'INSERT,UPDATE,DELETE') OR\n    pg_has_role('mcp_catalog_runtime','eighti_owner','MEMBER')\
+    \ OR has_schema_privilege('mcp_catalog_runtime','eighti','CREATE')\n THEN RAISE\
+    \ EXCEPTION 'unexpected runtime authority'; END IF;\nEND $post$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "BEGIN ISOLATION LEVEL SERIALIZABLE;\nSET LOCAL lock_timeout='3s';\n\
+    SET LOCAL statement_timeout='30s';\nSELECT pg_advisory_xact_lock(732846103);\n\
+    DO $$\nBEGIN\n IF current_user <> 'supabase_admin' OR current_database()<>'re8ch_billing'\
+    \ OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET') OR pg_has_role('re8ch_catalog_owner','SET')\n\
+    \    OR has_schema_privilege('re8ch_catalog_owner','bifurcate_api','CREATE')\n\
+    \    OR has_schema_privilege('eighti_owner','bifurcate_api','USAGE')\n    OR NOT\
+    \ pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR (SELECT\
+    \ relowner FROM pg_class WHERE relnamespace='eighti'::regnamespace AND relname='operations')<>'eighti_owner'::regrole\n\
+    \    OR (SELECT proowner FROM pg_proc WHERE oid='bifurcate_api.active_openapi_operations(text)'::regprocedure)<>'re8ch_catalog_owner'::regrole\n\
+    \ THEN RAISE EXCEPTION 'unexpected target or privileges'; END IF;\nEND $$;\nGRANT\
+    \ CREATE ON SCHEMA bifurcate_api TO re8ch_catalog_owner;\nGRANT USAGE ON SCHEMA\
+    \ bifurcate_api TO eighti_owner;\nGRANT re8ch_catalog_owner TO CURRENT_USER WITH\
+    \ SET TRUE;\nSET LOCAL ROLE re8ch_catalog_owner;\nCREATE FUNCTION bifurcate_api.eighti_read_grants()\n\
+    RETURNS TABLE (tenant text, owner_org text, binding_ref text, tool_ref text, audience\
+    \ text, scope text, revision_ref text)\nLANGUAGE sql STABLE SECURITY DEFINER SET\
+    \ search_path=pg_catalog,pg_temp AS $$\n SELECT '8iops'::text, o.owner_org_ref,o.binding_ref,o.tool_ref,o.audience,o.scopes->>0,o.revision_ref\n\
+    \ FROM bifurcate_api.active_openapi_operations('8iops') o\n WHERE o.owner_org_ref='8iops'\
+    \ AND o.audience='https://eighti.service.re8ch.com' AND o.method='get'\n AND ((o.tool_ref='tool://8iops/agent-directory'\
+    \ AND o.path='/v1/agents' AND o.scopes='[\"agents.read\"]'::jsonb)\n OR (o.tool_ref='tool://8iops/tool-catalog'\
+    \ AND o.path='/v1/catalog' AND o.scopes='[\"catalog.read\"]'::jsonb))\n$$;\nREVOKE\
+    \ ALL ON FUNCTION bifurcate_api.eighti_read_grants() FROM PUBLIC;\nGRANT EXECUTE\
+    \ ON FUNCTION bifurcate_api.eighti_read_grants() TO eighti_runtime;\nRESET ROLE;\n\
+    GRANT re8ch_catalog_owner TO CURRENT_USER WITH SET FALSE;\nREVOKE CREATE ON SCHEMA\
+    \ bifurcate_api FROM re8ch_catalog_owner;\nGRANT eighti_owner TO CURRENT_USER\
+    \ WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY CURRENT_USER;\nSET LOCAL\
+    \ ROLE eighti_owner;\n-- Installation authority owns this view. Fail closed until\
+    \ a reviewed live source replaces it.\nCREATE VIEW eighti.active_read_grants AS\n\
+    SELECT NULL::text AS tenant, NULL::text AS owner_org, NULL::text AS binding_ref,\n\
+    \       NULL::text AS tool_ref, NULL::text AS audience, NULL::text AS scope,\n\
+    \       NULL::text AS revision_ref WHERE false;\nCREATE TABLE eighti.delegated_read_usage\
+    \ (\n operation_id text PRIMARY KEY REFERENCES eighti.operations(operation_id),\n\
+    \ issuer text NOT NULL, request_id uuid NOT NULL, tenant text NOT NULL,\n owner_org\
+    \ text NOT NULL, binding_ref text NOT NULL, revision_ref text NOT NULL,\n service_ref\
+    \ text NOT NULL CHECK(service_ref IN ('8iops/agent-runtime.v1','8iops/tool-catalog.v1')),\n\
+    \ meter_code text NOT NULL DEFAULT 'successful_calls' CHECK(meter_code='successful_calls'),\n\
+    \ quantity integer NOT NULL DEFAULT 1 CHECK(quantity=1),\n observed_at timestamptz\
+    \ NOT NULL DEFAULT clock_timestamp(),\n UNIQUE(issuer,request_id)\n);\n\nCREATE\
+    \ OR REPLACE VIEW eighti.active_read_grants AS SELECT * FROM bifurcate_api.eighti_read_grants();\n\
+    GRANT SELECT ON eighti.active_read_grants TO eighti_runtime;\nGRANT INSERT ON\
+    \ eighti.delegated_read_usage TO eighti_runtime;\nRESET ROLE;\nREVOKE eighti_owner\
+    \ FROM CURRENT_USER GRANTED BY CURRENT_USER;\nREVOKE USAGE ON SCHEMA bifurcate_api\
+    \ FROM eighti_owner;\nDO $$\nBEGIN\n IF pg_has_role('eighti_owner','SET') OR pg_has_role('re8ch_catalog_owner','SET')\n\
+    \ OR has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='delegated_read_usage'),'SELECT,UPDATE,DELETE,TRUNCATE')\n\
+    \ OR NOT has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='delegated_read_usage'),'INSERT')\n\
+    \ OR NOT has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='active_read_grants'),'SELECT')\n\
+    \ THEN RAISE EXCEPTION 'privileges differ'; END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-read-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- The supplier installation must verify the pinned customer host\
+    \ before dispatch.\n\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    begin isolation level repeatable read read only;\nset local statement_timeout='10s';\n\
+    select min(m.user_id::text) as manager from core.organization_members m\n join\
+    \ core.organizations o using(tenant_ref)\n join auth.users u on u.id=m.user_id\n\
+    \ left join core.user_active_organizations a on a.user_id=m.user_id\n where m.tenant_ref='8iops'\
+    \ and o.status='active' and o.kind='enterprise'\n   and m.role in ('admin','owner')\
+    \ and m.status='active'\n   and u.deleted_at is null and (u.banned_until is null\
+    \ or u.banned_until<=now())\n having count(*)=1 and count(*) filter(where a.tenant_ref='8iops')=1\n\
+    \\gset\ncommit;\n\\connect re8ch_billing\nbegin isolation level serializable;\n\
+    set local role re8ch_billing_migrator;\nset local lock_timeout='3s';\nset local\
+    \ statement_timeout='15s';\nselect set_config('supplier.actor', :'manager', true)\
+    \ as actor\n\\gset\ndo $stage$\ndeclare\n  actor uuid:=current_setting('supplier.actor')::uuid;\n\
+    \  host_ref constant text:='11ed99fa27956f04891c3e2c3fb4d506d3ab1a97e87a5441fa1ab326e26a5433';\n\
+    \  product record;\n  resource uuid;\n  provider text;\n  instance text;\n  resolver\
+    \ text;\n  proposal jsonb;\n  receipt jsonb;\n  registered text;\nbegin\n  if\
+    \ current_database()<>'re8ch_billing' or current_user<>'re8ch_billing_migrator'\n\
+    \      or host_ref !~ '^[0-9a-f]{64}$' then raise exception 'invalid supplier\
+    \ target'; end if;\n  for product in select * from (values\n    ('8iops/agent-runtime.v1','agent-runtime.v1','/v1/agents',false,$dir${\"\
+    allowedScopes\": [\"agents.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Live Directory\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/agents\": {\"get\": {\"operationId\": \"list_agents\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"agents\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    activityCategory\": {\"type\": \"string\"}, \"agentRef\": {\"type\": \"string\"\
+    }, \"avatarUrl\": {\"type\": \"string\"}, \"displayName\": {\"type\": \"string\"\
+    }, \"expiresAt\": {\"format\": \"date-time\", \"type\": \"string\"}, \"heartbeatAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}, \"state\": {\"enum\": [\"\
+    idle\", \"working\", \"waiting\", \"degraded\", \"offline\"]}, \"statusStartedAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}}, \"required\": [\"activityCategory\"\
+    , \"agentRef\", \"displayName\", \"expiresAt\", \"heartbeatAt\", \"state\", \"\
+    statusStartedAt\"], \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\"\
+    : {\"type\": \"string\"}}, \"required\": [\"organizationRef\", \"agents\"], \"\
+    type\": \"object\"}}, \"required\": [\"operationId\", \"result\"], \"type\": \"\
+    object\"}}}, \"description\": \"Organization directory\"}}, \"summary\": \"List\
+    \ live agents in the authenticated active organization\", \"x-native-operation-id\"\
+    : \"listAgents\", \"x-re8ch-scopes\": [\"agents.read\"]}}}, \"security\": [{\"\
+    bearerAuth\": []}], \"servers\": [{\"url\": \"https://eighti.service.re8ch.com\"\
+    }]}, \"providerAudience\": \"https://eighti.service.re8ch.com\", \"toolRef\":\
+    \ \"tool://8iops/agent-directory\"}$dir$::jsonb),\n    ('8iops/tool-catalog.v1','tool-catalog.v1','/v1/catalog',true,$cat${\"\
+    allowedScopes\": [\"catalog.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Tool Catalog\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/catalog\": {\"get\": {\"operationId\": \"list_catalog\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"items\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    definition\": {\"type\": \"object\"}, \"inputSchema\": {\"type\": \"object\"},\
+    \ \"ownerOrganization\": {\"type\": \"string\"}, \"revision\": {\"type\": \"string\"\
+    }, \"sequence\": {\"type\": \"integer\"}, \"serverRef\": {\"type\": \"string\"\
+    }, \"toolName\": {\"type\": \"string\"}}, \"required\": [\"serverRef\", \"ownerOrganization\"\
+    , \"revision\", \"sequence\", \"toolName\", \"inputSchema\", \"definition\"],\
+    \ \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\": {\"type\"\
+    : \"string\"}}, \"required\": [\"organizationRef\", \"items\"], \"type\": \"object\"\
+    }}, \"required\": [\"operationId\", \"result\"], \"type\": \"object\"}}}, \"description\"\
+    : \"Organization directory\"}}, \"summary\": \"List tools visible to the active\
+    \ organization\", \"x-native-operation-id\": \"listCatalog\", \"x-re8ch-scopes\"\
+    : [\"catalog.read\"]}}}, \"security\": [{\"bearerAuth\": []}], \"servers\": [{\"\
+    url\": \"https://eighti.service.re8ch.com\"}]}, \"providerAudience\": \"https://eighti.service.re8ch.com\"\
+    , \"toolRef\": \"tool://8iops/tool-catalog\"}$cat$::jsonb)\n  ) as t(ref,class,path,catalog,doc)\n\
+    \  loop\n    perform 1 from billing.services where service_ref=product.ref and\
+    \ owner_tenant_ref='8iops'\n      and endpoint_ref='https://eighti.service.re8ch.com'||product.path\
+    \ and service_kind='software'\n      and pricing_mode='metered' and lifecycle='paused'\
+    \ and not provider_healthy for update;\n    if not found then raise exception\
+    \ 'missing exact paused service'; end if;\n    provider:='bifurcate://8iops/'||host_ref||product.path;\n\
+    \    insert into billing.service_resources(service_ref,provider_kind,provider_ref,resource_class)\n\
+    \      values(product.ref,'bifurcate',provider,product.class) on conflict do nothing;\n\
+    \    select id into strict resource from billing.service_resources where service_ref=product.ref\n\
+    \      and provider_kind='bifurcate' and provider_ref=provider and resource_class=product.class\n\
+    \      and not healthy and verified_at is null for update;\n    if exists(select\
+    \ from billing.service_resources where service_ref=product.ref and id<>resource)\n\
+    \      then raise exception 'conflicting resource'; end if;\n    instance:='service://8iops/eighti-'||host_ref||replace(product.path,'/','-');\n\
+    \    resolver:='binding://8iops/'||resource::text;\n    select b.binding_ref into\
+    \ registered from bifurcate.tool_bindings b\n      join bifurcate.tool_installations\
+    \ i using(installation_ref)\n      join bifurcate.tool_publications p using(publication_ref)\n\
+    \      join bifurcate.tool_revisions r using(publication_ref,revision_ref)\n \
+    \     where b.owner_org_ref='8iops' and b.service_instance_ref=instance\n    \
+    \    and b.service_binding_ref=resolver and b.state='pending'\n        and p.owner_org_ref='8iops'\
+    \ and i.installed_org_ref='8iops' and i.installed_by_subject=actor\n        and\
+    \ i.state='pending' and p.lifecycle='draft' and r.lifecycle='draft' and r.definition=product.doc;\n\
+    \    if not found then\n      proposal:=bifurcate.readonly_publication(product.catalog,'8iops',actor,instance,resolver,product.doc,'plan');\n\
+    \      receipt:=bifurcate.readonly_publication(product.catalog,'8iops',actor,instance,resolver,\n\
+    \        product.doc,'apply',proposal->>'planSha256');\n      if receipt->>'bindingState'\
+    \ is distinct from 'pending' then raise exception 'unexpected binding state';\
+    \ end if;\n      registered:=receipt->>'bindingRef';\n    end if;\n    if registered\
+    \ is null or registered !~ '^toolbind_[0-9a-f]{32}$' then raise exception 'invalid\
+    \ binding'; end if;\n  end loop;\nend $stage$;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-resolver-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- The supplier installation must verify the pinned customer host\
+    \ before dispatch.\n\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    begin isolation level repeatable read read only;\nset local statement_timeout='10s';\n\
+    select min(m.user_id::text) as manager from core.organization_members m\n join\
+    \ core.organizations o using(tenant_ref)\n join auth.users u on u.id=m.user_id\n\
+    \ left join core.user_active_organizations a on a.user_id=m.user_id\n where m.tenant_ref='8iops'\
+    \ and o.status='active' and o.kind='enterprise'\n   and m.role in ('admin','owner')\
+    \ and m.status='active'\n   and u.deleted_at is null and (u.banned_until is null\
+    \ or u.banned_until<=now())\n having count(*)=1 and count(*) filter(where a.tenant_ref='8iops')=1\n\
+    \\gset\ncommit;\n\\connect re8ch_billing\nbegin isolation level serializable;\n\
+    set local role re8ch_billing_migrator;\nset local lock_timeout='3s';\nset local\
+    \ statement_timeout='15s';\nselect set_config('supplier.actor', :'manager', true)\
+    \ as actor\n\\gset\ndo $stage$\ndeclare\n  actor uuid:=current_setting('supplier.actor')::uuid;\n\
+    \  host_ref constant text:='11ed99fa27956f04891c3e2c3fb4d506d3ab1a97e87a5441fa1ab326e26a5433';\n\
+    \  product record;\n  resource uuid;\n  provider text;\n  instance text;\n  resolver\
+    \ text;\n  proposal jsonb;\n  receipt jsonb;\n  registered text;\nbegin\n  if\
+    \ current_database()<>'re8ch_billing' or current_user<>'re8ch_billing_migrator'\n\
+    \      or host_ref !~ '^[0-9a-f]{64}$' then raise exception 'invalid supplier\
+    \ target'; end if;\n  for product in select * from (values\n    ('8iops/agent-runtime.v1','agent-runtime.v1','/v1/agents',false,$dir${\"\
+    allowedScopes\": [\"agents.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Live Directory\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/agents\": {\"get\": {\"operationId\": \"list_agents\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"agents\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    activityCategory\": {\"type\": \"string\"}, \"agentRef\": {\"type\": \"string\"\
+    }, \"avatarUrl\": {\"type\": \"string\"}, \"displayName\": {\"type\": \"string\"\
+    }, \"expiresAt\": {\"format\": \"date-time\", \"type\": \"string\"}, \"heartbeatAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}, \"state\": {\"enum\": [\"\
+    idle\", \"working\", \"waiting\", \"degraded\", \"offline\"]}, \"statusStartedAt\"\
+    : {\"format\": \"date-time\", \"type\": \"string\"}}, \"required\": [\"activityCategory\"\
+    , \"agentRef\", \"displayName\", \"expiresAt\", \"heartbeatAt\", \"state\", \"\
+    statusStartedAt\"], \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\"\
+    : {\"type\": \"string\"}}, \"required\": [\"organizationRef\", \"agents\"], \"\
+    type\": \"object\"}}, \"required\": [\"operationId\", \"result\"], \"type\": \"\
+    object\"}}}, \"description\": \"Organization directory\"}}, \"summary\": \"List\
+    \ live agents in the authenticated active organization\", \"x-native-operation-id\"\
+    : \"listAgents\", \"x-re8ch-scopes\": [\"agents.read\"]}}}, \"security\": [{\"\
+    bearerAuth\": []}], \"servers\": [{\"url\": \"https://eighti.service.re8ch.com\"\
+    }]}, \"providerAudience\": \"https://eighti.service.re8ch.com\", \"toolRef\":\
+    \ \"tool://8iops/agent-directory\"}$dir$::jsonb),\n    ('8iops/tool-catalog.v1','tool-catalog.v1','/v1/catalog',true,$cat${\"\
+    allowedScopes\": [\"catalog.read\"], \"openapi\": {\"components\": {\"securitySchemes\"\
+    : {\"bearerAuth\": {\"scheme\": \"bearer\", \"type\": \"http\"}}}, \"info\": {\"\
+    title\": \"8i Tool Catalog\", \"version\": \"1\"}, \"openapi\": \"3.1.0\", \"\
+    paths\": {\"/v1/catalog\": {\"get\": {\"operationId\": \"list_catalog\", \"responses\"\
+    : {\"200\": {\"content\": {\"application/json\": {\"schema\": {\"additionalProperties\"\
+    : false, \"properties\": {\"operationId\": {\"pattern\": \"^op_[a-f0-9]{32}$\"\
+    , \"type\": \"string\"}, \"result\": {\"additionalProperties\": false, \"properties\"\
+    : {\"items\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"\
+    definition\": {\"type\": \"object\"}, \"inputSchema\": {\"type\": \"object\"},\
+    \ \"ownerOrganization\": {\"type\": \"string\"}, \"revision\": {\"type\": \"string\"\
+    }, \"sequence\": {\"type\": \"integer\"}, \"serverRef\": {\"type\": \"string\"\
+    }, \"toolName\": {\"type\": \"string\"}}, \"required\": [\"serverRef\", \"ownerOrganization\"\
+    , \"revision\", \"sequence\", \"toolName\", \"inputSchema\", \"definition\"],\
+    \ \"type\": \"object\"}, \"type\": \"array\"}, \"organizationRef\": {\"type\"\
+    : \"string\"}}, \"required\": [\"organizationRef\", \"items\"], \"type\": \"object\"\
+    }}, \"required\": [\"operationId\", \"result\"], \"type\": \"object\"}}}, \"description\"\
+    : \"Organization directory\"}}, \"summary\": \"List tools visible to the active\
+    \ organization\", \"x-native-operation-id\": \"listCatalog\", \"x-re8ch-scopes\"\
+    : [\"catalog.read\"]}}}, \"security\": [{\"bearerAuth\": []}], \"servers\": [{\"\
+    url\": \"https://eighti.service.re8ch.com\"}]}, \"providerAudience\": \"https://eighti.service.re8ch.com\"\
+    , \"toolRef\": \"tool://8iops/tool-catalog\"}$cat$::jsonb)\n  ) as t(ref,class,path,catalog,doc)\n\
+    \  loop\n    perform 1 from billing.services where service_ref=product.ref and\
+    \ owner_tenant_ref='8iops'\n      and endpoint_ref='https://eighti.service.re8ch.com'||product.path\
+    \ and service_kind='software'\n      and pricing_mode='metered' and lifecycle='paused'\
+    \ and not provider_healthy for update;\n    if not found then raise exception\
+    \ 'missing exact paused service'; end if;\n    provider:='bifurcate://8iops/'||host_ref||product.path;\n\
+    \    insert into billing.service_resources(service_ref,provider_kind,provider_ref,resource_class)\n\
+    \      values(product.ref,'bifurcate',provider,product.class) on conflict do nothing;\n\
+    \    select id into strict resource from billing.service_resources where service_ref=product.ref\n\
+    \      and provider_kind='bifurcate' and provider_ref=provider and resource_class=product.class\n\
+    \      and not healthy and verified_at is null for update;\n    if exists(select\
+    \ from billing.service_resources where service_ref=product.ref and id<>resource)\n\
+    \      then raise exception 'conflicting resource'; end if;\n    instance:='service://8iops/eighti-'||host_ref||replace(product.path,'/','-');\n\
+    \    resolver:='binding://8iops/'||resource::text;\n    select b.binding_ref into\
+    \ registered from bifurcate.tool_bindings b\n      join bifurcate.tool_installations\
+    \ i using(installation_ref)\n      join bifurcate.tool_publications p using(publication_ref)\n\
+    \      join bifurcate.tool_revisions r using(publication_ref,revision_ref)\n \
+    \     where b.owner_org_ref='8iops' and b.service_instance_ref=instance\n    \
+    \    and b.service_binding_ref=resolver and b.state='pending'\n        and p.owner_org_ref='8iops'\
+    \ and i.installed_org_ref='8iops' and i.installed_by_subject=actor\n        and\
+    \ i.state='pending' and p.lifecycle='draft' and r.lifecycle='draft' and r.definition=product.doc;\n\
+    \    if not found then\n      proposal:=bifurcate.readonly_publication(product.catalog,'8iops',actor,instance,resolver,product.doc,'plan');\n\
+    \      receipt:=bifurcate.readonly_publication(product.catalog,'8iops',actor,instance,resolver,\n\
+    \        product.doc,'apply',proposal->>'planSha256');\n      if receipt->>'bindingState'\
+    \ is distinct from 'pending' then raise exception 'unexpected binding state';\
+    \ end if;\n      registered:=receipt->>'bindingRef';\n    end if;\n    if registered\
+    \ is null or registered !~ '^toolbind_[0-9a-f]{32}$' then raise exception 'invalid\
+    \ binding'; end if;\n  end loop;\nend $stage$;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-resolver-v2
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Supplier-only. 109 remains a separate owner-controlled upgrade.\n\
+    begin transaction isolation level serializable;\nset local lock_timeout='3s';\n\
+    set local role re8ch_billing_owner;\ndo $$\ndeclare\n  entry record;\n  origin\
+    \ constant text := 'https://eighti.service.re8ch.com';\n  ops jsonb;\n  row_data\
+    \ jsonb;\n  cols integer;\n  compatible integer;\n  helpers integer;\n  approved\
+    \ integer;\n  existing integer;\nbegin\n  if current_user <> 're8ch_billing_owner'\
+    \ then raise exception 'wrong role'; end if;\n  select count(*),count(*) filter(where\n\
+    \    (attname='interfaces' and atttypid='jsonb'::regtype and attnotnull)\n   \
+    \ or (attname='interface_source' and atttypid='text'::regtype and not attnotnull))\n\
+    \  into cols,compatible from pg_attribute where attrelid='billing.services'::regclass\n\
+    \    and not attisdropped and attname in ('interfaces','interface_source');\n\
+    \  select count(*) filter(where proname<>'billing_services_list' or prosrc like\
+    \ '%interface_source%'),\n    count(*) filter(where encode(sha256(convert_to(prosrc,'UTF8')),'hex')=\n\
+    \      case oid\n        when to_regprocedure('billing.service_interfaces_valid(jsonb)')\
+    \ then 'bb23f7d29a733fae7aafce300f9bbcf16559cccda74cfae962d96edb92f31d11'\n  \
+    \      when to_regprocedure('payment_api.billing_service_interfaces_set(uuid,text[],text,jsonb,text)')\
+    \ then '984e234ae97dc16f2cb108954dbd7189e93adcaec0fe0750a6a9ca19722b65e4'\n  \
+    \      when to_regprocedure('payment_api.billing_services_list(uuid,text[])')\
+    \ then 'a188a15312d91089ac4878bbc8da6029ce540a68243ad97f4278f1bdd86e5a26'\n  \
+    \    end)\n  into helpers,approved from pg_proc where\n    (pronamespace='billing'::regnamespace\
+    \ and proname='service_interfaces_valid')\n    or (pronamespace=to_regnamespace('payment_api')\
+    \ and proname in ('billing_service_interfaces_set','billing_services_list'));\n\
+    \  if not ((cols=0 and helpers=0 and approved=0)\n      or (cols=2 and compatible=2\
+    \ and helpers=3 and approved=3)) then\n    raise exception 'partial or incompatible\
+    \ interface migration';\n  end if;\n  select count(*) into existing from billing.services\n\
+    \    where service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1');\n\
+    \  if existing=1 or (existing=2 and (select count(*) from billing.price_versions\n\
+    \    where service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1'))<>2)\
+    \ then\n    raise exception 'partial 8i installation';\n  end if;\n  for entry\
+    \ in select * from (values\n    ('8iops/agent-runtime.v1','8i Agent \u8FD0\u884C\
+    \u670D\u52A1','/v1/agents','List agents visible to the current organization'),\n\
+    \    ('8iops/tool-catalog.v1','8i \u5DE5\u5177\u76EE\u5F55','/v1/catalog','List\
+    \ tools visible to the current organization')\n  ) as services(ref,title,path,summary)\n\
+    \  loop\n    ops:=jsonb_build_array(jsonb_build_object('method','GET','path',entry.path,'summary',entry.summary));\n\
+    \    if existing=0 then\n      if cols=0 then\n        insert into billing.services(service_ref,owner_tenant_ref,service_kind,name,description,\n\
+    \          endpoint_ref,pricing_mode,lifecycle,provider_healthy)\n          values(entry.ref,'8iops','software',entry.title,entry.summary,\n\
+    \            origin||entry.path,'metered','paused',false);\n      else\n     \
+    \   insert into billing.services(service_ref,owner_tenant_ref,service_kind,name,description,\n\
+    \          endpoint_ref,pricing_mode,lifecycle,provider_healthy,interfaces)\n\
+    \          values(entry.ref,'8iops','software',entry.title,entry.summary,\n  \
+    \          origin||entry.path,'metered','paused',false,ops);\n      end if;\n\
+    \    end if;\n    select to_jsonb(s) into strict row_data from billing.services\
+    \ s\n      where service_ref=entry.ref and owner_tenant_ref='8iops' and service_kind='software'\n\
+    \        and name=entry.title and description=entry.summary and pricing_mode='metered'\n\
+    \        and endpoint_ref=origin||entry.path and lifecycle='paused' and not provider_healthy\
+    \ for update;\n    if cols=2 and row_data->'interfaces' is distinct from ops\n\
+    \       and not (existing=2 and row_data->'interfaces'='[]'::jsonb) then\n   \
+    \   raise exception 'conflicting service interfaces';\n    end if;\n  end loop;\n\
+    end $$;\ndo $$\ndeclare\n  item record;\n  source text;\n  rate record;\nbegin\n\
+    \  select credits_numerator,minor_denominator into strict rate from billing.purchase_rates\n\
+    \   where currency='CNY' and effective_at<=now() order by effective_at desc limit\
+    \ 1;\n  if rate.credits_numerator<>rate.minor_denominator or rate.credits_numerator<=0\
+    \ then\n    raise exception 'one minor unit must equal one Credit';\n  end if;\n\
+    \  for item in select * from (values ('8iops/agent-runtime.v1','/v1/agents'),('8iops/tool-catalog.v1','/v1/catalog'))\
+    \ s(ref,path)\n  loop\n    source:='catalog/'||item.ref||'/successful-call-v1';\n\
+    \    perform 1 from billing.services where service_ref=item.ref and owner_tenant_ref='8iops'\n\
+    \      and endpoint_ref='https://eighti.service.re8ch.com'||item.path and pricing_mode='metered'\n\
+    \      and service_kind='software' and lifecycle<>'retired' for update;\n    if\
+    \ not found then raise exception 'missing 8iops service %',item.ref; end if;\n\
+    \    if not exists(select from billing.price_versions where service_ref=item.ref)\
+    \ then\n      with price as (\n        insert into billing.price_versions(service_ref,source_ref)\
+    \ values(item.ref,source) returning id\n      )\n      insert into billing.price_components(price_version_id,meter_code,display_unit,bundle_quantity,amount_minor)\n\
+    \        select id,'successful_calls','call',1,1 from price;\n    end if;\n  \
+    \  if (select count(*) from billing.price_versions where service_ref=item.ref)<>1\
+    \ or not exists(\n      select from billing.price_versions v join billing.price_components\
+    \ c on c.price_version_id=v.id\n      where v.service_ref=item.ref and v.source_ref=source\
+    \ and v.fixed_amount_minor is null\n        and v.currency='CNY' and v.effective_at<=now()\
+    \ and c.meter_code='successful_calls'\n        and c.display_unit='call' and c.bundle_quantity=1\
+    \ and c.amount_minor=1\n        and (select count(*) from billing.price_components\
+    \ where price_version_id=v.id)=1\n    ) then raise exception '8iops tariff conflict\
+    \ for %',item.ref; end if;\n  end loop;\nend $$;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-services-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "do $$begin\n if current_database()<>'re8ch_billing' or current_user<>'supabase_admin'\
+    \ or pg_is_in_recovery()\n then raise exception 'unexpected subscription target';\
+    \ end if;\nend$$;\n-- Customer acceptance through api.catalog_reserve and api.catalog_confirm.\n\
+    -- Keep positive-price escrow and transfer invariants intact.\nbegin transaction\
+    \ isolation level serializable;\nset local lock_timeout='3s';\nset local role\
+    \ re8ch_billing_owner;\n\ndo $$begin\n if not exists(select from pg_proc where\
+    \ oid='native_ledger.market_dispatch()'::regprocedure\n    and proowner=current_user::regrole\
+    \ and md5(prosrc)='dfc3051d2c813f21a13885750e034026')\n then raise exception 'unexpected\
+    \ market dispatch revision'; end if;\nend$$;\n\ncreate table billing.eighti_subscription_intents\
+    \ (\n id uuid primary key default gen_random_uuid(),\n account_id uuid not null\
+    \ references billing.accounts(id),\n actor uuid not null,\n service_ref text not\
+    \ null references billing.services(service_ref)\n   check (service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1')),\n\
+    \ price_version_id uuid not null references billing.price_versions(id),\n scope_hash\
+    \ text not null check (scope_hash ~ '^[0-9a-f]{64}$'),\n expires_at timestamptz\
+    \ not null,\n idempotency_key text not null check (length(idempotency_key) between\
+    \ 8 and 100 and btrim(idempotency_key)=idempotency_key),\n subscription_id uuid\
+    \ unique references billing.subscriptions(id),\n unique(account_id,idempotency_key)\n\
+    );\nrevoke all on billing.eighti_subscription_intents from public,anon,authenticated,service_role,biziops_ledger_writer;\n\
+    \ncreate unique index eighti_re8ch_active_subscription on billing.subscriptions(service_ref)\n\
+    \ where consumer_tenant_ref='re8ch' and status='active'\n and service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1');\n\
+    \ncreate function billing.eighti_subscription(p_actor uuid,p_tenant text,op text,a\
+    \ jsonb)\nreturns jsonb language plpgsql set search_path=pg_catalog,pg_temp as\
+    \ $$\ndeclare\n i billing.eighti_subscription_intents;\n v_price uuid;\n v_sub\
+    \ uuid;\nbegin\n if p_actor is null or p_tenant is distinct from 're8ch' then\
+    \ raise insufficient_privilege; end if;\n if op='reserve' then\n  i.account_id:=(a->>0)::uuid;\n\
+    \  i.service_ref:=a->>1;\n  i.scope_hash:=a->>2;\n  i.expires_at:=(a->>3)::timestamptz;\n\
+    \  i.idempotency_key:=a->>4;\n  perform pg_advisory_xact_lock(hashtextextended('billing-quote:'||i.account_id::text||':'||i.idempotency_key,0));\n\
+    \  if exists(select from billing.service_quotes where account_id=i.account_id\
+    \ and idempotency_key=i.idempotency_key)\n    then raise unique_violation; end\
+    \ if;\n elsif op='confirm' then\n  select * into strict i from billing.eighti_subscription_intents\
+    \ where id=(a->>0)::uuid for update;\n  if i.actor<>p_actor then raise insufficient_privilege;\
+    \ end if;\n else raise invalid_parameter_value;\n end if;\n if not exists(select\
+    \ from billing.accounts where id=i.account_id and owner_kind='organization'\n\
+    \       and owner_ref=p_tenant and unit='CREDITS') then raise insufficient_privilege;\
+    \ end if;\n if i.expires_at is null or i.expires_at<=now() or i.expires_at>now()+interval\
+    \ '1 hour'\n   then raise invalid_parameter_value; end if;\n select p.id into\
+    \ strict v_price from billing.services s\n join lateral (select * from billing.price_versions\
+    \ where service_ref=s.service_ref and effective_at<=now()\n               order\
+    \ by effective_at desc limit 1) p on true\n join lateral (select * from billing.purchase_rates\
+    \ where currency='CNY' and effective_at<=now()\n               order by effective_at\
+    \ desc limit 1) r on true\n join billing.price_components c on c.price_version_id=p.id\n\
+    \ where s.service_ref=i.service_ref and s.owner_tenant_ref='8iops' and s.pricing_mode='metered'\n\
+    \   and s.lifecycle='published' and s.provider_healthy\n   and s.endpoint_ref='https://eighti.service.re8ch.com'||case\
+    \ i.service_ref\n       when '8iops/agent-runtime.v1' then '/v1/agents' when '8iops/tool-catalog.v1'\
+    \ then '/v1/catalog' end\n   and p.currency='CNY' and p.fixed_amount_minor is\
+    \ null\n   and p.source_ref='catalog/'||s.service_ref||'/successful-call-v1'\n\
+    \   and r.credits_numerator=r.minor_denominator and r.credits_numerator>0\n  \
+    \ and c.meter_code='successful_calls' and c.bundle_quantity=1 and c.amount_minor=1\
+    \ and c.display_unit='call'\n   and (select count(*) from billing.price_components\
+    \ where price_version_id=p.id)=1\n   and not exists(select from billing.service_dependencies\
+    \ where service_ref=i.service_ref and relationship in ('requires','bundles'))\n\
+    \ for share of s;\n if op='reserve' then\n  insert into billing.eighti_subscription_intents\
+    \ as t\n    (account_id,actor,service_ref,price_version_id,scope_hash,expires_at,idempotency_key)\n\
+    \   values(i.account_id,p_actor,i.service_ref,v_price,i.scope_hash,i.expires_at,i.idempotency_key)\n\
+    \   on conflict (account_id,idempotency_key) do update set idempotency_key=excluded.idempotency_key\n\
+    \     where (t.actor,t.service_ref,t.price_version_id,t.scope_hash,t.expires_at)=\n\
+    \      (excluded.actor,excluded.service_ref,excluded.price_version_id,excluded.scope_hash,excluded.expires_at)\n\
+    \   returning * into i;\n  if not found then raise unique_violation; end if;\n\
+    \ elsif i.price_version_id<>v_price then raise exception 'metered tariff changed';\n\
+    \ elsif i.subscription_id is null then\n  insert into billing.subscriptions(consumer_tenant_ref,account_id,service_ref,status)\n\
+    \   values(p_tenant,i.account_id,i.service_ref,'active') returning id into v_sub;\n\
+    \  insert into billing.entitlements(subscription_id,service_ref,status,starts_at)\
+    \ values(v_sub,i.service_ref,'active',now());\n  update billing.eighti_subscription_intents\
+    \ set subscription_id=v_sub where id=i.id returning * into i;\n end if;\n if i.subscription_id\
+    \ is not null and not exists(\n   select from billing.subscriptions s join billing.entitlements\
+    \ e on e.subscription_id=s.id and e.service_ref=s.service_ref\n   where s.id=i.subscription_id\
+    \ and s.account_id=i.account_id and s.consumer_tenant_ref=p_tenant\n   and s.service_ref=i.service_ref\
+    \ and s.status='active' and e.status='active'\n   and s.starts_at<=now() and e.starts_at<=now()\
+    \ and (s.ends_at is null or s.ends_at>now()) and (e.ends_at is null or e.ends_at>now()))\n\
+    \ then raise exception 'inactive metered subscription'; end if;\n return (to_jsonb(i)-'actor')||jsonb_build_object('status',case\
+    \ when i.subscription_id is null then 'reserved' else 'settled' end,\n    'amount_minor',0,'credits_amount',0,'pricing_mode','metered','meter_code','successful_calls','credits_per_call',1);\n\
+    end$$;\nrevoke all on function billing.eighti_subscription(uuid,text,text,jsonb)\
+    \ from public,anon,authenticated,service_role,biziops_ledger_writer;\n\ncreate\
+    \ or replace function native_ledger.market_dispatch() returns trigger language\
+    \ plpgsql\nsecurity definer set search_path=pg_catalog,pg_temp as $$\ndeclare\
+    \ scope text[]:=array_remove(array[new.tenant],null); a jsonb:=new.args;\nbegin\n\
+    \ if new.actor is null then raise insufficient_privilege; end if;\n if (case new.op\n\
+    \     when 'reserve' then a->>1 in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1')\n\
+    \     when 'confirm' then exists(select from billing.eighti_subscription_intents\
+    \ where id=(a->>0)::uuid)\n     else false end) then\n  new.result:=billing.eighti_subscription(new.actor,new.tenant,new.op,a);\n\
+    \  return new;\n end if;\n case new.op\n when 'orders' then new.result:=commerce_api.order_list(new.actor);\n\
+    \ when 'order' then new.result:=commerce_api.order_get(new.actor,(a->>0)::uuid);\n\
+    \ when 'services' then new.result:=payment_api.billing_services_list(new.actor,scope);\n\
+    \ when 'subscriptions' then new.result:=payment_api.billing_catalog_subscriptions(new.actor,scope,new.tenant);\n\
+    \ when 'usage' then new.result:=payment_api.billing_catalog_usage(new.actor,scope,new.tenant);\n\
+    \ when 'earnings' then new.result:=payment_api.billing_catalog_earnings(new.actor,scope,new.tenant);\n\
+    \ when 'reserve' then\n  if (a->>3) is null or (a->>3)::timestamptz>now()+interval\
+    \ '1 day' then\n   raise invalid_parameter_value; end if;\n  if exists(select\
+    \ from billing.eighti_subscription_intents where account_id=(a->>0)::uuid and\
+    \ idempotency_key=a->>4)\n    then raise unique_violation; end if;\n  new.result:=payment_api.billing_service_quote_reserve_idempotent(\n\
+    \   (a->>0)::uuid,new.actor,scope,a->>1,a->>2,(a->>3)::timestamptz,a->>4);\n when\
+    \ 'confirm' then\n  new.result:=payment_api.billing_service_quote_finish((a->>0)::uuid,new.actor,scope,true);\n\
+    \ else raise insufficient_privilege;\n end case;\n return new;\nend$$;\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-subscription-v1
+  namespace: supabase-pg-re8ch

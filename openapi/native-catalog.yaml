@@ -1,0 +1,300 @@
+openapi: 3.0.3
+info:
+  title: Native Catalog
+  version: 1.0.0
+  description: GoTrue session and active organization are resolved in Identity. Reserve
+    and confirm affect live internal Credits. No external cash checkout.
+servers:
+- url: https://db-rw.re8ch.com/identity/rest/v1/rpc
+security:
+- session: []
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /catalog_services:
+    post:
+      operationId: catalog_services
+      summary: List visible services
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict
+  /catalog_subscriptions:
+    post:
+      operationId: catalog_subscriptions
+      summary: Read active organization subscriptions and entitlements
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict
+  /catalog_usage:
+    post:
+      operationId: catalog_usage
+      summary: Read organization usage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict
+  /catalog_earnings:
+    post:
+      operationId: catalog_earnings
+      summary: Read organization revenue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict
+  /catalog_orders:
+    post:
+      operationId: catalog_orders
+      summary: Read up to 50 recent personal orders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                maxItems: 50
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict
+  /catalog_order:
+    post:
+      operationId: catalog_order
+      summary: Read a personal order or return null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                p_order_id: &id001
+                  type: string
+                  format: uuid
+              required:
+              - p_order_id
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                nullable: true
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict
+  /catalog_reserve:
+    post:
+      operationId: catalog_reserve
+      summary: Reserve Credits with an account-scoped idempotency key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                p_account: *id001
+                p_service_ref:
+                  type: string
+                p_expires:
+                  type: string
+                  format: date-time
+                p_scope_hash:
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                p_idempotency_key:
+                  type: string
+                  minLength: 8
+                  maxLength: 100
+              required:
+              - p_account
+              - p_service_ref
+              - p_expires
+              - p_scope_hash
+              - p_idempotency_key
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict
+  /catalog_confirm:
+    post:
+      operationId: catalog_confirm
+      summary: Settle a quote and issue organization entitlements
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                p_quote: *id001
+              required:
+              - p_quote
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          description: Invalid request or rejected quote
+        '401':
+          description: Invalid session
+        '403':
+          description: Access denied
+        '409':
+          description: Conflict

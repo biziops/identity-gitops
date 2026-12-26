@@ -1,0 +1,73 @@
+name: Commerce API image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: commerce-api-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  image:
+    if: github.repository == 'biziops/identity-gitops' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/biziops/commerce-api
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with: {go-version-file: go.mod}
+      - run: go test -race ./functions/commerce-api ./pkg/...
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        name: Publish once for exact source revision
+        run: |
+          set -euo pipefail
+          ref="$IMAGE:source-$GITHUB_SHA"
+          if ! docker buildx imagetools inspect "$ref" > /dev/null 2>"$RUNNER_TEMP/inspect"; then
+            grep -Ei 'not found|manifest unknown' "$RUNNER_TEMP/inspect" >/dev/null
+            docker buildx build --platform linux/amd64 --provenance=mode=max --push \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -f functions/commerce-api/Dockerfile --tag "$ref" \
+              --metadata-file "$RUNNER_TEMP/build.json" .
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/build.json")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          else
+            echo "Existing tag requires its original trusted build receipt. Refusing to attest unverified bytes."
+            exit 1
+          fi
+          echo "$IMAGE@$digest" > commerce-api.image
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-name: ghcr.io/biziops/commerce-api
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: commerce-api-${{ github.sha }}
+          path: commerce-api.image
+          if-no-files-found: error
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          printf '{"outcome":"failed","runId":"%s","operation":"publish-commerce-image","job":"image","health":{"status":"unknown"}}\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: workflow-failure-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-failure.json
+          retention-days: 30
+          if-no-files-found: error

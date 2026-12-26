@@ -2,56 +2,6 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: ssa-state-identity-access-domain-ai-operations
-  namespace: ai-operations
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-ai-operations
-  namespace: ai-operations
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - ssa-state-identity-access-domain-ai-operations
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - workspace.re8ch.com
-  resources:
-  - agentsessions
-  resourceNames:
-  - re8ch-owner-pilot-20260825
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-ai-operations
-  namespace: ai-operations
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-ai-operations
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
   name: ssa-state-identity-access-domain-auth
   namespace: auth
   labels:
@@ -70,6 +20,8 @@ rules:
   - deployments
   resourceNames:
   - auth-postgrest
+  - re8ch-auth-gateway
+  - re8ch-user-center
   verbs:
   - get
   - patch
@@ -140,8 +92,8 @@ subjects:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: ssa-state-identity-access-domain-egress-fabric
-  namespace: egress-fabric
+  name: ssa-state-identity-access-domain-observability-ai
+  namespace: observability-ai
   labels:
     delivery.re8ch.com/state: accepted
     delivery.re8ch.com/authority-domain: identity-access
@@ -149,15 +101,16 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: identity-access-domain-egress-fabric
-  namespace: egress-fabric
+  name: identity-access-domain-observability-ai
+  namespace: observability-ai
 rules:
 - apiGroups:
   - apps
   resources:
-  - daemonsets
+  - deployments
   resourceNames:
-  - edge-access-anytls
+  - birfucate-metering
+  - birfucate-metering-discovery
   verbs:
   - get
   - patch
@@ -166,41 +119,15 @@ rules:
   - apps
   resources:
   - deployments
-  resourceNames:
-  - access-adguard
-  - access-controller
-  - access-rule-sync
-  - access-subscription
-  - mosdns
-  - oauth2-proxy-access-dns
-  - personal-access-cn-loudi
-  - personal-access-my-kul
-  - personal-access-us-ca
-  - personal-access-us-la
   verbs:
-  - get
-  - patch
-  - update
+  - create
 - apiGroups:
-  - cert-manager.io
+  - ''
   resources:
-  - certificates
+  - configmaps
   resourceNames:
-  - access-re8ch-com
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - cilium.io
-  resources:
-  - ciliumnetworkpolicies
-  resourceNames:
-  - access-dns
-  - access-dns-gateway
-  - access-mosdns
-  - access-subscription-portal
-  - personal-access-public-ingress
+  - birfucate-metering
+  - ssa-state-identity-access-domain-observability-ai
   verbs:
   - get
   - patch
@@ -209,12 +136,14 @@ rules:
   - ''
   resources:
   - configmaps
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - persistentvolumeclaims
   resourceNames:
-  - access-dns-config
-  - access-subscription-code-9b5k4f4ddb
-  - edge-access-anytls
-  - personal-access-mihomo
-  - ssa-state-identity-access-domain-egress-fabric
+  - biziops-metering-state-v1
   verbs:
   - get
   - patch
@@ -223,9 +152,15 @@ rules:
   - ''
   resources:
   - persistentvolumeclaims
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - serviceaccounts
   resourceNames:
-  - access-adguard-data
-  - access-rule-cache
+  - birfucate-metering
+  - birfucate-metering-discovery
   verbs:
   - get
   - patch
@@ -234,9 +169,14 @@ rules:
   - ''
   resources:
   - serviceaccounts
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - services
   resourceNames:
-  - access-controller
-  - access-subscription
+  - birfucate-metering
   verbs:
   - get
   - patch
@@ -245,171 +185,18 @@ rules:
   - ''
   resources:
   - services
-  resourceNames:
-  - access-dns
-  - access-dns-admin
-  - access-subscription
-  - mosdns
-  - oauth2-proxy-access-dns
-  - personal-access-auto
-  - personal-access-hysteria2
-  - personal-access-hysteria2-my-kul
-  - personal-access-hysteria2-us-la
-  - personal-access-my-kul
-  - personal-access-us-ca
-  - personal-access-us-la
   verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - discovery.k8s.io
-  resources:
-  - endpointslices
-  resourceNames:
-  - personal-access-auto-public
-  - personal-access-hysteria2-my-kul-public
-  - personal-access-hysteria2-public
-  - personal-access-hysteria2-us-la-public
-  - personal-access-my-kul-public
-  - personal-access-us-ca-public
-  - personal-access-us-la-public
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - httproutes
-  resourceNames:
-  - access-dns-admin
-  - access-subscription
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - tlsroutes
-  resourceNames:
-  - access-anytls
-  - access-anytls-my-kul
-  - access-anytls-us-ca
-  - access-anytls-us-la
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - ingresses
-  resourceNames:
-  - access-direct-ca-dns
-  - access-direct-cn-dns
-  - access-direct-kl-dns
-  - access-direct-la-dns
-  - access-dns-admin-record
-  - access-hysteria2-dns
-  - access-route-expansion-dns
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - policy
-  resources:
-  - poddisruptionbudgets
-  resourceNames:
-  - access-subscription
-  - mosdns
-  verbs:
-  - get
-  - patch
-  - update
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: identity-access-domain-egress-fabric
-  namespace: egress-fabric
+  name: identity-access-domain-observability-ai
+  namespace: observability-ai
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: identity-access-domain-egress-fabric
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: ssa-state-identity-access-domain-opensandbox-system
-  namespace: opensandbox-system
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-opensandbox-system
-  namespace: opensandbox-system
-rules:
-- apiGroups:
-  - apps
-  resources:
-  - deployments
-  resourceNames:
-  - opensandbox-orchestra-proxy
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - opensandbox-orchestra-proxy
-  - ssa-state-identity-access-domain-opensandbox-system
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - services
-  resourceNames:
-  - opensandbox-orchestra-proxy
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - networkpolicies
-  resourceNames:
-  - opensandbox-orchestra-proxy
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-opensandbox-system
-  namespace: opensandbox-system
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-opensandbox-system
+  name: identity-access-domain-observability-ai
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group
@@ -435,15 +222,38 @@ rules:
   resources:
   - deployments
   resourceNames:
+  - commerce-api
   - commerce-postgrest-ro
   - commerce-postgrest-rw
+  - nuclio-payment-registry-api
   - payment-postgrest
   - payment-postgrest-ro
-  - re8ch-catalog
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  resourceNames:
+  - commerce-wechat-reconcile
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -457,13 +267,9 @@ rules:
 - apiGroups:
   - ''
   resources:
-  - persistentvolumeclaims
-  resourceNames:
-  - hyperswitch-superposition-local-key
+  - configmaps
   verbs:
-  - get
-  - patch
-  - update
+  - create
 - apiGroups:
   - ''
   resources:
@@ -475,11 +281,16 @@ rules:
   - nuclio-payment-registry-api
   - payment-postgrest
   - payment-postgrest-ro
-  - re8ch-catalog
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - create
 - apiGroups:
   - gateway.networking.k8s.io
   resources:
@@ -490,7 +301,6 @@ rules:
   - commerce-public-api
   - payment-postgrest-ro
   - payment-postgrest-rw
-  - re8ch-catalog-public
   - re8ch-payment-registry-auth-center
   - re8ch-payment-registry-public
   verbs:
@@ -498,29 +308,60 @@ rules:
   - patch
   - update
 - apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - create
+- apiGroups:
   - apps
   resources:
   - deployments
   resourceNames:
+  - hyperswitch-control-center
+  - hyperswitch-hyperswitch-server
+  - hyperswitch-superposition
   - hyperswitch-web
   verbs:
+  - get
+  - delete
+- apiGroups:
+  - apps
+  resources:
+  - statefulsets
+  resourceNames:
+  - hyperswitch-redis-master
+  - hyperswitch-redis-replicas
+  verbs:
+  - get
   - delete
 - apiGroups:
   - ''
   resources:
   - configmaps
   resourceNames:
+  - hyperswitch-redis-configuration
+  - hyperswitch-redis-health
+  - hyperswitch-redis-scripts
   - hyperswitch-superposition-schema
   - hyperswitch-superposition-seed
   verbs:
+  - get
   - delete
 - apiGroups:
   - ''
   resources:
   - services
   resourceNames:
+  - hyperswitch-control-center
+  - hyperswitch-hyperswitch-server
+  - hyperswitch-redis-headless
+  - hyperswitch-redis-master
+  - hyperswitch-redis-replicas
+  - hyperswitch-superposition
   - hyperswitch-web
   verbs:
+  - get
   - delete
 - apiGroups:
   - gateway.networking.k8s.io
@@ -531,6 +372,7 @@ rules:
   - hyperswitch-router-public
   - hyperswitch-web-public
   verbs:
+  - get
   - delete
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -542,475 +384,6 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: identity-access-domain-payments
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: ssa-state-identity-access-domain-re8ch-anysite
-  namespace: re8ch-anysite
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-re8ch-anysite
-  namespace: re8ch-anysite
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - ssa-state-identity-access-domain-re8ch-anysite
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - persistentvolumeclaims
-  resourceNames:
-  - scale-cache
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - services
-  resourceNames:
-  - anysite-postgrest
-  - scale-api
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - ingresses
-  resourceNames:
-  - scale-api
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - networkpolicies
-  resourceNames:
-  - allow-public-gateway
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-re8ch-anysite
-  namespace: re8ch-anysite
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-re8ch-anysite
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: ssa-state-identity-access-domain-re8ch-dataspace
-  namespace: re8ch-dataspace
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-re8ch-dataspace
-  namespace: re8ch-dataspace
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - ssa-state-identity-access-domain-re8ch-dataspace
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - persistentvolumeclaims
-  resourceNames:
-  - dataspace-files
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - services
-  resourceNames:
-  - dataspace-gateway
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - httproutes
-  resourceNames:
-  - storage-collaborator-public
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - ingresses
-  resourceNames:
-  - storage-collaborator
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - networkpolicies
-  resourceNames:
-  - allow-public-gateway
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-re8ch-dataspace
-  namespace: re8ch-dataspace
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-re8ch-dataspace
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: ssa-state-identity-access-domain-re8ch-ledger
-  namespace: re8ch-ledger
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-re8ch-ledger
-  namespace: re8ch-ledger
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - nuclio-ledger-api-gateway
-  - nuclio-ledger-gnucash-report-runner
-  - nuclio-ledger-wechat-auth
-  - ssa-state-identity-access-domain-re8ch-ledger
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - services
-  resourceNames:
-  - ledger-api-gateway-local
-  - ledger-gnucash-report-runner-local
-  - ledger-wechat-auth-local
-  - nuclio-ledger-api-gateway
-  - nuclio-ledger-gnucash-report-runner
-  - nuclio-ledger-wechat-auth
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - httproutes
-  resourceNames:
-  - ledger-public
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - networkpolicies
-  resourceNames:
-  - allow-public-ledger
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-re8ch-ledger
-  namespace: re8ch-ledger
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-re8ch-ledger
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: ssa-state-identity-access-domain-re8ch-neo4j
-  namespace: re8ch-neo4j
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-re8ch-neo4j
-  namespace: re8ch-neo4j
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - neo4j-config
-  - ssa-state-identity-access-domain-re8ch-neo4j
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - persistentvolumeclaims
-  resourceNames:
-  - data-ledger-casegraph-0
-  - data-ledger-economicsgraph-0
-  - data-neo4j-0
-  - ledger-casegraph-backups
-  - ledger-economicsgraph-backups
-  - plugins-neo4j-0
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - services
-  resourceNames:
-  - ledger-casegraph
-  - ledger-economicsgraph
-  - neo4j
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - ingresses
-  resourceNames:
-  - neo4j-browser
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - networkpolicies
-  resourceNames:
-  - allow-public-neo4j
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-re8ch-neo4j
-  namespace: re8ch-neo4j
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-re8ch-neo4j
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: ssa-state-identity-access-domain-re8ch-secretary
-  namespace: re8ch-secretary
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-re8ch-secretary
-  namespace: re8ch-secretary
-rules:
-- apiGroups:
-  - apps
-  resources:
-  - deployments
-  resourceNames:
-  - secretary-api
-  - secretary-cluster-watcher
-  - secretary-delivery-manager
-  - secretary-projector
-  - secretary-runtime
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - cilium.io
-  resources:
-  - ciliumnetworkpolicies
-  resourceNames:
-  - secretary-api-gateway-ingress
-  - secretary-cluster-watcher-kube-api
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - restate-config
-  - secretary-channel-registry-v1
-  - ssa-state-identity-access-domain-re8ch-secretary
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - persistentvolumeclaims
-  resourceNames:
-  - restate-data
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - serviceaccounts
-  resourceNames:
-  - secretary
-  - secretary-cluster-observer
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - services
-  resourceNames:
-  - restate
-  - secretary-alertmanager-intake
-  - secretary-api
-  - secretary-runtime
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - httproutes
-  resourceNames:
-  - secretary-channel-webhooks
-  - secretary-headlamp-read
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - networkpolicies
-  resourceNames:
-  - secretary-default-deny
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - policy
-  resources:
-  - poddisruptionbudgets
-  resourceNames:
-  - secretary-api
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-re8ch-secretary
-  namespace: re8ch-secretary
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-re8ch-secretary
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group
@@ -1036,10 +409,66 @@ rules:
   resources:
   - deployments
   resourceNames:
+  - billing-invocation-rest
   - supabase-billing-auth
+  - supabase-billing-imgproxy
+  - supabase-billing-kong
+  - supabase-billing-meta
   - supabase-billing-realtime
   - supabase-billing-rest-ro
   - supabase-billing-rest-rw
+  - supabase-billing-storage
+  - supabase-billing-studio
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  resourceNames:
+  - tenant-invocation-credential-rotator
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  verbs:
+  - create
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  resourceNames:
+  - biziops-invocation-rotation-verify-v2
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+- apiGroups:
+  - cilium.io
+  resources:
+  - ciliumnetworkpolicies
+  resourceNames:
+  - billing-credential-rotator-api
+  - supabase-billing-pigsty
+  - supabase-billing-public-edge
   verbs:
   - get
   - patch
@@ -1048,13 +477,8 @@ rules:
   - cilium.io
   resources:
   - ciliumnetworkpolicies
-  resourceNames:
-  - supabase-billing-pigsty
-  - supabase-billing-public-edge
   verbs:
-  - get
-  - patch
-  - update
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1063,10 +487,17 @@ rules:
   - ssa-state-identity-access-domain-supabase-billing
   - supabase-billing-env
   - supabase-billing-kong-config
+  - tenant-invocation-credential-rotator
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1080,6 +511,12 @@ rules:
 - apiGroups:
   - ''
   resources:
+  - persistentvolumeclaims
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
   - resourcequotas
   resourceNames:
   - supabase-billing-quota
@@ -1087,6 +524,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - resourcequotas
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1100,12 +543,19 @@ rules:
   - supabase-billing-realtime
   - supabase-billing-rest
   - supabase-billing-rest-ro
+  - supabase-billing-rest-rw
   - supabase-billing-storage
   - supabase-billing-studio
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - create
 - apiGroups:
   - gateway.networking.k8s.io
   resources:
@@ -1117,6 +567,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - create
 - apiGroups:
   - networking.k8s.io
   resources:
@@ -1130,14 +586,27 @@ rules:
 - apiGroups:
   - networking.k8s.io
   resources:
+  - ingresses
+  verbs:
+  - create
+- apiGroups:
+  - networking.k8s.io
+  resources:
   - networkpolicies
   resourceNames:
+  - billing-invocation-rest
   - supabase-billing-default-deny
   - supabase-billing-runtime
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - networkpolicies
+  verbs:
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -1167,6 +636,8 @@ kind: Role
 metadata:
   name: identity-access-domain-supabase-identity
   namespace: supabase-identity
+  annotations:
+    delivery.re8ch.com/access-policy-revision: openoauth-job-v2
 rules:
 - apiGroups:
   - apps
@@ -1175,9 +646,72 @@ rules:
   resourceNames:
   - identity-avatar-worker
   - supabase-identity-auth
+  - supabase-identity-kong
+  - supabase-identity-meta
   - supabase-identity-realtime
   - supabase-identity-rest
   - supabase-identity-rest-ro
+  - supabase-identity-studio
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  resourceNames:
+  - supabase-oauth-application-runtime-v2
+  - supabase-oauth-client-gitops-cli-v1
+  - supabase-oauth-client-type-v1
+  - supabase-resource-tree-v1
+  - supabase-sign-in-feedback-v1
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - ssa-state-identity-access-domain-supabase-identity
+  - supabase-centurion-retire-v1
+  - supabase-harbor-membership-v1
+  - supabase-harbor-membership-v2
+  - supabase-harbor-membership-v3
+  - supabase-harbor-membership-v4
+  - supabase-identity-broker-groups-v2
+  - supabase-identity-env
+  - supabase-identity-kong-config
+  - supabase-identity-node-device-v1
+  - supabase-identity-privacy-v1
+  - supabase-multi-organization-memberships-v1
+  - supabase-oauth-application-runtime-v2
+  - supabase-oauth-client-gitops-cli-v1
+  - supabase-oauth-client-type-v1
+  - supabase-platform-admin-api-v5
+  - supabase-resource-tree-v1
+  - supabase-sign-in-feedback-v1
+  - supabase-tenant-agent-channel-v1
+  - supabase-tenant-agent-directory-v1
+  - supabase-tenant-agent-enrollment-v1
+  - supabase-tenant-agent-grants-v1
+  - supabase-tenant-agent-key-v1
+  - supabase-tenant-runtime-contexts-v4
+  - supabase-tenant-runtime-memberships-v1
   verbs:
   - get
   - patch
@@ -1186,28 +720,8 @@ rules:
   - ''
   resources:
   - configmaps
-  resourceNames:
-  - ssa-state-identity-access-domain-supabase-identity
-  - supabase-identity-broker-groups-v2
-  - supabase-identity-env
-  - supabase-identity-kong-config
-  - supabase-identity-privacy-v1
-  - supabase-multi-organization-memberships-v1
-  - supabase-oauth-client-tenant-mcp-v1
-  - supabase-oauth-clients-access-subscription-v1
-  - supabase-oauth-clients-anycam-v1
-  - supabase-oauth-clients-catalog-v1
-  - supabase-oauth-clients-cube-v3
-  - supabase-oauth-clients-grafana-v1
-  - supabase-oauth-clients-headlamp-v2
-  - supabase-oauth-clients-stalwart-v1
-  - supabase-platform-admin-api-v5
-  - supabase-tenant-runtime-contexts-v4
-  - supabase-tenant-runtime-memberships-v1
   verbs:
-  - get
-  - patch
-  - update
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1218,6 +732,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - ''
+  resources:
+  - resourcequotas
+  verbs:
+  - create
 - apiGroups:
   - ''
   resources:
@@ -1236,6 +756,12 @@ rules:
   - patch
   - update
 - apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - create
+- apiGroups:
   - gateway.networking.k8s.io
   resources:
   - httproutes
@@ -1243,12 +769,19 @@ rules:
   - re8ch-supabase-auth-db-rw
   - supabase-identity-data-db-ro
   - supabase-identity-data-db-rw
+  - supabase-identity-open-oauth
   - supabase-identity-studio-http-redirect
   - supabase-identity-studio-public
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - create
 - apiGroups:
   - gateway.networking.k8s.io
   resources:
@@ -1260,6 +793,12 @@ rules:
   - patch
   - update
 - apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - referencegrants
+  verbs:
+  - create
+- apiGroups:
   - networking.k8s.io
   resources:
   - ingresses
@@ -1269,6 +808,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - ingresses
+  verbs:
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -1300,11 +845,62 @@ metadata:
   namespace: supabase-pg-re8ch
 rules:
 - apiGroups:
-  - apps
+  - batch
   resources:
-  - deployments
+  - jobs
   resourceNames:
-  - supabase-rest
+  - billing-catalog-approval-v1
+  - billing-catalog-direct-v1
+  - billing-catalog-eighti-meta-v1
+  - billing-catalog-invocation-v1
+  - billing-catalog-native-mcp-v1
+  - billing-catalog-openapi-grant-v1
+  - billing-catalog-provider-v1
+  - billing-catalog-publication-v1
+  - billing-eighti-confirm-v1
+  - billing-eighti-health-v1
+  - billing-eighti-inbox-v1
+  - billing-eighti-install-v2
+  - billing-eighti-meta-v1
+  - billing-eighti-read-v1
+  - billing-eighti-resolver-v1
+  - billing-eighti-resolver-v2
+  - billing-eighti-services-v1
+  - billing-eighti-subscription-v1
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - billing-catalog-approval-v1
+  - billing-catalog-direct-v1
+  - billing-catalog-eighti-meta-v1
+  - billing-catalog-invocation-v1
+  - billing-catalog-native-mcp-v1
+  - billing-catalog-openapi-grant-v1
+  - billing-catalog-provider-v1
+  - billing-catalog-publication-v1
+  - billing-eighti-confirm-v1
+  - billing-eighti-health-v1
+  - billing-eighti-inbox-v1
+  - billing-eighti-install-v2
+  - billing-eighti-meta-v1
+  - billing-eighti-read-v1
+  - billing-eighti-resolver-v1
+  - billing-eighti-resolver-v2
+  - billing-eighti-services-v1
+  - billing-eighti-subscription-v1
+  - ssa-state-identity-access-domain-supabase-pg-re8ch
   verbs:
   - get
   - patch
@@ -1313,12 +909,8 @@ rules:
   - ''
   resources:
   - configmaps
-  resourceNames:
-  - ssa-state-identity-access-domain-supabase-pg-re8ch
   verbs:
-  - get
-  - patch
-  - update
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -1329,66 +921,6 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: identity-access-domain-supabase-pg-re8ch
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:identity-access
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: ssa-state-identity-access-domain-tenant-infrastructure
-  namespace: tenant-infrastructure
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: identity-access
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: identity-access-domain-tenant-infrastructure
-  namespace: tenant-infrastructure
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - ssa-state-identity-access-domain-tenant-infrastructure
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - referencegrants
-  resourceNames:
-  - allow-db-rw-auth-route-to-tenant-api
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - networkpolicies
-  resourceNames:
-  - identity-dependency-preflight
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: identity-access-domain-tenant-infrastructure
-  namespace: tenant-infrastructure
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: identity-access-domain-tenant-infrastructure
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group

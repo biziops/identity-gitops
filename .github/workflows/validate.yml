@@ -1,39 +1,214 @@
 name: validate
 on:
-  pull_request:
   push:
     branches: [main]
-    paths-ignore:
-      - site/**
-      - README.md
-      - AGENTS.md
-      - docs/CROSS-ORG-CONTEXT.md
-      - .github/ISSUE_TEMPLATE/**
-      - .github/PULL_REQUEST_TEMPLATE.md
-      - .github/PROJECT_CONTEXT_TEMPLATE.md
-      - .github/workflows/pages.yml
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: validate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  integrity:
+    runs-on: ubuntu-24.04
+    outputs:
+      identity: ${{ steps.delta.outputs.identity }}
+      billing: ${{ steps.delta.outputs.billing }}
+      active: ${{ steps.delta.outputs.active }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git diff --check HEAD^ HEAD
+      - name: Validate product prices and preserve published terms
+        working-directory: operations/product-offers
+        run: |
+          python3 -B -m unittest discover
+          file=operations/product-offers/prices.json
+          if git cat-file -e "HEAD^:$file" 2>/dev/null; then
+            git show "HEAD^:$file" > "$RUNNER_TEMP/previous-prices.json"
+            python3 -B pricebook.py "$RUNNER_TEMP/previous-prices.json" prices.json
+          fi
+      - name: Verify empty SQL install, recovery and upstream session lifecycle
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- postgres/ tests/native_sql_live.py tests/identity_users_live_contract.py tests/test_sql_install.py sql/ openapi/native-ledger.json contracts/native-ledger.responses.json tests/native_ledger_hooks.py; then exit 0; fi
+          PATH="$(pg_config --bindir):$PATH"
+          export PATH DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
+          # Native ledger contract on a live PostgREST over the disposable split fixture (#517).
+          curl -fsSLo "$RUNNER_TEMP/postgrest.tar.xz" https://github.com/PostgREST/postgrest/releases/download/v14.12/postgrest-v14.12-linux-static-x86-64.tar.xz
+          echo "086e1ce85b597cd69d8e0ed0969abdecb4bc63572eaa63b162c6cfda993c0487  $RUNNER_TEMP/postgrest.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/postgrest.tar.xz" -C "$RUNNER_TEMP"
+          python3 -m venv "$RUNNER_TEMP/st" && "$RUNNER_TEMP/st/bin/pip" install -q 'schemathesis==4.29.1'
+          export PGRST_BIN="$RUNNER_TEMP/postgrest" SCHEMATHESIS_BIN="$RUNNER_TEMP/st/bin/schemathesis" NATIVE_LEDGER_LIVE=1
+          bash operations/harbor-delegation/check.sh
+          bash postgres/tests/check.sh
+          python3 tests/native_sql_live.py
+      - name: Verify public Catalog activation and revocation
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- operations/migrations/catalog-* operations/releases/legacy-installation/inputs/billing-runtime-authority-migrations.yaml; then exit 0; fi
+          python3 operations/migrations/catalog-public-v1/verify_local.py
+      - name: Verify delegation semantics on pull requests
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- formal/assurance/ pkg/delegation/ .github/workflows/validate.yml; then exit 0; fi
+          sudo apt-get update && sudo apt-get install -y elan
+          elan toolchain install leanprover/lean4:v4.19.0
+          python3 formal/assurance/check.py
+      - name: Verify the sign-in program of the product sites
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- functions/site-sign-in/ .github/workflows/validate.yml; then exit 0; fi
+          node --test functions/site-sign-in/*.test.mjs
+      - id: delta
+        if: github.event_name != 'pull_request'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 operations/assurance/impact.py >> "$GITHUB_OUTPUT"
   render:
+    needs: integrity
+    if: needs.integrity.outputs.active == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
-      - run: python -m pip install 'PyYAML>=6.0.2' 'jsonschema>=4.23' 'pytest>=8' 'pytest>=8.3'
+      - run: python -m pip install 'PyYAML>=6.0.2' 'jsonschema>=4.23' 'pytest>=8.3' 'cryptography>=43'
       - run: kubectl kustomize clusters/re8ch >/dev/null
-      - run: kubectl kustomize releases/identity-access-telemetry-service-account >/dev/null
+      - run: kubectl kustomize releases/identity-access-domain-auth >/dev/null
       - run: python3 policies/validate.py
-      - run: python -m pytest -q
       - run: |
-          kubectl kustomize releases/identity-access-telemetry-service-account > "$RUNNER_TEMP/rendered.yaml"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
+          python -m pytest -q
+      - run: |
+          kubectl kustomize releases/identity-access-domain-auth > "$RUNNER_TEMP/rendered.yaml"
           python operations/releases/unified_bundle.py \
-            --contract contracts/identity-access-telemetry-service-account.yaml \
+            --contract contracts/identity-access-domain-auth.yaml \
             --rendered "$RUNNER_TEMP/rendered.yaml" \
             --output "$RUNNER_TEMP/release.bundle"
-      - run: python -m pytest -q
       - name: Check complete native domain cohort
         run: python operations/releases/compile_domain.py --check
+  identity-api-contract:
+    needs: integrity
+    if: needs.integrity.outputs.identity == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify supplier-owned API projections
+        run: python3 operations/api/verify_owned_product.py
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'schemathesis==4.29.1'
+      - name: Real Go gateway and isolated provider protocol fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          SCHEMATHESIS_BIN="$(command -v schemathesis)"
+          export SCHEMATHESIS_BIN
+          go test -json -race -tags server ./functions/re8ch-auth-gateway ./pkg/... | tee "$RUNNER_TEMP/gateway-tests.jsonl"
+          python operations/api/assert_contract_execution.py "$RUNNER_TEMP/gateway-tests.jsonl"
+  identity-api-disposable-integration:
+    needs: integrity
+    if: needs.integrity.outputs.identity == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'schemathesis==4.29.1'
+      - name: Disposable PostgreSQL bootstrap CAS and RLS
+        run: RE8CH_TEST_POSTGRES_BIN="$(pg_config --bindir)" python tests/agent_bootstrap_migration.py
+      - name: Disposable real PostgreSQL GoTrue PostgREST CRUD and Schemathesis
+        run: |
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/public-docker.XXXXXXXX")
+          python tests/identity_users_live_contract.py
+  contracts:
+    needs: integrity
+    if: needs.integrity.outputs.active == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with: {python-version: '3.12'}
+      - run: python -m pip install 'openapi-spec-validator==0.7.2' 'PyYAML==6.0.2' 'pytest==8.3.5'
+      - run: python operations/api/conformance.py
+      - run: python operations/api/validate_openapi.py
+      - run: python operations/api/build_site.py --output "$RUNNER_TEMP/api-reference"
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error
+  accounting-model:
+    needs: integrity
+    if: needs.integrity.outputs.active == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: sudo apt-get update && sudo apt-get install -y elan
+      - run: elan toolchain install leanprover/lean4:v4.19.0
+      - run: lean +leanprover/lean4:v4.19.0 formal/api/Accounting.lean
+      - run: python3 formal/assurance/check.py
+      - run: python3 formal/billing/check.py
+      - run: python3 -m unittest discover -s formal/billing -p 'test_*.py'
+      - run: python3 formal/bifurcate/check.py
+      - run: python3 -m unittest discover -s formal/bifurcate -p 'test_*.py'
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error
+  billing-api-contract:
+    needs: integrity
+    if: needs.integrity.outputs.billing == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race ./functions/payment-registry-api ./functions/commerce-api
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error

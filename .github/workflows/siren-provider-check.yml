@@ -1,0 +1,61 @@
+name: Siren provider verification
+on:
+  workflow_dispatch:
+    inputs:
+      register_missing:
+        description: Register only missing Siren Live PayPal webhook destinations
+        type: boolean
+        default: false
+concurrency:
+  group: siren-provider-verification
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'biziops/identity-gitops' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: release-executor-identity-access
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with: {go-version-file: go.mod, cache: false}
+      - run: |
+          go test ./operations/siren-provider-check
+          go build -o "$RUNNER_TEMP/check" ./operations/siren-provider-check
+      - name: Check live API access without creating payments
+        working-directory: ${{ runner.temp }}
+        run: ./check
+        env:
+          STRIPE_KEY: ${{ secrets.SIREN_STRIPE_RESTRICTED_KEY }}
+          PP_CLIENT: ${{ secrets.SIREN_PAYPAL_CLIENT_ID }}
+          PP_SECRET: ${{ secrets.SIREN_PAYPAL_CLIENT_SECRET }}
+          REGISTER_MISSING: ${{ inputs.register_missing }}
+          PP_APP: ${{ secrets.SIREN_PAYPAL_APP_ID }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: sealed-siren-app
+          path: ${{ runner.temp }}/app.sealed.json
+          retention-days: 1
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: success()
+        with:
+          name: siren-paypal-routes
+          path: ${{ runner.temp }}/routes.json
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error

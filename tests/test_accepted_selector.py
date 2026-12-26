@@ -15,7 +15,8 @@ def fixture(tmp_path):
     value,op,bundle=prepare(tmp_path)
     root=tmp_path/'state'
     executor.Executor(runner=Runner(),now=lambda:NOW).reconcile(value,op,bundle,root,False)
-    state=executor.Store(root,'demo').state();state['bundleReference']='oci://ghcr.io/re8ch/identity-gitops-release/demo'
+    state=executor.Store(root,'demo').state();state['bundleReference']='oci://ghcr.io/biziops/identity-gitops-release/demo'
+    value['spec']['provenance']['repository']='biziops/identity-gitops'
     path=tmp_path/'contract.yaml';path.write_text(yaml.safe_dump(value))
     entry={'release-id':'demo','namespace':'demo','contract':'contract.yaml'}
     cm={'metadata':{'name':'ssa-state-demo','namespace':'demo'},'data':{'accepted-state.json':json.dumps(state)}}
@@ -83,17 +84,20 @@ def test_empty_matrix_is_explicitly_skipped_and_execution_rechecks_state():
     assert 'id-token' in workflow['jobs']['select']['permissions']
     acquire=next(step for step in workflow['jobs']['reconcile']['steps'] if step.get('name')=='Acquire exact OIDC identity and prove denials')
     assert acquire['env']['KUBE_API_CA_PEM']=='${{ secrets.KUBE_API_CA_PEM }}'
-    assert '--certificate-authority=' in acquire['run'] and '--embed-certs=true' in acquire['run']
+    assert 'refresh_kubeconfig.py --initialize' in acquire['run']
+    for name in ('select', 'reconcile'):
+        assert workflow['jobs'][name]['env']['KUBE_API_SERVER'] == '${{ vars.KUBE_API_SERVER }}'
     assert any('accepted-bundle --configmap' in step.get('run','') for step in workflow['jobs']['reconcile']['steps'])
     assert workflow['jobs']['selection-status']['steps'][0]['run'].rstrip().endswith('exit 1')
 
 
 def test_initialize_creates_private_fixed_config_without_output_or_overwrite(tmp_path,monkeypatch,capsys):
     path=tmp_path/'kubeconfig';monkeypatch.setenv('KUBECONFIG',str(path));monkeypatch.setenv('KUBE_API_CA_PEM','fixture-ca')
+    monkeypatch.setenv('KUBE_API_SERVER','https://cluster.example.org')
     monkeypatch.setattr(refresh_kubeconfig.Executor,'actions_kube_token',lambda self:'fixture-token')
     refresh_kubeconfig.initialize();value=yaml.safe_load(path.read_text())
     assert path.stat().st_mode&0o777==0o600
-    assert value['clusters'][0]['cluster']['server']=='https://kube-api.service.re8ch.com'
+    assert value['clusters'][0]['cluster']['server']=='https://cluster.example.org'
     assert 'tls-server-name' not in value['clusters'][0]['cluster']
     assert base64.b64decode(value['clusters'][0]['cluster']['certificate-authority-data']).decode()=='fixture-ca'
     assert value['users'][0]['user']['token']=='fixture-token'
@@ -105,6 +109,7 @@ def test_empty_selector_outputs_skip_flag(tmp_path,monkeypatch):
     import sys
     output=tmp_path/'output';summary=tmp_path/'summary'
     monkeypatch.setattr(selector,'replay_matrix',lambda:[])
+    monkeypatch.setattr(selector,'bounded_matrix',lambda matrix, release: matrix)
     monkeypatch.setattr(sys,'argv',['selector','--github-output',str(output),'--summary',str(summary)])
     selector.main()
     assert 'matrix={"include":[]}\n' in output.read_text()
@@ -123,3 +128,17 @@ def test_domain_outage_is_bounded_by_four_exact_reads(tmp_path):
     matrix=[{'release-id':f'demo-{i}','namespace':'demo','contract':'unused'} for i in range(8)]
     selected,skipped,invalid=selector.select(matrix,tmp_path,runner,sleeper=lambda _:None)
     assert maximum==4 and not selected and not invalid and len(skipped)==8
+
+
+@pytest.mark.parametrize('reason', ['no-accepted-state', 'blocked-or-suspended', 'not-healthy-accepted'])
+def test_target_without_usable_acceptance_is_not_reported_as_success(tmp_path, monkeypatch, reason):
+    import sys
+    output = tmp_path / 'output'
+    summary = tmp_path / 'summary'
+    monkeypatch.setattr(selector, 'replay_matrix', lambda: [{'release-id': 'synthetic'}])
+    monkeypatch.setattr(selector, 'select', lambda matrix: ([], [('synthetic', reason)], []))
+    monkeypatch.setattr(sys, 'argv', ['selector', '--release-id', 'synthetic',
+        '--github-output', str(output), '--summary', str(summary)])
+    selector.main()
+    assert 'has-accepted=false' in output.read_text()
+    assert 'invalid=1' in output.read_text()

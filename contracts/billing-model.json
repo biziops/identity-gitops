@@ -1,0 +1,923 @@
+{
+  "version": 1,
+  "owner": "biziops",
+  "repository": "biziops/identity-gitops",
+  "normativeContract": "contracts/billing-model.md",
+  "compiler": "leanprover/lean4:v4.19.0",
+  "modelSources": {
+    "formal/billing/Structure.lean": "6bdea574c00a922983243107298e49f44914719291d026b0b3566892bd02f66c"
+  },
+  "structuralSourcePatterns": [
+    "functions/payment-registry-api/billing_credits.go",
+    "functions/payment-registry-api/bifurcate_api.go",
+    "functions/payment-registry-api/main.go",
+    "functions/commerce-api/main.go",
+    "functions/commerce-api/nile.go",
+    "functions/payment-registry-api/occupancy.go",
+    "functions/payment-registry-api/billing_tokenreview.go",
+    "functions/commerce-api/catalog.go",
+    "operations/migrations/catalog-public-v1/migration.sql",
+    "operations/migrations/siren-observer-v1/tariff.sql",
+    "operations/migrations/eighti-services-v1/tariff.sql",
+    "operations/migrations/ledger-self-use-v1/close.sql",
+    "operations/migrations/root-settle-v1/bootstrap.sql",
+    "operations/migrations/root-settle-v1/settle.sql",
+    "operations/migrations/root-settle-v1/daily.py",
+    "operations/occupancy/service_cost.py"
+  ],
+  "structuralSources": {
+    "sql/048_billing_credit_settlement.sql": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301",
+    "sql/049_billing_credit_api.sql": "6d0d0f7561ee725a247ee252a83fd1e38de97d8684f57ca5920d62f2991ff204",
+    "sql/050_billing_legacy_import.sql": "ae896bee402e8436a02ec4633ce7ce69afc08cd3ae64ca204539425bc7afdf9c",
+    "sql/051_billing_legacy_identity_metadata.sql": "0ff33c9a7fe1b50f3b465db8b513718f885ac1cbfc6d700ef29a33168947dfab",
+    "sql/052_billing_commerce_runtime.sql": "b8f9cf7ce8d8c0d4abeac5b78518babe58d54cb9a05553c0318710913f1e5825",
+    "sql/053_billing_commerce_pgrst_login.sql": "38a309a49dc9a0108f9edf542eaf378981eb46295555d6db324d7d0829a96b2b",
+    "sql/054_billing_commerce_anon_login.sql": "c56357a0f1891c762dd5e8ea578fc2b8810c5427e2ee844668a60c04ac7c18ec",
+    "sql/055_billing_marketplace_omni_ledger.sql": "d0cacf80c3a6d5f1027e88714498d3282e0b01d51c0844e79d1921881e69a12c",
+    "sql/056_billing_commerce_anon_role.sql": "24b105dac20bc96e6a1efb1f58eb4f54649d5247c8a26f18d592903e8e719d8f",
+    "sql/056_billing_marketplace_owner_grants.sql": "8e93e63027f26a57ea45525e1487d247799c12f7cd7e3681039c456cae8d3a6a",
+    "sql/057_billing_service_quote_idempotency.sql": "a624e83a8bab6fc2ade36ce34ac3f88197782c99923c361831b15a307fed84af",
+    "sql/059_billing_catalog_marketplace.sql": "65bcac3f979e4e3af2bd51f1536bf67f8bb5c2c4980a470a43d1c2e6c3fe4396",
+    "sql/060_billing_catalog_wechat_checkout.sql": "1b4fa5f40283086d992647045d713a80862efc4caa46a43874ec7e7d6498a2b2",
+    "sql/061_billing_postgrest_runtime_grant.sql": "06cf4e75b5b7735569a228717dd352812de9ea06d8b349c242090a65755d3e13",
+    "sql/062_billing_history_definer_grant.sql": "9771f960e9a4bd0353195b90a2d326b0abd298e30b754aadef593ab7ca9d1990",
+    "sql/064_billing_native_wechat_topup.sql": "abb7e9be4cbc7d0443a70b5f422ff6cb190953423b4df70769ef23568a0211de",
+    "sql/065_billing_native_wechat_qr_url.sql": "0687adc4be4e3d0cd8adb7c65a01cd4fc5ad76ffe66da81fc5a695c268dbe013",
+    "sql/066_billing_ledger_service.sql": "b9cd40ddedbe8e2aa866a904ea8eb82acd3001f09dce51196002613da8b66105",
+    "sql/069_billing_runtime_owner_grants.sql": "6f08eaa7dadaa4334cf5df52a9698a16696e43029126900e7b6e0753d5c0af0c",
+    "sql/075_billing_ledger_owner_access.sql": "d1e7d8c8e085a208aa88ea4a6efede506335b60bccb47af08313c6cffce5dd70",
+    "functions/payment-registry-api/billing_credits.go": "6616c8fda373025ade157fd0cde52b04660cc17a89d60364a766edcfa55ba1d1",
+    "sql/076_billing_internal_credit_units.sql": "12d5be1968a6b2e84087574bf53f50281ace276d1274ab41166dd54e863c5f88",
+    "sql/077_bifurcate_models_measurements.sql": "c2e56117428ebc7198b7a5f778f61a4d031b9bd02b2ce0d29c411839e78dcf84",
+    "functions/payment-registry-api/bifurcate_api.go": "bc01984b4a0c51b586751ba5b88ee81011edae63d9f73a16d501e105b5b8085e",
+    "functions/payment-registry-api/main.go": "318e3dfe5ca34410ec1d35323b299a0f3f8632c2e67b50d15c02793ee934408c",
+    "functions/commerce-api/main.go": "26c5aef07eeb53c520aee72710846edf8ee989855a0f54acafb7320a2c1d73dd",
+    "functions/commerce-api/nile.go": "dcf3895f9511ec5b0c7920f989c3f553abf926dcbbd8b3ae62c64286a8d5fd78",
+    "sql/078_billing_replica_read_snapshots.sql": "b68873d66f4cac2fc8c1f05f21a33cd2956a9ea36d99a33e3cce5e89b309fa8f",
+    "sql/079_billing_exact_credit_rationals.sql": "2d504819a116b0d11644322f6ae10a1e38878fa5b970e184254ed9998d78ea46",
+    "sql/080_billing_pool_treasury.sql": "6122c143130953233825a09871e16d69d12f1e8c63a747ee59819508e960ed79",
+    "sql/081_billing_gnucash_schema.sql": "11ef2d469e480c177e68115fa485d9b3decf6af6ccdf9161011b5410bbddcde7",
+    "sql/082_billing_gnucash_cutover.sql": "f84189f736844619eee0d63f1ff82e6522bd8d6ee3f27e605520b4b9cddd295b",
+    "sql/083_billing_identity_wallet_projection.sql": "ac97325fb2e435bf2df592c9db9de26b0f28a8681dbb2d5454b1823e7981ca7f",
+    "sql/084_identity_native_wallet_projection.sql": "c3f2709c555d4530035c18b2b13ffd9fe914f0b267023a3573643e949ee36874",
+    "functions/payment-registry-api/occupancy.go": "eb0c0bcc531ea7f7b2dd8fc82af99ca7cee2db23b21baa304906fbd2adf3ac5e",
+    "functions/payment-registry-api/billing_tokenreview.go": "8dae2eb116ce6f04db8967e5442164bd97186ea1b87c6a6d609caf50da6c1a43",
+    "sql/085_bifurcate_occupancy.sql": "b6a8d680b7f609412080269b9aa62a922114df319070cb55b278cf10ae1bd1c1",
+    "sql/086_occupancy_cutover.sql": "0df24f2e6211ec94b3a21f1d4de7634198ea62f92e947f976d40c4c7ad7a8d21",
+    "sql/087_service_metering.sql": "c823962817fd9bd6eeba7e163098e39b11b429d1e8483901df28d740e92b2b8f",
+    "sql/088_catalog_books.sql": "2fdc0eeea39ff72ec21e820815f0c9a3eab8533bf75e3df707b72abd6e67273c",
+    "sql/089_personal_journal.sql": "fcba9eacaeca33483e3ad261f6523ad9f4b2018d0557a2930de0d435e8381b56",
+    "sql/090_service_statements.sql": "df21ca2592ddb7331c46b779cd521b3d57d1b82e71b8b8ded83ac2b14973eea7",
+    "sql/091_billing_native_positions.sql": "7eec0a225ddbe143a46cc9f05a17fc16353fd6f24e227cf1c0aa030d4b0e3edb",
+    "sql/092_identity_native_reads.sql": "afc53e5d5245725caae6194719eb41a121259849f90a1add7411ae5b7b267028",
+    "sql/093_billing_split.sql": "d6139ac811dd9c1255e0c7ef9c8020563013f98343ba153d04d981d3e85e108a",
+    "sql/094_identity_split.sql": "9714c6d5f0c1851436b38a20b6a815750239303c4e55c7296eaf658aae8dd880",
+    "sql/095_billing_native_books.sql": "e6496d75fa37e04b81acfae2adad4fc2c9270d73a5a8ea098b8aabc83e871ea5",
+    "sql/096_identity_native_books.sql": "fae13282bc5c9c8a88d7b41315b21f17fc535b03a81e925e78fde3c10296d13b",
+    "sql/097_billing_quota_scope.sql": "30e20ca4d467615b68f099647599ee268d775707c274e6426bb0917b60cf9471",
+    "sql/098_billing_market.sql": "f87c679fb44a7d0e6ba33279a77c3d993c7e3b8410fc3da79cbae5af85f8a934",
+    "sql/099_identity_market.sql": "48f15c1d56ff8897b82280bec0f87aafb36c16403bd6f3f7bd2dcc4eb850f4ca",
+    "functions/commerce-api/catalog.go": "9a031a1f1b3b86a67ec9b9bfa7db000a1c0311280673d406e7a73e736f2dd51a",
+    "operations/migrations/catalog-public-v1/migration.sql": "ad646dd617391df97186a31be393a2bdd6a71e6e5b22492a46edf19175b381a9",
+    "sql/109_billing_service_interfaces.sql": "20009146e1da5e5be79f44bf742bceca65f74bfd0c5c3730a116d83bc3faf769",
+    "sql/110_billing_siren_observer.sql": "0f9e79b0e6e4cf8b77d7631e73667168defb3ab0a1934016bf7dd81c15894df8",
+    "operations/migrations/siren-observer-v1/tariff.sql": "4e9381ff9690573b19c3d2fdb9c5fc596cb32d1aad7b81d6c067cf909ca1c8af",
+    "sql/111_billing_eighti_services.sql": "3473fae61f54877da12e6e9d009c8514889107098e42993cdfc03aec3ce68ade",
+    "operations/migrations/eighti-services-v1/tariff.sql": "6c403178c03d564b783282c972d6497a03733a776ad1f42c60722aca770d27c4",
+    "sql/112_billing_eighti_subscriptions.sql": "9e0b3179ffcf2b268e8181da0e73fe241ecd88c1e359d0096e643bde333ff4ae",
+    "sql/116_billing_book_read.sql": "60524327e6fdb506a3bc033191682bc601e744bcb8869c53f32c39e94ae9fbe7",
+    "sql/117_identity_book_read.sql": "a104de9443d40469b6bdc01a19bf980bd4dd94492a853cfeed1d10760a3367dc",
+    "sql/119_identity_native_ledger_errors.sql": "cd00c628c7a75010104abe8141f061c85cf469cc52413755205747a3e2f8a1e4",
+    "sql/118_billing_chart_roles.sql": "2adb3882083d84b6c58f5b0d2e99ae937d91f7c2cdbb2ea5bb9a96a4f6bd9814",
+    "sql/120_billing_free_software.sql": "e73d3dd62a4edb48c4950a673ee5ae7fde8e45ccdb3329ee6468358054ba0293",
+    "sql/124_payment_usage_closeout.sql": "01c12b70dc2f37dad6b55c97d1320e94f3dd8169de2f6525923224387cfdd3a4",
+    "sql/126_siren_consumer_quota.sql": "e9682b251937148748983fde42ab91a47660f8ebf74380e91202b09dbc1ddd29",
+    "sql/128_siren_usage_export.sql": "0085a081649c0ae90ad5c08aba4a8fd7e03a9b5e4500c4a5bf4c7bfab555f9cb",
+    "sql/133_siren_quota_proof.sql": "aa5afba136911f39d22a2633f55536dad02e7e664b063c4a3fd7a46d8b89a0ea",
+    "sql/135_siren_wallet.sql": "986f6a085328a1c098d27f9c1c339db109be32fbc12c5fea1277ac15edfb626f",
+    "sql/136_siren_periods.sql": "4e8efbe40b0a18599ec7e1d55ef101e58b03dfc3fb11a6eefe86826001cf689b",
+    "sql/137_siren_cash_guard.sql": "b7279aa0690fa9a27b98dfa24c81abfabdb1aa03584ddfd2458b0847b27a132e",
+    "sql/138_siren_contract_meter.sql": "73ab3d0e87ee30992f386e717e2735c0af7d8f7a7c9bbb4092495a7c72f7bbb2",
+    "sql/140_identity_resource_tree.sql": "092760ff36b2df88b741dcc2692261e0107957d891934e9d8f104c8a9ccd768e",
+    "sql/141_siren_self_checkout.sql": "60df3d2d67741101df456e25172c39e334b4d5a98b1e87b32dd6915f1d8f282b",
+    "sql/142_siren_prepaid_discovery.sql": "24314bde06991e7ad8b1c92b1c967f08995e49935810d2fde06c11df421a0b37",
+    "sql/143_product_wallet.sql": "50b9d45e49fb31ea4d9ce2b638a97ba609b45784a637ca349d862766a302a0dd",
+    "operations/migrations/ledger-self-use-v1/close.sql": "df1f2c0e4d41479062c452757f8d744a5e8a1a67f98f0be419122ce6258b87b8",
+    "operations/migrations/root-settle-v1/bootstrap.sql": "fad3ac51aff63dadd1e5e71f60eb65c947e0108136baa86ea1acb4ac56b8758a",
+    "operations/migrations/root-settle-v1/settle.sql": "13d8a3fbde8ce2c7bdab3de1834e0ac6b5a2b661807c62a1834def6cdd8a9ea8",
+    "operations/migrations/root-settle-v1/daily.py": "04e83be3a846dd5c7f2b5d09403d1b7f17303c779afc21f9899e9f39ec7d84ed",
+    "operations/occupancy/service_cost.py": "9deb1bb837482afacedc159f11143f66910297be6abb6305d61e65715174d748"
+  },
+  "invariants": [
+    {
+      "id": "ledger-and-account-shape",
+      "modelDeclarations": [
+        "Ledger",
+        "Owner",
+        "AccountKind",
+        "WellFormedAccount",
+        "Admissible",
+        "accepted_same_unit",
+        "AccountShape",
+        "BalancePolicy",
+        "posting_preserves_valid_account_states",
+        "admitted_results_remain_open",
+        "migration_balance_round_trip",
+        "migrated_transfer_conserved"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "same-ledger/unit rejection",
+        "unique account and ledger identities",
+        "wallet/system ownership mapping",
+        "PostgreSQL bigint overflow rejection",
+        "initial and resulting nonissuance balances remain nonnegative on both counterparties"
+      ]
+    },
+    {
+      "id": "open-account-positive-posting",
+      "modelDeclarations": [
+        "Admissible",
+        "closed_debit_rejected",
+        "closed_credit_rejected",
+        "admitted_entry_positive"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "extension account-closure denial",
+        "zero/negative amount rejection",
+        "distinct counterparties"
+      ]
+    },
+    {
+      "id": "balanced-no-overdraft",
+      "modelDeclarations": [
+        "applyPosting",
+        "balanced",
+        "nonissuance_debit_nonnegative",
+        "debit_result_well_formed",
+        "credit_result_well_formed",
+        "negative_nonissuance_input_rejected",
+        "negative_credit_input_rejected",
+        "native_pair_balanced",
+        "native_debit_preserves_api_effect",
+        "native_credit_preserves_api_effect"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "actual OmniLedger debited/credited conservation",
+        "nonissuance overdraft rollback",
+        "issuance-only debit policy",
+        "invalid negative nonissuance credit counterparty rejected before posting",
+        "admitted posting preserves complete debit and credit account validity"
+      ]
+    },
+    {
+      "id": "serial-execution",
+      "modelDeclarations": [
+        "AuthorityContext",
+        "nonserial_execution_rejected"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "nonserializable RPC rejection",
+        "concurrent duplicate and competing-debit transaction retries"
+      ]
+    },
+    {
+      "id": "business-scoped-cross-owner-authority",
+      "modelDeclarations": [
+        "BusinessEdge",
+        "Authorized",
+        "explicit_business_edge_authorizes",
+        "AuthorizedOverage",
+        "authorized_overage_bounds",
+        "ConsumerAdmission",
+        "consumer_admission_scope"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/059_billing_catalog_marketplace.sql",
+        "functions/payment-registry-api/billing_credits.go",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql",
+        "sql/112_billing_eighti_subscriptions.sql",
+        "sql/124_payment_usage_closeout.sql",
+        "sql/126_siren_consumer_quota.sql",
+        "sql/128_siren_usage_export.sql",
+        "sql/133_siren_quota_proof.sql",
+        "sql/135_siren_wallet.sql",
+        "sql/136_siren_periods.sql",
+        "sql/137_siren_cash_guard.sql",
+        "sql/138_siren_contract_meter.sql",
+        "sql/141_siren_self_checkout.sql",
+        "sql/142_siren_prepaid_discovery.sql",
+        "sql/143_product_wallet.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "real wallet-role denial",
+        "customer/provider exact counterparty and business binding",
+        "wrong service/provider denial",
+        "valid cross-owner provider settlement"
+      ]
+    },
+    {
+      "id": "immutable-idempotent-journal",
+      "modelDeclarations": [
+        "JournalEntry",
+        "entryOf",
+        "commit",
+        "fresh_append_preserves_history",
+        "replay_preserves_history",
+        "conflicting_replay_preserves_history"
+      ],
+      "implementationSources": [
+        "sql/055_billing_marketplace_omni_ledger.sql",
+        "sql/057_billing_service_quote_idempotency.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql",
+        "functions/payment-registry-api/occupancy.go",
+        "functions/payment-registry-api/billing_tokenreview.go",
+        "sql/085_bifurcate_occupancy.sql",
+        "sql/086_occupancy_cutover.sql",
+        "sql/087_service_metering.sql",
+        "sql/088_catalog_books.sql",
+        "sql/089_personal_journal.sql",
+        "sql/090_service_statements.sql",
+        "sql/112_billing_eighti_subscriptions.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "exact replay returns original transfer",
+        "conflicting replay has no effect",
+        "concurrent duplicate linearization",
+        "direct journal mutation denied to application roles"
+      ]
+    },
+    {
+      "id": "purchase-linked-bounded-refund",
+      "modelDeclarations": [
+        "Purchase",
+        "Refund",
+        "AdmissibleRefund",
+        "refund_cumulative_bound",
+        "foreign_purchase_refund_rejected"
+      ],
+      "implementationSources": [
+        "sql/048_billing_credit_settlement.sql",
+        "sql/064_billing_native_wechat_topup.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "provider signature and original payment binding",
+        "partial refund cumulative money/Credits bounds",
+        "cumulative floor rounding and full-refund closure",
+        "foreign wallet/payment rejection",
+        "refund reversal append without journal deletion"
+      ]
+    },
+    {
+      "id": "provider-platform-revenue-conservation",
+      "modelDeclarations": [
+        "RevenueSplit",
+        "allocateRevenue",
+        "computed_revenue_split_conserved",
+        "revenue_legs_bounded",
+        "closeSelfUse",
+        "self_use_preserves_duration_without_sale",
+        "rootDue",
+        "root_cost_conservation"
+      ],
+      "implementationSources": [
+        "sql/059_billing_catalog_marketplace.sql",
+        "sql/076_billing_internal_credit_units.sql",
+        "sql/077_bifurcate_models_measurements.sql",
+        "functions/payment-registry-api/bifurcate_api.go",
+        "sql/079_billing_exact_credit_rationals.sql",
+        "sql/080_billing_pool_treasury.sql",
+        "sql/081_billing_gnucash_schema.sql",
+        "sql/082_billing_gnucash_cutover.sql",
+        "operations/migrations/ledger-self-use-v1/close.sql",
+        "operations/migrations/root-settle-v1/bootstrap.sql",
+        "operations/migrations/root-settle-v1/settle.sql",
+        "operations/migrations/root-settle-v1/daily.py",
+        "operations/occupancy/service_cost.py"
+      ],
+      "implementationStatus": "refinement-required",
+      "requiredEvidence": [
+        "effective fee/rate/price snapshot binding",
+        "basis-point floor and 0..10000 bounds",
+        "positive-only posting legs",
+        "allocation sum equals charge",
+        "repeat settlement yields no extra allocations",
+        "historical Ledger self-use binds the same organization wallet and exact duration without charge or revenue",
+        "root reimbursement binds trusted closed windows, ownership, opening rate and cumulative rounding with unique GnuCash legs"
+      ]
+    }
+  ],
+  "scope": "Logical structure/admission and sequential journal algebra; not a proof of deployed SQL, network/provider behavior, IAM, concurrency or finite-width arithmetic.",
+  "sqlInventory": {
+    "sql/008_registry_image_oidc_identity.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/014_re8ch_auth_identity_context.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/021_re8ch_payment_registry.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/024_re8ch_auth_identity_org_projection.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/025_supabase_identity_core.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_identity_unified_org_authority.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_supabase_identity_account_reads.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_supabase_identity_account_reads_finalize.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/026_supabase_identity_sessions_auth_owner.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/027_supabase_identity_session_activity.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/027_supabase_identity_session_activity_finalize.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/027_supabase_identity_session_activity_prepare.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_identity_admin_directory_hierarchy.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_supabase_identity_current_session.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_supabase_identity_current_session_finalize.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/028_supabase_identity_current_session_prepare.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/029_identity_org_tree_management.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/030_identity_personal_roots.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/031_identity_profile_devices.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/032_identity_devices_rpc.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/033_identity_directory_profile.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/034_identity_avatar_source.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/035_identity_email_hook_authority.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/036_identity_avatar_upload.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/037_identity_avatar_jobs.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/038_identity_passkey_session_fallback.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/039_identity_child_org_inherited_management.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/040_identity_broker_groups.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/041_identity_platform_links.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/042_identity_credits_ledger.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/045_identity_credits_spend_visibility.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/046_identity_platform_sessions.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/046_identity_platform_sessions_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/047_identity_platform_organizations.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/048_billing_credit_settlement.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/048_identity_platform_users.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/048_identity_platform_users_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/049_billing_credit_api.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/049_identity_privacy_requests.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/050_billing_legacy_import.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/050_identity_cimd_audience.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/051_billing_legacy_identity_metadata.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/051_identity_active_organization.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/052_billing_commerce_runtime.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/053_billing_commerce_pgrst_login.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/054_billing_commerce_anon_login.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/055_billing_marketplace_omni_ledger.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/056_billing_commerce_anon_role.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/056_billing_marketplace_owner_grants.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/057_billing_service_quote_idempotency.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/059_billing_catalog_marketplace.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/060_billing_catalog_wechat_checkout.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/061_billing_postgrest_runtime_grant.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/062_billing_history_definer_grant.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/064_billing_native_wechat_topup.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/065_billing_native_wechat_qr_url.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/066_billing_ledger_service.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/066_identity_service_catalog.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/069_billing_runtime_owner_grants.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/070_identity_agent_session_bootstrap.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/070_identity_agent_session_bootstrap_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/071_identity_agent_one_time_session.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/071_identity_agent_one_time_session_auth.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/072_identity_agent_session_renew.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/073_identity_managed_admin_agent_authorization.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/074_identity_managed_admin_agent_network_leases.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity/Catalog or retained upstream payment migration; no Billing/OmniLedger schema reference"
+    },
+    "sql/075_billing_ledger_owner_access.sql": {
+      "scope": "billing-structural",
+      "reason": "Current Billing implementation or retained Billing migration"
+    },
+    "sql/076_billing_internal_credit_units.sql": {
+      "scope": "billing-structural",
+      "reason": "Named Credit ledgers, funds-pool exchanges, quota escrow, Measurements and original-charge refunds"
+    },
+    "sql/077_bifurcate_models_measurements.sql": {
+      "scope": "billing-structural",
+      "reason": "Named Credit ledgers, funds-pool exchanges, quota escrow, Measurements and original-charge refunds"
+    },
+    "sql/078_billing_replica_read_snapshots.sql": {
+      "scope": "billing-structural",
+      "reason": "Serializable mutations retain their guarantees; read-only hot-standby RPCs use consistent supported snapshots."
+    },
+    "sql/079_billing_exact_credit_rationals.sql": {
+      "scope": "billing-structural",
+      "reason": "Exact Credit rational arithmetic and same-owner pool treasury/reconciliation"
+    },
+    "sql/080_billing_pool_treasury.sql": {
+      "scope": "billing-structural",
+      "reason": "Exact Credit rational arithmetic and same-owner pool treasury/reconciliation"
+    },
+    "sql/081_billing_gnucash_schema.sql": {
+      "scope": "billing-structural",
+      "reason": "Native GnuCash canonical storage, source-preserving migration and retired writer fence"
+    },
+    "sql/082_billing_gnucash_cutover.sql": {
+      "scope": "billing-structural",
+      "reason": "Native GnuCash canonical storage, source-preserving migration and retired writer fence"
+    },
+    "sql/083_billing_identity_wallet_projection.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only native wallet projection; PG Identity retains caller/active-organization authorization"
+    },
+    "sql/084_identity_native_wallet_projection.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only native wallet projection; PG Identity retains caller/active-organization authorization"
+    },
+    "sql/085_bifurcate_occupancy.sql": {
+      "scope": "billing-structural",
+      "reason": "Non-billable occupancy evidence, immutable replay and interval overlap isolation"
+    },
+    "sql/086_occupancy_cutover.sql": {
+      "scope": "billing-structural",
+      "reason": "Retain only prior confirmed stream boundaries to isolate overlaps across cutover"
+    },
+    "sql/087_service_metering.sql": {
+      "scope": "billing-structural",
+      "reason": "Service tariff binding, owner-only observations and non-billable capacity costs"
+    },
+    "sql/088_catalog_books.sql": {
+      "scope": "billing-structural",
+      "reason": "Personal native journal and scoped public service statements"
+    },
+    "sql/089_personal_journal.sql": {
+      "scope": "billing-structural",
+      "reason": "Personal split history keyset query"
+    },
+    "sql/090_service_statements.sql": {
+      "scope": "billing-structural",
+      "reason": "Scoped service statements and allocation evidence"
+    },
+    "sql/091_billing_native_positions.sql": {
+      "scope": "billing-structural",
+      "reason": "Direct native GnuCash positions, with transactional equivalence guard"
+    },
+    "sql/092_identity_native_reads.sql": {
+      "scope": "billing-structural",
+      "reason": "Caller-filtered native wallet read and side-effect-free steady-state membership lookup"
+    },
+    "sql/093_billing_split.sql": {
+      "scope": "billing-structural",
+      "reason": "Restrict split ledger operations to typed personal-account calls"
+    },
+    "sql/094_identity_split.sql": {
+      "scope": "billing-structural",
+      "reason": "Bind personal ledger operations to live GoTrue sessions with serializable isolation"
+    },
+    "sql/095_billing_native_books.sql": {
+      "scope": "billing-structural",
+      "reason": "Scoped GnuCash journal, organization books, treasury and disjoint occupancy reads"
+    },
+    "sql/096_identity_native_books.sql": {
+      "scope": "billing-structural",
+      "reason": "Live membership and role resolution for split books, pools, exchange and usage"
+    },
+    "sql/097_billing_quota_scope.sql": {
+      "scope": "billing-structural",
+      "reason": "Time-bounded tenant ownership joins on immutable quota evidence, no monetary posting"
+    },
+    "sql/098_billing_market.sql": {
+      "scope": "billing-structural",
+      "reason": "Session-bound service orders and subscriptions across separate Identity and Billing databases."
+    },
+    "sql/099_identity_market.sql": {
+      "scope": "billing-structural",
+      "reason": "Session-bound service orders and subscriptions across separate Identity and Billing databases."
+    },
+    "sql/100_identity_optional_email.sql": {
+      "scope": "outside-billing",
+      "reason": "Private unverified identity profile attribute and caller-scoped contact RPCs only. No billing data or commercial decisions."
+    },
+    "sql/101_identity_agent_authority.sql": {
+      "scope": "outside-billing",
+      "reason": "Tenant agent identity grants and expiry checks only. No billing or commercial decisions."
+    },
+    "sql/102_identity_tenant_directory.sql": {
+      "scope": "outside-billing",
+      "reason": "Read-only tenant public agent directory. No billing decisions."
+    },
+    "sql/103_tenant_agent_channel.sql": {
+      "scope": "outside-billing",
+      "reason": "Dedicated queue ownership for verified tenant grants only. No billing decisions."
+    },
+    "sql/108_identity_managed_target_guard.sql": {
+      "scope": "outside-billing",
+      "reason": "Revalidate managed identity bindings and report outstanding authorization."
+    },
+    "sql/107_identity_harbor_dispatch.sql": {
+      "scope": "outside-billing",
+      "reason": "Isolate Strata Harbor queue execution privileges."
+    },
+    "sql/106_identity_harbor_manager_session.sql": {
+      "scope": "outside-billing",
+      "reason": "Validate the existing manager session for the manager's own Harbor request."
+    },
+    "sql/105_identity_harbor_self_review.sql": {
+      "scope": "outside-billing",
+      "reason": "Re8ch manager self-review of Harbor Developer membership only."
+    },
+    "sql/104_identity_harbor_membership.sql": {
+      "scope": "outside-billing",
+      "reason": "Identity membership requests and Harbor approval receipts only. No billing decisions."
+    },
+    "sql/109_billing_service_interfaces.sql": {
+      "scope": "billing-structural",
+      "reason": "Issuer-declared API operations on registered services; descriptive only, no price, entitlement or ledger change."
+    },
+    "sql/110_billing_siren_observer.sql": {
+      "scope": "billing-structural",
+      "reason": "Register paused Siren software and public interface descriptions without customer access or ledger entries."
+    },
+    "sql/111_billing_eighti_services.sql": {
+      "scope": "billing-structural",
+      "reason": "Register two paused 8iops software listings, without provider readiness or consumer grants."
+    },
+    "sql/112_billing_eighti_subscriptions.sql": {
+      "scope": "billing-structural",
+      "reason": "Use authenticated native market approval for metered subscriptions without fixed-price transfers or balance mutations."
+    },
+    "sql/113_identity_agent_key.sql": {
+      "scope": "outside-billing",
+      "reason": "UserHub native Agent proof and identity session only. No billing or model privileges."
+    },
+    "sql/114_identity_agent_enrollment.sql": {
+      "scope": "outside-billing",
+      "reason": "Subject and organization owner approval for identity-only Agent keys. No billing or model privileges."
+    },
+    "sql/115_centurion_auth_owner.sql": {
+      "scope": "outside-billing",
+      "reason": "Expire legacy sessions for the fixed Centurion roster."
+    },
+    "sql/115_centurion_retire.sql": {
+      "scope": "outside-billing",
+      "reason": "Retire managed administrator access without changing billing or model grants."
+    },
+    "sql/116_billing_book_read.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only scoped GnuCash book reads (accounts, register, transaction, reports) with participant perspective; no posting or balance change."
+    },
+    "sql/117_identity_book_read.sql": {
+      "scope": "billing-structural",
+      "reason": "Session-bound scope resolution for book reads: live active organization and re8ch operator check; read-only."
+    },
+    "sql/119_identity_native_ledger_errors.sql": {
+      "scope": "billing-structural",
+      "reason": "native_ledger.call maps a missing billing row (P0002) to HTTP 404 (PT404); otherwise the 117 dispatcher entry unchanged."
+    },
+    "sql/118_billing_chart_roles.sql": {
+      "scope": "billing-structural",
+      "reason": "Rebuild the production GnuCash chart from the cloud-service-distribution template and mount billing accounts by role; no split or balance change."
+    },
+    "sql/123_software_access.sql": {
+      "scope": "outside-billing",
+      "reason": "Read projection for external software access only. No internal Credit posting, ledger or catalog subscription mutation."
+    },
+    "sql/122_payment_software_checkout.sql": {
+      "scope": "outside-billing",
+      "reason": "Sandbox approval links in the payment registry only; no ledger, pricing mutation, or settlement privileges."
+    },
+    "sql/139_identity_sign_in_feedback.sql": {
+      "scope": "outside-billing",
+      "reason": "Anonymous sign-in failure reports and their administrator summary. No billing or model privileges."
+    },
+    "sql/121_identity_node_device.sql": {
+      "scope": "outside-billing",
+      "reason": "Owner approval and key proof for personal computers. No billing or model privileges."
+    },
+    "sql/130_siren_paypal_offer.sql": {
+      "scope": "outside-billing",
+      "reason": "External PayPal offer mapping only. No ledger access or postings."
+    },
+    "sql/125_siren_contract_approval.sql": {
+      "scope": "outside-billing",
+      "reason": "External contract identity and provider checkout bindings only. No internal accounting privileges or postings."
+    },
+    "sql/120_billing_free_software.sql": {
+      "scope": "billing-structural",
+      "reason": "Permits zero fixed prices for unpublished software without metered components and requires verified workload evidence for publication. Paid quote, settlement and posting rules are unchanged."
+    },
+    "sql/124_payment_usage_closeout.sql": {
+      "scope": "billing-structural",
+      "reason": "Siren sandbox overage requires prior consent and a closed zero-Credit quota. No ledger posting."
+    },
+    "sql/126_siren_consumer_quota.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only consumer and supplier views share the same Siren admission predicate."
+    },
+    "sql/127_software_checkout_window.sql": {
+      "scope": "outside-billing",
+      "reason": "External checkout expiry only. No internal accounting access or postings."
+    },
+    "sql/128_siren_usage_export.sql": {
+      "scope": "billing-structural",
+      "reason": "Production consent gate and one private export per Siren quota. No ledger posting."
+    },
+    "sql/129_siren_usage_import.sql": {
+      "scope": "outside-billing",
+      "reason": "Private import of closed USD statements into payment. No accounting access or postings."
+    },
+    "sql/131_siren_usage_receipts.sql": {
+      "scope": "outside-billing",
+      "reason": "Verified external usage receipts and full refunds only. No internal accounting or wallet access."
+    },
+    "sql/132_siren_quota_access.sql": {
+      "scope": "outside-billing",
+      "reason": "Check signed payment coverage against the current approved consent without postings."
+    },
+    "sql/133_siren_quota_proof.sql": {
+      "scope": "billing-structural",
+      "reason": "Bind active Siren quota identifiers to signed consent evidence for access checks."
+    },
+    "sql/134_siren_provider_config.sql": {
+      "scope": "outside-billing",
+      "reason": "Provide service-scoped payment routing identifiers without accounting access or postings."
+    },
+    "sql/135_siren_wallet.sql": {
+      "scope": "billing-structural",
+      "reason": "Shared Siren wallet settlement and capped successful request accounting."
+    },
+    "sql/136_siren_periods.sql": {
+      "scope": "billing-structural",
+      "reason": "Shared Siren wallet settlement and capped successful request accounting."
+    },
+    "sql/137_siren_cash_guard.sql": {
+      "scope": "billing-structural",
+      "reason": "Require signed Siren USD windows for cash quota allocation."
+    },
+    "sql/138_siren_contract_meter.sql": {
+      "scope": "billing-structural",
+      "reason": "Match contract cash meters to approved Siren windows independently of Catalog Credits."
+    },
+    "sql/140_identity_resource_tree.sql": {
+      "scope": "billing-structural",
+      "reason": "Read-only resource quotas for the organizations below one the caller manages; membership, posting and balances unchanged."
+    },
+    "sql/141_siren_self_checkout.sql": {
+      "scope": "billing-structural",
+      "reason": "Bind Siren self-service orders to the authenticated tenant and payer before a verified subscription or prepaid capture can enroll the account."
+    },
+    "sql/142_siren_prepaid_discovery.sql": {
+      "scope": "billing-structural",
+      "reason": "Scope prepaid wallet discovery and resumption to the authenticated tenant and payer."
+    },
+    "sql/143_product_wallet.sql": {
+      "scope": "billing-structural",
+      "reason": "Require tenant and payer scoped USD prepayment before metered access and isolate prepaid consumption from Credit settlement."
+    }
+  }
+}

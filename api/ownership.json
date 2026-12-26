@@ -1,0 +1,275 @@
+{
+  "version": 2,
+  "supplier": "biziops",
+  "repository": "biziops/identity-gitops",
+  "scope": "supplier desired-state ownership, not runtime health attestation",
+  "components": [
+    {
+      "id": "identity",
+      "name": "PG Identity / Open OAuth",
+      "owner": "biziops",
+      "namespaces": [
+        "auth",
+        "supabase-identity"
+      ],
+      "releaseContracts": [
+        "contracts/identity-access-domain-auth.yaml",
+        "contracts/identity-access-domain-supabase-identity.yaml"
+      ],
+      "sourcePaths": [
+        "functions/re8ch-auth-gateway",
+        "sql",
+        "openapi"
+      ],
+      "logicalDatabases": [
+        "re8ch_identity"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "namespace": "auth",
+          "name": "auth-postgrest"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "auth",
+          "name": "re8ch-auth-gateway"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "auth",
+          "name": "re8ch-user-center"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "identity-avatar-worker"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "supabase-identity-auth"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "supabase-identity-kong"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "supabase-identity-meta"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "supabase-identity-realtime"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "supabase-identity-rest"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "supabase-identity-rest-ro"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-identity",
+          "name": "supabase-identity-studio"
+        },
+        {
+          "kind": "Job",
+          "namespace": "supabase-identity",
+          "name": "supabase-oauth-application-runtime-v2"
+        },
+        {
+          "kind": "Job",
+          "namespace": "supabase-identity",
+          "name": "supabase-oauth-client-gitops-cli-v1"
+        }
+      ],
+      "acceptance": "independent service evidence; never derived from customer or peer workflow status"
+    },
+    {
+      "id": "billing",
+      "name": "PG Billing",
+      "owner": "biziops",
+      "namespaces": [
+        "supabase-billing"
+      ],
+      "releaseContracts": [
+        "contracts/identity-access-domain-supabase-billing.yaml"
+      ],
+      "sourcePaths": [
+        "sql",
+        "tools/credential-rotator"
+      ],
+      "logicalDatabases": [
+        "re8ch_billing"
+      ],
+      "workloads": [
+        {
+          "kind": "CronJob",
+          "namespace": "supabase-billing",
+          "name": "tenant-invocation-credential-rotator"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-auth"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-imgproxy"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-kong"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-meta"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-realtime"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-rest-ro"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-rest-rw"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-storage"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "supabase-billing",
+          "name": "supabase-billing-studio"
+        },
+        {
+          "kind": "Job",
+          "namespace": "supabase-billing",
+          "name": "biziops-invocation-rotation-verify-v2"
+        }
+      ],
+      "acceptance": "independent service evidence; never derived from customer or peer workflow status"
+    },
+    {
+      "id": "payments",
+      "name": "Payments",
+      "owner": "biziops",
+      "namespaces": [
+        "payments"
+      ],
+      "releaseContracts": [
+        "contracts/identity-access-domain-payments.yaml"
+      ],
+      "sourcePaths": [
+        "functions/payment-registry-api",
+        "functions/commerce-api"
+      ],
+      "logicalDatabases": [
+        "re8ch_billing"
+      ],
+      "workloads": [
+        {
+          "kind": "CronJob",
+          "namespace": "payments",
+          "name": "commerce-wechat-reconcile"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "payments",
+          "name": "commerce-api"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "payments",
+          "name": "commerce-postgrest-ro"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "payments",
+          "name": "commerce-postgrest-rw"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "payments",
+          "name": "nuclio-payment-registry-api"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "payments",
+          "name": "payment-postgrest"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "payments",
+          "name": "payment-postgrest-ro"
+        }
+      ],
+      "acceptance": "independent service evidence; never derived from customer or peer workflow status"
+    },
+    {
+      "id": "metering",
+      "name": "Usage metering",
+      "owner": "biziops",
+      "namespaces": [
+        "observability-ai"
+      ],
+      "releaseContracts": [
+        "contracts/identity-access-domain-observability-ai.yaml"
+      ],
+      "sourcePaths": [
+        "tools/metering",
+        "clusters/re8ch/metering-runtime.yaml"
+      ],
+      "logicalDatabases": [],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "namespace": "observability-ai",
+          "name": "birfucate-metering"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "observability-ai",
+          "name": "birfucate-metering-discovery"
+        }
+      ],
+      "acceptance": "independent service evidence; never derived from customer or peer workflow status",
+      "settlement": "pricing and automatic charging disabled"
+    }
+  ],
+  "customerExtensions": "customer-owned; excluded from supplier reconciliation and acceptance",
+  "historicalMixedInventory": "history/ownership-mixed-installation.json",
+  "retiredPaymentStack": {
+    "components": [
+      "hyperswitch",
+      "superposition",
+      "dedicated-redis"
+    ],
+    "reason": "unused; removed by owner instruction",
+    "persistentData": "retained"
+  },
+  "enabledPaymentCapabilities": [
+    "native-wechat",
+    "credits-api",
+    "wechat-reconciliation"
+  ]
+}

@@ -1,0 +1,2 @@
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+17 */6 * * * root /usr/bin/flock -n /run/re8ch-root-cost.lock /usr/bin/timeout 1800 /usr/bin/python3 -I /usr/local/lib/re8ch-root-cost/daily.py apply 2>&1 | /usr/bin/logger -t re8ch-root-cost

@@ -1,0 +1,192 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supabase-centurion-retire-v1
+  namespace: supabase-identity
+data:
+  auth-owner.sql: "begin;\n-- GoTrue owns session RLS. This one-shot operation takes\
+    \ no caller-controlled\n-- identifiers. Its writes commit only with the Identity\
+    \ owner transaction.\ncreate table auth.centurion_retirement_115 (\n singleton\
+    \ boolean primary key check(singleton),\n retired_at timestamptz not null default\
+    \ clock_timestamp(),\n session_count bigint not null,refresh_count bigint not\
+    \ null\n);\nrevoke all on auth.centurion_retirement_115 from public,anon,authenticated,service_role,supabase_admin;\n\
+    create function auth.retire_centurion_sessions_115() returns void language plpgsql\n\
+    security definer set search_path=pg_catalog,pg_temp as $$\ndeclare targets uuid[];\
+    \ n bigint; r bigint;\nbegin\n select array_agg(u.id) into targets from auth.users\
+    \ u\n join (values\n  ('a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd'::uuid,'aurora@re8ch.com'),\n\
+    \  ('789281c2-4061-4e77-b9fd-39d7cec19a86'::uuid,'eclipse@re8ch.com'),\n  ('01c1f48a-4dbb-41c3-b40f-91eaf95601d3'::uuid,'magnetar@re8ch.com'),\n\
+    \  ('684ba73e-9b76-4304-a596-b1b79369503c'::uuid,'nebula@re8ch.com'),\n  ('c0205824-f743-4fb2-829e-fc5787c37332'::uuid,'pulsar@re8ch.com'),\n\
+    \  ('45904ee8-df18-48f2-b5aa-0366a8631a47'::uuid,'quasar@re8ch.com'),\n  ('c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82'::uuid,'redshift@re8ch.com'),\n\
+    \  ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris@re8ch.com'),\n  ('89231e9b-a323-4034-80a3-c04e068269f7'::uuid,'supernova@re8ch.com'),\n\
+    \  ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith@re8ch.com')\n ) expected(id,email)\
+    \ on u.id=expected.id and u.email=expected.email\n where u.deleted_at is null\
+    \ and u.email_confirmed_at is not null;\n if cardinality(targets) is distinct\
+    \ from 10 then raise exception 'Centurion account mismatch'; end if;\n insert\
+    \ into auth.centurion_retirement_115(singleton,session_count,refresh_count) values(true,0,0);\n\
+    \ update auth.sessions set not_after=clock_timestamp()\n where user_id=any(targets)\
+    \ and (not_after is null or not_after>clock_timestamp());\n get diagnostics n=row_count;\n\
+    \ update auth.refresh_tokens t set revoked=true\n where not t.revoked and exists(select\
+    \ from auth.sessions s where s.id=t.session_id and s.user_id=any(targets));\n\
+    \ get diagnostics r=row_count;\n update auth.centurion_retirement_115 set session_count=n,refresh_count=r;\n\
+    \ revoke execute on function auth.retire_centurion_sessions_115() from supabase_admin;\n\
+    \ raise notice 'Centurion expired sessions %, revoked refresh records %',n,r;\n\
+    end $$;\nrevoke all on function auth.retire_centurion_sessions_115() from public,anon,authenticated,service_role;\n\
+    grant execute on function auth.retire_centurion_sessions_115() to supabase_admin;\n\
+    commit;\n"
+  admin-owner.sql: "begin;\nset local lock_timeout='10s';\nset local statement_timeout='45s';\n\
+    lock table core.organization_members,core.managed_admin_agent_targets,\n core.managed_admin_agent_authorizations,core.agent_session_bootstraps,\n\
+    \ core.tenant_agent_grants,core.platform_session_entitlements in share row exclusive\
+    \ mode;\n\n-- Keep SQL073 targets and their historical foreign keys intact. No\
+    \ delegated\n-- account can inherit this exception by changing its email or tenant.\n\
+    create table core.centurion_retirement_115 (\n user_id uuid primary key references\
+    \ core.managed_admin_agent_targets(user_id),\n email text not null unique, retired_at\
+    \ timestamptz not null default now()\n);\nalter table core.centurion_retirement_115\
+    \ owner to supabase_admin;\nrevoke all on core.centurion_retirement_115 from public,anon,authenticated,service_role;\n\
+    insert into core.centurion_retirement_115(user_id,email) values\n  ('a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd'::uuid,'aurora@re8ch.com'),\n\
+    \  ('789281c2-4061-4e77-b9fd-39d7cec19a86'::uuid,'eclipse@re8ch.com'),\n  ('01c1f48a-4dbb-41c3-b40f-91eaf95601d3'::uuid,'magnetar@re8ch.com'),\n\
+    \  ('684ba73e-9b76-4304-a596-b1b79369503c'::uuid,'nebula@re8ch.com'),\n  ('c0205824-f743-4fb2-829e-fc5787c37332'::uuid,'pulsar@re8ch.com'),\n\
+    \  ('45904ee8-df18-48f2-b5aa-0366a8631a47'::uuid,'quasar@re8ch.com'),\n  ('c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82'::uuid,'redshift@re8ch.com'),\n\
+    \  ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris@re8ch.com'),\n  ('89231e9b-a323-4034-80a3-c04e068269f7'::uuid,'supernova@re8ch.com'),\n\
+    \  ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith@re8ch.com');\n\ndo $$\n\
+    declare seats int; owners int;\nbegin\n select count(*) into seats from core.centurion_retirement_115\
+    \ c\n join core.managed_admin_agent_targets t using(user_id,email)\n join auth.users\
+    \ u on u.id=c.user_id and u.email=c.email\n join core.organization_members a on\
+    \ a.user_id=u.id and a.tenant_ref='admin' and a.role='admin' and a.status='active'\n\
+    \ join core.organization_members m on m.user_id=u.id and m.tenant_ref='re8ch'\
+    \ and m.role='member' and m.status='active'\n join core.organizations o on o.tenant_ref=m.tenant_ref\
+    \ and o.kind='enterprise' and o.status='active'\n where u.deleted_at is null and\
+    \ u.email_confirmed_at is not null;\n if seats<>10 then raise exception 'expected\
+    \ 10 confirmed SQL073 admins and re8ch members, matched %',seats; end if;\n if\
+    \ not exists(select from core.organization_members m where m.tenant_ref='admin'\n\
+    \  and m.status='active' and m.role in ('admin','owner')\n  and not exists(select\
+    \ from core.managed_admin_agent_targets t where t.user_id=m.user_id)) then\n \
+    \ raise exception 'no independent administrator remains';\n end if;\n select count(*)\
+    \ into owners from core.organization_members o join auth.users u on u.id=o.user_id\n\
+    \ where o.role='owner' and o.status='active' and o.tenant_ref='re8ch'\n and u.deleted_at\
+    \ is null and u.email_confirmed_at is not null\n and not exists(select from core.managed_admin_agent_targets\
+    \ t where t.user_id=o.user_id);\n raise notice 'Verified SQL073 subjects %, eligible\
+    \ re8ch owners %',seats,owners;\nend $$;\n\nupdate core.managed_admin_agent_authorizations\
+    \ a set state='revoked',version=version+1\n from core.centurion_retirement_115\
+    \ c where a.user_id=c.user_id and a.state not in ('revoked','cancelled');\nupdate\
+    \ core.tenant_agent_grants g set revoked_at=clock_timestamp()\n from core.centurion_retirement_115\
+    \ c where g.subject_id=c.user_id and g.revoked_at is null;\nwith retired as (\n\
+    \ update core.agent_session_bootstraps b set state='revoked',updated_at=clock_timestamp()\n\
+    \ from core.centurion_retirement_115 c where b.user_id=c.user_id and b.state<>'revoked'\n\
+    \ returning b.user_id,b.actor_id,b.target\n)\ninsert into core.agent_session_bootstrap_events(user_id,actor_id,target,action)\n\
+    \ select user_id,actor_id,target,'retired-115' from retired;\nupdate core.platform_session_entitlements\
+    \ e set allowed=false,decided_at=clock_timestamp()\n from core.centurion_retirement_115\
+    \ c where e.user_id=c.user_id and e.allowed;\nupdate core.organization_members\
+    \ m set role='member',status='suspended',updated_at=clock_timestamp()\n from core.centurion_retirement_115\
+    \ c where m.user_id=c.user_id and m.tenant_ref='admin';\nselect auth.retire_centurion_sessions_115();\n\
+    \n-- Historical managed and sandbox grants must never reactivate on replay.\n\
+    create function core.centurion_retirement_guard() returns trigger language plpgsql\n\
+    \ security definer set search_path=pg_catalog,pg_temp as $$\nbegin\n if exists(select\
+    \ from core.centurion_retirement_115 where user_id=new.user_id) then\n  raise\
+    \ exception 'Centurion legacy authority retired' using errcode='42501';\n end\
+    \ if;\n return new;\nend $$;\nalter function core.centurion_retirement_guard()\
+    \ owner to supabase_admin;\nrevoke all on function core.centurion_retirement_guard()\
+    \ from public,anon,authenticated,service_role;\ncreate trigger centurion_no_admin\
+    \ before insert or update on core.organization_members\n for each row when(new.tenant_ref='admin'\
+    \ and new.status='active') execute function core.centurion_retirement_guard();\n\
+    create trigger centurion_no_legacy_grant before insert or update on core.managed_admin_agent_authorizations\n\
+    \ for each row when(new.state not in ('revoked','cancelled')) execute function\
+    \ core.centurion_retirement_guard();\ncreate trigger centurion_no_sandbox_bootstrap\
+    \ before insert or update on core.agent_session_bootstraps\n for each row when(new.state<>'revoked')\
+    \ execute function core.centurion_retirement_guard();\ncreate trigger centurion_no_platform_session\
+    \ before insert or update on core.platform_session_entitlements\n for each row\
+    \ when(new.allowed) execute function core.centurion_retirement_guard();\n\ncreate\
+    \ or replace view core.eligible_agent_device_keys as\n select k.* from core.agent_device_keys\
+    \ k\n join auth.users u on u.id=k.subject_id and u.deleted_at is null and u.email_confirmed_at\
+    \ is not null\n join core.organization_members m on m.user_id=k.subject_id and\
+    \ m.tenant_ref='re8ch'\n  and m.status='active' and m.updated_at=k.member_generation\n\
+    \ where k.revoked_at is null and k.valid_until>clock_timestamp()\n and not exists(select\
+    \ from core.organization_members where user_id=k.subject_id and tenant_ref='admin'\
+    \ and status='active')\n and not exists(select from core.managed_admin_agent_targets\
+    \ where user_id=k.subject_id\n  and not exists(select from core.centurion_retirement_115\
+    \ c where c.user_id=u.id and c.email=u.email));\ncreate or replace view core.agent_enrollment_members\
+    \ as\n select m.user_id,m.updated_at,m.role\n from core.organization_members m\n\
+    \ join core.organizations o on o.tenant_ref=m.tenant_ref and o.kind='enterprise'\
+    \ and o.status='active'\n join auth.users u on u.id=m.user_id and u.deleted_at\
+    \ is null and u.email_confirmed_at is not null\n where m.tenant_ref='re8ch' and\
+    \ m.status='active'\n and not exists(select from core.managed_admin_agent_targets\
+    \ a where a.user_id=m.user_id\n  and not exists(select from core.centurion_retirement_115\
+    \ c where c.user_id=u.id and c.email=u.email));\ndo $$ begin\n if (select count(*)\
+    \ from core.agent_enrollment_members m join core.centurion_retirement_115 c using(user_id)\
+    \ where m.role='member')<>10\n or exists(select from core.organization_members\
+    \ m join core.centurion_retirement_115 c using(user_id)\n  where m.tenant_ref='admin'\
+    \ and m.status='active')\n or exists(select from core.managed_admin_agent_authorizations\
+    \ a join core.centurion_retirement_115 c using(user_id)\n  where a.state not in\
+    \ ('cancelled','revoked')) then raise exception 'retirement invariant failed';\
+    \ end if;\nend $$;\nnotify pgrst, 'reload schema';\ncommit;\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-centurion-retire-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - key: dedicated
+        operator: Equal
+        value: pg-re8ch
+        effect: NoSchedule
+      containers:
+      - name: identity-owner
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        command: &id001
+        - /bin/sh
+        - -ceu
+        args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_USER_READ_WRITE
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_PASSWORD
+        volumeMounts: &id002
+        - name: sql
+          mountPath: /sql
+          readOnly: true
+        resources: &id003
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+      volumes:
+      - name: sql
+        configMap:
+          name: supabase-centurion-retire-v1
+      initContainers:
+      - name: auth-owner
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        command: *id001
+        args:
+        - psql -X -v ON_ERROR_STOP=1 "$GOTRUE_DB_DATABASE_URL" -f /sql/auth-owner.sql
+        env:
+        - name: GOTRUE_DB_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: GOTRUE_DB_DATABASE_URL
+        volumeMounts: *id002
+        resources: *id003

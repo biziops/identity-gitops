@@ -1,0 +1,154 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-eighti-services-v1
+  namespace: supabase-pg-re8ch
+data:
+  migration.sql: "-- Supplier-only. 109 remains a separate owner-controlled upgrade.\n\
+    begin transaction isolation level serializable;\nset local lock_timeout='3s';\n\
+    set local role re8ch_billing_owner;\ndo $$\ndeclare\n  entry record;\n  origin\
+    \ constant text := 'https://eighti.service.re8ch.com';\n  ops jsonb;\n  row_data\
+    \ jsonb;\n  cols integer;\n  compatible integer;\n  helpers integer;\n  approved\
+    \ integer;\n  existing integer;\nbegin\n  if current_user <> 're8ch_billing_owner'\
+    \ then raise exception 'wrong role'; end if;\n  select count(*),count(*) filter(where\n\
+    \    (attname='interfaces' and atttypid='jsonb'::regtype and attnotnull)\n   \
+    \ or (attname='interface_source' and atttypid='text'::regtype and not attnotnull))\n\
+    \  into cols,compatible from pg_attribute where attrelid='billing.services'::regclass\n\
+    \    and not attisdropped and attname in ('interfaces','interface_source');\n\
+    \  select count(*) filter(where proname<>'billing_services_list' or prosrc like\
+    \ '%interface_source%'),\n    count(*) filter(where encode(sha256(convert_to(prosrc,'UTF8')),'hex')=\n\
+    \      case oid\n        when to_regprocedure('billing.service_interfaces_valid(jsonb)')\
+    \ then 'bb23f7d29a733fae7aafce300f9bbcf16559cccda74cfae962d96edb92f31d11'\n  \
+    \      when to_regprocedure('payment_api.billing_service_interfaces_set(uuid,text[],text,jsonb,text)')\
+    \ then '984e234ae97dc16f2cb108954dbd7189e93adcaec0fe0750a6a9ca19722b65e4'\n  \
+    \      when to_regprocedure('payment_api.billing_services_list(uuid,text[])')\
+    \ then 'a188a15312d91089ac4878bbc8da6029ce540a68243ad97f4278f1bdd86e5a26'\n  \
+    \    end)\n  into helpers,approved from pg_proc where\n    (pronamespace='billing'::regnamespace\
+    \ and proname='service_interfaces_valid')\n    or (pronamespace=to_regnamespace('payment_api')\
+    \ and proname in ('billing_service_interfaces_set','billing_services_list'));\n\
+    \  if not ((cols=0 and helpers=0 and approved=0)\n      or (cols=2 and compatible=2\
+    \ and helpers=3 and approved=3)) then\n    raise exception 'partial or incompatible\
+    \ interface migration';\n  end if;\n  select count(*) into existing from billing.services\n\
+    \    where service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1');\n\
+    \  if existing=1 or (existing=2 and (select count(*) from billing.price_versions\n\
+    \    where service_ref in ('8iops/agent-runtime.v1','8iops/tool-catalog.v1'))<>2)\
+    \ then\n    raise exception 'partial 8i installation';\n  end if;\n  for entry\
+    \ in select * from (values\n    ('8iops/agent-runtime.v1','8i Agent \u8FD0\u884C\
+    \u670D\u52A1','/v1/agents','List agents visible to the current organization'),\n\
+    \    ('8iops/tool-catalog.v1','8i \u5DE5\u5177\u76EE\u5F55','/v1/catalog','List\
+    \ tools visible to the current organization')\n  ) as services(ref,title,path,summary)\n\
+    \  loop\n    ops:=jsonb_build_array(jsonb_build_object('method','GET','path',entry.path,'summary',entry.summary));\n\
+    \    if existing=0 then\n      if cols=0 then\n        insert into billing.services(service_ref,owner_tenant_ref,service_kind,name,description,\n\
+    \          endpoint_ref,pricing_mode,lifecycle,provider_healthy)\n          values(entry.ref,'8iops','software',entry.title,entry.summary,\n\
+    \            origin||entry.path,'metered','paused',false);\n      else\n     \
+    \   insert into billing.services(service_ref,owner_tenant_ref,service_kind,name,description,\n\
+    \          endpoint_ref,pricing_mode,lifecycle,provider_healthy,interfaces)\n\
+    \          values(entry.ref,'8iops','software',entry.title,entry.summary,\n  \
+    \          origin||entry.path,'metered','paused',false,ops);\n      end if;\n\
+    \    end if;\n    select to_jsonb(s) into strict row_data from billing.services\
+    \ s\n      where service_ref=entry.ref and owner_tenant_ref='8iops' and service_kind='software'\n\
+    \        and name=entry.title and description=entry.summary and pricing_mode='metered'\n\
+    \        and endpoint_ref=origin||entry.path and lifecycle='paused' and not provider_healthy\
+    \ for update;\n    if cols=2 and row_data->'interfaces' is distinct from ops\n\
+    \       and not (existing=2 and row_data->'interfaces'='[]'::jsonb) then\n   \
+    \   raise exception 'conflicting service interfaces';\n    end if;\n  end loop;\n\
+    end $$;\ndo $$\ndeclare\n  item record;\n  source text;\n  rate record;\nbegin\n\
+    \  select credits_numerator,minor_denominator into strict rate from billing.purchase_rates\n\
+    \   where currency='CNY' and effective_at<=now() order by effective_at desc limit\
+    \ 1;\n  if rate.credits_numerator<>rate.minor_denominator or rate.credits_numerator<=0\
+    \ then\n    raise exception 'one minor unit must equal one Credit';\n  end if;\n\
+    \  for item in select * from (values ('8iops/agent-runtime.v1','/v1/agents'),('8iops/tool-catalog.v1','/v1/catalog'))\
+    \ s(ref,path)\n  loop\n    source:='catalog/'||item.ref||'/successful-call-v1';\n\
+    \    perform 1 from billing.services where service_ref=item.ref and owner_tenant_ref='8iops'\n\
+    \      and endpoint_ref='https://eighti.service.re8ch.com'||item.path and pricing_mode='metered'\n\
+    \      and service_kind='software' and lifecycle<>'retired' for update;\n    if\
+    \ not found then raise exception 'missing 8iops service %',item.ref; end if;\n\
+    \    if not exists(select from billing.price_versions where service_ref=item.ref)\
+    \ then\n      with price as (\n        insert into billing.price_versions(service_ref,source_ref)\
+    \ values(item.ref,source) returning id\n      )\n      insert into billing.price_components(price_version_id,meter_code,display_unit,bundle_quantity,amount_minor)\n\
+    \        select id,'successful_calls','call',1,1 from price;\n    end if;\n  \
+    \  if (select count(*) from billing.price_versions where service_ref=item.ref)<>1\
+    \ or not exists(\n      select from billing.price_versions v join billing.price_components\
+    \ c on c.price_version_id=v.id\n      where v.service_ref=item.ref and v.source_ref=source\
+    \ and v.fixed_amount_minor is null\n        and v.currency='CNY' and v.effective_at<=now()\
+    \ and c.meter_code='successful_calls'\n        and c.display_unit='call' and c.bundle_quantity=1\
+    \ and c.amount_minor=1\n        and (select count(*) from billing.price_components\
+    \ where price_version_id=v.id)=1\n    ) then raise exception '8iops tariff conflict\
+    \ for %',item.ref; end if;\n  end loop;\nend $$;\ncommit;\n"
+immutable: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-services-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-services-v1
+        name: sql
+  activeDeadlineSeconds: 180

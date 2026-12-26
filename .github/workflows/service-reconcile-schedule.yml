@@ -1,0 +1,29 @@
+name: Schedule read-only service observations
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        release:
+          - identity-access-domain-auth
+          - identity-access-domain-supabase-identity
+          - identity-access-domain-supabase-billing
+          - identity-access-domain-payments
+          - identity-access-domain-observability-ai
+    steps:
+      - name: Dispatch one independent observation; do not await or aggregate service outcomes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_ID: ${{ matrix.release }}
+        run: gh workflow run identity-access-reconcile.yml --repo "$REPOSITORY" --ref main -f release_id="$RELEASE_ID"

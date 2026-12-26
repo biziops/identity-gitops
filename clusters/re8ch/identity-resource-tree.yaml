@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supabase-resource-tree-v1
+  namespace: supabase-identity
+data:
+  admin-owner.sql: "-- Apply in re8ch_identity after 096_identity_native_books.sql.\
+    \ It does not depend on 117 or 119.\n-- An owner or admin of an organization reads\
+    \ the resource quotas of every organization below it.\n-- Same reach as api.credits_spend_report\
+    \ (045): below admin it needs the administrator step-up.\n-- Other people's personal\
+    \ organizations are left out. Read-only; memberships do not change, and\n-- api.bifurcate_resource_quotas()\
+    \ keeps answering for direct memberships only, because its callers\n-- add up\
+    \ everything it returns.\nbegin;\nset local lock_timeout='3s';\ncreate function\
+    \ api.bifurcate_resource_tree() returns jsonb\nlanguage plpgsql volatile security\
+    \ definer set default_transaction_isolation='serializable'\nset search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare uid uuid:=native_ledger.session_actor(); verified boolean:=true;\
+    \ tenants text[]; result_value jsonb;\nbegin\n if uid is null then raise insufficient_privilege\
+    \ using message='active session required'; end if;\n begin\n  perform core.require_admin_step_up();\n\
+    \ exception when insufficient_privilege then verified:=false;\n end;\n with recursive\
+    \ own as (\n  select o.tenant_ref,o.kind,m.role from core.organization_members\
+    \ m join core.organizations o using(tenant_ref)\n  where m.user_id=uid and m.status='active'\
+    \ and o.status='active'\n ), managed(tenant_ref,depth) as (\n  select tenant_ref,0\
+    \ from own where role in ('owner','admin') and kind<>'personal'\n   and (tenant_ref<>'admin'\
+    \ or verified)\n  union\n  select o.tenant_ref,p.depth+1 from core.organizations\
+    \ o join managed p on o.parent_ref=p.tenant_ref\n  where o.status='active' and\
+    \ o.kind<>'personal' and p.depth<50\n )\n select coalesce(array_agg(tenant_ref\
+    \ order by tenant_ref),array[]::text[]) into tenants\n from (select tenant_ref\
+    \ from own union select tenant_ref from managed) readable;\n insert into native_ledger.calls(actor,op,args)\n\
+    \ values(uid,'bifurcate_resource_quotas',jsonb_build_object('scope',tenants,'params',jsonb_build_array()))\n\
+    \ returning result into result_value;\n -- An organization listed here without\
+    \ items has no readings; one that is absent is not readable.\n return result_value||jsonb_build_object('organizations',to_jsonb(tenants));\n\
+    end$$;\nrevoke all on function api.bifurcate_resource_tree() from public,anon,authenticated,service_role;\n\
+    grant execute on function api.bifurcate_resource_tree() to authenticated;\n--\
+    \ The billing connection belongs to the role that owns the existing read, so this\
+    \ function needs the\n-- same owner. That role must be able to check the step-up;\
+    \ otherwise administrators would silently\n-- read less than intended.\ndo $$declare\
+    \ owner_name name:=(select proowner::regrole::text from pg_proc\n where oid='api.bifurcate_resource_quotas()'::regprocedure);\n\
+    begin\n execute format('alter function api.bifurcate_resource_tree() owner to\
+    \ %s',owner_name);\n if not has_function_privilege(owner_name,'core.require_admin_step_up()','execute')\n\
+    \  or not has_table_privilege(owner_name,'core.organizations','select')\n  or\
+    \ not has_table_privilege(owner_name,'core.organization_members','select')\n \
+    \ or not has_table_privilege(owner_name,'native_ledger.calls','insert') then\n\
+    \  raise exception 'the ledger owner lacks a privilege this function needs';\n\
+    \ end if;\nend$$;\nnotify pgrst,'reload schema';\ncommit;\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-resource-tree-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - key: dedicated
+        operator: Equal
+        value: pg-re8ch
+        effect: NoSchedule
+      containers:
+      - name: identity-owner
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        command:
+        - /bin/sh
+        - -ceu
+        args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_USER_READ_WRITE
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: POSTGRES_PASSWORD
+        volumeMounts:
+        - name: sql
+          mountPath: /sql
+          readOnly: true
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+      volumes:
+      - name: sql
+        configMap:
+          name: supabase-resource-tree-v1

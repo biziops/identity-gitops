@@ -1,0 +1,6 @@
+scrape_configs:
+  - job_name: biziops-hotcheck
+    scrape_interval: 30s
+    scrape_timeout: 5s
+    static_configs:
+      - targets: ['127.0.0.1:9787']

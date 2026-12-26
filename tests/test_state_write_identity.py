@@ -24,7 +24,7 @@ def test_durable_state_write_refreshes_expired_outer_identity(tmp_path):
             path.write_text('#!/bin/sh\n' + body + '\n')
             path.chmod(0o755)
         env = {**os.environ, 'PATH': str(bins) + os.pathsep + os.environ['PATH'], 'RUNNER_TEMP': str(run_dir),
-               'REFRESH_FAIL': 'no', 'state_name': 'ssa-state-demo', 'TARGET_NAMESPACE': 'ops', 'executor_status': '0'}
+               'REFRESH_FAIL': 'no', 'RELEASE_ID': 'demo', 'state_name': 'ssa-state-demo', 'TARGET_NAMESPACE': 'ops', 'executor_status': '0'}
         subprocess.run(['bash', '-euo', 'pipefail', '-c', script], env=env, cwd=run_dir, check=True, capture_output=True)
         assert (run_dir / 'patched').exists()
         (run_dir / 'patched').unlink()

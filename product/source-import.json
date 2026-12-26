@@ -1,0 +1,775 @@
+{
+  "repository": "biziops/identity-gitops",
+  "ownership": "product-source-authority",
+  "importedFrom": {
+    "repository": "re8ch/cloud-functions",
+    "revision": "ff785666e324a94a220eb710af726d8f6d20aa94"
+  },
+  "files": [
+    {
+      "path": "functions/commerce-api/Dockerfile",
+      "sha256": "463526b790a7903341ff14219bb349cebf928a9b108ca957ba0cf088b9646d06"
+    },
+    {
+      "path": "functions/commerce-api/main.go",
+      "sha256": "9fd133328f300395e17d7eb85e00f75b3c8b18178564e3bc68eb7d513cc5da15"
+    },
+    {
+      "path": "functions/commerce-api/main_test.go",
+      "sha256": "48a5ab23256704d5a9aa525fa61a9373c3f450cfc9d43cca9abcfc8189c232bf"
+    },
+    {
+      "path": "functions/commerce-api/openapi.go",
+      "sha256": "fb61c5064df431759c3dcc1a29991e53c4ca866429925cbc15f6b9595472ba8c"
+    },
+    {
+      "path": "functions/commerce-api/openapi.yaml",
+      "sha256": "976fc35e02003e79aa32e8b5370bd2ab2e5eef62857f737bb5ac844ad0cb0f1b"
+    },
+    {
+      "path": "functions/commerce-api/server.go",
+      "sha256": "cd71a3d575ff0a9aebe8be01e33684e3d399e2a81619ccb2a7b1e31549edb727"
+    },
+    {
+      "path": "functions/commerce-api/server_test.go",
+      "sha256": "45e903c5001d288f63a1cfea38c2bf6ba38d24cf57f653b730a2ea3ab66a1a6e"
+    },
+    {
+      "path": "functions/payment-registry-api/Dockerfile",
+      "sha256": "b0d10d15a5f608ee9528f1a3777cd3d0da98888456a916c2e883fb78d37445dd"
+    },
+    {
+      "path": "functions/payment-registry-api/billing_credits.go",
+      "sha256": "419df1836d6195ee4f5f0be07669bac8340c9133abd621239b8bf6fb002cbaa2"
+    },
+    {
+      "path": "functions/payment-registry-api/billing_credits_test.go",
+      "sha256": "a5e21f604d09306a27097f419b563f4ceead111cbbf1cc6f12cc095934ebce49"
+    },
+    {
+      "path": "functions/payment-registry-api/billing_tokenreview.go",
+      "sha256": "b3f8886c4d5a5f642aa5ef38f7daa103464d9cdc6b2b00fb39191b72be80527a"
+    },
+    {
+      "path": "functions/payment-registry-api/credits.go",
+      "sha256": "279417a5b2575727bc3f4430661f5d6f308dfdedfb7be59ff91988d6edf4bf3c"
+    },
+    {
+      "path": "functions/payment-registry-api/credits_test.go",
+      "sha256": "a8644386c517937ea2c21fb4d98589d2a29be94de3000a5856543008d61557e7"
+    },
+    {
+      "path": "functions/payment-registry-api/main.go",
+      "sha256": "4e00b8e2c5fc29a33b0529d9d99d204bfbad2d471b3eda9f97a033a35e22231c"
+    },
+    {
+      "path": "functions/payment-registry-api/main_test.go",
+      "sha256": "cb41d3da1372cc5fb0a2675367d44d4eab5170a6a896f01ba3b9e78b072720b4"
+    },
+    {
+      "path": "functions/payment-registry-api/native_wechat.go",
+      "sha256": "24a0de9f6f8f42bec6537590d694a605d3d28dbf3f3b42a47488180dc6049af1"
+    },
+    {
+      "path": "functions/payment-registry-api/openapi.go",
+      "sha256": "398404a4826d8d2323336380b867f0091f8cad5eabce2092e2c50a57fd5abcc3"
+    },
+    {
+      "path": "functions/payment-registry-api/openapi.yaml",
+      "sha256": "40a0112af19fa3f87127a49746142a5162a00b8557772d1a1d51ef84549357dd"
+    },
+    {
+      "path": "functions/payment-registry-api/paypal.go",
+      "sha256": "802fefbccfecafae05fb1b23136a7b4d950f7c02eabbff53f4f12842f1c25d2a"
+    },
+    {
+      "path": "functions/payment-registry-api/paypal_test.go",
+      "sha256": "43d081507d989b780b7196ad1e2aa57dce1ecc894a3767a4ec950a08e53d455d"
+    },
+    {
+      "path": "functions/payment-registry-api/server.go",
+      "sha256": "601620f9bd3e4e097942b86b09da6155f6f4b84cc7e2762486f6478734257df6"
+    },
+    {
+      "path": "functions/payment-registry-api/server_test.go",
+      "sha256": "8927ef8b736fd6c3e546fe6c8cfe2e53f453e2c148d17726bbb186222ce2837e"
+    },
+    {
+      "path": "functions/payment-registry-api/test_openapi_contract.py",
+      "sha256": "4477b98672be83456a0e4b5534453880aa86afc918cb090f66c65d0b2b1818e4"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/Dockerfile.server",
+      "sha256": "5115a64f0cfca98481d59d9d792d9e0d4e7d62b7afc5e2fe51c4f10a2645d698"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/agent_bootstrap_runtime.go",
+      "sha256": "503fdb0a098ff3865b9ebf2a975645d2d839c0b0be40d7280cff637ca03d474e"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/agent_bootstrap_runtime_test.go",
+      "sha256": "69441afece997153ae6ad5d93b8b7c3514fbb041eafef4e2a9a407a58af6436a"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/agent_managed_admin_runtime.go",
+      "sha256": "60f1b8705a002e5b56b8d72dc1aba880cdcaf02621d0e94cd74ef1180716e730"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/agent_managed_admin_runtime_test.go",
+      "sha256": "fc7ca1ad0fa89e9d7bae6411cf0a13ba72b10cf5deb58a926bf8e4b8ae5a44df"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/agent_renew_runtime.go",
+      "sha256": "12a8fe9ff77750ec231fa79df6caf6a204feeac617a854a04622517f93a4c58c"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/agent_renew_runtime_test.go",
+      "sha256": "daca1263a7ad032f924f28ca3490e1a52490dcafb7d629ba831ede663e4ba6d4"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/cimd.go",
+      "sha256": "6e4c9336e78b340613da6d60ad84f0621f3e2320d4a1d061555417f4cde18640"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/cimd_test.go",
+      "sha256": "500fa59c157c3591d174add709b0b4dd12008ab4cc680bc3e827e3b813d2b180"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/handlers.go",
+      "sha256": "58b56e69dd2ba5e66b5027aff5ca4af689bfa8086fdc62b21cc60882a01939be"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/http.go",
+      "sha256": "e55e93396975a81f904c743c9d82f5e9d9a929858cb510cd78c25f3d7cd636e4"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/main_test.go",
+      "sha256": "86dcdceedb586d512099bf99ef95ba4c33def310c3ecdfa1d9c07d3d4e21f61c"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/native.go",
+      "sha256": "10159c97ef4ac9515600bd6450c0b3d9a474fe0b3428fe600cd8028137d33621"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/oidc_groups.go",
+      "sha256": "4a84c6e7f2609350bbe9ecb2eeacb6a1db8bea95eea204e4776e4cd7d2c0c33b"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/oidc_groups_test.go",
+      "sha256": "65738aaa47ff42d63b85b0cf475dc40d7cc1e6b820ce389e17a6e50141193e59"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/oidc_server.go",
+      "sha256": "2edb7d5075470f89db96566f3568223dd96c19d1e04c3d68bf273b8f283b31d1"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/oidc_server_test.go",
+      "sha256": "5bc1705e4b4592b2bfecad85929d50ab1ad0d968a74b33973dad7d4e9b220865"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/openapi.go",
+      "sha256": "044377eca2c04b507e9f5e85dbfffa0e908bc484992131443ebde2ea19c0e40a"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/openapi.yaml",
+      "sha256": "1b56678cc792a5df52cab791bca88670b1fb5b9e13ea2bd4fbfc866680982878"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/openapi_test.go",
+      "sha256": "b58710f05521aacc9fface1ede5f3c70c6e064c88ba5311006c8f33880303370"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/password.go",
+      "sha256": "b255e586e557d71bbb73c98853ab5cdd6e46671ba53f875063351c6f8162461f"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/providers.go",
+      "sha256": "8744a33ee17f5c9c0f352185e132d05d9bb411d8338dd999d8e3760fe09c581d"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/rpc.go",
+      "sha256": "74289b36d95f493fe5f0263c5691b8993a9dcbf86519d6b3b2290481aa82f9f5"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/rpc_client_test.go",
+      "sha256": "3f53791dac48598c96eec5c146bd922f7970222794ac6ecd9c5cf87699de164c"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/server_drain_test.go",
+      "sha256": "b39901c4b50fb25c9c34eb4c2e4dea577d65a79769ff29eee47de01ed63416a8"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/server_main.go",
+      "sha256": "bc5e945f813da2fa074924f628f68e81f351fa81cd7fe56df8a3a619df772b69"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/sms.go",
+      "sha256": "7f10394e94f7176424738371f9dbf15b75fb3a86e918ce1cf40967c5363801d5"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/smtp.go",
+      "sha256": "ac6a13831bc179e9fb89078e546241dd26a2efd5b8977cca03eaefe9a37acf87"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/types.go",
+      "sha256": "0afa23998ccf75135f69af9a98d2590345d964b8ea5e3a9e9a974a9c783fbca7"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2.go",
+      "sha256": "a5c14ef97ad602154c4d1c7bd4a12d2d17a7c6d70d7b5037e1c8e2f9edade30e"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_admin.go",
+      "sha256": "8aa79e4297349ee39c38315227e518e0c6ac4795986fc69c51a518a367d35026"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_admin_test.go",
+      "sha256": "8e19797afc059a03ece3a788e5fe68d3d04cfeff55a87b74b77fde5c614aeaa8"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_avatar.go",
+      "sha256": "181a55f4c04b2dbc23bc35e7b8a4f2db615b9620ca17e6bfcf61589b7a0402e3"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_callback.go",
+      "sha256": "19eb9630cdba592012e9e118527a1ba6ca0c0c92c517748358a19d7f837a4799"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_callback_test.go",
+      "sha256": "55ff11d2e482a95ca1154650b37cd3d6faef337028f7557866f4ac06552e089c"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_catalog_context_test.go",
+      "sha256": "d4d08a2957b015e013217c57bec6249d212917f0f5fa5abefbf16bc2a4c9d4f2"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_email_hook.go",
+      "sha256": "7abadddc7460612b384f139d0352386aad7267c8d084fe50ee7f80916d036040"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_email_hook_test.go",
+      "sha256": "7a344bb5d46e4c6165ee1bf104f03637e30e35de1cf26b4d3ee8b505bd0795b0"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_handoff_test.go",
+      "sha256": "df8616081c7a49d3086ef20a54e972c39cbc5f6abb93b6282132cc04e26fada6"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_meta.go",
+      "sha256": "839049005a0b3c7c778bccc535bad69adfc2a2c0c964311d65884c0a9030065a"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_meta_test.go",
+      "sha256": "8afcbeb490f4390ce79465378195a092c3556a125b7ddd30c9e9e1c013a24ef6"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_organizations.go",
+      "sha256": "512cfc1c4673298dfd036aacd7d87c5e8de24cb121cb4a21537aedacf8c33506"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_organizations_test.go",
+      "sha256": "17cc2f85690b094a730dcca19d36d892d32049656fefc0ea00e998fd9df082d5"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_platform.go",
+      "sha256": "647e0a504f9aa765133d4dfa9ab7f0cb50d660df5c06c9a2989039274af8d9af"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_platform_test.go",
+      "sha256": "bfc25d10020dc4a187f7312f0c984a5db5caecc02dadcaeecfdba174e38b3f62"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_privacy.go",
+      "sha256": "d093820b91fda58238cd8f7869fc7ae52b0c343814f42d30d9f8f039fb0ff0e3"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_privacy_test.go",
+      "sha256": "98372d428bcd3c0f8b10281853ef741591b771abcf59409d20aeb773ec679d0b"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_sms_hook.go",
+      "sha256": "912e24a2483876629fa09000179278ebc0cd515722ee334b540bab1eedb6dd08"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_sms_hook_test.go",
+      "sha256": "b01065df065ff3cdbed34a2bbc1e8aba3dfee831955efa31a292dc0ebece2a96"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_social.go",
+      "sha256": "edf75079bd3d35f1884b58bf042a16d4ab21c0a01d84930dc650faef9cce56c4"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_social_test.go",
+      "sha256": "5afb5ebaf3c80af6ab315817a988f4792356aa7009d4f8d29996da4afbab1385"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_test.go",
+      "sha256": "b002872e58a9f4c770ca60ec6158854b357c2ca93e68755debe6c7f7de977e1f"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_tiktok_web_test.go",
+      "sha256": "f02e90c81be6426d74c36b9b02a92b04b2dbd01f356135fb820ca71d05e7f46a"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_users.go",
+      "sha256": "f033576a30b87dc5986b75d4cc82b1dc5918c946d120c324d06758a7cf6c5482"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_users_contract_test.go",
+      "sha256": "39c16a8e87ad1f4c54d8f5067e709e4a105fbab7a1c9e52480a2db7c9ff7a5dd"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_users_test.go",
+      "sha256": "85e4376184718751a89c70857a6c10e93c39913b93a340d69ed673c60402bca4"
+    },
+    {
+      "path": "functions/re8ch-auth-gateway/v2_wechat_web_test.go",
+      "sha256": "9a5d53e7c2a092e19fa291b19380d60834dcbb70f8a579a9bfcdcce536f62bc6"
+    },
+    {
+      "path": "go.mod",
+      "sha256": "c258d059672846df379a03e80b25c706c0ccfbd3947f663e6d275c9ad26e2c17"
+    },
+    {
+      "path": "go.sum",
+      "sha256": "f11489c1f075eb638bdd9a1b0a192530f9498012394da8b875ab2afcc32bd013"
+    },
+    {
+      "path": "openapi/identity-organization.yaml",
+      "sha256": "99e055f14d3d8daef32b19201cf0fee6750b599aabb9dde13fe81c56b9deb7b6"
+    },
+    {
+      "path": "openapi/identity-privacy.yaml",
+      "sha256": "cbce199f6703bc9adb2db6cd4f7aecdec71cfd59c43f1e22738914191e3f30d2"
+    },
+    {
+      "path": "openapi/identity-users.yaml",
+      "sha256": "e88d667e337eff7001058b8f7235449db538a49ef956775e1e2c5195cf423b1f"
+    },
+    {
+      "path": "pkg/funcmetrics/funcmetrics.go",
+      "sha256": "68a72450d13ce36b9608566490209d2a57cc7b4de4d977c5bab786e026329748"
+    },
+    {
+      "path": "pkg/funcmetrics/funcmetrics_test.go",
+      "sha256": "f25c588b1110cc3197e3f756d41724211b3c897b820c5745fa607c0f3ad6d5dc"
+    },
+    {
+      "path": "pkg/mgrrpc/mgrrpc.go",
+      "sha256": "16c6c4658cbb34c68b87a83308cb7222fb7ab4adfc04a877617b07602f7bad3a"
+    },
+    {
+      "path": "pkg/mgrrpc/mgrrpc_test.go",
+      "sha256": "35e3b1a1064996044a6c23fc929882ea8af12fddad39eea3313c93abbfa2485b"
+    },
+    {
+      "path": "pkg/pgrstjwt/pgrstjwt.go",
+      "sha256": "d04325ec46903b786f339bd8dc54703e4795faeece2bee30ba4cbe923ecf4cba"
+    },
+    {
+      "path": "pkg/pgrstjwt/pgrstjwt_test.go",
+      "sha256": "e489beb3bedd305810ce840a18ae03d41bf8825c3a56fb95096d40e72d276f30"
+    },
+    {
+      "path": "pkg/posthogx/posthogx.go",
+      "sha256": "6cd8e32dcb4ca7487d83553895c6a46637e06df1c865bd80e4ba24155807ea3d"
+    },
+    {
+      "path": "pkg/posthogx/posthogx_test.go",
+      "sha256": "0c68ebc4094ba505a9c1e49d94d5fffff5dff25c689a0284be2c8eee26d317fb"
+    },
+    {
+      "path": "pkg/sentryx/sentryx.go",
+      "sha256": "09c920a0d98b98f45d1390af0bbad99333ea2c97020f83d8b1324d8fa6046910"
+    },
+    {
+      "path": "pkg/sentryx/sentryx_test.go",
+      "sha256": "2edfe6dd95a3d77b61c3db3f0ae7c4037931cb9bf0b7427ebe205c1e514d3956"
+    },
+    {
+      "path": "pkg/wechatpayx/wechatpayx.go",
+      "sha256": "6641837c5d9f42d3552e33430695e41a468c03783d5420f0be57ae526c27b756"
+    },
+    {
+      "path": "pkg/wechatpayx/wechatpayx_jsapi_test.go",
+      "sha256": "d1eb4d1ae589128ff4eaba0775ea94ec1f244972d5ab00c4055eb4a22b645a4e"
+    },
+    {
+      "path": "sql/008_registry_image_oidc_identity.sql",
+      "sha256": "ed1db8f1f24b4d65383f1b1ae6bbc05485720cf9a0525b6a9d5ee0385cf2235c"
+    },
+    {
+      "path": "sql/014_re8ch_auth_identity_context.sql",
+      "sha256": "9ebc743efff3dfb4d7ae85b9a8ba8295b7dcd35405139a315be8e64564eeb240"
+    },
+    {
+      "path": "sql/021_re8ch_payment_registry.sql",
+      "sha256": "21ad94f6f95bf1614ca9151a7242088ccbf55afa5f42eb5e5cc82f51fd2c8d21"
+    },
+    {
+      "path": "sql/024_re8ch_auth_identity_org_projection.sql",
+      "sha256": "53f743f7f6530653598978e7fffc4cb5d99abfdb60bc25d7ce84201a11639e09"
+    },
+    {
+      "path": "sql/025_supabase_identity_core.sql",
+      "sha256": "1ae9aae98fb886c8fcd6c0f05c982e7ac932ae214cb0a24ae6605afa6fbe7e2d"
+    },
+    {
+      "path": "sql/026_identity_unified_org_authority.sql",
+      "sha256": "e190bcbeddbdf3890b29b857f1cb10ec56bb91a138faaffde7d60e09da98cda0"
+    },
+    {
+      "path": "sql/026_supabase_identity_account_reads.sql",
+      "sha256": "c88a5b0ab8cfe16488ce499eb64a0c6937951df8472743431889ba2f2d099803"
+    },
+    {
+      "path": "sql/026_supabase_identity_account_reads_finalize.sql",
+      "sha256": "fedcb063457f25c5767f6dc9fab69e345084845ce6f09edf812999e6942fde44"
+    },
+    {
+      "path": "sql/026_supabase_identity_sessions_auth_owner.sql",
+      "sha256": "c8d7ffa682a9fec961e4950c7c42f29d7db7f6d96e4b2f417d552acfc25c72a8"
+    },
+    {
+      "path": "sql/027_supabase_identity_session_activity.sql",
+      "sha256": "7f415ca8ffb753cab754dd1456e59e4d5bd62ac29ff03a41642f809f12144405"
+    },
+    {
+      "path": "sql/027_supabase_identity_session_activity_finalize.sql",
+      "sha256": "fedcb063457f25c5767f6dc9fab69e345084845ce6f09edf812999e6942fde44"
+    },
+    {
+      "path": "sql/027_supabase_identity_session_activity_prepare.sql",
+      "sha256": "7739a4171217fba5a5571088c5415fbde01c5d8ad98e99fe0dc0fe38bd78e793"
+    },
+    {
+      "path": "sql/028_identity_admin_directory_hierarchy.sql",
+      "sha256": "41a7b073d19586bc7fcfb3b625489b5cbb95fa9c1519496b9bda2d2b0c348b9e"
+    },
+    {
+      "path": "sql/028_supabase_identity_current_session.sql",
+      "sha256": "119cbddea663fedd282fe41289db38f4b6a021f7d794088e8dca4f25ca31d9bd"
+    },
+    {
+      "path": "sql/028_supabase_identity_current_session_finalize.sql",
+      "sha256": "fedcb063457f25c5767f6dc9fab69e345084845ce6f09edf812999e6942fde44"
+    },
+    {
+      "path": "sql/028_supabase_identity_current_session_prepare.sql",
+      "sha256": "7739a4171217fba5a5571088c5415fbde01c5d8ad98e99fe0dc0fe38bd78e793"
+    },
+    {
+      "path": "sql/029_identity_org_tree_management.sql",
+      "sha256": "6bc994b28d7ef1f75d102ec85c190b7ca5fce064f41c78f950b7f83fb986d12c"
+    },
+    {
+      "path": "sql/030_identity_personal_roots.sql",
+      "sha256": "3adc44ee3d7f14f895206e9f80d64554a3fe450cd4f77fdfc361ee4762b78ac9"
+    },
+    {
+      "path": "sql/031_identity_profile_devices.sql",
+      "sha256": "49dd82a5a0078bfe6cd0527c5a964efeb3dc2821bc778b177f58e651df9ba952"
+    },
+    {
+      "path": "sql/032_identity_devices_rpc.sql",
+      "sha256": "c1a74b856a2c3ea0fe94b481acc5e700a71e2614aad89a69373c88ef2bbcde98"
+    },
+    {
+      "path": "sql/033_identity_directory_profile.sql",
+      "sha256": "40b90903bfb837b70b955b2050e1d6c7d16160807a1613acce3afe3469ef96d4"
+    },
+    {
+      "path": "sql/034_identity_avatar_source.sql",
+      "sha256": "7bbb61b86243497fcde2b82f25ef162656c2fb7f051b0997948c5f3ecb91fc71"
+    },
+    {
+      "path": "sql/035_identity_email_hook_authority.sql",
+      "sha256": "f0ffdd3663c3b48dcc456d960641a3174e46bfea23615e8fe36884c47e2e97a6"
+    },
+    {
+      "path": "sql/036_identity_avatar_upload.sql",
+      "sha256": "47bc713d6b6d5922a75ce2e4ff5e659e7edda15f24f36e2d24f559b8af9ba4fc"
+    },
+    {
+      "path": "sql/037_identity_avatar_jobs.sql",
+      "sha256": "73a8dd1d3fe30109e5ebb07d2c2137696a1b918c50769094057dada4b4cddd49"
+    },
+    {
+      "path": "sql/038_identity_passkey_session_fallback.sql",
+      "sha256": "756e5440d77128a8206496f88c624337a9b29ef407e43c569c308f0d93ed1fdd"
+    },
+    {
+      "path": "sql/039_identity_child_org_inherited_management.sql",
+      "sha256": "ec0637d03a4cf5343266c7deb8796434cc8e5c1052c8dd5605f5fedb88cabea6"
+    },
+    {
+      "path": "sql/040_identity_broker_groups.sql",
+      "sha256": "2fc993c5d5ecd30f4986b583cffaad53b74af6999238ccea6ee06e51423429e1"
+    },
+    {
+      "path": "sql/041_identity_platform_links.sql",
+      "sha256": "5f0814727369e635cb5139a35f9d5e31f0e2a2a8a0ca821986c0e10718a8ae17"
+    },
+    {
+      "path": "sql/042_identity_credits_ledger.sql",
+      "sha256": "48e15c7d9b6c92b923df567b6d97e171e58e0f2b85eaa581ad9ec85e3da8d838"
+    },
+    {
+      "path": "sql/045_identity_credits_spend_visibility.sql",
+      "sha256": "6b53eaa0718fa4434e4934f7d3e1f2bb6780d59190565ea717ce6de6a54236e4"
+    },
+    {
+      "path": "sql/046_identity_platform_sessions.sql",
+      "sha256": "75bb39d858df4806dd3b4fc58ff606f4cc72f8e5f9efbb3cd80acad9ae4758b7"
+    },
+    {
+      "path": "sql/046_identity_platform_sessions_auth.sql",
+      "sha256": "df7e3d59430627d4bce84ceb628fcb56ba66796b0565b75fec0e5b1cf92ff454"
+    },
+    {
+      "path": "sql/047_identity_platform_organizations.sql",
+      "sha256": "0892ebe61edae5bb94e2f37206c1aa6f6b74ab090f928caf26342496ef0b421a"
+    },
+    {
+      "path": "sql/048_billing_credit_settlement.sql",
+      "sha256": "88547671f6a69a543c6fc03fe047b5ed8232dbcb2153af4bc831c535ffab2301"
+    },
+    {
+      "path": "sql/048_identity_platform_users.sql",
+      "sha256": "7f65acf160119a7e1d40c9befaf1abcff8205ae20e2857e7e8ea2fa3f629b642"
+    },
+    {
+      "path": "sql/048_identity_platform_users_auth.sql",
+      "sha256": "9ee0f8b148a20915e9c38190fb70f1171c1c0e2343b3a8c390ff7b8d34f8e8d8"
+    },
+    {
+      "path": "sql/049_billing_credit_api.sql",
+      "sha256": "6d0d0f7561ee725a247ee252a83fd1e38de97d8684f57ca5920d62f2991ff204"
+    },
+    {
+      "path": "sql/049_identity_privacy_requests.sql",
+      "sha256": "719f7433298992d6be648d8f662612de51c1401539f26a1d288e43fe7179b855"
+    },
+    {
+      "path": "sql/050_billing_legacy_import.sql",
+      "sha256": "ae896bee402e8436a02ec4633ce7ce69afc08cd3ae64ca204539425bc7afdf9c"
+    },
+    {
+      "path": "sql/050_identity_cimd_audience.sql",
+      "sha256": "3c468fc6c95c29c7464a79570f2ae2bf3ba20a5cfa7c0936ac4949276f47c137"
+    },
+    {
+      "path": "sql/051_billing_legacy_identity_metadata.sql",
+      "sha256": "0ff33c9a7fe1b50f3b465db8b513718f885ac1cbfc6d700ef29a33168947dfab"
+    },
+    {
+      "path": "sql/051_identity_active_organization.sql",
+      "sha256": "883bb93845a36524fdeee11863a9cfb90339b3fc69a6b730f0f5b498b5fa434a"
+    },
+    {
+      "path": "sql/052_billing_commerce_runtime.sql",
+      "sha256": "b8f9cf7ce8d8c0d4abeac5b78518babe58d54cb9a05553c0318710913f1e5825"
+    },
+    {
+      "path": "sql/053_billing_commerce_pgrst_login.sql",
+      "sha256": "38a309a49dc9a0108f9edf542eaf378981eb46295555d6db324d7d0829a96b2b"
+    },
+    {
+      "path": "sql/054_billing_commerce_anon_login.sql",
+      "sha256": "c56357a0f1891c762dd5e8ea578fc2b8810c5427e2ee844668a60c04ac7c18ec"
+    },
+    {
+      "path": "sql/055_billing_marketplace_omni_ledger.sql",
+      "sha256": "d0cacf80c3a6d5f1027e88714498d3282e0b01d51c0844e79d1921881e69a12c"
+    },
+    {
+      "path": "sql/056_billing_commerce_anon_role.sql",
+      "sha256": "24b105dac20bc96e6a1efb1f58eb4f54649d5247c8a26f18d592903e8e719d8f"
+    },
+    {
+      "path": "sql/056_billing_marketplace_owner_grants.sql",
+      "sha256": "8e93e63027f26a57ea45525e1487d247799c12f7cd7e3681039c456cae8d3a6a"
+    },
+    {
+      "path": "sql/057_billing_service_quote_idempotency.sql",
+      "sha256": "a624e83a8bab6fc2ade36ce34ac3f88197782c99923c361831b15a307fed84af"
+    },
+    {
+      "path": "sql/059_billing_catalog_marketplace.sql",
+      "sha256": "65bcac3f979e4e3af2bd51f1536bf67f8bb5c2c4980a470a43d1c2e6c3fe4396"
+    },
+    {
+      "path": "sql/060_billing_catalog_wechat_checkout.sql",
+      "sha256": "1b4fa5f40283086d992647045d713a80862efc4caa46a43874ec7e7d6498a2b2"
+    },
+    {
+      "path": "sql/061_billing_postgrest_runtime_grant.sql",
+      "sha256": "06cf4e75b5b7735569a228717dd352812de9ea06d8b349c242090a65755d3e13"
+    },
+    {
+      "path": "sql/062_billing_history_definer_grant.sql",
+      "sha256": "9771f960e9a4bd0353195b90a2d326b0abd298e30b754aadef593ab7ca9d1990"
+    },
+    {
+      "path": "sql/064_billing_native_wechat_topup.sql",
+      "sha256": "abb7e9be4cbc7d0443a70b5f422ff6cb190953423b4df70769ef23568a0211de"
+    },
+    {
+      "path": "sql/065_billing_native_wechat_qr_url.sql",
+      "sha256": "0687adc4be4e3d0cd8adb7c65a01cd4fc5ad76ffe66da81fc5a695c268dbe013"
+    },
+    {
+      "path": "sql/066_billing_ledger_service.sql",
+      "sha256": "b9cd40ddedbe8e2aa866a904ea8eb82acd3001f09dce51196002613da8b66105"
+    },
+    {
+      "path": "sql/066_identity_service_catalog.sql",
+      "sha256": "e2177bbbeb2ac302d1133078373ef9a8e3767d8cb82d6b5328ca69c6472400e9"
+    },
+    {
+      "path": "sql/069_billing_runtime_owner_grants.sql",
+      "sha256": "6f08eaa7dadaa4334cf5df52a9698a16696e43029126900e7b6e0753d5c0af0c"
+    },
+    {
+      "path": "sql/070_identity_agent_session_bootstrap.sql",
+      "sha256": "672640a8c25672f3d40fcd576ff07d8fecd36d51f97cff40e976be83fe427135"
+    },
+    {
+      "path": "sql/070_identity_agent_session_bootstrap_auth.sql",
+      "sha256": "654ed5ab392b5acd06a889fd9d8a5d8a38eb9f6dc9d48b0785026c64fd44b9ab"
+    },
+    {
+      "path": "sql/071_identity_agent_one_time_session.sql",
+      "sha256": "e79672bc8ee1327f9fd6ce5c54b234277254c6a9372773d1053fdf9de1533ae7"
+    },
+    {
+      "path": "sql/071_identity_agent_one_time_session_auth.sql",
+      "sha256": "5502bada0b4a65732017465f2712e762c9ef3d4a179d2444671707c78c0653f2"
+    },
+    {
+      "path": "sql/072_identity_agent_session_renew.sql",
+      "sha256": "1817073f425bc18d173119ce06d05b579c5693d23234793dd9e969eff86077d8"
+    },
+    {
+      "path": "sql/073_identity_managed_admin_agent_authorization.sql",
+      "sha256": "f4471c557b7544dae3b1b0af64109eb1316451b011828599107f39264cadabd2"
+    },
+    {
+      "path": "sql/074_identity_managed_admin_agent_network_leases.sql",
+      "sha256": "f6958ea4a9e1c7db9dbd9864d9e9a0fad254430cf885202b52149a7f6b713ec7"
+    },
+    {
+      "path": "sql/tests/046_identity_platform_sessions.sql",
+      "sha256": "0e9488cdc81e8bd9f9831c2b69a293be6918cb60f1c465557b30a3c9a60d691b"
+    },
+    {
+      "path": "sql/tests/047_identity_platform_organizations.sql",
+      "sha256": "c212d3ba9058f640bdae3802d3c118da3a2765720e514e1b48656d1f39b722cf"
+    },
+    {
+      "path": "sql/tests/048_billing_credit_settlement.sql",
+      "sha256": "41b8154f89bb59bdab86d19282534cdb4e5b6a6938974c1425f788bca56145cb"
+    },
+    {
+      "path": "sql/tests/048_identity_platform_users.sql",
+      "sha256": "b86ee4c3a3c35c94973588d664f2c99e9a2833f7e32af1d2c6f249748f62ae88"
+    },
+    {
+      "path": "sql/tests/049_billing_credit_api.sql",
+      "sha256": "da258715251892b58149eea0e4bc6b85114461a9e4df839f423911fcda87d2d2"
+    },
+    {
+      "path": "sql/tests/049_identity_privacy_requests.sql",
+      "sha256": "a972f43685be411914a1af43c93806b05457fc23c757136e0438abdda6b9e109"
+    },
+    {
+      "path": "sql/tests/050_billing_legacy_import.sql",
+      "sha256": "4201394862fd8705d042ac63a0d8d7ae88e8a11f4a69f125cccea8d675173298"
+    },
+    {
+      "path": "sql/tests/050_identity_cimd_audience.sql",
+      "sha256": "d837ff2d01ade0d48c64dc3041b203b86a1ed3eab564da463aa129be9a6e7fff"
+    },
+    {
+      "path": "sql/tests/051_billing_legacy_identity_metadata.sql",
+      "sha256": "c4e8bbc3260c9ded50ada505866f51542656cfce4eb18bf58d08893a308a3316"
+    },
+    {
+      "path": "sql/tests/055_billing_marketplace_omni_ledger.sql",
+      "sha256": "0bec4f6d4a68474ef2f573955f9b1b849452faaf42c788f9cd2b490a27bbccef"
+    },
+    {
+      "path": "sql/tests/056_billing_commerce_anon_role.sql",
+      "sha256": "eb4b326b461252b5158065b2f47d85a52635e718ed9728f209b571aeb2fdee55"
+    },
+    {
+      "path": "sql/tests/056_billing_marketplace_owner_grants.sql",
+      "sha256": "0c4c3d3d490eb530e94db59c3a55a5c0c3e6e9f2083e12182457328f76c18dc5"
+    },
+    {
+      "path": "sql/tests/057_billing_service_quote_idempotency.sql",
+      "sha256": "f6398f1fc1faa58a6632aa9482c2f15ea9a45fd630bc18e2a585295e34663dbd"
+    },
+    {
+      "path": "sql/tests/059_billing_catalog_marketplace.sql",
+      "sha256": "a73cdab7738daf075021673ee680c5ecc8061c0a660ba641d5b77f94c01bdcb9"
+    },
+    {
+      "path": "sql/tests/060_billing_catalog_wechat_checkout.sql",
+      "sha256": "e3599d18390ddf8facab81199df8521e5be5cf9cebaf1104d0e81253d7b73a3f"
+    },
+    {
+      "path": "sql/tests/062_billing_history_definer_grant.sql",
+      "sha256": "98ac360d30ac484b03d86c4acbfdd791733d151ed921cc15b271800a5fcfee9f"
+    },
+    {
+      "path": "sql/tests/064_native_billing_topup.sql",
+      "sha256": "e8ace43e2dc6bcf3cd46d00415d8cf302664ccfe797967cb6d1b2415e77c8b33"
+    },
+    {
+      "path": "sql/tests/065_billing_native_wechat_qr_url.sql",
+      "sha256": "2e9e3853f2e207618b8bf697909c5931defe91eb9833155133d5a3ed06802bfa"
+    },
+    {
+      "path": "sql/tests/066_billing_ledger_service.sql",
+      "sha256": "e29396b0af61611c8948d3154bbbaa54f4578d3ec5099c55a21eca997d7d3826"
+    },
+    {
+      "path": "sql/tests/066_identity_service_catalog.sql",
+      "sha256": "ee58d270720b8ad05ed1428a4573e4c0153f6a669eacbc68ff223fb65acfb47a"
+    },
+    {
+      "path": "sql/tests/069_billing_runtime_owner_fixture.sql",
+      "sha256": "9b6c97b1c3462a0fb32f0c30c1e89fddc3d51a6140a5aba361a567dd96234a7d"
+    },
+    {
+      "path": "sql/tests/069_billing_runtime_owner_grants.sql",
+      "sha256": "cf8623e26e74762abbf2a7db4219e18a2ccea36c6265bd0be69d561a5970378f"
+    },
+    {
+      "path": "sql/tests/070_identity_agent_session_bootstrap.sql",
+      "sha256": "5cab3eee32866b40484e577ede8cb2a40b9d1e1b10bcd6fb956f67e44f739b9a"
+    },
+    {
+      "path": "sql/tests/071_identity_agent_one_time_session.sql",
+      "sha256": "817070209a49cec703119c9c3daaab4cc68525da80f05bc5fe6118699f0b3753"
+    },
+    {
+      "path": "sql/tests/072_identity_agent_session_renew.sql",
+      "sha256": "45922243b08b2d04c907ff5e3d7e8500cfa5dc98b62c4e663f9361b76902cb1e"
+    },
+    {
+      "path": "tests/agent_bootstrap_migration.py",
+      "sha256": "346a0abcce19548c2a5d03e1610d5534c9e7f6b2d96af128751322451c2df1a6"
+    },
+    {
+      "path": "tests/identity_users_live_contract.py",
+      "sha256": "f9ebd2298d901e7527a865d40bd0fabdeb5283316e43571e5dcd8d27d3eee35b"
+    },
+    {
+      "path": "tests/identity_users_hooks.py",
+      "sha256": "5490ad8b73daa852623a8a26e3e6319db0869ab1ac51ec93b1b70a686ffa9a7b"
+    }
+  ],
+  "runtimeActivation": "requires-explicit-artifact-and-writer-handoff"
+}

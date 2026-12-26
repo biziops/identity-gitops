@@ -1,0 +1,337 @@
+openapi: 3.0.3
+info:
+  title: RE8CH Commerce API
+  version: 1.0.0
+  description: Credits purchase catalog and order history. Generated production mutation tests must exclude provider-funded order creation.
+servers:
+  - url: https://api.re8ch.com/commerce
+security:
+  - bearerAuth: []
+paths:
+  /v1/catalog/tools:
+    post:
+      operationId: bifurcate_catalog_action
+      summary: Manage an organization-scoped MCP tool registration
+      description: |
+        Bearer only. Active organization owner or admin required. For submit use the
+        sealed revision payload with serverRef, slug, displayName, serviceInstanceRef,
+        revisionRef, revisionNumber, definition, definitionSha256, audienceOrgRefs
+        and tools. The sole audience must be the active organization. The platform
+        must bind the exact service and upstream before submission.
+        Request takes registrationRef, serverRef, revisionRef, operationKey,
+        requestSha256 and oauthClientRef. Other actions take registrationRef.
+        Approval and publication require a different manager. Include the previous
+        expectedActiveRevisionRef when replacing a revision and reason for withdraw.
+        On uncertain writes read status before retrying.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, input]
+              properties:
+                action: {type: string, enum: [submit, request, validate, approve, publish, activate, status, withdraw]}
+                input: {type: object, minProperties: 1}
+      responses:
+        '200': {description: Scoped registration result, content: {application/json: {schema: {type: object}}}}
+        '400': {description: Invalid input}
+        '401': {description: Missing or invalid bearer}
+        '403': {description: Active manager required}
+        '415': {description: JSON required}
+        '502': {description: Catalog operation failed}
+  /v1/catalog/mcp:
+    post:
+      operationId: bifurcate_catalog_mcp
+      summary: Stateless MCP JSON-RPC endpoint for bifurcate_catalog_action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [jsonrpc, method], properties: {jsonrpc: {type: string, enum: ['2.0']}, method: {type: string}}}
+      responses:
+        '200': {description: JSON-RPC result or error, content: {application/json: {schema: {type: object}}}}
+        '202': {description: Initialized notification accepted}
+        '401': {description: Missing or invalid bearer}
+        '403': {description: Active manager required}
+  /v1/healthz:
+    get:
+      operationId: commerceHealth
+      security: []
+      responses:
+        '200': {description: Healthy, content: {application/json: {schema: {$ref: '#/components/schemas/Health'}}}}
+  /v1/readyz:
+    get:
+      operationId: commerceReady
+      security: []
+      responses:
+        '200': {description: Ready, content: {application/json: {schema: {$ref: '#/components/schemas/Health'}}}}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/catalog:
+    get:
+      operationId: listCommerceCatalog
+      security: []
+      responses:
+        '200': {description: Catalog, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Product'}}}}}}}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/services:
+    get:
+      operationId: listPurchasableServices
+      responses:
+        '200': {description: Published fixed-price services, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Service'}}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/service-orders:
+    post:
+      operationId: createServiceOrder
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [service_ref]
+              properties:
+                service_ref: {type: string, minLength: 3, maxLength: 128}
+      responses:
+        '201': {description: Native WeChat service order created, content: {application/json: {schema: {type: object}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/wallet:
+    get:
+      operationId: getCommerceWallet
+      responses:
+        '200': {description: Wallet, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/admin/channels:
+    get:
+      operationId: listPaymentChannels
+      responses:
+        '200':
+          description: Runtime payment-channel policy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/PaymentChannel'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/admin/channels/{channel}:
+    put:
+      operationId: updatePaymentChannel
+      parameters:
+        - name: channel
+          in: path
+          required: true
+          schema: {type: string, enum: [native, jsapi]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 1, maxLength: 500}
+                expected_version: {type: integer, minimum: 1}
+      responses:
+        '200': {description: Updated channel policy, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentChannel'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /v1/orders:
+    get:
+      operationId: listCommerceOrders
+      responses:
+        '200': {description: Orders, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object}}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      deprecated: true
+      description: Retired direct cash exchange; cash custody and exchange require an explicit funds pool.
+      operationId: createCommerceOrder
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sku]
+              properties:
+                sku: {type: string, pattern: '^schemathesis-canary-', maxLength: 80}
+      responses:
+        '410': {description: cash_exchange_requires_funds_pool}
+        '201': {description: Order created, content: {application/json: {schema: {type: object}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/orders/{orderId}:
+    get:
+      operationId: getCommerceOrder
+      parameters:
+        - {name: orderId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Order, content: {application/json: {schema: {type: object}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/crypto/channels:
+    get:
+      operationId: listNileChannels
+      responses:
+        '200': {description: Eligible test channels, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/NileChannel'}}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/crypto/checkout:
+    get:
+      operationId: getNileCheckout
+      security: []
+      responses:
+        '200': {description: Sandbox checkout, content: {text/html: {schema: {type: string}}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/crypto/orders:
+    post:
+      operationId: createNileTopup
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{8,100}$'}}
+      requestBody:
+        content:
+          application/json: {schema: {type: object, additionalProperties: false}}
+      responses:
+        '200': {description: Test transfer, content: {application/json: {schema: {$ref: '#/components/schemas/NileOrder'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/crypto/orders/{id}:
+    get:
+      operationId: getNileTopup
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Test transfer, content: {application/json: {schema: {$ref: '#/components/schemas/NileOrder'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v1/crypto/orders/{id}/receipts:
+    post:
+      operationId: submitNileReceipt
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [txid, index]
+              properties:
+                txid: {type: string, pattern: '^[a-f0-9]{64}$'}
+                index: {type: integer, minimum: 0, maximum: 2147483647}
+      responses:
+        '200': {description: Test transfer, content: {application/json: {schema: {$ref: '#/components/schemas/NileOrder'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^schemathesis-canary-[a-z0-9-]{8,120}$'}}
+  schemas:
+    NileChannel:
+      type: object
+      required: [channel, sandbox, token, units, decimals, test_credits, checkout]
+      properties:
+        channel: {type: string, enum: [usdt_tron_nile]}
+        sandbox: {type: boolean, enum: [true]}
+        token: {type: string}
+        units: {type: string, enum: ['1000000']}
+        decimals: {type: integer, enum: [6]}
+        test_credits: {type: integer, enum: [100]}
+        checkout: {type: string}
+    NileOrder:
+      type: object
+      required: [id, order_id, requested_by, token, sender, recipient, units, expires_at, txid, block_time, state]
+      properties:
+        id: {type: string, format: uuid}
+        order_id: {type: string, format: uuid}
+        requested_by: {type: string, format: uuid}
+        token: {type: string}
+        sender: {type: string}
+        recipient: {type: string}
+        units: {type: string, enum: ['1000000']}
+        expires_at: {type: string, format: date-time}
+        txid: {type: string, nullable: true}
+        block_time: {type: string, format: date-time, nullable: true}
+        state: {type: string, enum: [requested, expired, review, confirmed]}
+    Health: {type: object, required: [ok], properties: {ok: {type: boolean}}}
+    Error: {type: object, required: [error], properties: {error: {type: string}}}
+    Product: {type: object, properties: {sku: {type: string}, name: {type: string}, amount_minor: {type: integer}, credits: {type: integer}}}
+    Service:
+      type: object
+      properties:
+        service_ref: {type: string}
+        owner_tenant_ref: {type: string}
+        name: {type: string}
+        description: {type: string}
+        amount_minor: {type: integer}
+        currency: {type: string, enum: [CNY]}
+    PaymentChannel:
+      type: object
+      required: [channel, enabled, version, updated_at, reason]
+      properties:
+        channel: {type: string, enum: [native, jsapi]}
+        enabled: {type: boolean}
+        version: {type: integer, minimum: 1}
+        updated_at: {type: string, format: date-time}
+        updated_by: {type: string, format: uuid, nullable: true}
+        reason: {type: string}
+  responses:
+    Error: {description: Declared error, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

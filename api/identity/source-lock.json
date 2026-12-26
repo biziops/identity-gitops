@@ -1,0 +1,14 @@
+{
+  "repository": "biziops/identity-gitops",
+  "sourceDirectory": "openapi",
+  "files": {
+    "identity-organization.yaml": "25b7287a8620bca06f89c7d1e52da161a5735c885cc5cd71289290c460b556d8",
+    "identity-privacy.yaml": "5fadfe867d399b415274d4ec4f80021512ad98c0302513e9ee40743cc9540d1b",
+    "identity-users.yaml": "66818267f0f93f1afca9a3549f6b2462b9d09ffd71de21539e94a08fa83dc1f4"
+  },
+  "mode": "byte-exact projections of supplier-owned openapi source",
+  "importedFrom": {
+    "repository": "re8ch/cloud-functions",
+    "revision": "4a03121c52ffbec1abf2f7160cb106a2b5d56630"
+  }
+}

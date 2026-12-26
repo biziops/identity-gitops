@@ -12,7 +12,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_ROOT = ROOT / "contracts"
-REPOSITORY = "re8ch/identity-gitops"
+REPOSITORY = "biziops/identity-gitops"
+LEGACY_REPOSITORY = "re8ch/identity-gitops"
 WORKFLOW = ".github/workflows/static-release.yml"
 ENVIRONMENT = "release-executor-identity-access"
 AUDIENCE = "https://kube-api.re8ch.com/release-executor-identity-access"
@@ -21,6 +22,18 @@ SIGNER = f"https://github.com/{REPOSITORY}/{WORKFLOW}@refs/heads/main"
 REPLAY_WORKFLOW = ".github/workflows/identity-access-reconcile.yml"
 REPLAY_ENVIRONMENT = "release-reconciler-identity-access"
 REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-identity-access"
+
+ACTIVE_RELEASES = frozenset({
+    "identity-access-domain-observability-ai",
+    "identity-access-domain-auth",
+    "identity-access-domain-supabase-identity",
+    "identity-access-domain-supabase-billing",
+    "identity-access-domain-payments",
+})
+
+
+INPUTS = "identity-access-workload-inputs"
+PUBLISHABLE_RELEASES = ACTIVE_RELEASES | {INPUTS, "identity-access-domain-supabase-pg-re8ch"}
 
 
 def sha256(path: Path) -> str:
@@ -31,8 +44,39 @@ def validate_contract(path: Path) -> dict[str, str]:
     resolved = path.resolve()
     if CONTRACT_ROOT.resolve() not in resolved.parents or resolved.suffix not in {".yaml", ".yml"}:
         raise ValueError("contract must be a YAML file under contracts")
+    if resolved.stem not in PUBLISHABLE_RELEASES:
+        raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
     contract = yaml.safe_load(resolved.read_text())
     spec = contract["spec"]
+    if contract["metadata"]["name"] not in PUBLISHABLE_RELEASES:
+        raise ValueError("legacy mixed-domain contract is frozen outside supplier publication")
+    if INPUTS in (resolved.stem, contract["metadata"]["name"]):
+        if (resolved != CONTRACT_ROOT / (INPUTS + ".yaml") or contract["metadata"]["name"] != INPUTS
+                or spec["target"]["namespace"] != "auth" or spec["source"]["path"] != "releases/" + INPUTS
+                or spec["authorization"] != {
+                    "fieldManager": "re8ch-release/" + INPUTS, "resources": ["core/ConfigMap"],
+                    "objectNames": ["workload-input-grants"], "allowClusterScoped": False,
+                    "requireExisting": True, "forceConflictObjects": []}
+                or spec["lifecycle"]["prune"] is not False):
+            raise ValueError("input grants require the dedicated existing-only ConfigMap contract")
+    billing = "identity-access-domain-supabase-pg-re8ch"
+    if billing in (resolved.stem, contract["metadata"]["name"]) or spec["target"].get("namespace") == "supabase-pg-re8ch":
+        auth = spec.get("authorization", {})
+        preflight = resolved == CONTRACT_ROOT / "siren-preflight" / (billing + ".yaml")
+        expected_source = "releases/siren-preflight" if preflight else "releases/" + billing
+        if not (
+            resolved.stem == contract["metadata"]["name"] == billing
+            and spec["target"].get("namespace") == "supabase-pg-re8ch"
+            and spec["source"].get("path") == expected_source
+            and auth.get("objectNames") == ["billing-catalog-approval-v1", "billing-catalog-direct-v1", "billing-catalog-eighti-meta-v1", "billing-catalog-invocation-v1", "billing-catalog-native-mcp-v1", "billing-catalog-openapi-grant-v1", "billing-catalog-provider-v1", "billing-catalog-publication-v1", "billing-eighti-confirm-v1", "billing-eighti-health-v1", "billing-eighti-inbox-v1", "billing-eighti-install-v2", "billing-eighti-meta-v1", "billing-eighti-read-v1", "billing-eighti-resolver-v1", "billing-eighti-resolver-v2", "billing-eighti-services-v1", "billing-eighti-subscription-v1"] + (["billing-siren-preflight-v1"] if preflight else [])
+            and sorted(auth.get("resources", [])) == ["batch/Job", "core/ConfigMap"]
+            and auth.get("allowClusterScoped") is False
+            and auth.get("forceConflictObjects") == []
+            and spec.get("lifecycle", {}).get("prune") is False
+        ):
+            raise ValueError("mixed-domain publication is frozen outside the billing migration")
+    if spec["target"].get("cluster") != "re8ch":
+        raise ValueError("identity profile requires the exact RE8CH cluster")
     if spec.get("authorityDomain") != "identity-access":
         raise ValueError("contract authorityDomain must be identity-access")
     if not contract["metadata"]["name"].startswith("identity-access-"):
@@ -67,8 +111,12 @@ def validate_contract(path: Path) -> dict[str, str]:
 
 def replay_provenance(contract: dict) -> dict[str, str] | None:
     spec = contract["spec"]
-    expected = {"repository": REPOSITORY, "workflow": WORKFLOW, "ref": "refs/heads/main",
-                "environment": ENVIRONMENT, "audience": AUDIENCE, "signer": SIGNER}
+    source_repository = spec["provenance"].get("repository")
+    if source_repository not in {REPOSITORY, LEGACY_REPOSITORY}:
+        return None
+    expected = {"repository": source_repository, "workflow": WORKFLOW, "ref": "refs/heads/main",
+                "environment": ENVIRONMENT, "audience": AUDIENCE,
+                "signer": f"https://github.com/{source_repository}/{WORKFLOW}@refs/heads/main"}
     if spec.get("authorityDomain") != "identity-access" or any(spec.get("provenance", {}).get(k) != v for k, v in expected.items()):
         return None
     return {"repository": REPOSITORY, "workflow": REPLAY_WORKFLOW, "ref": "refs/heads/main",
@@ -78,6 +126,8 @@ def replay_provenance(contract: dict) -> dict[str, str] | None:
 def replay_matrix() -> list[dict[str, str]]:
     result = []
     for path in sorted(CONTRACT_ROOT.glob("identity-access-*.yaml")):
+        if path.stem not in ACTIVE_RELEASES:
+            continue
         profile = validate_contract(path.relative_to(ROOT))
         result.append({**profile, "contract": str(path.relative_to(ROOT)),
                        "environment": REPLAY_ENVIRONMENT, "audience": REPLAY_AUDIENCE})

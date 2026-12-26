@@ -1,0 +1,550 @@
+{
+ "schema": "biziops.book-read-examples/v1",
+ "note": "Synthetic examples for biziops/catalog#75. Not real customers, wallets or amounts.",
+ "book_accounts": {
+  "request": {
+   "p_scope": "organization",
+   "p_start": "2026-12-01T00:00:00Z",
+   "p_end": "2027-01-01T00:00:00Z"
+  },
+  "response": {
+   "asOf": "2026-12-21T05:00:00Z",
+   "perspective": "participant",
+   "scope": {
+    "kind": "organization",
+    "ref": "demo-org",
+    "name": "示例组织"
+   },
+   "period": {
+    "start": "2026-12-01T00:00:00Z",
+    "end": "2027-01-01T00:00:00Z"
+   },
+   "units": [
+    {
+     "unit": "CREDITS",
+     "scale": 0,
+     "name": "Credits"
+    }
+   ],
+   "accounts": [
+    {
+     "id": "p:assets",
+     "parent": null,
+     "code": "P1000",
+     "name": "资产",
+     "type": "ASSET",
+     "role": null,
+     "unit": null,
+     "scale": null,
+     "placeholder": true,
+     "register": false,
+     "opening": null,
+     "debit": null,
+     "credit": null,
+     "closing": null,
+     "subtotal": "8650"
+    },
+    {
+     "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
+     "parent": "p:assets",
+     "code": "P1110",
+     "name": "Credit 可用",
+     "type": "ASSET",
+     "role": "consumer-wallet",
+     "unit": "CREDITS",
+     "scale": 0,
+     "placeholder": false,
+     "register": true,
+     "opening": "5000",
+     "debit": "4200",
+     "credit": "1000",
+     "closing": "8200",
+     "subtotal": "8200"
+    },
+    {
+     "id": "p:quotas",
+     "parent": "p:assets",
+     "code": "P1120",
+     "name": "配额预留",
+     "type": "ASSET",
+     "role": "quota-escrow",
+     "unit": null,
+     "scale": null,
+     "placeholder": true,
+     "register": false,
+     "opening": null,
+     "debit": null,
+     "credit": null,
+     "closing": null,
+     "subtotal": "450"
+    },
+    {
+     "id": "p:quota:3f0c2a4e-0000-4000-8000-000000000001",
+     "parent": "p:quotas",
+     "code": "P1120.1",
+     "name": "配额预留 · Harbor 存储 r1",
+     "type": "ASSET",
+     "role": "quota-escrow",
+     "unit": "CREDITS",
+     "scale": 0,
+     "placeholder": false,
+     "register": true,
+     "opening": "0",
+     "debit": "1000",
+     "credit": "550",
+     "closing": "450",
+     "subtotal": "450"
+    },
+    {
+     "id": "p:income-root",
+     "parent": null,
+     "code": "P4000",
+     "name": "收入",
+     "type": "INCOME",
+     "role": null,
+     "unit": null,
+     "scale": null,
+     "placeholder": true,
+     "register": false,
+     "opening": null,
+     "debit": null,
+     "credit": null,
+     "closing": null,
+     "subtotal": "-3600"
+    },
+    {
+     "id": "p:income:CREDITS",
+     "parent": "p:income-root",
+     "code": "P4110",
+     "name": "服务收入",
+     "type": "INCOME",
+     "role": "provider-proceeds",
+     "unit": "CREDITS",
+     "scale": 0,
+     "placeholder": false,
+     "register": true,
+     "opening": "0",
+     "debit": "0",
+     "credit": "3600",
+     "closing": "-3600",
+     "subtotal": "-3600"
+    },
+    {
+     "id": "p:expense-root",
+     "parent": null,
+     "code": "P5000",
+     "name": "费用",
+     "type": "EXPENSE",
+     "role": null,
+     "unit": null,
+     "scale": null,
+     "placeholder": true,
+     "register": false,
+     "opening": null,
+     "debit": null,
+     "credit": null,
+     "closing": null,
+     "subtotal": "910"
+    },
+    {
+     "id": "p:consumption:CREDITS",
+     "parent": "p:expense-root",
+     "code": "P5110",
+     "name": "服务消耗",
+     "type": "EXPENSE",
+     "role": "consumption",
+     "unit": "CREDITS",
+     "scale": 0,
+     "placeholder": false,
+     "register": true,
+     "opening": "0",
+     "debit": "550",
+     "credit": "0",
+     "closing": "550",
+     "subtotal": "550"
+    },
+    {
+     "id": "p:fee:CREDITS",
+     "parent": "p:expense-root",
+     "code": "P5210",
+     "name": "平台费",
+     "type": "EXPENSE",
+     "role": "platform-fee",
+     "unit": "CREDITS",
+     "scale": 0,
+     "placeholder": false,
+     "register": true,
+     "opening": "0",
+     "debit": "360",
+     "credit": "0",
+     "closing": "360",
+     "subtotal": "360"
+    }
+   ]
+  }
+ },
+ "book_register": {
+  "request": {
+   "p_scope": "organization",
+   "p_account": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
+   "p_start": "2026-12-01T00:00:00Z",
+   "p_end": "2027-01-01T00:00:00Z",
+   "p_filter": {
+    "q": null,
+    "kinds": null,
+    "reconcile": null
+   },
+   "p_cursor": null,
+   "p_limit": 50
+  },
+  "response": {
+   "account": {
+    "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
+    "code": "P1110",
+    "name": "Credit 可用",
+    "type": "ASSET",
+    "unit": "CREDITS",
+    "scale": 0
+   },
+   "opening": "5000",
+   "closing": "8200",
+   "count": 3,
+   "next": null,
+   "items": [
+    {
+     "posted": "2026-12-20T09:00:00Z",
+     "num": "00000000000000001021",
+     "description": "Harbor 存储 r1 · 结算 2026-12-20 08:00–09:00",
+     "kind": "settle",
+     "debit": "3240",
+     "credit": "0",
+     "balance": "8200",
+     "reconcile": "n",
+     "tx": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+     "split": "a1b2c3d4e5f60718293a4b5c00000000",
+     "account": {
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
+      "name": "Credit 可用"
+     },
+     "other": {
+      "id": "p:income:CREDITS",
+      "label": "服务收入 · Harbor 存储",
+      "type": "INCOME",
+      "count": 2
+     },
+     "unit": "CREDITS",
+     "scale": 0
+    },
+    {
+     "posted": "2026-12-10T02:00:00Z",
+     "num": "00000000000000000990",
+     "description": "建立配额 · Harbor 存储 r1",
+     "kind": "reserve",
+     "debit": "0",
+     "credit": "1000",
+     "balance": "4960",
+     "reconcile": "n",
+     "tx": "b1b2c3d4e5f60718293a4b5c6d7e8f90",
+     "split": "b1b2c3d4e5f60718293a4b5c00000001",
+     "account": {
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
+      "name": "Credit 可用"
+     },
+     "other": {
+      "id": "p:quota:3f0c2a4e-0000-4000-8000-000000000001",
+      "label": "配额预留 · Harbor 存储 r1",
+      "type": "ASSET",
+      "count": 1
+     },
+     "unit": "CREDITS",
+     "scale": 0
+    },
+    {
+     "posted": "2026-12-02T01:00:00Z",
+     "num": "00000000000000000901",
+     "description": "Credit 购入",
+     "kind": "purchase",
+     "debit": "960",
+     "credit": "0",
+     "balance": "5960",
+     "reconcile": "c",
+     "tx": "c1b2c3d4e5f60718293a4b5c6d7e8f90",
+     "split": "c1b2c3d4e5f60718293a4b5c00000002",
+     "account": {
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
+      "name": "Credit 可用"
+     },
+     "other": {
+      "id": null,
+      "label": "资金池购入",
+      "type": "EQUITY",
+      "count": 1
+     },
+     "unit": "CREDITS",
+     "scale": 0
+    }
+   ]
+  }
+ },
+ "book_transaction": {
+  "request": {
+   "p_transaction": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+  },
+  "response": {
+   "transaction": {
+    "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "posted": "2026-12-20T09:00:00Z",
+    "entered": "2026-12-20T09:00:04Z",
+    "num": "00000000000000001021",
+    "description": "Harbor 存储 r1 · 结算 2026-12-20 08:00–09:00",
+    "kind": "settle",
+    "sourceRef": "bifurcate:settle:7d1e…"
+   },
+   "splits": [
+    {
+     "account": {
+      "id": null,
+      "code": null,
+      "name": null,
+      "label": "消费方配额预留"
+     },
+     "memo": "",
+     "unit": "CREDITS",
+     "scale": 0,
+     "debit": "0",
+     "credit": "3600",
+     "reconcile": "n",
+     "visible": false
+    },
+    {
+     "account": {
+      "id": "p:wallet:7c1e2d3f-0000-4000-8000-000000000001",
+      "code": "P1110",
+      "name": "Credit 可用",
+      "label": "Credit 可用"
+     },
+     "memo": "provider portion",
+     "unit": "CREDITS",
+     "scale": 0,
+     "debit": "3240",
+     "credit": "0",
+     "reconcile": "n",
+     "visible": true
+    },
+    {
+     "account": {
+      "id": "p:fee:CREDITS",
+      "code": "P5210",
+      "name": "平台费",
+      "label": "平台费"
+     },
+     "memo": "fee 10%",
+     "unit": "CREDITS",
+     "scale": 0,
+     "debit": "360",
+     "credit": "0",
+     "reconcile": "n",
+     "visible": true
+    }
+   ],
+   "evidence": {
+    "meter": "app.artifact_gib_hour",
+    "quantity": "36",
+    "measurementUnit": "GiB·h",
+    "modelRevision": "r1",
+    "window": {
+     "start": "2026-12-20T08:00:00Z",
+     "end": "2026-12-20T09:00:00Z"
+    },
+    "producer": "bifurcate-collector@r640"
+   },
+   "links": {
+    "original": null,
+    "refunds": [],
+    "quota": "3f0c2a4e-0000-4000-8000-000000000001",
+    "order": null,
+    "service": "app:3f0c2a4e-0000-4000-8000-0000000000aa"
+   }
+  }
+ },
+ "book_report": {
+  "request": {
+   "p_scope": "organization",
+   "p_kind": "income",
+   "p_start": "2026-12-01T00:00:00Z",
+   "p_end": "2027-01-01T00:00:00Z",
+   "p_pivot": "account"
+  },
+  "response": {
+   "kind": "income",
+   "pivot": "account",
+   "scope": {
+    "kind": "organization",
+    "ref": "demo-org",
+    "name": "示例组织"
+   },
+   "start": "2026-12-01T00:00:00Z",
+   "end": "2027-01-01T00:00:00Z",
+   "columns": [
+    {
+     "key": "amount",
+     "label": "本期"
+    }
+   ],
+   "rows": [
+    {
+     "name": "收入",
+     "depth": 0,
+     "role": "section",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": null
+     }
+    },
+    {
+     "id": "p:income:CREDITS",
+     "code": "P4110",
+     "name": "服务收入",
+     "depth": 1,
+     "role": "account",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": "3600"
+     }
+    },
+    {
+     "name": "收入合计",
+     "depth": 0,
+     "role": "subtotal",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": "3600"
+     }
+    },
+    {
+     "name": "费用",
+     "depth": 0,
+     "role": "section",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": null
+     }
+    },
+    {
+     "id": "p:consumption:CREDITS",
+     "code": "P5110",
+     "name": "服务消耗",
+     "depth": 1,
+     "role": "account",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": "550"
+     }
+    },
+    {
+     "id": "p:fee:CREDITS",
+     "code": "P5210",
+     "name": "平台费",
+     "depth": 1,
+     "role": "account",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": "360"
+     }
+    },
+    {
+     "name": "费用合计",
+     "depth": 0,
+     "role": "subtotal",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": "910"
+     }
+    },
+    {
+     "name": "本期净额 · CREDITS",
+     "depth": 0,
+     "role": "total",
+     "unit": "CREDITS",
+     "scale": 0,
+     "values": {
+      "amount": "2690"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "label": "期末资产 = 期初净额 + 本期净额（CREDITS）",
+     "ok": true
+    }
+   ],
+   "notes": [
+    "内部 Credit 未估值，不折算为现金。"
+   ],
+   "status": {
+    "estimate": false,
+    "pending": 0,
+    "unpriced": [],
+    "gaps": []
+   },
+   "next": null
+  }
+ },
+ "book_quotas": {
+  "request": {
+   "p_scope": "organization",
+   "p_filter": {
+    "q": null,
+    "state": "active",
+    "side": null
+   },
+   "p_cursor": null,
+   "p_limit": 50
+  },
+  "response": {
+   "count": 1,
+   "next": null,
+   "items": [
+    {
+     "id": "5b0c9a10-0000-4000-8000-000000000031",
+     "side": "consumer",
+     "status": "active",
+     "state": "active",
+     "account": "p:quota:5b0c9a10-0000-4000-8000-000000000031",
+     "model": {
+      "id": "3d2e1f00-0000-4000-8000-000000000011",
+      "name": "Harbor 存储",
+      "revision": "r1",
+      "meter": "storage.gib_hours",
+      "measurementUnit": "GiB·h",
+      "ownerWallet": "7c1e2d3f-0000-4000-8000-000000000009"
+     },
+     "consumerWallet": "7c1e2d3f-0000-4000-8000-000000000001",
+     "resourceRef": "k8s://re8ch/namespaces/demo/resourcequotas/storage",
+     "capacity": "1000.000000000",
+     "consumed": "320.000000000",
+     "available": "680.000000000",
+     "startsAt": "2026-12-01T00:00:00Z",
+     "endsAt": "2027-01-01T00:00:00Z",
+     "allowProvider": true,
+     "feeBasisPoints": 1000,
+     "budget": "5000",
+     "committed": "1600",
+     "settled": "1600",
+     "released": "0",
+     "held": "3400",
+     "unit": "CREDITS",
+     "scale": 0,
+     "createdAt": "2026-12-01T08:00:00Z"
+    }
+   ]
+  }
+ }
+}

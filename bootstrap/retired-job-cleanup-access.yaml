@@ -1,0 +1,70 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: biziops-retired-job-cleanup-v1
+  namespace: payments
+rules:
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  resourceNames:
+  - commerce-wechat-reconcile-29949365
+  - commerce-wechat-reconcile-29950220
+  - hyperswitch-bootstrap-admin-v10
+  - hyperswitch-bootstrap-admin-v11
+  - hyperswitch-bootstrap-admin-v12
+  - hyperswitch-bootstrap-admin-v13
+  - hyperswitch-superposition-schema-v0-112-0-v4
+  - hyperswitch-superposition-schema-v0-112-0-v5
+  verbs:
+  - get
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: biziops-retired-job-cleanup-v1
+  namespace: payments
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: biziops-retired-job-cleanup-v1
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: re8ch:release-executor:identity-access
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: biziops-retired-job-cleanup-v1
+  namespace: supabase-billing
+rules:
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  resourceNames:
+  - biziops-invocation-rotation-verify-v1
+  - tenant-invocation-credential-rotator-29948657
+  - tenant-invocation-credential-rotator-29949377
+  - tenant-invocation-credential-rotator-29950097
+  verbs:
+  - get
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: biziops-retired-job-cleanup-v1
+  namespace: supabase-billing
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: biziops-retired-job-cleanup-v1
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: re8ch:release-executor:identity-access

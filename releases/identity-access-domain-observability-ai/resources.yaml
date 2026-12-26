@@ -1,0 +1,1493 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/instance: birfucate-metering
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: birfucate-metering
+    app.kubernetes.io/version: 0.6.0
+  name: birfucate-metering
+  namespace: observability-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: birfucate-metering
+      app.kubernetes.io/name: birfucate-metering
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        checksum/collector: b9b64f21f6ec41e05169b0d34dbd2c1f2bb3edfa2e047967f9cbda8f4ecd1eb5
+        checksum/config: 537ba58bed3677cc0ead9a79b07164d2a27e3768dbab98059029463d764b2133
+      labels:
+        app.kubernetes.io/instance: birfucate-metering
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: birfucate-metering
+        app.kubernetes.io/version: 0.6.0
+    spec:
+      affinity: {}
+      automountServiceAccountToken: false
+      containers:
+      - command:
+        - python3
+        - /etc/birfucate/collector.py
+        env:
+        - name: BIRFUCATE_CONFIG
+          value: /etc/birfucate/config.json
+        - name: BIRFUCATE_OUTBOX
+          value: /var/lib/birfucate/outbox.db
+        image: python:3.13-alpine@sha256:540c7d91f98ff6880174c40e99067bf5941eb54d818a7a5e094d188b196a934d
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: metrics
+          periodSeconds: 30
+        name: collector
+        ports:
+        - containerPort: 9791
+          name: metrics
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: metrics
+          periodSeconds: 10
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /etc/birfucate
+          name: config
+          readOnly: true
+        - mountPath: /var/lib/birfucate
+          name: state
+        - mountPath: /tmp
+          name: tmp
+        - mountPath: /var/run/secrets/re8ch-usage
+          name: observation-token
+          readOnly: true
+      dnsConfig:
+        nameservers:
+        - 10.43.0.53
+        options:
+        - name: ndots
+          value: '5'
+        searches:
+        - observability-ai.svc.cluster.local
+        - tenant-infrastructure.svc.cluster.local
+        - svc.cluster.local
+        - cluster.local
+      dnsPolicy: None
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      securityContext:
+        fsGroup: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: birfucate-metering
+      tolerations: []
+      volumes:
+      - configMap:
+          defaultMode: 292
+          name: birfucate-metering
+        name: config
+      - name: state
+        persistentVolumeClaim:
+          claimName: biziops-metering-state-v1
+      - emptyDir: {}
+        name: tmp
+      - name: observation-token
+        projected:
+          defaultMode: 292
+          sources:
+          - serviceAccountToken:
+              audience: re8ch-usage
+              expirationSeconds: 3600
+              path: token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/instance: birfucate-metering
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: birfucate-metering
+    app.kubernetes.io/version: 0.4.0
+  name: birfucate-metering-discovery
+  namespace: observability-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: birfucate-metering
+      app.kubernetes.io/name: birfucate-metering-discovery
+  template:
+    metadata:
+      annotations:
+        checksum/controller: b418c62b587ac5def72c83cfc1d748c7e19619af7e944f297e4755c9f602cdce
+        checksum/discovery: 9ea536825a331bdfb0636ac2162f6c34ce9995bee07c7df6b873e00e6fa2e082
+      labels:
+        app.kubernetes.io/instance: birfucate-metering
+        app.kubernetes.io/name: birfucate-metering-discovery
+    spec:
+      automountServiceAccountToken: true
+      containers:
+      - command:
+        - python3
+        - /etc/birfucate/controller.py
+        env:
+        - name: KUBERNETES_SERVICE_HOST
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        - name: KUBERNETES_SERVICE_PORT
+          value: '6443'
+        - name: KUBERNETES_SERVICE_PORT_HTTPS
+          value: '6443'
+        - name: BIFURCATE_DISCOVERY_CONFIG
+          value: /etc/birfucate/discovery.json
+        image: python:3.13-alpine@sha256:540c7d91f98ff6880174c40e99067bf5941eb54d818a7a5e094d188b196a934d
+        imagePullPolicy: IfNotPresent
+        name: discovery
+        resources:
+          limits:
+            cpu: 250m
+            memory: 256Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /etc/birfucate
+          name: config
+          readOnly: true
+        - mountPath: /tmp
+          name: tmp
+      dnsConfig:
+        nameservers:
+        - 10.43.0.53
+        options:
+        - name: ndots
+          value: '5'
+        searches:
+        - observability-ai.svc.cluster.local
+        - tenant-infrastructure.svc.cluster.local
+        - svc.cluster.local
+        - cluster.local
+      dnsPolicy: None
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: birfucate-metering-discovery
+      volumes:
+      - configMap:
+          defaultMode: 292
+          name: birfucate-metering
+        name: config
+      - emptyDir: {}
+        name: tmp
+---
+apiVersion: v1
+data:
+  collector.py: "#!/usr/bin/env python3\n\"\"\"Prometheus-backed Occupancy and Bifurcation\
+    \ usage collector.\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\n\
+    from http.client import HTTPConnection, HTTPException, HTTPSConnection\nfrom decimal\
+    \ import Decimal, InvalidOperation, localcontext\nfrom datetime import datetime,\
+    \ timezone\nimport json\nimport math\nimport os\nimport re\nimport sqlite3\nimport\
+    \ ssl\nimport threading\nimport time\nimport urllib.error\nimport urllib.parse\n\
+    import urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
+    from pathlib import Path\nfrom typing import Any\n\nCONFIG_PATH = Path(os.getenv(\"\
+    BIRFUCATE_CONFIG\", \"/etc/birfucate/config.json\"))\nOUTBOX_PATH = Path(os.getenv(\"\
+    BIRFUCATE_OUTBOX\", \"/var/lib/birfucate/outbox.db\"))\nUSAGE_TOKEN_PATH = Path(os.getenv(\"\
+    BIRFUCATE_USAGE_TOKEN_PATH\", \"/var/run/secrets/re8ch-usage/token\"))\nLOCK =\
+    \ threading.Lock()\nMETRICS: dict[tuple[str, tuple[tuple[str, str], ...]], float]\
+    \ = {}\nREADY = False\nLAST_SUCCESS = 0.0\nBROWSER_METRICS = frozenset({\n   \
+    \ \"birfucate_occupancy_current\",\n    \"birfucate_occupancy_units_total\",\n\
+    \    \"birfucate_usage_total\",\n    \"birfucate_bifurcation_occurrences_total\"\
+    ,\n    \"birfucate_bifurcation_intensity\",\n    \"birfucate_bifurcation_fanout\"\
+    ,\n    \"birfucate_bifurcation_score_total\",\n    \"birfucate_metered_cost_total\"\
+    ,\n    \"birfucate_tenant_cost_total\",\n    \"birfucate_unallocated_cost_total\"\
+    ,\n    \"birfucate_tenant_resource_count\",\n})\n\n\ndef load_config() -> dict[str,\
+    \ Any]:\n    return json.loads(CONFIG_PATH.read_text())\n\n\ndef prometheus_query(base_url:\
+    \ str, query: str, timeout: int) -> list[dict[str, Any]]:\n    url = base_url.rstrip(\"\
+    /\") + \"/api/v1/query?\" + urllib.parse.urlencode({\"query\": query})\n    request\
+    \ = urllib.request.Request(url, headers={\"Accept\": \"application/json\"})\n\
+    \    with urllib.request.urlopen(request, timeout=timeout) as response:\n    \
+    \    payload = json.load(response)\n    if payload.get(\"status\") != \"success\"\
+    :\n        raise RuntimeError(\"Prometheus query failed\")\n    return payload.get(\"\
+    data\", {}).get(\"result\", [])\n\n\ndef browser_query(config: dict[str, Any],\
+    \ metric: str) -> dict[str, Any]:\n    browser = config.get(\"browserAPI\") or\
+    \ {}\n    if not browser.get(\"enabled\"):\n        raise PermissionError(\"browser_api_disabled\"\
+    )\n    if metric not in BROWSER_METRICS:\n        raise ValueError(\"metric_not_allowed\"\
+    )\n    lookback = max(60, min(3600, int(browser.get(\"lookbackSeconds\", 600))))\n\
+    \    prom = config[\"prometheus\"]\n    result = prometheus_query(\n        prom[\"\
+    baseURL\"], f\"last_over_time({metric}[{lookback}s])\", int(prom[\"timeoutSeconds\"\
+    ])\n    )\n    return {\"status\": \"success\", \"data\": {\"resultType\": \"\
+    vector\", \"result\": result}}\n\n\ndef vector(items: list[dict[str, Any]], tenant_label:\
+    \ str, resource_label: str) -> dict[tuple[str, str], float]:\n    result: dict[tuple[str,\
+    \ str], float] = {}\n    for item in items:\n        labels = item.get(\"metric\"\
+    ) or {}\n        tenant, resource = str(labels.get(tenant_label) or \"\"), str(labels.get(resource_label)\
+    \ or \"\")\n        if not tenant or not resource:\n            continue\n   \
+    \     try:\n            value = float((item.get(\"value\") or [0, 0])[1])\n  \
+    \      except (TypeError, ValueError, IndexError):\n            continue\n   \
+    \     if math.isfinite(value) and value >= 0:\n            result[(tenant, resource)]\
+    \ = value\n    return result\n\n\ndef labeled_vector(items: list[dict[str, Any]],\
+    \ labels: list[str]) -> dict[tuple[str, ...], float]:\n    \"\"\"Return finite\
+    \ non-negative samples keyed by required Prometheus labels.\"\"\"\n    result:\
+    \ dict[tuple[str, ...], float] = {}\n    for item in items:\n        metric =\
+    \ item.get(\"metric\") or {}\n        key = tuple(str(metric.get(label) or \"\"\
+    ) for label in labels)\n        if any(not value for value in key):\n        \
+    \    continue\n        try:\n            value = float((item.get(\"value\") or\
+    \ [0, 0])[1])\n        except (TypeError, ValueError, IndexError):\n         \
+    \   continue\n        if math.isfinite(value) and value >= 0:\n            result[key]\
+    \ = value\n    return result\n\n\ndef set_metric(name: str, labels: dict[str,\
+    \ str], value: float) -> None:\n    key = (name, tuple(sorted((str(k), str(v))\
+    \ for k, v in labels.items())))\n    with LOCK:\n        METRICS[key] = float(value)\n\
+    \n\ndef add_metric(name: str, labels: dict[str, str], value: float) -> None:\n\
+    \    key = (name, tuple(sorted((str(k), str(v)) for k, v in labels.items())))\n\
+    \    with LOCK:\n        METRICS[key] = METRICS.get(key, 0.0) + float(value)\n\
+    \n\ndef event_id(parts: list[Any]) -> str:\n    raw = json.dumps(parts, sort_keys=True,\
+    \ separators=(\",\", \":\")).encode()\n    return \"ue_\" + hashlib.sha256(raw).hexdigest()[:32]\n\
+    \n\nOCCUPANCY_UNITS = {\n    f\"occupancy.tenant-{scope}-{resource}-{stat}\":\
+    \ unit\n    for scope, stat in ((\"namespace\", \"request\"), (\"claim\", \"request\"\
+    ), (\"workload\", \"used\"))\n    for resource, unit in ((\"cpu\", \"core-second\"\
+    ), (\"memory\", \"GiB-second\"))\n}\n\n\ndef occupancy_allowed(event: dict[str,\
+    \ Any], sink: dict[str, Any]) -> bool:\n    allowed = sink.get(\"allowedTenants\"\
+    )\n    quantity = event.get(\"quantity\")\n    return (\n        sink.get(\"enabled\"\
+    ) is True and bool(sink.get(\"url\"))\n        and isinstance(allowed, list) and\
+    \ event.get(\"tenantRef\") in allowed\n        and event.get(\"serviceClass\"\
+    ) == \"compute.workload.v1\"\n        and event.get(\"meter\") in OCCUPANCY_UNITS\n\
+    \        and event.get(\"unit\") == OCCUPANCY_UNITS[event[\"meter\"]]\n      \
+    \  and type(quantity) in (int, float) and math.isfinite(quantity) and quantity\
+    \ >= 0\n        and event.get(\"pricingApplied\") is False and event.get(\"accountingPosted\"\
+    ) is False\n        and not any(key in event for key in (\"cost\", \"currency\"\
+    , \"costAllocated\"))\n    )\n\n\nclass Outbox:\n    def __init__(self, path:\
+    \ Path):\n        path.parent.mkdir(parents=True, exist_ok=True)\n        self.path\
+    \ = path\n        with self.connect() as db:\n            db.execute(\"PRAGMA\
+    \ journal_mode=WAL\")\n            db.execute(\"CREATE TABLE IF NOT EXISTS events(event_id\
+    \ TEXT PRIMARY KEY,event_json TEXT NOT NULL,created_at INTEGER NOT NULL,delivered_at\
+    \ INTEGER,kind TEXT NOT NULL DEFAULT 'usage')\")\n            if \"kind\" not\
+    \ in {row[1] for row in db.execute(\"PRAGMA table_info(events)\")}:\n        \
+    \        db.execute(\"ALTER TABLE events ADD COLUMN kind TEXT NOT NULL DEFAULT\
+    \ 'usage'\")\n                for key,raw in db.execute(\"SELECT event_id,event_json\
+    \ FROM events\"):\n                    if json.loads(raw).get(\"kind\")==\"resource-quota-observation\"\
+    :\n                        db.execute(\"UPDATE events SET kind=? WHERE event_id=?\"\
+    ,(\"resource-quota-observation\",key))\n            db.execute(\"CREATE INDEX\
+    \ IF NOT EXISTS events_delivery_kind ON events(kind,delivered_at,created_at)\"\
+    )\n\n    def connect(self):\n        return sqlite3.connect(self.path)\n\n   \
+    \ def put(self, event: dict[str, Any]) -> None:\n        with self.connect() as\
+    \ db:\n            existing = db.execute(\"SELECT event_json FROM events WHERE\
+    \ event_id=?\", (event[\"eventId\"],)).fetchone()\n            if existing and\
+    \ json.loads(existing[0]) != event:\n                raise ValueError(\"usage\
+    \ event idempotency conflict\")\n            db.execute(\"INSERT OR IGNORE INTO\
+    \ events(event_id,event_json,created_at,delivered_at,kind) VALUES(?,?,?,NULL,?)\"\
+    , (event[\"eventId\"], json.dumps(event, sort_keys=True), int(time.time()),event.get(\"\
+    kind\",\"usage\")))\n\n    def pending(self, limit: int = 100, kind: str | None\
+    \ = None) -> list[tuple[str, dict[str, Any]]]:\n        with self.connect() as\
+    \ db:\n            rows = db.execute(\"SELECT event_id,event_json FROM events\
+    \ WHERE delivered_at IS NULL AND (? IS NULL OR kind=?) ORDER BY created_at,event_id\
+    \ LIMIT ?\", (kind,kind,limit)).fetchall()\n        return [(row[0], json.loads(row[1]))\
+    \ for row in rows]\n\n    def restart_start(self, now: int, interval: int) ->\
+    \ int:\n        # Both pending and acknowledged records establish a watermark.\
+    \ A long\n        # outage is not evidence of continuous consumption.\n      \
+    \  with self.connect() as db:\n            latest, = db.execute(\n           \
+    \     \"SELECT max(json_extract(event_json,'$.periodEnd')) FROM events \"\n  \
+    \              \"WHERE kind='usage' AND json_extract(event_json,'$.meter') LIKE\
+    \ 'occupancy.%'\"\n            ).fetchone()\n        if latest is None:\n    \
+    \        return now - interval\n        previous = int(datetime.fromisoformat(latest.replace(\"\
+    Z\", \"+00:00\")).timestamp())\n        return max(previous, now - interval)\n\
+    \n    def occupancy_rows(self, sink: dict[str, Any], limit: int) -> list[dict[str,\
+    \ Any]]:\n        # Previously queued records keep their original IDs. Never acknowledge\
+    \ a\n        # different tenant's events, or let them hide eligible rows behind\
+    \ them.\n        batch = []\n        with self.connect() as db:\n            for\
+    \ key, raw in db.execute(\n                \"SELECT event_id,event_json FROM events\
+    \ WHERE delivered_at IS NULL \"\n                \"AND kind='usage' ORDER BY created_at,event_id\"\
+    \n            ):\n                event = json.loads(raw)\n                if\
+    \ key == event.get(\"eventId\") and occupancy_allowed(event, sink):\n        \
+    \            batch.append(event)\n                    if len(batch) == limit:\n\
+    \                        break\n        return batch\n\n    def acknowledge_occupancy(self,\
+    \ ids: list[str]) -> None:\n        with self.connect() as db:\n            changed\
+    \ = db.execute(\n                \"UPDATE events SET delivered_at=? WHERE delivered_at\
+    \ IS NULL AND kind='usage' \"\n                f\"AND event_id IN ({','.join('?'\
+    \ for _ in ids)})\",\n                (int(time.time()), *ids),\n            ).rowcount\n\
+    \            if changed != len(ids):\n                raise RuntimeError(\"occupancy\
+    \ batch changed before acknowledgement\")\n\n    def delivered(self, event_id_value:\
+    \ str) -> None:\n        with self.connect() as db:\n            db.execute(\"\
+    UPDATE events SET delivered_at=? WHERE event_id=?\", (int(time.time()), event_id_value))\n\
+    \n    def prune(self, retention_days: int) -> None:\n        cutoff = int(time.time())\
+    \ - retention_days * 86400\n        with self.connect() as db:\n            db.execute(\"\
+    DELETE FROM events WHERE delivered_at IS NOT NULL AND delivered_at < ?\", (cutoff,))\n\
+    \n\ndef price(config: dict[str, Any], meter: dict[str, Any], quantity: float)\
+    \ -> tuple[float, bool, str]:\n    pricing = config.get(\"pricing\") or {}\n \
+    \   rate = meter.get(\"pricePerBillingUnit\")\n    unit_size = float(meter.get(\"\
+    billingUnitSize\", 1))\n    applied = bool(pricing.get(\"enabled\")) and rate\
+    \ is not None and unit_size > 0\n    return (quantity / unit_size * float(rate)\
+    \ if applied else 0.0, applied, str(pricing.get(\"currency\", \"CNY\")))\n\n\n\
+    def usage_event(tenant: str, resource: str, domain: str, meter: str, quantity:\
+    \ float, unit: str, start: int, end: int, dimensions: dict[str, Any], cost: float\
+    \ = 0, priced: bool = False, currency: str = \"CNY\", service_class: str | None\
+    \ = None) -> dict[str, Any]:\n    stable = [tenant, resource, domain, meter, start,\
+    \ end]\n    iso = lambda value: time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(value))\n\
+    \    event = {\n        \"eventId\": event_id(stable), \"tenantRef\": tenant,\
+    \ \"resourceRef\": resource,\n        \"serviceClass\": service_class or {\"compute\"\
+    : \"compute.workload.v1\", \"ceph\": \"storage.volume.v1\", \"pigsty\": \"database.postgresql.shared.v1\"\
+    , \"networks\": \"network.tenant.v1\"}[domain],\n        \"meter\": meter, \"\
+    quantity\": quantity, \"unit\": unit, \"periodStart\": iso(start), \"periodEnd\"\
+    : iso(end),\n        \"regionRef\": \"meter-source\", \"sourceOperationId\": \"\
+    birfucate:\" + event_id(stable)[3:], \"observedAt\": iso(end),\n        \"schemaVersion\"\
+    : \"usage.re8ch.com/v1\", \"dimensions\": dimensions,\n        \"pricingApplied\"\
+    : priced, \"accountingPosted\": False,\n    }\n    if priced:\n        event.update({\"\
+    cost\": cost, \"currency\": currency})\n    return event\n\n\ndef collect_node_cost_allocation(\n\
+    \    config: dict[str, Any], start: int, end: int, queue: Any,\n    tenant_resources:\
+    \ set[tuple[str, str, str]], tenant_costs: dict[tuple[str, str], float],\n) ->\
+    \ None:\n    \"\"\"Allocate contracted node cost from observed CPU/RAM capacity\
+    \ shares.\"\"\"\n    allocation = config.get(\"nodeCostAllocation\") or {}\n \
+    \   if not allocation.get(\"enabled\"):\n        return\n    prom = config[\"\
+    prometheus\"]\n    query_base_url = prom.get(\"queryBaseURL\") or prom[\"baseURL\"\
+    ]\n    timeout = int(prom[\"timeoutSeconds\"])\n    node_label = str(allocation.get(\"\
+    nodeLabel\", \"node\"))\n    tenant_label = str(allocation.get(\"tenantLabel\"\
+    , \"tenant\"))\n    currency_label = str(allocation.get(\"currencyLabel\", \"\
+    currency\"))\n    interval = max(1, end - start)\n    costs = labeled_vector(\n\
+    \        prometheus_query(query_base_url, allocation[\"hourlyCostQuery\"], timeout),\n\
+    \        [node_label, currency_label],\n    )\n    weights = labeled_vector(\n\
+    \        prometheus_query(query_base_url, allocation[\"weightQuery\"], timeout),\n\
+    \        [node_label, \"resource\"],\n    )\n    for resource in allocation.get(\"\
+    resources\", []):\n        resource_name = str(resource[\"name\"])\n        capacities\
+    \ = labeled_vector(\n            prometheus_query(query_base_url, resource[\"\
+    capacityQuery\"], timeout), [node_label]\n        )\n        usages = labeled_vector(\n\
+    \            prometheus_query(query_base_url, resource[\"usageQuery\"], timeout),\
+    \ [node_label, tenant_label]\n        )\n        for (node, currency), hourly_cost\
+    \ in costs.items():\n            capacity = capacities.get((node,), 0.0)\n   \
+    \         weight = weights.get((node, resource_name), 0.0)\n            if hourly_cost\
+    \ <= 0 or capacity <= 0 or weight <= 0:\n                continue\n          \
+    \  node_usages = {tenant: value for (usage_node, tenant), value in usages.items()\
+    \ if usage_node == node}\n            total_usage = sum(node_usages.values())\n\
+    \            # Capacity is the normal denominator. If telemetry briefly exceeds\n\
+    \            # allocatable capacity, normalize by observed total to ensure the\n\
+    \            # cost pool is never over-allocated.\n            denominator = max(capacity,\
+    \ total_usage)\n            pool_cost = hourly_cost * interval / 3600.0 * weight\n\
+    \            allocated_cost = 0.0\n            for tenant, usage in node_usages.items():\n\
+    \                cost = pool_cost * usage / denominator\n                allocated_cost\
+    \ += cost\n                labels = {\n                    \"tenant\": tenant,\
+    \ \"resource_ref\": node, \"domain\": \"compute\",\n                    \"resource_type\"\
+    : f\"node-{resource_name}-cost\", \"purpose\": \"actual-node-cost\",\n       \
+    \             \"meter\": f\"node-{resource_name}-cost-allocation\", \"unit\":\
+    \ resource[\"unit\"],\n                    \"currency\": currency, \"priced\"\
+    : \"true\", \"cost_basis\": \"contracted-node-cost\",\n                }\n   \
+    \             add_metric(\"birfucate_metered_cost_total\", labels, cost)\n   \
+    \             tenant_resources.add((tenant, node, f\"node-{resource_name}-cost\"\
+    ))\n                tenant_costs[(tenant, currency)] = tenant_costs.get((tenant,\
+    \ currency), 0.0) + cost\n                event = usage_event(\n             \
+    \       tenant, node, \"compute\", f\"cost.node-{resource_name}\", usage * interval,\n\
+    \                    resource[\"unit\"], start, end,\n                    {\"\
+    observed\": usage, \"capacity\": capacity, \"share\": usage / denominator,\n \
+    \                    \"allocationWeight\": weight, \"costBasis\": \"contracted-node-cost\"\
+    ,\n                     \"nodeHourlyCost\": hourly_cost, \"resourceType\": f\"\
+    node-{resource_name}-cost\",\n                     \"purpose\": \"actual-node-cost\"\
+    },\n                    service_class=\"compute.workload.v1\",\n             \
+    \   )\n                event.update({\"cost\": cost, \"currency\": currency, \"\
+    costAllocated\": True})\n                queue(event)\n            add_metric(\n\
+    \                \"birfucate_unallocated_cost_total\",\n                {\"node\"\
+    : node, \"resource\": resource_name, \"currency\": currency,\n               \
+    \  \"cost_basis\": \"contracted-node-cost\"},\n                max(0.0, pool_cost\
+    \ - allocated_cost),\n            )\n\n\ndef collect_resource_quotas(config: dict[str,\
+    \ Any], outbox: Outbox) -> None:\n    sink = config.get(\"resourceQuotaSink\"\
+    ) or {}\n    if not sink.get(\"enabled\"):\n        return\n    cluster_ref =\
+    \ str(sink.get(\"clusterRef\") or \"\")\n    if not re.fullmatch(r\"[a-z0-9][a-z0-9.-]{0,62}\"\
+    ,cluster_ref):\n        raise ValueError(\"ResourceQuota source requires an explicit\
+    \ clusterRef\")\n    namespace_label = str(sink.get(\"namespaceLabel\",\"namespace\"\
+    ))\n    prom = config[\"prometheus\"]\n    samples = prometheus_query(prom.get(\"\
+    queryBaseURL\") or prom[\"baseURL\"],\n        sink.get(\"query\", \"kube_resourcequota\"\
+    ), int(prom[\"timeoutSeconds\"]))\n    snapshots: dict[tuple[str, ...], dict[str,\
+    \ Any]] = {}\n    for sample in samples:\n        labels = sample.get(\"metric\"\
+    ) or {}\n        if \"cluster\" in labels and labels[\"cluster\"]!=cluster_ref:\n\
+    \            raise ValueError(\"ResourceQuota source cluster mismatch\")\n   \
+    \     key = tuple(str(labels.get(k) or \"\") for k in (namespace_label, \"resourcequota\"\
+    , \"resource\"))\n        if not all(key) or labels.get(\"type\") not in (\"hard\"\
+    , \"used\"):\n            continue\n        try:\n            with localcontext()\
+    \ as context:\n                context.prec = 40\n                raw = Decimal(str(sample[\"\
+    value\"][1]))\n                if not raw.is_finite() or raw < 0 or raw >= Decimal(\"\
+    1e21\") or raw != raw.quantize(Decimal(\"0.000000001\")):\n                  \
+    \  raise ValueError(\"unrepresentable ResourceQuota quantity\")\n        except\
+    \ (KeyError, IndexError, InvalidOperation) as error:\n            raise ValueError(\"\
+    invalid ResourceQuota sample\") from error\n        item = snapshots.setdefault(key,\
+    \ {})\n        value = format(raw, \"f\")\n        # Duplicate conflicting series\
+    \ must not silently choose an authority.\n        if labels[\"type\"] in item\
+    \ and item[labels[\"type\"]] != value:\n            raise ValueError(\"conflicting\
+    \ ResourceQuota series\")\n        item[labels[\"type\"]] = value\n        item[\"\
+    timestamp\"] = int(Decimal(str(sample[\"value\"][0])))\n    for (namespace, name,\
+    \ resource), values in snapshots.items():\n        if \"hard\" not in values or\
+    \ \"used\" not in values:\n            raise ValueError(\"incomplete ResourceQuota\
+    \ observation\")\n        unit = \"core\" if resource.endswith(\"cpu\") else \"\
+    byte\" if any(k in resource for k in (\"memory\", \"storage\")) else \"count\"\
+    \n        body = {\"resource\": \"k8s://\"+cluster_ref+\"/namespaces/\"+namespace+\"\
+    /resourcequotas/\"+name,\n            \"meter\": resource, \"unit\": unit, \"\
+    capacity\": values[\"hard\"], \"used\": values[\"used\"],\n            \"observed\"\
+    : datetime.fromtimestamp(values[\"timestamp\"],timezone.utc).isoformat()}\n  \
+    \      tenant = (sink.get(\"namespaceTenants\") or {}).get(namespace)\n      \
+    \  if tenant:\n            body[\"tenant\"] = tenant\n        digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(\"\
+    ,\", \":\")).encode()).hexdigest()\n        body.update(event_id=\"resource-quota:\"\
+    +digest,evidence=digest)\n        outbox.put({\"eventId\":body[\"event_id\"],\"\
+    kind\":\"resource-quota-observation\",\"body\":body})\n\n\ndef collect_once(config:\
+    \ dict[str, Any], outbox: Outbox, start: int, end: int) -> None:\n    try:\n \
+    \       collect_resource_quotas(config, outbox)\n    finally:\n        collect_meters(config,\
+    \ outbox, start, end)\n\n\ndef collect_meters(config: dict[str, Any], outbox:\
+    \ Outbox, start: int, end: int) -> None:\n    interval = max(1, end - start)\n\
+    \    sink = config.get(\"occupancySink\") or {}\n    def queue(event: dict[str,\
+    \ Any]) -> None:\n        if occupancy_allowed(event, sink):\n            outbox.put(event)\n\
+    \    prom = config[\"prometheus\"]\n    query_base_url = prom.get(\"queryBaseURL\"\
+    ) or prom[\"baseURL\"]\n    tenant_label = config[\"tenantLabels\"][\"tenant\"\
+    ]\n    resource_label = config[\"tenantLabels\"][\"resource\"]\n    tenant_resources:\
+    \ set[tuple[str, str, str]] = set()\n    tenant_costs: dict[tuple[str, str], float]\
+    \ = {}\n    set_metric(\"birfucate_dependency_up\", {\"dependency\": \"prometheus\"\
+    }, 1)\n    opencost = config.get(\"opencost\") or {}\n    if opencost.get(\"enabled\"\
+    ):\n        request = urllib.request.Request(opencost[\"baseURL\"].rstrip(\"/\"\
+    ) + opencost[\"allocationPath\"], headers={\"Accept\": \"application/json\"})\n\
+    \        try:\n            with urllib.request.urlopen(request, timeout=int(prom[\"\
+    timeoutSeconds\"])) as response:\n                set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"opencost\"}, 1 if response.status == 200 else 0)\n      \
+    \  except urllib.error.URLError:\n            set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"opencost\"}, 0)\n    try:\n        collect_node_cost_allocation(config,\
+    \ start, end, queue, tenant_resources, tenant_costs)\n        set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"node-cost-allocation\"}, 1)\n    except (KeyError, OSError,\
+    \ RuntimeError, urllib.error.URLError):\n        # Cost enrichment must not suppress\
+    \ raw occupancy and bifurcation facts\n        # while its upstream metrics are\
+    \ rolling out or temporarily unavailable.\n        set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"node-cost-allocation\"}, 0)\n    for meter in config[\"meters\"\
+    ].get(\"occupancy\", []):\n        values = vector(prometheus_query(query_base_url,\
+    \ meter[\"query\"], int(prom[\"timeoutSeconds\"])), meter.get(\"tenantLabel\"\
+    , tenant_label), meter.get(\"resourceLabel\", resource_label))\n        for (tenant,\
+    \ resource), gauge in values.items():\n            quantity = gauge * interval\n\
+    \            resource_type = str(meter.get(\"resourceType\", meter[\"domain\"\
+    ]))\n            purpose = str(meter.get(\"purpose\", meter[\"name\"]))\n    \
+    \        cost, priced, currency = price(config, meter, quantity)\n           \
+    \ labels = {\"tenant\": tenant, \"resource_ref\": resource, \"domain\": meter[\"\
+    domain\"], \"resource_type\": resource_type, \"purpose\": purpose, \"meter\":\
+    \ meter[\"name\"], \"unit\": meter[\"unit\"]}\n            set_metric(\"birfucate_occupancy_current\"\
+    , labels, gauge)\n            add_metric(\"birfucate_occupancy_units_total\",\
+    \ labels, quantity)\n            add_metric(\"birfucate_metered_cost_total\",\
+    \ {**labels, \"currency\": currency, \"priced\": str(priced).lower()}, cost)\n\
+    \            tenant_resources.add((tenant, resource, resource_type))\n       \
+    \     tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency),\
+    \ 0) + cost\n            queue(usage_event(tenant, resource, meter[\"domain\"\
+    ], \"occupancy.\" + meter[\"name\"], quantity, meter[\"unit\"], start, end, {\"\
+    gauge\": gauge, \"durationSeconds\": interval, \"resourceType\": resource_type,\
+    \ \"purpose\": purpose}, cost, priced, currency, meter.get(\"serviceClass\")))\n\
+    \    for meter in config[\"meters\"].get(\"usage\", []):\n        values = vector(prometheus_query(query_base_url,\
+    \ meter[\"query\"], int(prom[\"timeoutSeconds\"])), meter.get(\"tenantLabel\"\
+    , tenant_label), meter.get(\"resourceLabel\", resource_label))\n        for (tenant,\
+    \ resource), observed in values.items():\n            quantity = observed * interval\
+    \ if meter.get(\"valueKind\") == \"rate\" else observed\n            resource_type\
+    \ = str(meter.get(\"resourceType\", meter[\"domain\"]))\n            purpose =\
+    \ str(meter.get(\"purpose\", meter[\"name\"]))\n            if meter.get(\"costFromQuantity\"\
+    ):\n                priced = bool((config.get(\"pricing\") or {}).get(\"enabled\"\
+    ))\n                cost, currency = (quantity if priced else 0.0), str(meter.get(\"\
+    currency\", \"USD\"))\n            else:\n                cost, priced, currency\
+    \ = price(config, meter, quantity)\n            labels = {\"tenant\": tenant,\
+    \ \"resource_ref\": resource, \"domain\": meter[\"domain\"], \"resource_type\"\
+    : resource_type, \"purpose\": purpose, \"meter\": meter[\"name\"], \"unit\": meter[\"\
+    unit\"]}\n            add_metric(\"birfucate_usage_total\", labels, quantity)\n\
+    \            add_metric(\"birfucate_metered_cost_total\", {**labels, \"currency\"\
+    : currency, \"priced\": str(priced).lower()}, cost)\n            tenant_resources.add((tenant,\
+    \ resource, resource_type))\n            tenant_costs[(tenant, currency)] = tenant_costs.get((tenant,\
+    \ currency), 0) + cost\n            queue(usage_event(tenant, resource, meter[\"\
+    domain\"], \"usage.\" + meter[\"name\"], quantity, meter[\"unit\"], start, end,\
+    \ {\"resourceType\": resource_type, \"purpose\": purpose}, cost, priced, currency,\
+    \ meter.get(\"serviceClass\")))\n    for meter in config[\"meters\"].get(\"bifurcation\"\
+    , []):\n        counts = vector(prometheus_query(query_base_url, meter[\"countQuery\"\
+    ], int(prom[\"timeoutSeconds\"])), tenant_label, resource_label)\n        intensities\
+    \ = vector(prometheus_query(query_base_url, meter[\"intensityQuery\"], int(prom[\"\
+    timeoutSeconds\"])), tenant_label, resource_label)\n        fanouts = vector(prometheus_query(query_base_url,\
+    \ meter[\"fanoutQuery\"], int(prom[\"timeoutSeconds\"])), tenant_label, resource_label)\n\
+    \        for (tenant, resource), rate in counts.items():\n            occurrences\
+    \ = rate * interval\n            intensity = intensities.get((tenant, resource),\
+    \ 0.0)\n            fanout = max(1.0, fanouts.get((tenant, resource), 1.0))\n\
+    \            reference = max(float(meter.get(\"referenceIntensity\", 1)), 0.000001)\n\
+    \            strength = math.log2(1.0 + intensity / reference)\n            score\
+    \ = occurrences * strength * fanout\n            resource_type = str(meter.get(\"\
+    resourceType\", meter[\"domain\"]))\n            purpose = str(meter.get(\"purpose\"\
+    , meter[\"name\"]))\n            cost, priced, currency = price(config, meter,\
+    \ score)\n            labels = {\"tenant\": tenant, \"resource_ref\": resource,\
+    \ \"domain\": meter[\"domain\"], \"resource_type\": resource_type, \"purpose\"\
+    : purpose, \"meter\": meter[\"name\"]}\n            add_metric(\"birfucate_bifurcation_occurrences_total\"\
+    , {**labels, \"unit\": meter[\"occurrenceUnit\"]}, occurrences)\n            set_metric(\"\
+    birfucate_bifurcation_intensity\", {**labels, \"unit\": meter[\"intensityUnit\"\
+    ]}, intensity)\n            set_metric(\"birfucate_bifurcation_fanout\", labels,\
+    \ fanout)\n            add_metric(\"birfucate_bifurcation_score_total\", labels,\
+    \ score)\n            add_metric(\"birfucate_metered_cost_total\", {**labels,\
+    \ \"unit\": \"bifurcation-point\", \"currency\": currency, \"priced\": str(priced).lower()},\
+    \ cost)\n            tenant_resources.add((tenant, resource, resource_type))\n\
+    \            tenant_costs[(tenant, currency)] = tenant_costs.get((tenant, currency),\
+    \ 0) + cost\n            queue(usage_event(tenant, resource, meter[\"domain\"\
+    ], \"bifurcation.\" + meter[\"name\"], score, \"bifurcation-point\", start, end,\
+    \ {\"occurrences\": occurrences, \"occurrenceUnit\": meter[\"occurrenceUnit\"\
+    ], \"intensity\": intensity, \"intensityUnit\": meter[\"intensityUnit\"], \"referenceIntensity\"\
+    : reference, \"fanout\": fanout, \"strength\": strength, \"resourceType\": resource_type,\
+    \ \"purpose\": purpose}, cost, priced, currency))\n    counts: dict[tuple[str,\
+    \ str], int] = {}\n    for tenant, _resource, resource_type in tenant_resources:\n\
+    \        counts[(tenant, resource_type)] = counts.get((tenant, resource_type),\
+    \ 0) + 1\n    for (tenant, resource_type), count in counts.items():\n        set_metric(\"\
+    birfucate_tenant_resource_count\", {\"tenant\": tenant, \"resource_type\": resource_type},\
+    \ count)\n    for (tenant, currency), cost in tenant_costs.items():\n        add_metric(\"\
+    birfucate_tenant_cost_total\", {\"tenant\": tenant, \"currency\": currency}, cost)\n\
+    \n\ndef deliver_resource_observations(config: dict[str, Any], outbox: Outbox,\
+    \ headers: dict[str,str]) -> None:\n    sink = config.get(\"resourceQuotaSink\"\
+    ) or {}\n    if not sink.get(\"enabled\"):\n        return\n    for key,event\
+    \ in outbox.pending(limit=max(1,min(5000,int(sink.get(\"batchSize\",1000)))),kind=\"\
+    resource-quota-observation\"):\n        request=urllib.request.Request(sink[\"\
+    url\"],data=json.dumps(event[\"body\"]).encode(),headers=headers,method=\"POST\"\
+    )\n        try:\n            with urllib.request.urlopen(request,timeout=int(sink.get(\"\
+    timeoutSeconds\",10))) as response:\n                if not 200 <= response.status\
+    \ < 300:\n                    set_metric(\"birfucate_dependency_up\",{\"dependency\"\
+    :\"resource-quota-sink\"},0)\n                    return\n            outbox.delivered(key)\n\
+    \            set_metric(\"birfucate_dependency_up\",{\"dependency\":\"resource-quota-sink\"\
+    },1)\n        except urllib.error.URLError:\n            set_metric(\"birfucate_dependency_up\"\
+    ,{\"dependency\":\"resource-quota-sink\"},0)\n            return\n\n\ndef deliver_occupancy(sink:\
+    \ dict[str, Any], outbox: Outbox, headers: dict[str, str]) -> None:\n    size\
+    \ = max(1, min(100, int(sink.get(\"batchSize\", 100))))\n    batches = max(1,\
+    \ min(100, int(sink.get(\"maxBatchesPerCycle\", 100))))\n    events = outbox.occupancy_rows(sink,\
+    \ size * batches)\n    for start in range(0, len(events), size):\n        batch\
+    \ = events[start:start + size]\n        ids = [event[\"eventId\"] for event in\
+    \ batch]\n        request = urllib.request.Request(\n            sink[\"url\"\
+    ], data=json.dumps({\"events\": batch}, allow_nan=False).encode(),\n         \
+    \   headers=headers, method=\"POST\",\n        )\n        with urllib.request.urlopen(request,\
+    \ timeout=int(sink.get(\"timeoutSeconds\", 10))) as response:\n            if\
+    \ response.status != 201:\n                raise ValueError(\"unexpected occupancy\
+    \ status\")\n            receipt = json.loads(response.read(65537))\n        #\
+    \ Retry the same IDs on partial, duplicate, malformed or foreign receipts.\n \
+    \       accepted = receipt.get(\"accepted\") if isinstance(receipt, dict) else\
+    \ None\n        if (not isinstance(accepted, list) or not all(isinstance(key,\
+    \ str) for key in accepted)\n                or len(accepted) != len(ids) or set(accepted)\
+    \ != set(ids)):\n            raise ValueError(\"incomplete occupancy acknowledgement\"\
+    )\n        outbox.acknowledge_occupancy(ids)\n        set_metric(\"birfucate_dependency_up\"\
+    , {\"dependency\": \"occupancy-sink\"}, 1)\n\n\ndef deliver(config: dict[str,\
+    \ Any], outbox: Outbox) -> None:\n    sink = config.get(\"occupancySink\") or\
+    \ {}\n    if not sink.get(\"enabled\") and not (config.get(\"resourceQuotaSink\"\
+    ) or {}).get(\"enabled\"):\n        return\n    token = USAGE_TOKEN_PATH.read_text().strip()\n\
+    \    if not token:\n        raise RuntimeError(\"usage service account token is\
+    \ empty\")\n    headers = {\"Content-Type\": \"application/json\", \"Authorization\"\
+    : \"Bearer \" + token}\n    try:\n        deliver_resource_observations(config,\
+    \ outbox, headers)\n    except (OSError, HTTPException, ValueError, KeyError):\n\
+    \        set_metric(\"birfucate_dependency_up\", {\"dependency\": \"resource-quota-sink\"\
+    }, 0)\n    if sink.get(\"enabled\"):\n        try:\n            deliver_occupancy(sink,\
+    \ outbox, headers)\n        except (OSError, HTTPException, ValueError, KeyError):\n\
+    \            set_metric(\"birfucate_dependency_up\", {\"dependency\": \"occupancy-sink\"\
+    }, 0)\n\n\ndef scan_outbox(outbox: Outbox) -> None:\n    with outbox.connect()\
+    \ as db:\n        counts = dict(db.execute(\"SELECT kind,count(*) FROM events\
+    \ WHERE delivered_at IS NULL GROUP BY kind\"))\n    set_metric(\"birfucate_outbox_pending_events\"\
+    , {}, sum(counts.values()))\n    set_metric(\"bifurcate_occupancy_pending_events\"\
+    , {}, counts.get(\"usage\", 0))\n    set_metric(\"bifurcate_resource_quota_pending_events\"\
+    , {}, counts.get(\"resource-quota-observation\", 0))\n\n\ndef render_metrics(timestamp_ms:\
+    \ int | None = None) -> bytes:\n    suffix = f\" {timestamp_ms}\" if timestamp_ms\
+    \ is not None else \"\"\n    lines = [\"# HELP birfucate_up Whether the last collection\
+    \ completed.\", \"# TYPE birfucate_up gauge\", f\"birfucate_up {1 if READY else\
+    \ 0}{suffix}\", \"# HELP birfucate_last_success_unixtime Last successful collection\
+    \ time.\", \"# TYPE birfucate_last_success_unixtime gauge\", f\"birfucate_last_success_unixtime\
+    \ {LAST_SUCCESS}{suffix}\"]\n    with LOCK:\n        items = sorted(METRICS.items())\n\
+    \    for (name, labels), value in items:\n        encoded = \",\".join(f'{key}=\"\
+    {str(val).replace(chr(92), chr(92)+chr(92)).replace(chr(34), chr(92)+chr(34))}\"\
+    ' for key, val in labels)\n        lines.append(f\"{name}{{{encoded}}} {value}{suffix}\"\
+    )\n    return (\"\\n\".join(lines) + \"\\n\").encode()\n\n\ndef publish_metrics(config:\
+    \ dict[str, Any]) -> None:\n    prom = config[\"prometheus\"]\n    path = str(prom.get(\"\
+    writePath\") or \"\").strip()\n    if not path:\n        return\n    request =\
+    \ urllib.request.Request(prom[\"baseURL\"].rstrip(\"/\") + path, data=render_metrics(int(time.time()\
+    \ * 1000)), headers={\"Content-Type\": \"text/plain\"}, method=\"POST\")\n   \
+    \ with urllib.request.urlopen(request, timeout=int(prom[\"timeoutSeconds\"]))\
+    \ as response:\n        if not 200 <= response.status < 300:\n            raise\
+    \ RuntimeError(\"VictoriaMetrics import failed\")\n\n\ndef render_health_metrics()\
+    \ -> bytes:\n    \"\"\"Export only fixed, unlabeled gauges. The detailed registry\
+    \ contains tenant data.\"\"\"\n    with LOCK:\n        pending = METRICS.get((\"\
+    birfucate_outbox_pending_events\", ()), 0)\n        usage = METRICS.get((\"bifurcate_occupancy_pending_events\"\
+    , ()), 0)\n        quotas = METRICS.get((\"bifurcate_resource_quota_pending_events\"\
+    , ()), 0)\n    return (\n        \"# HELP bifurcate_collector_ready Whether the\
+    \ collector is ready.\\n\"\n        \"# TYPE bifurcate_collector_ready gauge\\\
+    n\"\n        f\"bifurcate_collector_ready {int(READY)}\\n\"\n        \"# HELP\
+    \ bifurcate_outbox_pending_events Pending events at the last outbox scan.\\n\"\
+    \n        \"# TYPE bifurcate_outbox_pending_events gauge\\n\"\n        f\"bifurcate_outbox_pending_events\
+    \ {pending}\\n\"\n        \"# TYPE bifurcate_occupancy_pending_events gauge\\\
+    n\"\n        f\"bifurcate_occupancy_pending_events {usage}\\n\"\n        \"# TYPE\
+    \ bifurcate_resource_quota_pending_events gauge\\n\"\n        f\"bifurcate_resource_quota_pending_events\
+    \ {quotas}\\n\"\n    ).encode()\n\n\nclass Handler(BaseHTTPRequestHandler):\n\
+    \    def do_GET(self) -> None:\n        parsed = urllib.parse.urlsplit(self.path)\n\
+    \        health_only = os.getenv(\"BIFURCATE_HEALTH_ONLY\", \"0\") == \"1\"\n\
+    \        if parsed.path == \"/metrics/health\":\n            body, status, content_type\
+    \ = render_health_metrics(), 200, \"text/plain; version=0.0.4\"\n        elif\
+    \ parsed.path == \"/metrics\" and not health_only:\n            body, status,\
+    \ content_type = render_metrics(), 200, \"text/plain; version=0.0.4\"\n      \
+    \  elif parsed.path == \"/healthz\":\n            body, status, content_type =\
+    \ b'{\"status\":\"ok\"}', 200, \"application/json\"\n        elif parsed.path\
+    \ == \"/readyz\":\n            body, status, content_type = (b'{\"status\":\"\
+    ready\"}', 200, \"application/json\") if READY else (b'{\"status\":\"not-ready\"\
+    }', 503, \"application/json\")\n        elif parsed.path == \"/api/v1/browser/query\"\
+    \ and not health_only:\n            params = urllib.parse.parse_qs(parsed.query)\n\
+    \            metric = (params.get(\"metric\") or [\"\"])[0]\n            try:\n\
+    \                body = json.dumps(browser_query(load_config(), metric), separators=(\"\
+    ,\", \":\")).encode()\n                status, content_type = 200, \"application/json\"\
+    \n            except PermissionError as exc:\n                body, status, content_type\
+    \ = json.dumps({\"status\": \"error\", \"error\": str(exc)}).encode(), 404, \"\
+    application/json\"\n            except ValueError as exc:\n                body,\
+    \ status, content_type = json.dumps({\"status\": \"error\", \"error\": str(exc)}).encode(),\
+    \ 400, \"application/json\"\n            except (OSError, RuntimeError, urllib.error.URLError)\
+    \ as exc:\n                body, status, content_type = json.dumps({\"status\"\
+    : \"error\", \"error\": str(exc)}).encode(), 502, \"application/json\"\n     \
+    \   else:\n            body, status, content_type = b'{\"error\":\"not_found\"\
+    }', 404, \"application/json\"\n        self.send_response(status); self.send_header(\"\
+    Content-Type\", content_type); self.send_header(\"Content-Length\", str(len(body)));\
+    \ self.end_headers(); self.wfile.write(body)\n\n    def log_message(self, fmt:\
+    \ str, *args: Any) -> None:\n        return\n\n\n# Ledger uses two different projected\
+    \ credentials. Neither token is configurable\n# via the customer-provided sink\
+    \ or Prometheus settings.\nLEDGER_MOUNT = Path(\"/var/run/secrets/re8ch-usage\"\
+    )\nLEDGER_CLASS = \"application.ledger.v1\"\nLEDGER_KIND = \"ledger-runtime\"\n\
+    LEDGER_API = \"tenancy.re8ch.com/v1alpha1\"\nLEDGER_HOST = \"nuclio-payment-registry-api.payments.svc.cluster.local\"\
+    \nLEDGER_PATH = \"/v1/internal/credits/usage-events\"\n\n\ndef ledger_targets(config):\n\
+    \    section = config.get(\"ledgerRuntime\")\n    if not isinstance(section, dict)\
+    \ or section.get(\"enabled\") is not True:\n        return []\n    buyers = section.get(\"\
+    buyers\")\n    if set(section) != {\"enabled\", \"buyers\"} or not isinstance(buyers,\
+    \ list) or not 1 <= len(buyers) <= 32:\n        raise ValueError(\"invalid Ledger\
+    \ buyer list\")\n    targets, names, uids = [], set(), set()\n    for row in buyers:\n\
+    \        if not isinstance(row, dict) or set(row) != {\"tenant\", \"namespace\"\
+    , \"name\", \"uid\"}:\n            raise ValueError(\"invalid Ledger target\"\
+    )\n        tenant, namespace, name, uid = (row[k] for k in (\"tenant\", \"namespace\"\
+    , \"name\", \"uid\"))\n        if (not all(isinstance(s, str) and re.fullmatch(r\"\
+    [a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\", s)\n                    for s in (tenant,\
+    \ namespace, name))\n                or not isinstance(uid, str) or not re.fullmatch(r\"\
+    [a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\", uid)\n                or (tenant,\
+    \ name) in names or uid in uids):\n            raise ValueError(\"invalid or duplicate\
+    \ Ledger buyer\")\n        names.add((tenant, name))\n        uids.add(uid)\n\
+    \        targets.append((tenant, namespace, name, uid))\n    return targets\n\n\
+    \ndef ledger_sample(target, item, now):\n    tenant, namespace, name, uid = target\n\
+    \    meta, spec, status = item[\"metadata\"], item[\"spec\"], item.get(\"status\"\
+    ) or {}\n    generation = meta.get(\"generation\")\n    access = status.get(\"\
+    access\") or {}\n    if (item.get(\"kind\") != \"TenantServiceInstance\" or item.get(\"\
+    apiVersion\") != LEDGER_API\n            or (meta.get(\"namespace\"), meta.get(\"\
+    name\"), meta.get(\"uid\")) != (namespace, name, uid)\n            or meta.get(\"\
+    deletionTimestamp\") or meta.get(\"labels\", {}).get(\"tenancy.re8ch.com/tenant\"\
+    ) != tenant\n            or spec.get(\"tenantRef\") != tenant or spec.get(\"serviceClass\"\
+    ) != LEDGER_CLASS\n            or spec.get(\"plan\") != \"managed-access\" or\
+    \ spec.get(\"parameters\") != {}\n            or spec.get(\"lifecycle\") != \"\
+    Requested\" or status.get(\"phase\") != \"Ready\"\n            or type(generation)\
+    \ is not int or generation < 1 or type(status.get(\"observedGeneration\")) is\
+    \ not int\n            or status[\"observedGeneration\"] != generation or access.get(\"\
+    authentication\") != \"oauth\"\n            or access.get(\"endpointRef\") !=\
+    \ \"https://cn.ledger.re8ch.com\"\n            or access.get(\"runtimeRef\") !=\
+    \ \"service://re8ch-ledger/ledger-api-gateway-local\"):\n        return None\n\
+    \    ready = [c for c in status.get(\"conditions\", []) if c.get(\"type\") ==\
+    \ \"Ready\"]\n    if len(ready) != 1 or ready[0].get(\"status\") != \"True\" or\
+    \ ready[0].get(\"reason\") != \"ExistingServiceEndpointReady\":\n        return\
+    \ None\n    stamp = datetime.strptime(ready[0][\"lastTransitionTime\"], \"%Y-%m-%dT%H:%M:%SZ\"\
+    ).replace(tzinfo=timezone.utc)\n    end = int(stamp.timestamp())\n    return (generation,\
+    \ end) if 0 <= now - end <= 45 else None\n\n\ndef ledger_event(target, start,\
+    \ end):\n    tenant, namespace, name, uid = target\n    event = usage_event(tenant,\
+    \ f\"service://{tenant}/{name}\", \"application\", \"usage.instance_runtime\"\
+    ,\n                        end-start, \"second\", start, end,\n              \
+    \          {\"resourceType\": \"service-instance\", \"purpose\": \"instance-runtime\"\
+    ,\n                         \"billingEligible\": True, \"namespace\": namespace,\
+    \ \"instanceUID\": uid},\n                        service_class=LEDGER_CLASS)\n\
+    \    key = event_id([LEDGER_CLASS, tenant, namespace, name, uid, start, end])\n\
+    \    event.update(eventId=key, sourceOperationId=\"birfucate:\" + key[3:])\n \
+    \   return {\"eventId\": key, \"kind\": LEDGER_KIND, \"start\": start, \"end\"\
+    : end, \"event\": event}\n\n\nclass LedgerWindow:\n    def __init__(self, target,\
+    \ box):\n        self.target, self.box = target, box\n        self.previous =\
+    \ None\n        with box.connect() as db:\n            db.execute(\"CREATE TABLE\
+    \ IF NOT EXISTS watermark(uid TEXT PRIMARY KEY, end INTEGER NOT NULL)\")\n\n \
+    \   def observe(self, item, now):\n        previous, self.previous = self.previous,\
+    \ None\n        sample = ledger_sample(self.target, item, now)\n        if not\
+    \ sample:\n            return\n        generation, end = sample\n        if previous\
+    \ and previous[0] == generation and 0 < end - previous[1] <= 45:\n           \
+    \ start = previous[1]\n            record = ledger_event(self.target, start, end)\n\
+    \            uid = self.target[3]\n            with self.box.connect() as db:\n\
+    \                db.execute(\"BEGIN IMMEDIATE\")\n                saved = db.execute(\"\
+    SELECT end FROM watermark WHERE uid=?\", (uid,)).fetchone()\n                if\
+    \ not saved or start >= saved[0]:\n                    db.execute(\"INSERT INTO\
+    \ events(event_id,event_json,created_at,kind) VALUES(?,?,?,?)\",\n           \
+    \                    (record[\"eventId\"], json.dumps(record, sort_keys=True),\
+    \ now, LEDGER_KIND))\n                    db.execute(\"INSERT OR REPLACE INTO\
+    \ watermark VALUES(?,?)\", (uid, end))\n        self.previous = sample\n\n\ndef\
+    \ ledger_token(filename):\n    token = (LEDGER_MOUNT / filename).read_text().strip()\n\
+    \    if not token:\n        raise ValueError(\"missing Ledger projection\")\n\
+    \    return \"Bearer \" + token\n\n\ndef ledger_watch(target, box):\n    # Start\
+    \ with a named GET for the watch cursor only. No time before the\n    # first\
+    \ fresh MODIFIED heartbeat is charged, including reconnect gaps.\n    _, namespace,\
+    \ name, _ = target\n    path = f\"/apis/{LEDGER_API}/namespaces/{namespace}/tenantserviceinstances\"\
+    \n    ctx = ssl.create_default_context(cafile=str(LEDGER_MOUNT / \"ca.crt\"))\n\
+    \    window = LedgerWindow(target, box)\n    cursor = None\n    while True:\n\
+    \        conn = HTTPSConnection(\"kubernetes.default.svc\", timeout=60, context=ctx)\n\
+    \        try:\n            headers = {\"Authorization\": ledger_token(\"kube-token\"\
+    ), \"Accept\": \"application/json\"}\n            if not cursor:\n           \
+    \     conn.request(\"GET\", path + \"/\" + name, headers=headers)\n          \
+    \      response = conn.getresponse()\n                if response.status != 200:\n\
+    \                    raise ValueError(\"Ledger GET failed\")\n               \
+    \ cursor = json.loads(response.read(262145))[\"metadata\"][\"resourceVersion\"\
+    ]\n            if not isinstance(cursor, str) or not cursor:\n               \
+    \ raise ValueError(\"missing Ledger cursor\")\n            query = urllib.parse.urlencode({\"\
+    watch\": \"true\", \"timeoutSeconds\": 300,\n                                \
+    \            \"fieldSelector\": \"metadata.name=\" + name,\n                 \
+    \                           \"resourceVersion\": cursor})\n            conn.request(\"\
+    GET\", path + \"?\" + query, headers=headers)\n            response = conn.getresponse()\n\
+    \            if response.status != 200:\n                raise ValueError(\"Ledger\
+    \ watch unavailable\")\n            opened = time.monotonic()\n            while\
+    \ line := response.readline(262145):\n                if len(line) > 262144:\n\
+    \                    raise ValueError(\"oversized Ledger observation\")\n    \
+    \            change = json.loads(line)\n                if change[\"type\"] !=\
+    \ \"MODIFIED\":\n                    raise ValueError(\"Ledger watch interrupted\"\
+    )\n                item = change[\"object\"]\n                cursor = item[\"\
+    metadata\"][\"resourceVersion\"]\n                window.observe(item, int(time.time()))\n\
+    \            # A full watch timeout can resume at its last observed version.\n\
+    \            # Early disconnects require a new GET and a fresh baseline.\n   \
+    \         if time.monotonic() - opened < 299:\n                raise ValueError(\"\
+    short Ledger watch\")\n        finally:\n            conn.close()\n        time.sleep(1)\n\
+    \n\ndef ledger_deliver(target, box):\n    for key, record in box.pending(limit=25,\
+    \ kind=LEDGER_KIND):\n        start, end = record[\"start\"], record[\"end\"]\n\
+    \        if (type(start) is not int or type(end) is not int or not 0 < end-start\
+    \ <= 45\n                or record != ledger_event(target, start, end) or record[\"\
+    eventId\"] != key):\n            raise ValueError(\"unexpected Ledger envelope\"\
+    )\n        body = {\"event\": record[\"event\"], \"service_ref\": \"platform/\"\
+    \ + LEDGER_CLASS,\n                \"meter_code\": \"instance_runtime\"}\n   \
+    \     headers = {\"Authorization\": ledger_token(\"token\"), \"Content-Type\"\
+    : \"application/json\",\n                   \"Idempotency-Key\": key}\n      \
+    \  # Internal service only. No proxy, redirect, configurable URL or shared sink.\n\
+    \        conn = HTTPConnection(LEDGER_HOST, 8080, timeout=5)\n        try:\n \
+    \           conn.request(\"POST\", LEDGER_PATH, json.dumps(body).encode(), headers)\n\
+    \            response = conn.getresponse()\n            if response.status !=\
+    \ 202 or json.loads(response.read(65536)).get(\"event_id\") != key:\n        \
+    \        raise ValueError(\"unconfirmed Ledger usage\")\n            box.delivered(key)\n\
+    \        finally:\n            conn.close()\n    box.prune(30)\n\n\ndef ledger_worker(target,\
+    \ path, operation):\n    while True:\n        try:\n            operation(target,\
+    \ Outbox(path))\n        except Exception:\n            # Never log bearer material,\
+    \ tenant names or provider responses.\n            add_metric(\"birfucate_sink_failures_total\"\
+    , {\"sink\": operation.__name__}, 1)\n        time.sleep(10)\n\n\ndef start_ledger(config,\
+    \ outbox):\n    try:\n        targets = ledger_targets(config)\n    except ValueError:\n\
+    \        print('{\"level\":\"error\",\"event\":\"invalid_ledger_targets\"}', flush=True)\n\
+    \        return\n    for target in targets:\n        path = outbox.path.with_name(\"\
+    ledger-\" + target[3] + \".db\")\n        for operation in (ledger_watch, ledger_deliver):\n\
+    \            threading.Thread(target=ledger_worker, args=(target, path, operation),\
+    \ daemon=True).start()\n\n\ndef loop(config: dict[str, Any], outbox: Outbox) ->\
+    \ None:\n    global READY, LAST_SUCCESS\n    interval = max(10, int(config.get(\"\
+    collectionIntervalSeconds\", 60)))\n    start = outbox.restart_start(int(time.time()),\
+    \ interval)\n    while True:\n        end = int(time.time())\n        if end <=\
+    \ start:\n            time.sleep(interval)\n            continue\n        try:\n\
+    \            try:\n                collect_once(config, outbox, start, end)\n\
+    \                READY, LAST_SUCCESS = True, time.time()\n            finally:\n\
+    \                # Pending events must still drain when a fresh scrape fails.\n\
+    \                deliver(config, outbox)\n                scan_outbox(outbox)\n\
+    \            publish_metrics(config)\n            outbox.prune(int(config.get(\"\
+    outbox\", {}).get(\"retentionDays\", 30)))\n        except Exception as exc:\n\
+    \            READY = False\n            print(json.dumps({\"level\": \"error\"\
+    , \"event\": \"collection_failed\", \"error\": str(exc)}), flush=True)\n     \
+    \   start = end\n        time.sleep(interval)\n\n\ndef main() -> None:\n    import\
+    \ argparse\n    parser = argparse.ArgumentParser(description=\"Collect Prometheus\
+    \ usage with a durable outbox.\")\n    parser.add_argument(\"--config\", type=Path,\
+    \ default=CONFIG_PATH)\n    parser.add_argument(\"--outbox\", type=Path, default=OUTBOX_PATH)\n\
+    \    args = parser.parse_args()\n    config, outbox = json.loads(args.config.read_text()),\
+    \ Outbox(args.outbox)\n    start_ledger(config, outbox)\n    threading.Thread(target=loop,\
+    \ args=(config, outbox), daemon=True).start()\n    ThreadingHTTPServer((\"0.0.0.0\"\
+    , 9791), Handler).serve_forever()\n\n\nif __name__ == \"__main__\":\n    main()\n"
+  config.json: "{\n  \"browserAPI\": {\n    \"enabled\": false,\n    \"lookbackSeconds\"\
+    : 600\n  },\n  \"collectionIntervalSeconds\": 60,\n  \"lookbackSeconds\": 300,\n\
+    \  \"meters\": {\n    \"bifurcation\": [\n      {\n        \"billingUnitSize\"\
+    : 1000000,\n        \"countQuery\": \"sum by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\\\
+    \"\\\"}[5m]) + rate(ceph_pool_wr{tenant!=\\\"\\\"}[5m]))\",\n        \"domain\"\
+    : \"ceph\",\n        \"fanoutQuery\": \"count by (tenant, resource_ref) (ceph_client_metadata{tenant!=\\\
+    \"\\\"})\",\n        \"intensityQuery\": \"sum by (tenant, resource_ref) (rate(ceph_pool_rd_bytes{tenant!=\\\
+    \"\\\"}[5m]) + rate(ceph_pool_wr_bytes{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
+    \ by (tenant, resource_ref) (rate(ceph_pool_rd{tenant!=\\\"\\\"}[5m]) + rate(ceph_pool_wr{tenant!=\\\
+    \"\\\"}[5m])), 0.000001)\",\n        \"intensityUnit\": \"byte-per-operation\"\
+    ,\n        \"name\": \"ceph-client-io\",\n        \"occurrenceUnit\": \"operation\"\
+    ,\n        \"pricePerBillingUnit\": 0.01,\n        \"purpose\": \"data-access\"\
+    ,\n        \"referenceIntensity\": 4096,\n        \"resourceType\": \"storage-io\"\
+    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
+    : \"sum by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\\\
+    \"\\\"}[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\\\"\\\"}[5m]))\",\n\
+    \        \"domain\": \"pigsty\",\n        \"fanoutQuery\": \"count by (tenant,\
+    \ resource_ref) (pg_stat_activity_count{tenant!=\\\"\\\",state=\\\"active\\\"\
+    })\",\n        \"intensityQuery\": \"sum by (tenant, resource_ref) (rate(pg_stat_database_tup_fetched{tenant!=\\\
+    \"\\\"}[5m]) + rate(pg_stat_database_tup_inserted{tenant!=\\\"\\\"}[5m]) + rate(pg_stat_database_tup_updated{tenant!=\\\
+    \"\\\"}[5m]) + rate(pg_stat_database_tup_deleted{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
+    \ by (tenant, resource_ref) (rate(pg_stat_database_xact_commit{tenant!=\\\"\\\"\
+    }[5m]) + rate(pg_stat_database_xact_rollback{tenant!=\\\"\\\"}[5m])), 0.000001)\"\
+    ,\n        \"intensityUnit\": \"tuple-per-transaction\",\n        \"name\": \"\
+    pigsty-transactions\",\n        \"occurrenceUnit\": \"transaction\",\n       \
+    \ \"pricePerBillingUnit\": 0.02,\n        \"purpose\": \"transactional-workload\"\
+    ,\n        \"referenceIntensity\": 1,\n        \"resourceType\": \"database-transaction\"\
+    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
+    : \"sum by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\\\
+    \"\\\"}[5m]))\",\n        \"domain\": \"networks\",\n        \"fanoutQuery\":\
+    \ \"count by (tenant, resource_ref) (hubble_flows_processed_total{tenant!=\\\"\
+    \\\",destination!=\\\"\\\"})\",\n        \"intensityQuery\": \"sum by (tenant,\
+    \ resource_ref) (rate(hubble_flow_bytes_total{tenant!=\\\"\\\"}[5m])) / clamp_min(sum\
+    \ by (tenant, resource_ref) (rate(hubble_flows_processed_total{tenant!=\\\"\\\"\
+    }[5m])), 0.000001)\",\n        \"intensityUnit\": \"byte-per-flow\",\n       \
+    \ \"name\": \"hubble-network-flows\",\n        \"occurrenceUnit\": \"flow\",\n\
+    \        \"pricePerBillingUnit\": 0.005,\n        \"purpose\": \"service-connectivity\"\
+    ,\n        \"referenceIntensity\": 1500,\n        \"resourceType\": \"network-flow\"\
+    \n      },\n      {\n        \"billingUnitSize\": 1000000,\n        \"countQuery\"\
+    : \"sum by (tenant, resource_ref) (rate(hyperglass_route_change_total{tenant!=\\\
+    \"\\\"}[5m]))\",\n        \"domain\": \"networks\",\n        \"fanoutQuery\":\
+    \ \"count by (tenant, resource_ref) (hyperglass_route_path_info{tenant!=\\\"\\\
+    \"})\",\n        \"intensityQuery\": \"avg by (tenant, resource_ref) (hyperglass_route_path_count{tenant!=\\\
+    \"\\\"})\",\n        \"intensityUnit\": \"path-per-change\",\n        \"name\"\
+    : \"hyperglass-route-branches\",\n        \"occurrenceUnit\": \"route-change\"\
+    ,\n        \"pricePerBillingUnit\": 0.005,\n        \"purpose\": \"public-routing\"\
+    ,\n        \"referenceIntensity\": 1,\n        \"resourceType\": \"route-branch\"\
+    \n      }\n    ],\n    \"occupancy\": [\n      {\n        \"domain\": \"compute\"\
+    ,\n        \"name\": \"tenant-namespace-cpu-request\",\n        \"purpose\": \"\
+    workload-runtime\",\n        \"query\": \"label_replace((sum by (exported_namespace)\
+    \ (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
+    \"cpu\\\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
+    \"true\\\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant)\
+    \ max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"})), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \")\",\n        \"resourceLabel\": \"namespace\",\n        \"resourceType\": \"\
+    namespace-cpu\",\n        \"serviceClass\": \"compute.workload.v1\",\n       \
+    \ \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\",\n        \"unit\": \"core-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"domain\": \"\
+    compute\",\n        \"name\": \"tenant-namespace-memory-request\",\n        \"\
+    purpose\": \"workload-runtime\",\n        \"query\": \"label_replace((sum by (exported_namespace)\
+    \ (max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
+    \"memory\\\"}) unless on (exported_namespace, exported_pod) kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
+    \"true\\\"}) * on (exported_namespace) group_left(label_tenancy_re8ch_com_tenant)\
+    \ max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"})), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \") / 1073741824\",\n        \"resourceLabel\": \"namespace\",\n        \"resourceType\"\
+    : \"namespace-memory\",\n        \"serviceClass\": \"compute.workload.v1\",\n\
+    \        \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\",\n        \"unit\"\
+    : \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n     \
+    \   \"billingUnitSize\": 3600,\n        \"domain\": \"sandbox\",\n        \"name\"\
+    : \"sandbox-cpu-request\",\n        \"pricePerBillingUnit\": 0.08,\n        \"\
+    purpose\": \"agent-execution\",\n        \"query\": \"sum by (label_re8ch_com_tenant,\
+    \ label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\\\
+    \"cpu\\\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)\
+    \ kube_pod_labels{label_opensandbox_re8ch_com_workload=\\\"true\\\",label_re8ch_com_tenant!=\\\
+    \"\\\"})\",\n        \"resourceLabel\": \"label_birfucate_re8ch_com_resource\"\
+    ,\n        \"resourceType\": \"sandbox-cpu\",\n        \"serviceClass\": \"sandbox.runtime.v1\"\
+    ,\n        \"tenantLabel\": \"label_re8ch_com_tenant\",\n        \"unit\": \"\
+    core-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"\
+    billingUnitSize\": 3600,\n        \"domain\": \"sandbox\",\n        \"name\":\
+    \ \"sandbox-memory-request\",\n        \"pricePerBillingUnit\": 0.03,\n      \
+    \  \"purpose\": \"agent-execution\",\n        \"query\": \"sum by (label_re8ch_com_tenant,\
+    \ label_birfucate_re8ch_com_resource) (kube_pod_container_resource_requests{resource=\\\
+    \"memory\\\"} * on (namespace, pod) group_left(label_re8ch_com_tenant, label_birfucate_re8ch_com_resource)\
+    \ kube_pod_labels{label_opensandbox_re8ch_com_workload=\\\"true\\\",label_re8ch_com_tenant!=\\\
+    \"\\\"}) / 1073741824\",\n        \"resourceLabel\": \"label_birfucate_re8ch_com_resource\"\
+    ,\n        \"resourceType\": \"sandbox-memory\",\n        \"serviceClass\": \"\
+    sandbox.runtime.v1\",\n        \"tenantLabel\": \"label_re8ch_com_tenant\",\n\
+    \        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n\
+    \      {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"compute\"\
+    ,\n        \"name\": \"tenant-claim-cpu-request\",\n        \"pricePerBillingUnit\"\
+    : 0.2,\n        \"purpose\": \"workload-runtime\",\n        \"query\": \"sum by\
+    \ (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,\
+    \ exported_container) (kube_pod_container_resource_requests{resource=\\\"cpu\\\
+    \"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)\
+    \ max by (exported_namespace, exported_pod, label_tenant, label_resource_ref)\
+    \ (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"true\\\"}))\",\n    \
+    \    \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\": \"\
+    cpu\",\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\": \"core-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"billingUnitSize\"\
+    : 3600,\n        \"domain\": \"compute\",\n        \"name\": \"tenant-claim-memory-request\"\
+    ,\n        \"pricePerBillingUnit\": 0.03,\n        \"purpose\": \"workload-runtime\"\
+    ,\n        \"query\": \"sum by (label_tenant, label_resource_ref) (max by (exported_namespace,\
+    \ exported_pod, exported_container) (kube_pod_container_resource_requests{resource=\\\
+    \"memory\\\"}) * on (exported_namespace, exported_pod) group_left(label_tenant,\
+    \ label_resource_ref) max by (exported_namespace, exported_pod, label_tenant,\
+    \ label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"\
+    true\\\"})) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\"\
+    ,\n        \"resourceType\": \"memory\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"domain\": \"compute\",\n        \"name\": \"tenant-workload-cpu-used\"\
+    ,\n        \"purpose\": \"workload-runtime\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) (rate(container_cpu_usage_seconds_total{container!=\\\"\\\
+    \",image!=\\\"\\\"}[5m]) * on (namespace, pod) group_left(label_tenant, label_resource_ref)\
+    \ label_replace(label_replace(max by (exported_namespace, exported_pod, label_tenant,\
+    \ label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"\
+    true\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \"), \\\"pod\\\", \\\"$1\\\", \\\"exported_pod\\\", \\\"(.+)\\\"))\",\n      \
+    \  \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\": \"cpu-used\"\
+    ,\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\": \"core-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"domain\": \"\
+    compute\",\n        \"name\": \"tenant-workload-memory-used\",\n        \"purpose\"\
+    : \"workload-runtime\",\n        \"query\": \"sum by (label_tenant, label_resource_ref)\
+    \ (container_memory_working_set_bytes{container!=\\\"\\\",image!=\\\"\\\"} * on\
+    \ (namespace, pod) group_left(label_tenant, label_resource_ref) label_replace(label_replace(max\
+    \ by (exported_namespace, exported_pod, label_tenant, label_resource_ref) (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\
+    \"true\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"\
+    (.+)\\\"), \\\"pod\\\", \\\"$1\\\", \\\"exported_pod\\\", \\\"(.+)\\\")) / 1073741824\"\
+    ,\n        \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\"\
+    : \"memory-used\",\n        \"tenantLabel\": \"label_tenant\",\n        \"unit\"\
+    : \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n      {\n     \
+    \   \"billingUnitSize\": 3600,\n        \"domain\": \"compute\",\n        \"name\"\
+    : \"tenant-claim-ephemeral-storage-request\",\n        \"pricePerBillingUnit\"\
+    : 0.005,\n        \"purpose\": \"workload-scratch\",\n        \"query\": \"sum\
+    \ by (label_tenant, label_resource_ref) (max by (exported_namespace, exported_pod,\
+    \ exported_container) (kube_pod_container_resource_requests{resource=\\\"ephemeral_storage\\\
+    \"}) * on (exported_namespace, exported_pod) group_left(label_tenant, label_resource_ref)\
+    \ max by (exported_namespace, exported_pod, label_tenant, label_resource_ref)\
+    \ (kube_pod_labels{label_birfucate_re8ch_com_metered=\\\"true\\\"})) / 1073741824\"\
+    ,\n        \"resourceLabel\": \"label_resource_ref\",\n        \"resourceType\"\
+    : \"ephemeral-storage\",\n        \"tenantLabel\": \"label_tenant\",\n       \
+    \ \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n      },\n    \
+    \  {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"ceph\",\n    \
+    \    \"name\": \"ceph-volume-capacity\",\n        \"pricePerBillingUnit\": 0.002,\n\
+    \        \"purpose\": \"persistent-data\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) ((kube_persistentvolumeclaim_resource_requests_storage_bytes\
+    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
+    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
+    \"}) * on (namespace, persistentvolumeclaim) group_left() (kube_persistentvolumeclaim_status_phase{phase=\\\
+    \"Bound\\\"} == 1)) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\"\
+    ,\n        \"resourceType\": \"block-storage\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"domain\": \"ceph\",\n        \"name\": \"ceph-volume-requested\"\
+    ,\n        \"purpose\": \"requested-capacity\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) (kube_persistentvolumeclaim_resource_requests_storage_bytes\
+    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
+    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
+    \"}) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\",\n   \
+    \     \"resourceType\": \"storage-request\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"domain\": \"ceph\",\n        \"name\": \"ceph-volume-used\"\
+    ,\n        \"purpose\": \"occupied-capacity\",\n        \"query\": \"sum by (label_tenant,\
+    \ label_resource_ref) (max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)\
+    \ * on (namespace, persistentvolumeclaim) group_left(label_tenant, label_resource_ref)\
+    \ kube_persistentvolumeclaim_labels{label_birfucate_re8ch_com_metered=\\\"true\\\
+    \"}) / 1073741824\",\n        \"resourceLabel\": \"label_resource_ref\",\n   \
+    \     \"resourceType\": \"storage-used\",\n        \"tenantLabel\": \"label_tenant\"\
+    ,\n        \"unit\": \"GiB-second\",\n        \"valueKind\": \"gauge\"\n     \
+    \ },\n      {\n        \"billingUnitSize\": 3600,\n        \"domain\": \"pigsty\"\
+    ,\n        \"name\": \"pigsty-database-storage\",\n        \"pricePerBillingUnit\"\
+    : 0.003,\n        \"purpose\": \"transactional-data\",\n        \"query\": \"\
+    sum by (tenant, resource_ref) (pg_database_size_bytes{tenant!=\\\"\\\"}) / 1073741824\"\
+    ,\n        \"resourceType\": \"database-storage\",\n        \"unit\": \"GiB-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      },\n      {\n        \"billingUnitSize\"\
+    : 3600,\n        \"domain\": \"networks\",\n        \"name\": \"network-public-ip\"\
+    ,\n        \"pricePerBillingUnit\": 0.01,\n        \"purpose\": \"public-ingress\"\
+    ,\n        \"query\": \"sum by (tenant, resource_ref) (public_edge_service_info{tenant!=\\\
+    \"\\\"})\",\n        \"resourceType\": \"public-ip\",\n        \"unit\": \"IP-second\"\
+    ,\n        \"valueKind\": \"gauge\"\n      }\n    ],\n    \"usage\": [\n     \
+    \ {\n        \"costFromQuantity\": true,\n        \"currency\": \"USD\",\n   \
+    \     \"domain\": \"ai-gateway\",\n        \"name\": \"ai-gateway-provider-spend\"\
+    ,\n        \"purpose\": \"model-inference\",\n        \"query\": \"sum by (team_alias,\
+    \ requested_model) (rate(litellm_spend_metric_total{team_alias!=\\\"\\\"}[5m]))\"\
+    ,\n        \"resourceLabel\": \"requested_model\",\n        \"resourceType\":\
+    \ \"model-spend\",\n        \"serviceClass\": \"ai.model-gateway.v1\",\n     \
+    \   \"tenantLabel\": \"team_alias\",\n        \"unit\": \"USD\",\n        \"valueKind\"\
+    : \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\",\n        \"\
+    name\": \"ai-gateway-input-tokens\",\n        \"purpose\": \"model-inference\"\
+    ,\n        \"query\": \"sum by (team_alias, requested_model) (rate(litellm_input_tokens_metric_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"requested_model\",\n        \"\
+    resourceType\": \"model-token\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"token\",\n  \
+    \      \"valueKind\": \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\"\
+    ,\n        \"name\": \"ai-gateway-output-tokens\",\n        \"purpose\": \"model-inference\"\
+    ,\n        \"query\": \"sum by (team_alias, requested_model) (rate(litellm_output_tokens_metric_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"requested_model\",\n        \"\
+    resourceType\": \"model-token\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"token\",\n  \
+    \      \"valueKind\": \"rate\"\n      },\n      {\n        \"costFromQuantity\"\
+    : true,\n        \"currency\": \"USD\",\n        \"domain\": \"ai-gateway\",\n\
+    \        \"name\": \"ai-gateway-tool-spend\",\n        \"purpose\": \"tenant-tool-call\"\
+    ,\n        \"query\": \"sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_call_spend_metric_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"mcp_server_name\",\n        \"\
+    resourceType\": \"tool-spend\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"USD\",\n    \
+    \    \"valueKind\": \"rate\"\n      },\n      {\n        \"domain\": \"ai-gateway\"\
+    ,\n        \"name\": \"ai-gateway-tool-calls\",\n        \"purpose\": \"tenant-tool-call\"\
+    ,\n        \"query\": \"sum by (team_alias, mcp_server_name) (rate(litellm_mcp_tool_calls_total{team_alias!=\\\
+    \"\\\"}[5m]))\",\n        \"resourceLabel\": \"mcp_server_name\",\n        \"\
+    resourceType\": \"tool-call\",\n        \"serviceClass\": \"ai.model-gateway.v1\"\
+    ,\n        \"tenantLabel\": \"team_alias\",\n        \"unit\": \"call\",\n   \
+    \     \"valueKind\": \"rate\"\n      }\n    ]\n  },\n  \"nodeCostAllocation\"\
+    : {\n    \"currencyLabel\": \"currency\",\n    \"enabled\": true,\n    \"hourlyCostQuery\"\
+    : \"re8ch_node_hourly_cost{status=\\\"confirmed\\\"}\",\n    \"nodeLabel\": \"\
+    node\",\n    \"resources\": [\n      {\n        \"capacityQuery\": \"max by (node)\
+    \ (kube_node_status_allocatable{resource=\\\"cpu\\\",unit=\\\"core\\\"})\",\n\
+    \        \"name\": \"cpu\",\n        \"unit\": \"core-second\",\n        \"usageQuery\"\
+    : \"sum by (node, label_tenancy_re8ch_com_tenant) (rate(container_cpu_usage_seconds_total{container!=\\\
+    \"\\\",image!=\\\"\\\"}[5m]) * on (namespace) group_left(label_tenancy_re8ch_com_tenant)\
+    \ label_replace(max by (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \"))\"\n      },\n      {\n        \"capacityQuery\": \"max by (node) (kube_node_status_allocatable{resource=\\\
+    \"memory\\\",unit=\\\"byte\\\"}) / 1073741824\",\n        \"name\": \"ram\",\n\
+    \        \"unit\": \"GiB-second\",\n        \"usageQuery\": \"sum by (node, label_tenancy_re8ch_com_tenant)\
+    \ (container_memory_working_set_bytes{container!=\\\"\\\",image!=\\\"\\\"} * on\
+    \ (namespace) group_left(label_tenancy_re8ch_com_tenant) label_replace(max by\
+    \ (exported_namespace, label_tenancy_re8ch_com_tenant) (kube_namespace_labels{label_tenancy_re8ch_com_tenant!=\\\
+    \"\\\"}), \\\"namespace\\\", \\\"$1\\\", \\\"exported_namespace\\\", \\\"(.+)\\\
+    \")) / 1073741824\"\n      }\n    ],\n    \"tenantLabel\": \"label_tenancy_re8ch_com_tenant\"\
+    ,\n    \"weightQuery\": \"re8ch_node_cost_allocation_weight{status=\\\"confirmed\\\
+    \"}\"\n  },\n  \"opencost\": {\n    \"allocationPath\": \"/allocation/compute?window=1h&aggregate=namespace\"\
+    ,\n    \"baseURL\": \"http://opencost.opencost.svc.cluster.local:9003\",\n   \
+    \ \"enabled\": true\n  },\n  \"outbox\": {\n    \"enabled\": true,\n    \"retentionDays\"\
+    : 2,\n    \"size\": \"5Gi\",\n    \"storageClassName\": \"rbd-r640\"\n  },\n \
+    \ \"pricing\": {\n    \"currency\": \"CNY\",\n    \"enabled\": false,\n    \"\
+    rateCardRef\": \"re8ch-showback-2026-09\"\n  },\n  \"prometheus\": {\n    \"baseURL\"\
+    : \"http://vmsingle-opencost.observability-system.svc.cluster.local:8428\",\n\
+    \    \"queryBaseURL\": \"http://vmselect-re8ch-metrics.observability-system.svc.cluster.local:8481/select/0/prometheus\"\
+    ,\n    \"timeoutSeconds\": 15,\n    \"writePath\": \"/api/v1/import/prometheus\"\
+    \n  },\n  \"tenantLabels\": {\n    \"resource\": \"resource_ref\",\n    \"tenant\"\
+    : \"tenant\"\n  },\n  \"occupancySink\": {\n    \"enabled\": true,\n    \"allowedTenants\"\
+    : [\"re8ch\"],\n    \"batchSize\": 100,\n    \"maxBatchesPerCycle\": 10,\n   \
+    \ \"timeoutSeconds\": 20,\n    \"url\": \"http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/occupancy-observations\"\
+    \n  },\n  \"resourceQuotaSink\": {\n    \"enabled\": true,\n    \"url\": \"http://nuclio-payment-registry-api.payments.svc.cluster.local:8080/v1/internal/bifurcate/resource-observations\"\
+    ,\n    \"query\": \"kube_resourcequota\",\n    \"timeoutSeconds\": 10,\n    \"\
+    namespaceTenants\": {},\n    \"clusterRef\": \"re8ch\",\n    \"namespaceLabel\"\
+    : \"exported_namespace\"\n  }\n}\n"
+  controller.py: "#!/usr/bin/env python3\n\"\"\"Materialize one ServiceShard and BifurcationPath\
+    \ per Kubernetes workload.\"\"\"\n\nimport hashlib\nimport json\nimport os\nimport\
+    \ ssl\nimport time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\
+    \n\nGROUP = \"finops.re8ch.com\"\nVERSION = \"v1alpha1\"\nFINALIZER = \"finops.re8ch.com/workload-observed\"\
+    \nWORKLOADS = (\n    (\"apps/v1\", \"deployments\", \"Deployment\"),\n    (\"\
+    apps/v1\", \"statefulsets\", \"StatefulSet\"),\n    (\"apps/v1\", \"daemonsets\"\
+    , \"DaemonSet\"),\n    (\"batch/v1\", \"jobs\", \"Job\"),\n    (\"batch/v1\",\
+    \ \"cronjobs\", \"CronJob\"),\n    (\"nuclio.io/v1beta1\", \"nucliofunctions\"\
+    , \"NuclioFunction\"),\n)\nDIMENSIONS = [\"tenant_ref\", \"service_instance_ref\"\
+    , \"resource_ref\", \"cluster_ref\", \"region_ref\"]\n\n\ndef stable_name(kind,\
+    \ name):\n    base = f\"{kind.lower()}-{name}\".replace(\"_\", \"-\")\n    if\
+    \ len(base) <= 63:\n        return base\n    return base[:54].rstrip(\"-\") +\
+    \ \"-\" + hashlib.sha256(base.encode()).hexdigest()[:8]\n\n\ndef classification(namespace,\
+    \ config):\n    for class_name, namespaces in config[\"classifications\"].items():\n\
+    \        if namespace in namespaces:\n            return class_name\n    return\
+    \ \"evaluation-only\"\n\n\ndef meter_contract(kind, namespace):\n    common =\
+    \ [(\"cpu_core_second\", \"core-second\"), (\"memory_gib_second\", \"GiB-second\"\
+    ), (\"network_egress_byte\", \"byte\")]\n    if kind == \"StatefulSet\":\n   \
+    \     common += [(\"provisioned_gib_second\", \"GiB-second\"), (\"storage_operation\"\
+    , \"operation\"), (\"connection_second\", \"connection-second\")]\n    elif kind\
+    \ == \"DaemonSet\":\n        common += [(\"node_agent_second\", \"agent-second\"\
+    )]\n    elif kind in {\"Job\", \"CronJob\"}:\n        common += [(\"execution_second\"\
+    , \"second\"), (\"execution_result\", \"result\")]\n    else:\n        common\
+    \ += [(\"request\", \"request\"), (\"concurrency_second\", \"concurrent-second\"\
+    )]\n    if namespace == \"harbor\":\n        common += [(\"artifact_gib_second\"\
+    , \"GiB-second\"), (\"pull_byte\", \"byte\"), (\"push_byte\", \"byte\"), (\"scan\"\
+    , \"scan\")]\n    if namespace in {\"qianwen-ops\", \"observability-ai\"}:\n \
+    \       common += [(\"sample_ingested\", \"sample\"), (\"log_byte_ingested\",\
+    \ \"byte\"), (\"retained_gib_second\", \"GiB-second\")]\n    if namespace in {\"\
+    egress-fabric\", \"regional-routing\", \"among-clusters\"}:\n        common +=\
+    \ [(\"path_second\", \"path-second\"), (\"flow\", \"flow\"), (\"route_change\"\
+    , \"change\")]\n    if namespace in {\"llm-gateway\", \"qwen\"}:\n        common\
+    \ += [(\"input_token\", \"token\"), (\"output_token\", \"token\"), (\"gpu_second\"\
+    , \"GPU-second\")]\n    return [{\"name\": name, \"unit\": unit, \"requiredDimensions\"\
+    : DIMENSIONS} for name, unit in dict(common).items()]\n\n\ndef consumable_for(namespace):\n\
+    \    if namespace == \"harbor\": return \"registry-harbor\"\n    if namespace\
+    \ in {\"qianwen-ops\", \"observability-ai\"}: return \"observability-managed\"\
+    \n    if namespace in {\"egress-fabric\", \"regional-routing\", \"among-clusters\"\
+    }: return \"network-among-clusters\"\n    if namespace in {\"rook-ceph\", \"storage-fabric\"\
+    }: return \"storage-volume\"\n    if namespace in {\"pigsty-external\", \"supabase-pg-re8ch\"\
+    }: return \"database-postgresql-shared\"\n    if namespace in {\"llm-gateway\"\
+    , \"qwen\"}: return \"ai-model-gateway\"\n    if namespace in {\"opensandbox-system\"\
+    , \"codex-platform\", \"codex-app-server\"}: return \"sandbox-runtime\"\n    return\
+    \ \"compute-workload\"\n\n\ndef access_valid(binding, consumable):\n    requested\
+    \ = binding.get(\"spec\", {}).get(\"access\", {})\n    contract = (consumable\
+    \ or {}).get(\"spec\", {}).get(\"accessContract\", {})\n    kind = requested.get(\"\
+    type\")\n    if not kind or kind != contract.get(\"type\"):\n        return False,\
+    \ \"AccessContractMismatch\"\n    if kind == \"Grafana\":\n        value = requested.get(\"\
+    grafana\", {})\n        valid = bool(value.get(\"datasourceRefs\")) and bool(value.get(\"\
+    organizationRef\") or value.get(\"folderRefs\")) and value.get(\"role\") in {\"\
+    Viewer\", \"Editor\"}\n    elif kind == \"Harbor\":\n        value = requested.get(\"\
+    harbor\", {})\n        valid = bool(value.get(\"project\")) and value.get(\"permission\"\
+    ) in {\"pull\", \"build-push\", \"project-admin\"} and value.get(\"quotaGiB\"\
+    , 0) > 0 and 0 < value.get(\"robotDurationDays\", 0) <= 365\n    elif kind ==\
+    \ \"Ceph\":\n        value = requested.get(\"ceph\", {})\n        mode = value.get(\"\
+    mode\")\n        valid = (mode in {\"RBD\", \"CephFS\"} and bool(value.get(\"\
+    storageClassName\")) and value.get(\"capacityGiB\", 0) > 0) or (mode == \"S3\"\
+    \ and bool(value.get(\"bucketClass\")))\n    elif kind == \"Cilium\":\n      \
+    \  value = requested.get(\"cilium\", {})\n        connectivity = value.get(\"\
+    connectivity\")\n        valid = bool(value.get(\"namespaceRef\")) and connectivity\
+    \ in {\"ClusterLocal\", \"CrossCluster\", \"PublicEdge\"} and (connectivity !=\
+    \ \"CrossCluster\" or bool(value.get(\"destinationClusters\")))\n    else:\n \
+    \       valid = isinstance(requested.get(\"parameters\", {}), dict)\n    return\
+    \ (True, \"AccessContractValid\") if valid else (False, \"AccessParametersInvalid\"\
+    )\n\n\ndef selectors(workload):\n    spec = workload.get(\"spec\", {})\n    if\
+    \ workload[\"kind\"] == \"CronJob\":\n        return spec.get(\"jobTemplate\"\
+    , {}).get(\"spec\", {}).get(\"template\", {}).get(\"metadata\", {}).get(\"labels\"\
+    , {})\n    return spec.get(\"selector\", {}).get(\"matchLabels\", {})\n\n\ndef\
+    \ matches(labels, wanted):\n    return bool(wanted) and all(labels.get(k) == v\
+    \ for k, v in wanted.items())\n\n\ndef dependencies(workload, resources):\n  \
+    \  meta, ns = workload[\"metadata\"], workload[\"metadata\"][\"namespace\"]\n\
+    \    wanted = selectors(workload)\n    out, ambiguous = [], []\n    pods = [x\
+    \ for x in resources.get(\"pods\", []) if x[\"metadata\"].get(\"namespace\") ==\
+    \ ns and matches(x[\"metadata\"].get(\"labels\", {}), wanted)]\n    for pod in\
+    \ pods:\n        if pod.get(\"spec\", {}).get(\"nodeName\"):\n            out.append((\"\
+    RunsOn\", \"v1\", \"Node\", \"\", pod[\"spec\"][\"nodeName\"]))\n        for volume\
+    \ in pod.get(\"spec\", {}).get(\"volumes\", []):\n            claim = volume.get(\"\
+    persistentVolumeClaim\", {}).get(\"claimName\")\n            resource_claim =\
+    \ volume.get(\"resourceClaim\", {}).get(\"resourceClaimName\")\n            if\
+    \ claim:\n                out.append((\"StoresOn\", \"v1\", \"PersistentVolumeClaim\"\
+    , ns, claim))\n            if resource_claim:\n                out.append((\"\
+    Claims\", \"resource.k8s.io/v1\", \"ResourceClaim\", ns, resource_claim))\n  \
+    \  services = [x for x in resources.get(\"services\", []) if x[\"metadata\"].get(\"\
+    namespace\") == ns and matches(wanted, x.get(\"spec\", {}).get(\"selector\", {}))]\n\
+    \    for service in services:\n        out.append((\"Exposes\", \"v1\", \"Service\"\
+    , ns, service[\"metadata\"][\"name\"]))\n        same_name = [x for x in services\
+    \ if x[\"metadata\"][\"name\"] == service[\"metadata\"][\"name\"]]\n        if\
+    \ len(same_name) > 1:\n            ambiguous.append(f\"Service/{service['metadata']['name']}\"\
+    )\n    service_names = {x[\"metadata\"][\"name\"] for x in services}\n    for\
+    \ route in resources.get(\"httproutes\", []):\n        if route[\"metadata\"].get(\"\
+    namespace\") != ns:\n            continue\n        refs = [b for rule in route.get(\"\
+    spec\", {}).get(\"rules\", []) for b in rule.get(\"backendRefs\", [])]\n     \
+    \   if any(ref.get(\"name\") in service_names for ref in refs):\n            out.append((\"\
+    RoutesTo\", \"gateway.networking.k8s.io/v1\", \"HTTPRoute\", ns, route[\"metadata\"\
+    ][\"name\"]))\n    unique = sorted(set(out))\n    return [{\"relation\": a, \"\
+    apiVersion\": b, \"kind\": c, \"namespace\": d, \"name\": e} for a, b, c, d, e\
+    \ in unique], ambiguous\n\n\ndef shard_for(workload, resources, config):\n   \
+    \ meta, spec = workload[\"metadata\"], workload.get(\"spec\", {})\n    ns, kind\
+    \ = meta[\"namespace\"], workload[\"kind\"]\n    deps, ambiguous = dependencies(workload,\
+    \ resources)\n    claim_uid = meta.get(\"labels\", {}).get(\"tenancy.re8ch.com/claim-uid\"\
+    )\n    cls = \"tenant-facing-product\" if claim_uid else classification(ns, config)\n\
+    \    containers = spec.get(\"template\", {}).get(\"spec\", {}).get(\"containers\"\
+    , [])\n    if kind == \"CronJob\":\n        containers = spec.get(\"jobTemplate\"\
+    , {}).get(\"spec\", {}).get(\"template\", {}).get(\"spec\", {}).get(\"containers\"\
+    , [])\n    requested = {\"containers\": [{\"name\": c.get(\"name\"), \"requests\"\
+    : c.get(\"resources\", {}).get(\"requests\", {})} for c in containers]}\n    meters\
+    \ = meter_contract(kind, ns)\n    if claim_uid:\n        meters = [meter for meter\
+    \ in meters if meter[\"name\"] != \"gpu_second\"]\n    return {\n        \"apiVersion\"\
+    : f\"{GROUP}/{VERSION}\", \"kind\": \"ServiceShard\",\n        \"metadata\": {\"\
+    name\": stable_name(kind, meta[\"name\"]), \"namespace\": ns, \"finalizers\":\
+    \ [FINALIZER], \"labels\": {\"app.kubernetes.io/managed-by\": \"birfucate-discovery\"\
+    , \"finops.re8ch.com/classification\": cls, \"finops.re8ch.com/workload-kind\"\
+    : kind.lower()}},\n        \"spec\": {\"workloadRef\": {\"apiVersion\": workload[\"\
+    apiVersion\"], \"kind\": kind, \"name\": meta[\"name\"], \"uid\": meta[\"uid\"\
+    ]}, \"consumableRef\": \"compute-workload\" if claim_uid else consumable_for(ns),\
+    \ \"clusterRef\": config[\"clusterRef\"], \"regionRef\": meta.get(\"labels\",\
+    \ {}).get(\"topology.kubernetes.io/region\", config[\"regionRef\"]), \"classification\"\
+    : cls, \"consumableIntent\": bool(claim_uid), \"placement\": {\"replicas\": spec.get(\"\
+    replicas\"), \"nodes\": sorted({x[\"name\"] for x in deps if x[\"kind\"] == \"\
+    Node\"})}, \"resources\": requested, \"dependencies\": deps, \"meters\": meters},\n\
+    \        \"status\": {\"observedGeneration\": meta.get(\"generation\", 1), \"\
+    consumable\": bool(claim_uid), \"meterCoveragePercent\": 0, \"conditions\": conditions(ambiguous,\
+    \ bool(claim_uid)), \"ambiguousDependencies\": ambiguous},\n    }\n\n\ndef conditions(ambiguous,\
+    \ autonomous=False):\n    now = time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.gmtime())\n\
+    \    def c(t, ok, reason): return {\"type\": t, \"status\": \"True\" if ok else\
+    \ \"False\", \"reason\": reason, \"lastTransitionTime\": now}\n    return [c(\"\
+    Discovered\", True, \"WorkloadObserved\"), c(\"Measurable\", False, \"UsageDimensionsUnverified\"\
+    ), c(\"Isolated\", autonomous, \"TenantClaimPolicy\" if autonomous else \"OwnerApprovalRequired\"\
+    ), c(\"Consumable\", autonomous, \"TenantNamespace\" if autonomous else \"DraftOnly\"\
+    ), c(\"Degraded\", bool(ambiguous), \"AmbiguousDependency\" if ambiguous else\
+    \ \"NoKnownDegradation\")]\n\n\ndef derived_binding(claim, shard):\n    meta,\
+    \ spec = claim[\"metadata\"], claim[\"spec\"]\n    name = \"claim-\" + meta[\"\
+    uid\"][:24].lower()\n    parameters = spec.get(\"parameters\", {})\n    if spec[\"\
+    capability\"] == \"storage.volume.v1\":\n        access = {\"type\": \"Ceph\"\
+    , \"ceph\": {\"mode\": \"RBD\" if parameters.get(\"plan\") == \"rbd\" else \"\
+    CephFS\", \"storageClassName\": parameters.get(\"storageClass\"), \"capacityGiB\"\
+    : parameters.get(\"sizeGiB\"), \"accessModes\": [parameters.get(\"accessMode\"\
+    )]}}\n    else:\n        access = {\"type\": \"Workload\", \"parameters\": {\"\
+    claimName\": meta[\"name\"], \"claimUid\": meta[\"uid\"]}}\n    result = {\n \
+    \       \"apiVersion\": f\"{GROUP}/{VERSION}\", \"kind\": \"ConsumptionBinding\"\
+    ,\n        \"metadata\": {\"name\": name, \"namespace\": meta[\"namespace\"],\
+    \ \"labels\": {\"app.kubernetes.io/managed-by\": \"birfucate-discovery\", \"tenancy.re8ch.com/claim-uid\"\
+    : meta[\"uid\"]}},\n        \"spec\": {\"tenantRef\": spec[\"tenantRef\"], \"\
+    serviceInstanceRef\": meta[\"uid\"], \"consumableRef\": shard[\"spec\"][\"consumableRef\"\
+    ], \"shardRefs\": [shard[\"metadata\"][\"name\"]], \"planRef\": spec[\"capability\"\
+    ], \"quota\": parameters.get(\"resources\", {\"storageGiB\": parameters.get(\"\
+    sizeGiB\")}), \"access\": access, \"startsAt\": meta[\"creationTimestamp\"], \"\
+    sourceClusterRef\": shard[\"spec\"][\"clusterRef\"]},\n    }\n    if spec[\"capability\"\
+    ] != \"storage.volume.v1\" and claim.get(\"status\", {}).get(\"expiresAt\"):\n\
+    \        result[\"spec\"][\"endsAt\"] = claim[\"status\"][\"expiresAt\"]\n   \
+    \ return result\n\n\ndef volume_shard_for(pvc, claim, config):\n    meta = pvc[\"\
+    metadata\"]\n    name = stable_name(\"PersistentVolumeClaim\", meta[\"name\"])\n\
+    \    meters = [\n        {\"name\": \"provisioned_gib_second\", \"unit\": \"GiB-second\"\
+    , \"requiredDimensions\": DIMENSIONS},\n        {\"name\": \"storage_operation\"\
+    , \"unit\": \"operation\", \"requiredDimensions\": DIMENSIONS},\n    ]\n    return\
+    \ {\n        \"apiVersion\": f\"{GROUP}/{VERSION}\", \"kind\": \"ServiceShard\"\
+    ,\n        \"metadata\": {\"name\": name, \"namespace\": meta[\"namespace\"],\
+    \ \"finalizers\": [FINALIZER], \"labels\": {\"app.kubernetes.io/managed-by\":\
+    \ \"birfucate-discovery\", \"finops.re8ch.com/classification\": \"tenant-facing-product\"\
+    , \"finops.re8ch.com/workload-kind\": \"persistentvolumeclaim\", \"tenancy.re8ch.com/claim-uid\"\
+    : claim[\"metadata\"][\"uid\"]}},\n        \"spec\": {\"workloadRef\": {\"apiVersion\"\
+    : \"v1\", \"kind\": \"PersistentVolumeClaim\", \"name\": meta[\"name\"], \"uid\"\
+    : meta[\"uid\"]}, \"consumableRef\": \"storage-volume\", \"clusterRef\": config[\"\
+    clusterRef\"], \"regionRef\": config[\"regionRef\"], \"classification\": \"tenant-facing-product\"\
+    , \"consumableIntent\": True, \"placement\": {}, \"resources\": {\"storage\":\
+    \ pvc.get(\"spec\", {}).get(\"resources\", {}).get(\"requests\", {}).get(\"storage\"\
+    ), \"storageClassName\": pvc.get(\"spec\", {}).get(\"storageClassName\")}, \"\
+    dependencies\": [], \"meters\": meters},\n        \"status\": {\"observedGeneration\"\
+    : meta.get(\"generation\", 1), \"consumable\": True, \"meterCoveragePercent\"\
+    : 0, \"conditions\": conditions([], True), \"ambiguousDependencies\": []},\n \
+    \   }\n\n\ndef path_for(shard, binding=None):\n    ns, name = shard[\"metadata\"\
+    ][\"namespace\"], shard[\"metadata\"][\"name\"]\n    root = f\"shard:{ns}/{name}\"\
+    \n    nodes = [{\"id\": root, \"kind\": \"ServiceShard\", \"namespace\": ns, \"\
+    name\": name, \"state\": \"Consumable\" if shard[\"spec\"].get(\"consumableIntent\"\
+    ) else \"Draft\"}]\n    edges = []\n    for dep in shard[\"spec\"][\"dependencies\"\
+    ]:\n        node_id = f\"{dep['kind']}:{dep['namespace']}/{dep['name']}\"\n  \
+    \      nodes.append({\"id\": node_id, \"kind\": dep[\"kind\"], \"namespace\":\
+    \ dep[\"namespace\"], \"name\": dep[\"name\"], \"state\": \"Observed\"})\n   \
+    \     edges.append({\"from\": root, \"to\": node_id, \"relation\": dep[\"relation\"\
+    ]})\n    spec = {\"shardRef\": name}\n    if binding:\n        spec.update({\"\
+    tenantRef\": binding[\"spec\"][\"tenantRef\"], \"serviceInstanceRef\": binding[\"\
+    spec\"][\"serviceInstanceRef\"], \"bindingRef\": binding[\"metadata\"][\"name\"\
+    ]})\n        instance = f\"instance:{binding['spec']['serviceInstanceRef']}\"\n\
+    \        usage = f\"usage:{binding['spec']['serviceInstanceRef']}\"\n        claim_binding\
+    \ = bool(binding.get(\"metadata\", {}).get(\"labels\", {}).get(\"tenancy.re8ch.com/claim-uid\"\
+    ))\n        nodes += [{\"id\": instance, \"kind\": \"TenantResourceClaim\" if\
+    \ claim_binding else \"TenantServiceInstance\", \"namespace\": ns, \"name\": binding[\"\
+    spec\"][\"serviceInstanceRef\"], \"state\": \"Bound\"}, {\"id\": usage, \"kind\"\
+    : \"UsageEvent\", \"namespace\": \"\", \"name\": binding[\"spec\"][\"serviceInstanceRef\"\
+    ], \"state\": \"PendingMeters\"}]\n        edges += [{\"from\": root, \"to\":\
+    \ instance, \"relation\": \"ConsumedBy\"}, {\"from\": instance, \"to\": usage,\
+    \ \"relation\": \"MeasuredAs\"}]\n    return {\"apiVersion\": f\"{GROUP}/{VERSION}\"\
+    , \"kind\": \"BifurcationPath\", \"metadata\": {\"name\": name, \"namespace\"\
+    : ns, \"labels\": shard[\"metadata\"][\"labels\"]}, \"spec\": spec, \"status\"\
+    : {\"observedGeneration\": 1, \"nodes\": nodes, \"edges\": edges, \"nodeCount\"\
+    : len(nodes), \"edgeCount\": len(edges), \"complete\": False, \"usage\": [], \"\
+    missingMeters\": [x[\"name\"] for x in shard[\"spec\"][\"meters\"]]}}\n\n\nclass\
+    \ Kubernetes:\n    def __init__(self):\n        self.base = os.environ.get(\"\
+    KUBERNETES_SERVICE_HOST\")\n        if not self.base:\n            raise RuntimeError(\"\
+    KUBERNETES_SERVICE_HOST is required\")\n        port = os.environ.get(\"KUBERNETES_SERVICE_PORT_HTTPS\"\
+    , \"443\")\n        self.base = f\"https://{self.base}:{port}\"\n        self.token\
+    \ = open(\"/var/run/secrets/kubernetes.io/serviceaccount/token\").read().strip()\n\
+    \        self.ssl = ssl.create_default_context(cafile=\"/var/run/secrets/kubernetes.io/serviceaccount/ca.crt\"\
+    )\n\n    def request(self, method, path, body=None, content_type=\"application/json\"\
+    ):\n        data = json.dumps(body).encode() if body is not None else None\n \
+    \       req = urllib.request.Request(self.base + path, data=data, method=method,\
+    \ headers={\"Authorization\": f\"Bearer {self.token}\", \"Content-Type\": content_type,\
+    \ \"Accept\": \"application/json\"})\n        try:\n            with urllib.request.urlopen(req,\
+    \ context=self.ssl, timeout=20) as response:\n                return json.load(response)\n\
+    \        except urllib.error.HTTPError as exc:\n            if exc.code == 404:\n\
+    \                return None\n            raise RuntimeError(f\"Kubernetes API\
+    \ {method} {path}: HTTP {exc.code}\") from exc\n\n    def list(self, api, plural):\n\
+    \        prefix = \"/api/\" if api == \"v1\" else \"/apis/\"\n        return (self.request(\"\
+    GET\", f\"{prefix}{api}/{plural}\") or {}).get(\"items\", [])\n\n    def apply(self,\
+    \ plural, obj):\n        ns, name = obj[\"metadata\"].get(\"namespace\"), obj[\"\
+    metadata\"][\"name\"]\n        base = f\"/apis/{GROUP}/{VERSION}\" + (f\"/namespaces/{ns}\"\
+    \ if ns else \"\") + f\"/{plural}\"\n        status = obj.pop(\"status\", None)\n\
+    \        existing = self.request(\"GET\", f\"{base}/{name}\")\n        if existing:\n\
+    \            desired_meta = obj[\"metadata\"]\n            current_meta = existing[\"\
+    metadata\"]\n            unchanged = existing.get(\"spec\") == obj.get(\"spec\"\
+    ) and current_meta.get(\"labels\", {}) == desired_meta.get(\"labels\", {}) and\
+    \ current_meta.get(\"finalizers\", []) == desired_meta.get(\"finalizers\", [])\n\
+    \            if unchanged:\n                saved = existing\n            else:\n\
+    \                obj[\"metadata\"][\"resourceVersion\"] = current_meta[\"resourceVersion\"\
+    ]\n                saved = self.request(\"PUT\", f\"{base}/{name}\", obj)\n  \
+    \      else:\n            saved = self.request(\"POST\", base, obj)\n        if\
+    \ status is not None:\n            current_status = existing.get(\"status\", {})\
+    \ if existing else {}\n            current_conditions = {(x.get(\"type\"), x.get(\"\
+    status\"), x.get(\"reason\")): x.get(\"lastTransitionTime\") for x in current_status.get(\"\
+    conditions\", [])}\n            for item in status.get(\"conditions\", []):\n\
+    \                item[\"lastTransitionTime\"] = current_conditions.get((item.get(\"\
+    type\"), item.get(\"status\"), item.get(\"reason\")), item[\"lastTransitionTime\"\
+    ])\n            if current_status != status:\n                saved = self.request(\"\
+    PATCH\", f\"{base}/{name}/status\", {\"status\": status}, \"application/merge-patch+json\"\
+    )\n        return saved\n\n    def delete(self, plural, namespace, name):\n  \
+    \      base = f\"/apis/{GROUP}/{VERSION}/namespaces/{namespace}/{plural}/{name}\"\
+    \n        return self.request(\"DELETE\", base, {\"apiVersion\": \"v1\", \"kind\"\
+    : \"DeleteOptions\", \"propagationPolicy\": \"Background\"})\n\n    def patch_status(self,\
+    \ plural, namespace, name, status):\n        base = f\"/apis/{GROUP}/{VERSION}/namespaces/{namespace}/{plural}/{name}/status\"\
+    \n        return self.request(\"PATCH\", base, {\"status\": status}, \"application/merge-patch+json\"\
+    )\n\n\ndef reconcile(kube, config):\n    resources = {\"pods\": kube.list(\"v1\"\
+    , \"pods\"), \"services\": kube.list(\"v1\", \"services\"), \"persistentvolumeclaims\"\
+    : kube.list(\"v1\", \"persistentvolumeclaims\"), \"httproutes\": kube.list(\"\
+    gateway.networking.k8s.io/v1\", \"httproutes\")}\n    bindings = kube.list(f\"\
+    {GROUP}/{VERSION}\", \"consumptionbindings\")\n    claims = kube.list(\"tenancy.re8ch.com/v1alpha1\"\
+    , \"tenantresourceclaims\")\n    claims_by_uid = {item[\"metadata\"][\"uid\"]:\
+    \ item for item in claims if item.get(\"spec\", {}).get(\"desiredState\", \"Active\"\
+    ) == \"Active\" or item.get(\"spec\", {}).get(\"capability\") == \"storage.volume.v1\"\
+    }\n    consumables = {x[\"metadata\"][\"name\"]: x for x in kube.list(f\"{GROUP}/{VERSION}\"\
+    , \"consumables\")}\n    count = 0\n    desired = set()\n    for api, plural,\
+    \ kind in WORKLOADS:\n        for workload in kube.list(api, plural):\n      \
+    \      workload[\"kind\"] = kind\n            shard = shard_for(workload, resources,\
+    \ config)\n            claim_uid = workload.get(\"metadata\", {}).get(\"labels\"\
+    , {}).get(\"tenancy.re8ch.com/claim-uid\")\n            if claim_uid in claims_by_uid:\n\
+    \                binding = derived_binding(claims_by_uid[claim_uid], shard)\n\
+    \                binding = kube.apply(\"consumptionbindings\", binding)\n    \
+    \            bindings = [x for x in bindings if x[\"metadata\"][\"name\"] != binding[\"\
+    metadata\"][\"name\"]] + [binding]\n            else:\n                binding\
+    \ = next((x for x in bindings if x[\"metadata\"].get(\"namespace\") == shard[\"\
+    metadata\"][\"namespace\"] and shard[\"metadata\"][\"name\"] in x.get(\"spec\"\
+    , {}).get(\"shardRefs\", [])), None)\n            desired.add((shard[\"metadata\"\
+    ][\"namespace\"], shard[\"metadata\"][\"name\"]))\n            kube.apply(\"serviceshards\"\
+    , shard)\n            kube.apply(\"bifurcationpaths\", path_for(shard, binding))\n\
+    \            count += 1\n    for pvc in resources[\"persistentvolumeclaims\"]:\n\
+    \        claim_uid = pvc.get(\"metadata\", {}).get(\"labels\", {}).get(\"tenancy.re8ch.com/claim-uid\"\
+    )\n        claim = claims_by_uid.get(claim_uid)\n        if not claim or claim.get(\"\
+    spec\", {}).get(\"capability\") != \"storage.volume.v1\":\n            continue\n\
+    \        shard = volume_shard_for(pvc, claim, config)\n        binding = kube.apply(\"\
+    consumptionbindings\", derived_binding(claim, shard))\n        bindings = [x for\
+    \ x in bindings if x[\"metadata\"][\"name\"] != binding[\"metadata\"][\"name\"\
+    ]] + [binding]\n        desired.add((shard[\"metadata\"][\"namespace\"], shard[\"\
+    metadata\"][\"name\"]))\n        kube.apply(\"serviceshards\", shard)\n      \
+    \  kube.apply(\"bifurcationpaths\", path_for(shard, binding))\n        count +=\
+    \ 1\n    for existing in kube.list(f\"{GROUP}/{VERSION}\", \"serviceshards\"):\n\
+    \        meta = existing[\"metadata\"]\n        key = (meta[\"namespace\"], meta[\"\
+    name\"])\n        if meta.get(\"labels\", {}).get(\"app.kubernetes.io/managed-by\"\
+    ) != \"birfucate-discovery\" or key in desired:\n            continue\n      \
+    \  if FINALIZER in meta.get(\"finalizers\", []):\n            kube.request(\"\
+    PATCH\", f\"/apis/{GROUP}/{VERSION}/namespaces/{key[0]}/serviceshards/{key[1]}\"\
+    , {\"metadata\": {\"finalizers\": []}}, \"application/merge-patch+json\")\n  \
+    \      kube.delete(\"bifurcationpaths\", key[0], key[1])\n        kube.delete(\"\
+    serviceshards\", key[0], key[1])\n    now = time.strftime(\"%Y-%m-%dT%H:%M:%SZ\"\
+    , time.gmtime())\n    for binding in bindings:\n        spec, meta = binding.get(\"\
+    spec\", {}), binding[\"metadata\"]\n        consumable = consumables.get(spec.get(\"\
+    consumableRef\"))\n        approved = bool(consumable and consumable.get(\"spec\"\
+    , {}).get(\"lifecycle\") == \"Approved\")\n        resolved = all((meta[\"namespace\"\
+    ], name) in desired for name in spec.get(\"shardRefs\", []))\n        access_ok,\
+    \ access_reason = access_valid(binding, consumable)\n        ready = approved\
+    \ and resolved and access_ok\n        reason = \"Ready\" if ready else \"OfferingNotApproved\"\
+    \ if not approved else \"ShardNotFound\" if not resolved else access_reason\n\
+    \        status = {\"observedGeneration\": meta.get(\"generation\", 1), \"phase\"\
+    : \"Ready\" if ready else \"Pending\", \"conditions\": [{\"type\": \"Ready\",\
+    \ \"status\": \"True\" if ready else \"False\", \"reason\": reason, \"lastTransitionTime\"\
+    : now}]}\n        current = binding.get(\"status\", {})\n        if current.get(\"\
+    phase\") != status[\"phase\"] or [(x.get(\"type\"), x.get(\"status\"), x.get(\"\
+    reason\")) for x in current.get(\"conditions\", [])] != [(\"Ready\", status[\"\
+    conditions\"][0][\"status\"], reason)]:\n            kube.patch_status(\"consumptionbindings\"\
+    , meta[\"namespace\"], meta[\"name\"], status)\n    return count\n\n\ndef main():\n\
+    \    config = json.load(open(os.environ.get(\"BIFURCATE_DISCOVERY_CONFIG\", \"\
+    /etc/birfucate/discovery.json\")))\n    kube = Kubernetes()\n    while True:\n\
+    \        try:\n            count = reconcile(kube, config)\n            print(json.dumps({\"\
+    event\": \"reconciled\", \"workloads\": count}), flush=True)\n        except Exception\
+    \ as exc:\n            print(json.dumps({\"event\": \"reconcile_failed\", \"error\"\
+    : str(exc)}), flush=True)\n        time.sleep(config.get(\"intervalSeconds\",\
+    \ 120))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+  discovery.json: '{"classifications":{"evaluation-only":["cube-trial","mitos-trial","symphony-trial"],"internal-control-plane":["ai-operations","auth","cert-manager","dex","edge-devices","flux-system","function-routing","headlamp","image","kube-system","mcp-registry","opentelemetry-operator","ops","synthetic-monitoring","toolhive-system"],"shared-infrastructure-product":["among-clusters","egress-fabric","harbor","llm-gateway","netbird-access","observable","observability-ai","opencost","opensandbox-system","pigsty-external","qianwen-ops","regional-routing","rook-ceph","storage-fabric","supabase-pg-re8ch"],"tenant-facing-product":["agent-collab","ai-gateway","anycam","anysite","codex-app-server","codex-platform","comfy-agent","compocv","cosyvoice","dataspace","default","fleet","ledger","neo4j","nuclio","qwen","voice-observability"]},"clusterRef":"re8ch","intervalSeconds":120,"regionRef":"multi-region"}
+
+    '
+  metrics-README.md: "# Private metrics \xB7 \u5BA2\u6237\u89C2\u6D4B\u63A5\u5165\n\
+    \nUse one scraper per signal and destination. These files are examples only.\n\
+    No credentials, remote destinations or running collectors are provisioned by copying\
+    \ them.\n\n| Files | Run the scraper here | Signals |\n| --- | --- | --- |\n|\
+    \ metrics-bifurcate-vmagent.yaml, metrics-bifurcate-otel.yaml | Inside the customer\
+    \ cluster | Collector readiness and pending events on /metrics/health |\n| metrics-biziops-vmagent.yaml,\
+    \ metrics-biziops-otel.yaml | On the customer operator host | HOT CHECK business\
+    \ results, age and available durations on loopback /metrics |\n\nThe pending count\
+    \ is a queue depth across channels, not a billable quantity.\nPoll delivery and\
+    \ business acceptance separately. Never send tenant detail metrics to public endpoints.\n\
+    \n## Copy a single example\n\nAn authorized cluster operator can extract one key\
+    \ and give **only that file** to the monitoring administrator.\nDo not share the\
+    \ entire ConfigMap or grant a monitoring device cluster credentials.\nThe API\
+    \ reads the full ConfigMap even when kubectl displays a single key.\n\n```sh\n\
+    kubectl -n observability-ai get configmap birfucate-metering -o go-template='{{index\
+    \ .data \"metrics-bifurcate-vmagent.yaml\"}}' > scrape.yaml\ntest -s scrape.yaml\
+    \ && vmagent -promscrape.config=scrape.yaml -promscrape.config.dryRun\n```\n\n\
+    For OpenTelemetry Collector Contrib extract the matching otel.yaml example.\n\
+    Set BIZIOPS_OTLP_ENDPOINT to an approved HTTPS base URL. Supply BIZIOPS_OTLP_AUTHORIZATION\n\
+    as a complete authorization header from the customer's secret store. Run\n`otelcol-contrib\
+    \ validate --config=scrape.yaml` on the extracted OpenTelemetry configuration.\n\
+    For vmagent configure a customer-specific authenticated HTTPS remote-write URL\
+    \ separately.\n\n## Remote access \xB7 \u5916\u90E8\u8BBE\u5907\u63A5\u5165\n\n\
+    Keep scraping inside the trusted network. Use a private, authenticated outbound\n\
+    OTLP or remote-write connection to the approved receiver, with certificate verification.\n\
+    Restrict scraping to authorized workloads with network policy. Service DNS requires\
+    \ cluster DNS.\nKeep the operator listener on 127.0.0.1. A scraper Pod's loopback\
+    \ points at the Pod itself.\nFor temporary operator access, use an authorized\
+    \ SSH tunnel bound to local loopback only.\n\n\u96C6\u7FA4\u5185\u91C7\u96C6\u5668\
+    \u7528 Bifurcate \u793A\u4F8B\uFF0C\u53EA\u6293\u53D6\u5065\u5EB7\u6307\u6807\u3002\
+    biziops \u793A\u4F8B\u5728\u5BA2\u6237\u8FD0\u7EF4\u4E3B\u673A\u672C\u673A\u8FD0\
+    \u884C\uFF0C\n\u8BFB\u53D6\u6700\u8FD1\u4E00\u6B21\u4E1A\u52A1\u9A8C\u6536\u7ED3\
+    \u679C\u3002\u961F\u5217\u6DF1\u5EA6\u6DB5\u76D6\u4E0D\u540C\u901A\u9053\uFF0C\
+    \u4E0D\u80FD\u636E\u6B64\u63A8\u7B97\u5E94\u6536\u91D1\u989D\u3002\n\u5BA2\u6237\
+    \u7BA1\u7406\u5458\u53EA\u5206\u53D1\u6240\u9700\u914D\u7F6E\u7247\u6BB5\u3002\
+    \u82E5\u59D4\u6258\u5916\u90E8\u76D1\u63A7\uFF0C\u4F18\u5148\u7531\u5BA2\u6237\
+    \u5185\u7F51\u91C7\u96C6\u540E\u901A\u8FC7\u8BA4\u8BC1\u7684\u52A0\u5BC6\u8FDE\
+    \u63A5\n\u4E3B\u52A8\u63A8\u9001\uFF0C\u6309\u5BA2\u6237\u9694\u79BB\u63A5\u6536\
+    \u6743\u9650\u3002\u4E0D\u8981\u516C\u5F00\u670D\u52A1\u7AEF\u53E3\u3001\u8F6C\
+    \u53D1\u79DF\u6237\u660E\u7EC6\u6216\u628A\u51ED\u636E\u5199\u5165 ConfigMap\u3002\
+    \n"
+  metrics-bifurcate-otel.yaml: "receivers:\n  prometheus/biziops:\n    config:\n \
+    \     scrape_configs:\n      - job_name: bifurcate-health\n        scrape_interval:\
+    \ 30s\n        scrape_timeout: 5s\n        static_configs:\n        - targets:\n\
+    \          - birfucate-metering.observability-ai.svc:9791\n        metrics_path:\
+    \ /metrics/health\n        follow_redirects: false\nprocessors:\n  batch: {}\n\
+    exporters:\n  otlphttp/biziops:\n    endpoint: ${env:BIZIOPS_OTLP_ENDPOINT}\n\
+    \    headers:\n      Authorization: ${env:BIZIOPS_OTLP_AUTHORIZATION}\nservice:\n\
+    \  pipelines:\n    metrics/biziops:\n      receivers:\n      - prometheus/biziops\n\
+    \      processors:\n      - batch\n      exporters:\n      - otlphttp/biziops\n"
+  metrics-bifurcate-vmagent.yaml: "scrape_configs:\n- job_name: bifurcate-health\n\
+    \  scrape_interval: 30s\n  scrape_timeout: 5s\n  static_configs:\n  - targets:\n\
+    \    - birfucate-metering.observability-ai.svc:9791\n  metrics_path: /metrics/health\n\
+    \  follow_redirects: false\n"
+  metrics-biziops-otel.yaml: "receivers:\n  prometheus/biziops:\n    config:\n   \
+    \   scrape_configs:\n        - job_name: biziops-hotcheck\n          scrape_interval:\
+    \ 30s\n          scrape_timeout: 5s\n          static_configs:\n            -\
+    \ targets: ['127.0.0.1:9787']\nprocessors:\n  batch: {}\nexporters:\n  otlphttp/biziops:\n\
+    \    endpoint: ${env:BIZIOPS_OTLP_ENDPOINT}\n    headers:\n      Authorization:\
+    \ ${env:BIZIOPS_OTLP_AUTHORIZATION}\nservice:\n  pipelines:\n    metrics/biziops:\n\
+    \      receivers: [prometheus/biziops]\n      processors: [batch]\n      exporters:\
+    \ [otlphttp/biziops]\n"
+  metrics-biziops-vmagent.yaml: "scrape_configs:\n  - job_name: biziops-hotcheck\n\
+    \    scrape_interval: 30s\n    scrape_timeout: 5s\n    static_configs:\n     \
+    \ - targets: ['127.0.0.1:9787']\n"
+kind: ConfigMap
+metadata:
+  labels:
+    app.kubernetes.io/instance: birfucate-metering
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: birfucate-metering
+    app.kubernetes.io/version: 0.4.0
+  name: birfucate-metering
+  namespace: observability-ai
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: biziops-metering-state-v1
+  namespace: observability-ai
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: rbd-r640
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/instance: birfucate-metering
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: birfucate-metering
+    app.kubernetes.io/version: 0.4.0
+  name: birfucate-metering
+  namespace: observability-ai
+spec:
+  ports:
+  - name: metrics
+    port: 9791
+    targetPort: metrics
+  selector:
+    app.kubernetes.io/instance: birfucate-metering
+    app.kubernetes.io/name: birfucate-metering
+---
+apiVersion: v1
+automountServiceAccountToken: false
+kind: ServiceAccount
+metadata:
+  labels:
+    app.kubernetes.io/instance: birfucate-metering
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: birfucate-metering
+    app.kubernetes.io/version: 0.4.0
+  name: birfucate-metering
+  namespace: observability-ai
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app.kubernetes.io/instance: birfucate-metering
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: birfucate-metering
+    app.kubernetes.io/version: 0.4.0
+  name: birfucate-metering-discovery
+  namespace: observability-ai

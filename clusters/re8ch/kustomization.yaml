@@ -1,52 +1,104 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-- resources.yaml
-- cube-userhub-oauth.yaml
-- grafana-userhub-oauth.yaml
-- stalwart-userhub-oauth.yaml
-- payments-authority-resources.yaml
-- supabase-pg-re8ch-authority-resources.yaml
+- supplier-runtime.yaml
+- invocation-rest.yaml
+- eighti-confirm.yaml
+- eighti-health.yaml
+- eighti-inbox.yaml
+- eighti-install.yaml
+- eighti-meta.yaml
+- eighti-read.yaml
+- eighti-resolver.yaml
+- eighti-resolver-v2.yaml
+- eighti-services.yaml
+- eighti-subscription.yaml
+- catalog-invocation.yaml
+- catalog-native-mcp.yaml
+- catalog-openapi-grant.yaml
+- catalog-provider.yaml
+- catalog-publication.yaml
+- catalog-approval.yaml
+- catalog-direct.yaml
+- catalog-eighti-meta.yaml
+- auth-gateway-runtime.yaml
+- user-hub-runtime.yaml
+- oauth-application-runtime.yaml
+- oauth-client-type.yaml
+- gitops-cli-native-oauth.yaml
+- tenant-agent-grants.yaml
+- tenant-agent-directory.yaml
+- tenant-agent-channel.yaml
+- tenant-agent-key.yaml
+- tenant-agent-enrollment.yaml
+- identity-node-device.yaml
+- identity-sign-in-feedback.yaml
+- identity-resource-tree.yaml
+- centurion-retire.yaml
+- harbor-membership.yaml
+- harbor-self-review.yaml
+- harbor-manager-session.yaml
+- harbor-dispatch.yaml
+- open-oauth-route.yaml
+- service-runtime-completion.yaml
+- metering-runtime.yaml
 patches:
-- target: {group: apps, version: v1, kind: Deployment, name: hyperswitch-web, namespace: payments}
-  patch: |-
-    apiVersion: apps/v1
+- target:
     kind: Deployment
-    metadata: {name: hyperswitch-web, namespace: payments}
-    $patch: delete
-- target: {version: v1, kind: ConfigMap, name: hyperswitch-superposition-schema, namespace: payments}
+    name: re8ch-auth-gateway
+    namespace: auth
   patch: |-
-    apiVersion: v1
-    kind: ConfigMap
-    metadata: {name: hyperswitch-superposition-schema, namespace: payments}
-    $patch: delete
-- target: {version: v1, kind: ConfigMap, name: hyperswitch-superposition-seed, namespace: payments}
+    [{"op":"add","path":"/spec/template/metadata/annotations/identity.biziops.com~1installation","value":"{\"Organization\":\"re8ch\",\"Installation\":\"eighti-runtime\",\"Namespace\":\"tenant-infrastructure\",\"Account\":\"eighti-runtime\",\"AccountUID\":\"1342d85b-a955-4065-a00d-83b72437ec96\",\"Audience\":\"urn:8i:re8ch:publicedge:service-register\",\"TargetUID\":\"a1b5db4d-708a-4398-81eb-e9df35ae0407\",\"Domain\":\"eighti.service.re8ch.com\",\"Service\":\"eighti-service\",\"Class\":\"service-pilot\",\"ProbePath\":\"/readyz\",\"ExpiresAt\":\"2027-01-14T00:00:00Z\"}"},{"op":"add","path":"/spec/template/spec/serviceAccountName","value":"biziops-installation-reviewer"},{"op":"add","path":"/spec/template/spec/automountServiceAccountToken","value":false},{"op":"add","path":"/spec/template/spec/volumes","value":[{"name":"reviewer","projected":{"sources":[{"serviceAccountToken":{"path":"token","expirationSeconds":600}},{"configMap":{"name":"kube-root-ca.crt","items":[{"key":"ca.crt","path":"ca.crt"}]}},{"downwardAPI":{"items":[{"path":"installation.json","fieldRef":{"fieldPath":"metadata.annotations['identity.biziops.com/installation']"}}]}}]}}]},{"op":"add","path":"/spec/template/spec/containers/0/volumeMounts","value":[{"name":"reviewer","readOnly":true,"mountPath":"/var/run/secrets/kubernetes.io/serviceaccount"}]},{"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"IDENTITY_JOB_GRANTS","value":"[{\"Repository\":\"8iops/agent-gitops\",\"RepositoryID\":\"1435935941\",\"OwnerID\":\"334604670\",\"Workflow\":\"8i-issue-collaboration.yml\",\"Environment\":\"8i-pulsar\",\"Actor\":\"*\",\"ActorID\":\"*\",\"Consumer\":\"pillars-infra\",\"RepositoryTarget\":\"pillars-infra/network-gitops\",\"IssueID\":\"*\",\"AppID\":\"6197629\",\"Operation\":\"reply\"},{\"Repository\":\"8iops/agent-gitops\",\"RepositoryID\":\"1435935941\",\"OwnerID\":\"334604670\",\"Workflow\":\"agent-town-task.yml\",\"Environment\":\"8i-pulsar\",\"Actor\":\"*\",\"ActorID\":\"*\",\"Consumer\":\"pillars-infra\",\"RepositoryTarget\":\"pillars-infra/network-gitops\",\"IssueID\":\"*\",\"AppID\":\"6197629\",\"Operation\":\"reply\"},{\"Repository\":\"8iops/agent-gitops\",\"RepositoryID\":\"1435935941\",\"OwnerID\":\"334604670\",\"Workflow\":\"8i-issue-collaboration.yml\",\"Environment\":\"8i-redshift\",\"Actor\":\"*\",\"ActorID\":\"*\",\"Consumer\":\"pillars-infra\",\"RepositoryTarget\":\"pillars-infra/network-gitops\",\"IssueID\":\"*\",\"AppID\":\"6197635\",\"Operation\":\"reply\"},{\"Repository\":\"8iops/agent-gitops\",\"RepositoryID\":\"1435935941\",\"OwnerID\":\"334604670\",\"Workflow\":\"agent-town-task.yml\",\"Environment\":\"8i-redshift\",\"Actor\":\"*\",\"ActorID\":\"*\",\"Consumer\":\"pillars-infra\",\"RepositoryTarget\":\"pillars-infra/network-gitops\",\"IssueID\":\"*\",\"AppID\":\"6197635\",\"Operation\":\"reply\"}]"}},{"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"INSTALLATION_GRANT_FILE","value":"/var/run/secrets/kubernetes.io/serviceaccount/installation.json"}}]
+- target:
+    kind: Deployment
+    name: re8ch-auth-gateway
+    namespace: auth
   patch: |-
-    apiVersion: v1
-    kind: ConfigMap
-    metadata: {name: hyperswitch-superposition-seed, namespace: payments}
-    $patch: delete
-- target: {version: v1, kind: Service, name: hyperswitch-web, namespace: payments}
-  patch: |-
-    apiVersion: v1
-    kind: Service
-    metadata: {name: hyperswitch-web, namespace: payments}
-    $patch: delete
-- target: {group: gateway.networking.k8s.io, version: v1, kind: HTTPRoute, name: hyperswitch-control-center-public, namespace: payments}
-  patch: |-
-    apiVersion: gateway.networking.k8s.io/v1
+    - op: add
+      path: /spec/template/metadata/annotations/identity.biziops.com~1workload
+      value: '{"Organization":"re8ch","Installation":"eighti-runtime","Namespace":"tenant-infrastructure","Account":"eighti-runtime","AccountUID":"1342d85b-a955-4065-a00d-83b72437ec96","Issuer":"https://kubernetes.default.svc.cluster.local"}'
+    - op: add
+      path: /spec/template/spec/volumes/0/projected/sources/2/downwardAPI/items/-
+      value:
+        path: workload.json
+        fieldRef:
+          fieldPath: "metadata.annotations['identity.biziops.com/workload']"
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: INSTALLATION_IDENTITY_FILE
+        value: /var/run/secrets/kubernetes.io/serviceaccount/workload.json
+    - op: add
+      path: /spec/template/spec/volumes/0/projected/sources/-
+      value:
+        configMap:
+          name: workload-input-grants
+          optional: true
+          items:
+          - key: grants.json
+            path: workload-inputs.json
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: WORKLOAD_INPUT_GRANTS_FILE
+        value: /var/run/secrets/kubernetes.io/serviceaccount/workload-inputs.json
+- target:
     kind: HTTPRoute
-    metadata: {name: hyperswitch-control-center-public, namespace: payments}
-    $patch: delete
-- target: {group: gateway.networking.k8s.io, version: v1, kind: HTTPRoute, name: hyperswitch-router-public, namespace: payments}
+    name: re8ch-(user-center|auth-edgeone-origin)
+    namespace: auth
   patch: |-
-    apiVersion: gateway.networking.k8s.io/v1
-    kind: HTTPRoute
-    metadata: {name: hyperswitch-router-public, namespace: payments}
-    $patch: delete
-- target: {group: gateway.networking.k8s.io, version: v1, kind: HTTPRoute, name: hyperswitch-web-public, namespace: payments}
-  patch: |-
-    apiVersion: gateway.networking.k8s.io/v1
-    kind: HTTPRoute
-    metadata: {name: hyperswitch-web-public, namespace: payments}
-    $patch: delete
+    - op: add
+      path: /spec/rules/0
+      value:
+        backendRefs:
+        - name: re8ch-auth-gateway
+          port: 8080
+        matches:
+        - method: POST
+          path: {type: Exact, value: /auth/v1/job-decision}
+        - method: POST
+          path: {type: Exact, value: /auth/v1/workload-input-decision}
+        - method: POST
+          path: {type: Exact, value: /internal/v1/installation/decision}
+        - method: POST
+          path: {type: Exact, value: /internal/v1/installation/identity}

@@ -1,0 +1,36 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Biziops self-hosted Studio SQL administration",
+    "version": "1.0.0",
+    "description": "Operator-only interface. Select the intended database explicitly. Never distribute dashboard credentials to tenant clients or automatically replay a failed write."
+  },
+  "servers": [
+    {"url": "https://billing-studio.re8ch.com", "description": "re8ch_billing"},
+    {"url": "https://supabase.re8ch.com", "description": "re8ch_identity"}
+  ],
+  "components": {"securitySchemes": {"dashboard": {"type": "http", "scheme": "basic"}}},
+  "security": [{"dashboard": []}],
+  "paths": {
+    "/api/platform/pg-meta/default/query": {
+      "post": {
+        "operationId": "executeStudioSQL",
+        "summary": "Execute SQL using the selected Studio operator role",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["query"],
+            "properties": {"query": {"type": "string", "minLength": 1}}
+          }}}
+        },
+        "responses": {
+          "200": {"description": "SQL result", "content": {"application/json": {"schema": {"type": "array", "items": {"type": "object", "additionalProperties": true}}}}},
+          "401": {"description": "Dashboard authentication required"},
+          "502": {"description": "Unknown completion state. Verify database state before retrying."},
+          "default": {"description": "Request failed"}
+        }
+      }
+    }
+  }
+}

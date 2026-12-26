@@ -8,7 +8,8 @@ persists accepted state, and prunes only explicitly authorized stale objects.
 """
 from __future__ import annotations
 
-from profile import replay_provenance, REPLAY_AUDIENCE
+from profile import replay_provenance, REPLAY_AUDIENCE, INPUTS, ROOT
+from repository_provenance import reference as artifact_reference
 import argparse
 import contextlib
 import datetime as dt
@@ -16,6 +17,7 @@ import fcntl
 import io
 import json
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -26,6 +28,8 @@ from pathlib import Path
 from typing import Callable
 
 import yaml
+
+import siren_profile
 
 from unified_bundle import canonical, digest, object_identity, validate_schema
 from existing_objects import bind_existing, ExistingObjectError, resource_version_conflict
@@ -150,6 +154,100 @@ class Store:
         atomic_json(self.state_path, state)
 
 
+PREFLIGHT_RELEASE = "identity-access-domain-supabase-pg-re8ch"
+PREFLIGHT = {
+    "core/ConfigMap/supabase-pg-re8ch/billing-siren-preflight-v1":
+        "sha256:93c472f4f3308b79b185893684a39f94994ee81255a61946c5398be1979a1854",
+    "batch/Job/supabase-pg-re8ch/billing-siren-preflight-v1":
+        "sha256:929681e8afdd24c2467d4cd7ffa6e7b93d1a1dddb2457c85668a70faed1a0a5b",
+}
+
+
+def verify_preflight_diff(prior, objects):
+    before = {object_identity(d): d for d in prior}
+    after = {object_identity(d): d for d in objects}
+    if (not before or before.keys() & PREFLIGHT.keys() or len(before) != len(prior)
+            or len(after) != len(objects) or after.keys() != before.keys() | PREFLIGHT.keys()
+            or any(canonical(after[k]) != canonical(v) for k, v in before.items())
+            or any(digest(canonical(after[k])) != pin for k, pin in PREFLIGHT.items())):
+        raise Rejected("only the exact preflight Job and immutable SQL may be added")
+
+
+# One reviewed transition. Pin both sides of the full inventory, including
+# all unrelated resources, while limiting actual writes to the three changes.
+INPUT_GATEWAY_BASELINE = "sha256:6b7fe66ad6cf5abc008b407e5fa861ac0888523614d088f30ce4c48b60658373"
+INPUT_GATEWAY_RENDER = "sha256:fe6a9cb2cc82158109c6ad7cc1cdae3081de62ec4f74f054325b179ff73ad658"
+INPUT_GATEWAY_TARGETS = (
+    "apps/Deployment/auth/re8ch-auth-gateway",
+    "gateway.networking.k8s.io/HTTPRoute/auth/re8ch-auth-edgeone-origin",
+    "gateway.networking.k8s.io/HTTPRoute/auth/re8ch-user-center",
+)
+
+
+def verify_input_gateway(previous, operation, contract, manifest):
+    release = "identity-access-domain-auth"
+    if (not previous or previous["releaseId"] != release or operation["releaseId"] != release
+            or operation["action"] != "reconcile" or operation["target"] != "re8ch/auth"
+            or previous.get("acceptedDigest") != previous["appliedDigest"]
+            or previous["payloadDigest"] != INPUT_GATEWAY_BASELINE
+            or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", release)
+            or operation["bundle"]["reference"] != previous["bundleReference"]
+            or previous["inventoryDigest"] != manifest["inventoryDigest"]
+            or manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]
+            or manifest["renderedDigest"] != INPUT_GATEWAY_RENDER
+            or contract["spec"]["lifecycle"]["prune"]
+            or not contract["spec"]["authorization"].get("requireExisting")):
+        raise Rejected("unreviewed workload input gateway transition")
+
+
+REGISTRY = "apps/Deployment/payments/nuclio-payment-registry-api"
+# Full environment pins cover both the disabled checkout switches and every Secret reference.
+LEGACY_REGISTRY_ENV = "sha256:70486a24e61ef0bc5e364acc84aaef7143dba34348e1829d4a65c6f16e47aaf8"
+DB_REGISTRY_ENV = siren_profile.BASELINE
+PREVIOUS_WALLET_IMAGE = "ghcr.io/biziops/pg-billing@sha256:97fd9d76b2a646c42d011cef44f539fabb295278729b6f9f7987ee2a8c05d946"
+WALLET_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:0f28a5e7e80f54a8bc118b961ae9f038964139d0b2e5906cbea0106b9f53150e"
+LEGACY_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:cb4f36e8706591ca6341aa06b3509db7242c0c9432272154c9beffce29d75a94"
+DB_REGISTRY_IMAGE = "ghcr.io/biziops/pg-billing@sha256:17c46f21075be3145653a062c0b227246f314f7a9f55c775c2f2f47a70650532"
+
+
+def verify_registry_diff(previous_objects, objects):
+    before = {object_identity(item): item for item in json.loads(canonical(previous_objects))}
+    after = {object_identity(item): item for item in objects}
+    if (len(before) != len(previous_objects) or len(after) != len(objects)
+            or before.keys() != after.keys() or REGISTRY not in before):
+        raise Rejected("registry update cannot change inventory")
+    old = before[REGISTRY]["spec"]["template"]["spec"]["containers"][0]
+    new = after[REGISTRY]["spec"]["template"]["spec"]["containers"][0]
+    if new["name"] != "payment-registry-api" or not re.fullmatch(
+            r"ghcr[.]io/biziops/pg-billing@sha256:[0-9a-f]{64}", new["image"]):
+        raise Rejected("registry update requires an immutable PG Billing image")
+    try:
+        _, next_profile = siren_profile.resolve(new["env"])
+        previous_hash = digest(canonical(old["env"]))
+        if previous_hash == LEGACY_REGISTRY_ENV:
+            if (next_profile != "disabled" or old["image"] != LEGACY_REGISTRY_IMAGE
+                    or new["image"] != DB_REGISTRY_IMAGE):
+                raise Rejected("unreviewed provider configuration transition")
+        else:
+            _, previous_profile = siren_profile.resolve(old["env"])
+            if previous_profile != "disabled" or next_profile != "disabled":
+                pinned_checkout = (
+                    previous_profile == next_profile == "checkout"
+                    and old["env"] == new["env"]
+                    and {old["image"], new["image"]} <= {WALLET_REGISTRY_IMAGE, PREVIOUS_WALLET_IMAGE}
+                )
+                if not pinned_checkout and not (old["image"] == new["image"] == WALLET_REGISTRY_IMAGE):
+                    raise Rejected("Siren profile changes require the same reviewed wallet image")
+                if previous_profile == "disabled" and next_profile != "checkout":
+                    raise Rejected("activate hosted checkout before enabling mandates")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise Rejected("unreviewed registry environment") from exc
+    old["env"] = new["env"]
+    old["image"] = new["image"]
+    if canonical(before) != canonical(after):
+        raise Rejected("registry update includes unrelated changes")
+
+
 class Executor:
     def __init__(self, runner: Runner = subprocess.run, now: Callable[[], dt.datetime] = utc_now,
                  sleeper: Callable[[float], None] = time.sleep):
@@ -157,6 +255,9 @@ class Executor:
         self.now = now
         self.sleeper = sleeper
         self.apply_only = False
+        self.workload_input_gateway_only = False
+        self.payment_registry_only = False
+        self.siren_preflight_only = False
         self._kube_token: str | None = None
         self._kube_token_refresh_at = 0.0
 
@@ -220,7 +321,7 @@ class Executor:
                 raise Rejected("operation ID was reused with different content")
             return {}, [], request_digest
         state = store.state()
-        if state and state.get("blocked"):
+        if state and state.get("blocked") and operation["action"] != "reset":
             raise Rejected(f"release is blocked: {state.get('blockedReason', 'manual recovery required')}")
         expected_sequence = 1 if state is None else state["sequence"] + 1
         if operation["sequence"] != expected_sequence:
@@ -237,6 +338,8 @@ class Executor:
         github = operation["github"]
         if os.environ.get("EXECUTOR_AUDIENCE") and os.environ["EXECUTOR_AUDIENCE"] != github["audience"]:
             raise Rejected("operation audience differs from the actual OIDC execution audience")
+        if os.environ.get("EXECUTOR_AUDIENCE") and os.environ.get("GITHUB_REPOSITORY") != github["repository"]:
+            raise Rejected("operation repository differs from the actual execution repository")
         github_fields = ("repository", "workflow", "ref", "environment", "audience")
         publisher = all(github[key] == provenance[key] for key in github_fields)
         replay = replay_provenance(contract)
@@ -249,7 +352,7 @@ class Executor:
                 raise Rejected("replay identity permits only unforced reconcile")
             if not state or state.get("releaseId") != operation["releaseId"] or state.get("acceptedDigest", state.get("healthyDigest")) != state.get("appliedDigest"):
                 raise Rejected("replay identity requires healthy accepted state")
-            expected = f"oci://ghcr.io/re8ch/identity-gitops-release/{operation['releaseId']}"
+            expected = artifact_reference(provenance["repository"], operation["releaseId"])
             if (state["bundleReference"] != expected or operation["bundle"]["reference"] != expected
                     or operation["bundle"]["digest"] != state["appliedDigest"]
                     or operation["bundle"]["payloadDigest"] != state["payloadDigest"]
@@ -285,8 +388,11 @@ class Executor:
         annotated = json.loads(json.dumps(objects))
         for item in annotated:
             annotations = item.setdefault("metadata", {}).setdefault("annotations", {})
-            annotations["delivery.re8ch.com/release-id"] = operation["releaseId"]
-            annotations["delivery.re8ch.com/operation-id"] = operation["operationId"]
+            # The create-only bootstrap owns release-id on the empty ConfigMap.
+            audit_key = "policy-release-id" if operation["releaseId"] == INPUTS else "release-id"
+            annotations["delivery.re8ch.com/" + audit_key] = operation["releaseId"]
+            # Attempt identity belongs in durable state/results, not shared resource fields.
+            annotations.pop("delivery.re8ch.com/operation-id", None)
         return annotated
 
     def with_existing_versions(self, objects: list[dict]) -> list[dict]:
@@ -303,6 +409,39 @@ class Executor:
                     raise
             self.sleeper(2 ** attempt)
         raise AssertionError("bounded existing-object read retry exhausted")
+
+    def retry_failed_oauth(self, item, manager):
+        """Expire the terminal pre-patch Job only. Kubernetes cannot restart it in place."""
+        name = "supabase-oauth-application-runtime-v2"
+        marker = "biziops.com/retry-failed-migration"
+        release = "identity-access-domain-supabase-identity"
+        if (manager != "re8ch-release/" + release or
+                object_identity(item) != "batch/Job/supabase-identity/" + name or
+                item["metadata"].get("annotations", {}).get(marker) != "oauth-ownership-v1"):
+            return
+        get = ["kubectl", "get", "job", name, "-n", "supabase-identity", "--ignore-not-found", "-o", "json"]
+        raw = self.command(get).stdout.strip()
+        if not raw:
+            return
+        live = json.loads(raw)
+        annotations = live["metadata"].get("annotations", {})
+        if annotations.get("delivery.re8ch.com/release-id") != release:
+            raise Rejected("unexpected migration job ownership")
+        status = live.get("status", {})
+        if marker in annotations or status.get("active") or status.get("succeeded") or not any(
+                c.get("type") == "Failed" and c.get("status") == "True"
+                and c.get("reason") == "BackoffLimitExceeded" for c in status.get("conditions", [])):
+            return
+        expiring = json.loads(json.dumps(item))
+        expiring["metadata"]["resourceVersion"] = live["metadata"]["resourceVersion"]
+        expiring["spec"]["ttlSecondsAfterFinished"] = 0
+        self.apply([expiring], manager, dry_run=True)
+        self.apply([expiring], manager, dry_run=False)
+        for _ in range(30):
+            if not self.command(get).stdout.strip():
+                return
+            self.sleeper(1)
+        raise Rejected("failed migration Job did not expire")
 
     def apply(self, objects: list[dict], field_manager: str, dry_run: bool,
               force_objects: set[str] | None = None, require_existing: bool = False) -> None:
@@ -426,6 +565,49 @@ class Executor:
                 manifest["metadata"]["namespace"] = ref["namespace"]
             self.command(["kubectl", "delete", "--wait=true", "-f", "-"], json.dumps(manifest), timeout=120)
 
+    def verify_preflight(self, previous, operation, contract, objects):
+        if (not previous or not self.apply_only or operation["action"] != "reconcile"
+                or operation["releaseId"] != PREFLIGHT_RELEASE
+                or operation["target"] != "re8ch/supabase-pg-re8ch"
+                or contract["spec"]["lifecycle"]["prune"]
+                or operation["github"]["environment"] != "release-executor-identity-access"
+                or previous["releaseId"] != PREFLIGHT_RELEASE
+                or previous.get("acceptedDigest") != previous["appliedDigest"]
+                or previous["bundleReference"] != operation["bundle"]["reference"]
+                or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", PREFLIGHT_RELEASE)):
+            raise Rejected("preflight requires the accepted supplier baseline and publisher")
+        with tempfile.TemporaryDirectory(prefix="preflight-baseline-") as directory:
+            self.command(["flux", "pull", "artifact", previous["bundleReference"] + "@" + previous["appliedDigest"],
+                          "--output", directory], timeout=300)
+            baseline = Path(directory) / "release.bundle"
+            if digest(baseline.read_bytes()) != previous["payloadDigest"]:
+                raise Rejected("preflight baseline payload mismatch")
+            manifest, prior = load_archive(baseline)
+            if manifest["inventoryDigest"] != previous["inventoryDigest"]:
+                raise Rejected("preflight baseline inventory mismatch")
+            verify_preflight_diff(prior, objects)
+
+    def verify_registry_update(self, previous, operation, contract, objects):
+        if (not previous or not self.apply_only or operation["action"] != "reconcile"
+                or operation["releaseId"] != "identity-access-domain-payments"
+                or operation["target"] != "re8ch/payments" or contract["spec"]["lifecycle"]["prune"]
+                or previous["releaseId"] != operation["releaseId"]
+                or previous.get("acceptedDigest") != previous["appliedDigest"]
+                or previous["inventoryDigest"] != operation["inventoryDigest"]
+                or previous["bundleReference"] != operation["bundle"]["reference"]
+                or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", operation["releaseId"])):
+            raise Rejected("registry update requires a matching accepted payments release")
+        with tempfile.TemporaryDirectory(prefix="registry-baseline-") as directory:
+            self.command(["flux", "pull", "artifact", previous["bundleReference"] + "@" + previous["appliedDigest"],
+                          "--output", directory], timeout=300)
+            baseline = Path(directory) / "release.bundle"
+            if digest(baseline.read_bytes()) != previous["payloadDigest"]:
+                raise Rejected("accepted registry bundle payload mismatch")
+            manifest, prior = load_archive(baseline)
+            if manifest["contractDigest"] != operation["contractDigest"]:
+                raise Rejected("registry update cannot change the contract")
+            verify_registry_diff(prior, objects)
+
     def rollback(self, previous: dict, attempted_manifest: dict, attempted_objects: list[dict],
                  contract: dict, operation: dict, manager: str, store: Store, reason: str) -> tuple[str, str]:
         rollback_digest = previous["appliedDigest"]
@@ -442,6 +624,8 @@ class Executor:
                     raise Rejected("rollback bundle payload is unavailable or has the wrong digest")
                 store.cache_bundle(fetched, rollback_digest)
         _, rollback_objects = load_archive(rollback_path)
+        if any(object_identity(item) in PREFLIGHT for item in rollback_objects):
+            raise Rejected("rollback cannot replay a one-shot Siren preflight")
         rollback_objects = self.with_audit(rollback_objects, operation)
         if contract["spec"]["authorization"].get("requireExisting", False):
             initial_uids = {object_identity(item): item["metadata"].get("uid") for item in attempted_objects}
@@ -534,12 +718,36 @@ class Executor:
                           finalize: bool, current_bundle_path: Path | None,
                           rollback_stages: set[str]) -> dict:
         manifest, objects, request_digest = self.validate(contract, operation, bundle_path, store)
+        if contract["metadata"]["name"] == INPUTS:
+            # Never restore revoked grants from a stale signed artifact.
+            expected = (ROOT / "releases" / INPUTS / "grants.json").read_text()
+            if objects != [{"apiVersion": "v1", "kind": "ConfigMap",
+                            "metadata": {"namespace": "auth", "name": "workload-input-grants"},
+                            "data": {"grants.json": expected}}]:
+                raise Rejected("signed grant policy differs from the reviewed input file")
         cached = store.result(operation["operationId"])
         if cached:
             return cached
         if verify_signature:
             self.verify_signature(operation)
         previous = store.state()
+        if self.workload_input_gateway_only:
+            if (not self.apply_only or self.payment_registry_only or self.siren_preflight_only
+                    or selected_stages is not None or not finalize or rollback_stages):
+                raise Rejected("incompatible workload input gateway options")
+            verify_input_gateway(previous, operation, contract, manifest)
+        if self.siren_preflight_only or any(object_identity(item) in PREFLIGHT for item in objects):
+            if (not self.siren_preflight_only or self.payment_registry_only or selected_stages is not None
+                    or not finalize or manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]):
+                raise Rejected("database release requires explicit scoped preflight")
+            self.verify_preflight(previous, operation, contract, objects)
+        if self.payment_registry_only:
+            if selected_stages is not None or not finalize:
+                raise Rejected("registry update requires full bundle validation")
+            if (manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]
+                    or [key for stage in manifest["stages"] for key in stage["inventory"]].count(REGISTRY) != 1):
+                raise Rejected("registry update requires the reviewed inventory and one target")
+            self.verify_registry_update(previous, operation, contract, objects)
         if operation["action"] == "rollback":
             self.validate_explicit_rollback(
                 previous, operation, manifest, objects, current_bundle_path, rollback_stages)
@@ -584,27 +792,46 @@ class Executor:
             raise Rejected("protected objects cannot use force-conflicts")
         by_identity = {object_identity(item): item for item in audited}
         stages = manifest.get("stages", [{"name": "runtime", "inventory": list(by_identity)}])
+        if self.workload_input_gateway_only:
+            stages = [{"name": "gateway", "inventory": list(INPUT_GATEWAY_TARGETS)}]
+        if self.siren_preflight_only:
+            # Never replay, dry-run or roll back historical migration Jobs.
+            stages = [{"name": "preflight", "inventory": list(PREFLIGHT)}]
         if selected_stages is not None:
             unknown = selected_stages - {stage["name"] for stage in stages}
             if unknown:
                 raise Rejected(f"unknown bundle stages: {sorted(unknown)}")
             stages = [stage for stage in stages if stage["name"] in selected_stages]
         selected_objects = [by_identity[identity] for stage in stages for identity in stage["inventory"]]
-        if contract["spec"]["authorization"].get("requireExisting", False):
+        # Accepted replay never recreates missing resources, including one-shot database Jobs.
+        replay = replay_provenance(contract)
+        require_existing = contract["spec"]["authorization"].get("requireExisting", False) or (
+            replay is not None and all(operation["github"][key] == value for key, value in replay.items()))
+        if self.payment_registry_only:
+            require_existing = True
+        if require_existing:
             selected_objects = self.with_existing_versions(selected_objects)
             by_identity.update({object_identity(item): item for item in selected_objects})
         if not selected_objects and not finalize:
             raise Rejected("stage selection contains no objects")
         for stage in stages:
             stage_objects = [by_identity[identity] for identity in stage["inventory"]]
-            self.apply(stage_objects, manager, dry_run=True, force_objects=requested_force, require_existing=contract["spec"]["authorization"].get("requireExisting", False))
+            self.apply(stage_objects, manager, dry_run=True, force_objects=requested_force, require_existing=require_existing)
         attempted_inventory, applied_inventory = [], []
         command_timed_out = False
         try:
             for stage in stages:
-                for identity in stage["inventory"]:
+                # Mount the reviewed SQL before creating or retrying the one-shot migration.
+                oauth = "batch/Job/supabase-identity/supabase-oauth-application-runtime-v2"
+                for identity in sorted(stage["inventory"], key=lambda key: key == oauth):
+                    if self.payment_registry_only and identity != REGISTRY:
+                        continue
                     attempted_inventory.append(identity)
-                    self.apply([by_identity[identity]], manager, dry_run=False, force_objects=requested_force, require_existing=contract["spec"]["authorization"].get("requireExisting", False))
+                    if identity == oauth and not require_existing:
+                        if "core/ConfigMap/supabase-identity/supabase-oauth-application-runtime-v2" not in applied_inventory:
+                            raise Rejected("migration SQL must be applied before its Job")
+                        self.retry_failed_oauth(by_identity[identity], manager)
+                    self.apply([by_identity[identity]], manager, dry_run=False, force_objects=requested_force, require_existing=require_existing)
                     applied_inventory.append(identity)
             lifecycle = contract["spec"]["lifecycle"]
             healthy, reason = self.application_health(
@@ -617,7 +844,11 @@ class Executor:
         outcome = "healthy"
         rollback_digest = None
         if not healthy:
-            if not previous:
+            if not previous or self.payment_registry_only or self.siren_preflight_only or self.workload_input_gateway_only:
+                failure = ("preflight failed without domain rollback; " if self.siren_preflight_only
+                           else "registry update failed without domain rollback; " if self.payment_registry_only
+                           else "gateway update failed without domain rollback; " if self.workload_input_gateway_only
+                           else "no accepted rollback bundle; ")
                 complete = not command_timed_out and set(applied_inventory) == set(manifest["inventory"])
                 result = {
                     "apiVersion": "delivery.re8ch.com/release-result/v1alpha1",
@@ -626,7 +857,7 @@ class Executor:
                     "observedDigest": operation["bundle"]["digest"] if complete else None,
                     "inventoryDigest": manifest["inventoryDigest"], "startedAt": started.isoformat(),
                     "finishedAt": self.now().isoformat(), "outcome": "failed",
-                    "health": {"status": "unknown" if command_timed_out else "unhealthy", "reason": ("no accepted rollback bundle; " + reason)[:512]},
+                    "health": {"status": "unknown" if command_timed_out else "unhealthy", "reason": (failure + reason)[:512]},
                     "application": {"status": "complete" if complete else "partial-or-unknown",
                                     "attemptedInventory": sorted(set(attempted_inventory)),
                                     "appliedInventory": sorted(set(applied_inventory))},
@@ -710,6 +941,9 @@ def main() -> int:
     parser.add_argument("--current-bundle", type=Path)
     parser.add_argument("--rollback-stage", action="append", default=[])
     parser.add_argument("--apply-only", action="store_true", help="Execute SSA; observe runtime health in a separate read-only step")
+    parser.add_argument("--siren-preflight-only", action="store_true")
+    parser.add_argument("--workload-input-gateway-only", action="store_true")
+    parser.add_argument("--payment-registry-only", action="store_true")
     args = parser.parse_args()
     if args.no_stage_apply and args.stage:
         parser.error("--no-stage-apply cannot be combined with --stage")
@@ -720,6 +954,9 @@ def main() -> int:
     selected_stages = set() if args.no_stage_apply else (set(args.stage) if args.stage else None)
     executor = Executor()
     executor.apply_only = args.apply_only
+    executor.workload_input_gateway_only = args.workload_input_gateway_only
+    executor.payment_registry_only = args.payment_registry_only
+    executor.siren_preflight_only = args.siren_preflight_only
     result = executor.reconcile(contract, operation, args.bundle, args.state_dir,
                                   stages=selected_stages, finalize=not args.partial,
                                   current_bundle_path=args.current_bundle,

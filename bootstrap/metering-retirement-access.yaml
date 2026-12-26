@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: biziops-inactive-metering-retirement, namespace: default}
+rules:
+- apiGroups: [apps]
+  resources: [deployments]
+  resourceNames: [birfucate-metering]
+  verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: biziops-inactive-metering-retirement, namespace: default}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: biziops-inactive-metering-retirement}
+subjects:
+- {apiGroup: rbac.authorization.k8s.io, kind: Group, name: 're8ch:release-executor:identity-access'}

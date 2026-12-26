@@ -1,0 +1,21 @@
+# biziops Identity GitOps
+
+> biziops maintains PG Identity and PG Billing. Bifurcate meters authorized usage. RE8CH supplies cluster resources and consumes these services.
+
+## APIs
+
+- [OpenAPI inventory](https://bzops.net/api/contracts.json): Contract IDs, owners, digests and operation IDs.
+- [Identity sessions](https://bzops.net/api/contracts/identity-session.json)
+- [Bifurcate metering and PG Billing ledger](https://bzops.net/api/contracts/bifurcate-credit-ledger.json)
+- [Credits](https://bzops.net/api/contracts/payment-credits.json)
+- [API console](https://bzops.net/api/): Sends real requests. Use only authorized credentials and actions.
+
+## Evidence
+
+- [Releases](https://github.com/biziops/identity-gitops/releases)
+- [Customer snapshots](https://github.com/biziops/identity-gitops/blob/main/customers/customers.json): Historical evidence for each deployment. Check current health separately.
+- [Customer deployment receipts](https://bzops.net/customer-status/index.json): Per-customer native/usage badge states and one entry per service receipt with date, published health snapshot and run link.
+- [Live acceptance](https://github.com/biziops/identity-gitops/blob/main/operations/live/README.md): Customer-local verification.
+- [简体中文](https://bzops.net/zh-CN/)
+
+Product inquiries and demos: https://re8ch.com/inquire?site=bzops.net&page=/llms.txt

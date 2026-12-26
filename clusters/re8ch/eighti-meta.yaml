@@ -1,0 +1,198 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+data:
+  migration.sql: "BEGIN ISOLATION LEVEL SERIALIZABLE;\n-- 8iops/agent-gitops@6c7b9dcd24e0686f4e6bc6df4b3c1e25a90ad60b\
+    \ migration 004\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout =\
+    \ '30s';\nSELECT pg_advisory_xact_lock(732846103);\nDO $gate$\nBEGIN\n IF current_database()<>'re8ch_billing'\
+    \ OR (current_user NOT IN ('supabase_admin','postgres') OR pg_is_in_recovery())\
+    \ THEN RAISE EXCEPTION 'unexpected target'; END IF;\n IF (SELECT count(*) FROM\
+    \ pg_tables WHERE schemaname='eighti' AND tableowner='eighti_owner')<>8 OR\n \
+    \   (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON a.attrelid=c.oid JOIN\
+    \ pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='eighti' AND c.relname='agent_sessions'\
+    \ AND a.attname IN ('reported_state','status_started_at') AND NOT a.attisdropped\
+    \ AND a.attnotnull)<>2 THEN RAISE EXCEPTION 'baseline differs'; END IF;\n IF to_regrole('eighti_migrator')\
+    \ IS NULL OR NOT pg_has_role('mcp_catalog_runtime','eighti_runtime','MEMBER')\
+    \ THEN RAISE EXCEPTION 'missing runtime grant'; END IF;\nEND $gate$;\nDO $guard$\n\
+    DECLARE item text; executor oid := current_user::regrole;\nBEGIN\n IF current_database()<>'re8ch_billing'\
+    \ OR current_user NOT IN ('supabase_admin','postgres') THEN RAISE EXCEPTION 'unreviewed\
+    \ database/executor'; END IF;\n IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='mcp_catalog_runtime'\
+    \ AND rolcanlogin AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication\
+    \ OR rolbypassrls)) THEN RAISE EXCEPTION 'unexpected transitional runtime identity';\
+    \ END IF;\n FOREACH item IN ARRAY ARRAY['eighti_owner','eighti_migrator','eighti_runtime']\
+    \ LOOP\n  IF EXISTS(SELECT FROM pg_roles WHERE rolname=item AND (rolcanlogin OR\
+    \ rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls))\
+    \ THEN RAISE EXCEPTION 'elevated product role %',item; END IF;\n END LOOP;\n IF\
+    \ EXISTS(SELECT FROM pg_auth_members WHERE roleid IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  (member=executor AND grantor=10 AND admin_option AND NOT inherit_option\
+    \ AND NOT set_option)\n  OR (roleid='eighti_owner'::regrole AND member='eighti_migrator'::regrole\
+    \ AND grantor=executor AND NOT admin_option AND NOT inherit_option AND set_option)\n\
+    \  OR (roleid='eighti_runtime'::regrole AND member='mcp_catalog_runtime'::regrole\
+    \ AND grantor=executor AND NOT admin_option AND inherit_option AND NOT set_option)))\n\
+    \  OR EXISTS(SELECT FROM pg_auth_members WHERE member IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(roleid='eighti_owner'::regrole AND member='eighti_migrator'::regrole))\
+    \ THEN RAISE EXCEPTION 'unexpected product role membership'; END IF;\n IF EXISTS(SELECT\
+    \ FROM pg_namespace WHERE nspname='eighti' AND nspowner<>'eighti_owner'::regrole)\n\
+    \ OR EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\
+    \ WHERE n.nspname='eighti' AND (c.relowner<>'eighti_owner'::regrole OR (c.relkind='r'\
+    \ AND c.relname NOT IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))))\
+    \ THEN RAISE EXCEPTION 'foreign product schema or relation'; END IF;\n IF pg_has_role('mcp_catalog_runtime','eighti_owner','MEMBER')\
+    \ OR pg_has_role('mcp_catalog_runtime','eighti_migrator','MEMBER')\n OR (to_regnamespace('eighti')\
+    \ IS NOT NULL AND has_schema_privilege('mcp_catalog_runtime',to_regnamespace('eighti'),'CREATE'))\
+    \ THEN RAISE EXCEPTION 'transitional login has migration authority'; END IF;\n\
+    \ -- Only exact product tables and their PostgreSQL-owned index/TOAST closure\
+    \ exist.\n IF EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace\n\
+    \   WHERE n.nspname='eighti' AND NOT (\n    (c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))\n\
+    \    OR (c.relkind='i' AND EXISTS(SELECT FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid\
+    \ WHERE i.indexrelid=c.oid AND t.relnamespace=n.oid AND t.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))))\n\
+    \ OR EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace\
+    \ WHERE n.nspname='eighti')\n OR EXISTS(SELECT FROM pg_type t JOIN pg_namespace\
+    \ n ON n.oid=t.typnamespace WHERE n.nspname='eighti' AND NOT (\n   (t.typtype='c'\
+    \ AND EXISTS(SELECT FROM pg_class c WHERE c.oid=t.typrelid AND c.relnamespace=n.oid\
+    \ AND c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))\n\
+    \   OR (t.typelem<>0 AND EXISTS(SELECT FROM pg_type b JOIN pg_class c ON c.oid=b.typrelid\
+    \ WHERE b.oid=t.typelem AND b.typarray=t.oid AND c.relnamespace=n.oid AND c.relkind='r'\
+    \ AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')))))\
+    \ THEN RAISE EXCEPTION 'unknown product object'; END IF;\n IF EXISTS(SELECT FROM\
+    \ pg_class c WHERE c.relowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  c.relowner='eighti_owner'::regrole AND (\n   (c.relnamespace=to_regnamespace('eighti')\
+    \ AND c.relkind='r' AND c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences'))\n\
+    \   OR EXISTS(SELECT FROM pg_class t WHERE t.relnamespace=to_regnamespace('eighti')\
+    \ AND t.relkind='r' AND t.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')\
+    \ AND (\n    c.oid=t.reltoastrelid OR EXISTS(SELECT FROM pg_index i WHERE i.indexrelid=c.oid\
+    \ AND i.indrelid IN (t.oid,t.reltoastrelid)))))))\n OR EXISTS(SELECT FROM pg_namespace\
+    \ WHERE nspowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(nspname='eighti' AND nspowner='eighti_owner'::regrole))\n OR EXISTS(SELECT\
+    \ FROM pg_proc WHERE proowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_database WHERE datdba IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE\
+    \ a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT (\n  c.relnamespace=to_regnamespace('eighti') AND c.relkind='r' AND\
+    \ c.relname IN ('dynamic_skills','agent_sessions','operations','mutation_plans','collaboration_connections','catalog_revisions','catalog_heads','catalog_audiences')\
+    \ AND (\n   a.grantee='eighti_owner'::regrole OR (a.grantee='eighti_runtime'::regrole\
+    \ AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE') AND NOT a.is_grantable))))\n\
+    \ OR EXISTS(SELECT FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl)\
+    \ a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(n.nspname='eighti' AND (a.grantee='eighti_owner'::regrole OR (a.grantee='eighti_runtime'::regrole\
+    \ AND a.privilege_type='USAGE' AND NOT a.is_grantable))))\n OR EXISTS(SELECT FROM\
+    \ pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl)\
+    \ x WHERE x.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_type t WHERE t.typowner IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ AND NOT(t.typowner='eighti_owner'::regrole AND t.typnamespace=to_regnamespace('eighti')\
+    \ AND (t.typrelid<>0 OR t.typelem<>0)))\n OR EXISTS(SELECT FROM pg_default_acl\
+    \ d CROSS JOIN LATERAL aclexplode(d.defaclacl) a WHERE d.defaclrole IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole)\
+    \ OR a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\n\
+    \ OR EXISTS(SELECT FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl)\
+    \ a WHERE a.grantee IN ('eighti_owner'::regrole,'eighti_migrator'::regrole,'eighti_runtime'::regrole))\
+    \ THEN RAISE EXCEPTION 'foreign role ownership or ACL'; END IF;\n IF NOT (SELECT\
+    \ rolsuper FROM pg_roles WHERE oid=executor) THEN GRANT eighti_owner TO CURRENT_USER\
+    \ WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY CURRENT_USER; END IF;\n\
+    \ IF has_database_privilege('eighti_owner',current_database(),'CREATE') THEN RAISE\
+    \ EXCEPTION 'unexpected product database CREATE'; END IF;\nEND $guard$;\nSET LOCAL\
+    \ ROLE eighti_owner;\n-- Only the installation authority supplies instance identity\
+    \ and its Catalog owner.\nCREATE TABLE eighti.meta_instances (\n tenant text PRIMARY\
+    \ KEY, instance_ref text NOT NULL, service_subject text NOT NULL,\n owner_org\
+    \ text NOT NULL, server_ref text NOT NULL,\n UNIQUE (tenant,instance_ref)\n);\n\
+    CREATE TABLE eighti.meta_objects (\n tenant text NOT NULL, instance_ref text NOT\
+    \ NULL,\n kind text NOT NULL CHECK(kind IN ('instance','agent','grant','binding','account')),\n\
+    \ ref text NOT NULL, subject text, revision bigint NOT NULL DEFAULT 1,\n definition\
+    \ jsonb NOT NULL CHECK(jsonb_typeof(definition)='object'),\n expires_at timestamptz,\
+    \ revoked boolean NOT NULL DEFAULT false,\n PRIMARY KEY(tenant,instance_ref,kind,ref),\n\
+    \ FOREIGN KEY(tenant,instance_ref) REFERENCES eighti.meta_instances(tenant,instance_ref)\n\
+    );\nCREATE UNIQUE INDEX meta_agent_owner ON eighti.meta_objects(tenant,instance_ref,subject)\n\
+    \ WHERE kind='agent' AND NOT revoked;\n\nGRANT SELECT ON eighti.meta_instances\
+    \ TO eighti_runtime;\nGRANT SELECT,INSERT,UPDATE ON eighti.meta_objects TO eighti_runtime;\n\
+    RESET ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\n\
+    DO $post$\nBEGIN\n IF NOT (has_table_privilege('mcp_catalog_runtime',(SELECT oid\
+    \ FROM pg_class WHERE relnamespace='eighti'::regnamespace AND relname='meta_instances'),'SELECT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'SELECT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'INSERT')\n\
+    \    AND has_table_privilege('mcp_catalog_runtime',(SELECT oid FROM pg_class WHERE\
+    \ relnamespace='eighti'::regnamespace AND relname='meta_objects'),'UPDATE'))\n\
+    \ THEN RAISE EXCEPTION 'missing runtime permissions'; END IF;\n IF has_table_privilege('mcp_catalog_runtime',(SELECT\
+    \ c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='eighti'\
+    \ AND c.relname='meta_instances'),'INSERT,UPDATE,DELETE') OR\n    pg_has_role('mcp_catalog_runtime','eighti_owner','MEMBER')\
+    \ OR has_schema_privilege('mcp_catalog_runtime','eighti','CREATE')\n THEN RAISE\
+    \ EXCEPTION 'unexpected runtime authority'; END IF;\nEND $post$;\nCOMMIT;\n"
+immutable: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-meta-v1
+        name: sql
+  activeDeadlineSeconds: 180

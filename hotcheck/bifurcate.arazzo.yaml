@@ -1,0 +1,300 @@
+arazzo: 1.1.0
+info: {title: bifurcate internal ledger, version: 1.0.0}
+sourceDescriptions:
+  - {name: credits, url: ../api/contracts/bifurcate-credit-ledger.json, type: openapi}
+workflows:
+  - workflowId: bifurcate
+    inputs:
+      type: object
+      additionalProperties: false
+      required: ["captureAmount", "captureEscrow", "captureSupplier", "captureWallet", "consumerWallet", "end", "event", "evidence", "fullAmount", "fullEscrow", "fullKey", "fullSupplier", "fullWallet", "model", "other", "partialAmount", "partialEscrow", "partialKey", "partialSupplier", "partialWallet", "providerWallet", "quantity", "quotaKey", "releaseAmount", "releaseEscrow", "releaseSupplier", "releaseWallet", "reserveAmount", "reserveEscrow", "reserveSupplier", "reserveWallet", "resource", "start", "until"]
+      properties:
+        captureAmount: {type: string}
+        captureEscrow: {type: string}
+        captureSupplier: {type: string}
+        captureWallet: {type: string}
+        consumerWallet: {type: string}
+        end: {type: string}
+        event: {type: string}
+        evidence: {type: string}
+        fullAmount: {type: string}
+        fullEscrow: {type: string}
+        fullKey: {type: string}
+        fullSupplier: {type: string}
+        fullWallet: {type: string}
+        model: {type: string}
+        other: {type: string}
+        partialAmount: {type: string}
+        partialEscrow: {type: string}
+        partialKey: {type: string}
+        partialSupplier: {type: string}
+        partialWallet: {type: string}
+        providerWallet: {type: string}
+        quantity: {type: string}
+        quotaKey: {type: string}
+        releaseAmount: {type: string}
+        releaseEscrow: {type: string}
+        releaseSupplier: {type: string}
+        releaseWallet: {type: string}
+        reserveAmount: {type: string}
+        reserveEscrow: {type: string}
+        reserveSupplier: {type: string}
+        reserveWallet: {type: string}
+        resource: {type: string}
+        start: {type: string}
+        until: {type: string}
+    steps:
+      - stepId: initialConsumer
+        operationId: "creditWalletRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.consumerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.consumerWallet", "unit": "HOTCHECK", "balance": "10000", "owner_kind": "personal"}
+      - stepId: initialProvider
+        operationId: "creditWalletRead"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.providerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.providerWallet", "unit": "HOTCHECK", "balance": "0", "owner_kind": "personal"}
+      - stepId: noOtherTenantUsage
+        operationId: "bifurcateResourceQuotas"
+        x-actor: "consumer"
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"items": []}
+      - stepId: noCollectorRights
+        operationId: "bifurcateResourceObserve"
+        x-actor: "consumer"
+        requestBody: {"payload": {"event_id": "$inputs.event", "resource": "$inputs.resource", "meter": "probe", "unit": "token", "capacity": "0", "used": "0", "observed": "$inputs.end", "evidence": "$inputs.evidence"}}
+        successCriteria: [{"condition": "$statusCode == 401"}]
+      - stepId: model
+        operationId: "bifurcateModelRegister"
+        x-actor: "provider"
+        requestBody: {"payload": {"owner_account": "$inputs.providerWallet", "name": "$inputs.model", "revision": "1", "meter": "tokens", "measurement_unit": "token", "bundle_quantity": "1000", "price_atoms": "100", "public": true}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        outputs: {"id": "$response.body#/id"}
+        x-expect: {"credit_unit": "HOTCHECK", "active": true, "owner_account": "$inputs.providerWallet"}
+      - stepId: replayModel
+        operationId: "bifurcateModelRegister"
+        x-actor: "provider"
+        requestBody: {"payload": {"owner_account": "$inputs.providerWallet", "name": "$inputs.model", "revision": "1", "meter": "tokens", "measurement_unit": "token", "bundle_quantity": "1000", "price_atoms": "100", "public": true}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        x-replay: "model"
+      - stepId: reserve
+        operationId: "bifurcateQuotaCreate"
+        x-actor: "consumer"
+        parameters: [{"name": "Idempotency-Key", "in": "header", "value": "$inputs.quotaKey"}]
+        requestBody: {"payload": {"model": "$steps.model.outputs.id", "wallet": "$inputs.consumerWallet", "resource_ref": "$inputs.resource", "capacity": "10000", "starts": "$inputs.start", "ends": "$inputs.until", "allow_provider": true, "budget_atoms": "$inputs.reserveAmount"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        outputs: {"id": "$response.body#/id"}
+        x-expect: {"consumer_account": "$inputs.consumerWallet", "model_id": "$steps.model.outputs.id", "budget_atoms": "$inputs.reserveAmount", "state": "active"}
+      - stepId: replayReserve
+        operationId: "bifurcateQuotaCreate"
+        x-actor: "consumer"
+        parameters: [{"name": "Idempotency-Key", "in": "header", "value": "$inputs.quotaKey"}]
+        requestBody: {"payload": {"model": "$steps.model.outputs.id", "wallet": "$inputs.consumerWallet", "resource_ref": "$inputs.resource", "capacity": "10000", "starts": "$inputs.start", "ends": "$inputs.until", "allow_provider": true, "budget_atoms": "$inputs.reserveAmount"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        x-replay: "reserve"
+      - stepId: noForeignQuota
+        operationId: "bifurcateQuotaRead"
+        x-actor: "foreign"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 403"}]
+      - stepId: reserveBalance
+        operationId: "creditWalletRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.consumerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.consumerWallet", "unit": "HOTCHECK", "balance": "$inputs.reserveWallet", "owner_kind": "personal"}
+      - stepId: reserveEscrow
+        operationId: "bifurcateQuotaRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$steps.reserve.outputs.id", "escrow_balance": "$inputs.reserveEscrow", "credit_unit": "HOTCHECK"}
+      - stepId: reserveRevenue
+        operationId: "creditWalletRead"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.providerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.providerWallet", "unit": "HOTCHECK", "balance": "$inputs.reserveSupplier", "owner_kind": "personal"}
+      - stepId: noForeignMeasurement
+        operationId: "bifurcateMeasurementRecord"
+        x-actor: "foreign"
+        requestBody: {"payload": {"quota": "$steps.reserve.outputs.id", "event_id": "$inputs.event", "quantity": "$inputs.quantity", "start": "$inputs.start", "end": "$inputs.end", "evidence_sha256": "$inputs.evidence"}}
+        successCriteria: [{"condition": "$statusCode == 403"}]
+      - stepId: measure
+        operationId: "bifurcateMeasurementRecord"
+        x-actor: "consumer"
+        requestBody: {"payload": {"quota": "$steps.reserve.outputs.id", "event_id": "$inputs.event", "quantity": "$inputs.quantity", "start": "$inputs.start", "end": "$inputs.end", "evidence_sha256": "$inputs.evidence"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        outputs: {"id": "$response.body#/id"}
+        x-expect: {"quota_id": "$steps.reserve.outputs.id", "state": "recorded", "charge_atoms": "$inputs.captureAmount", "provenance": "consumer-reported"}
+      - stepId: replayMeasure
+        operationId: "bifurcateMeasurementRecord"
+        x-actor: "consumer"
+        requestBody: {"payload": {"quota": "$steps.reserve.outputs.id", "event_id": "$inputs.event", "quantity": "$inputs.quantity", "start": "$inputs.start", "end": "$inputs.end", "evidence_sha256": "$inputs.evidence"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        x-replay: "measure"
+      - stepId: conflict
+        operationId: "bifurcateMeasurementRecord"
+        x-actor: "consumer"
+        requestBody: {"payload": {"quota": "$steps.reserve.outputs.id", "event_id": "$inputs.event", "quantity": "1", "start": "$inputs.start", "end": "$inputs.end", "evidence_sha256": "$inputs.evidence"}}
+        successCriteria: [{"condition": "$statusCode == 409"}]
+      - stepId: overCapacity
+        operationId: "bifurcateMeasurementRecord"
+        x-actor: "consumer"
+        requestBody: {"payload": {"quota": "$steps.reserve.outputs.id", "event_id": "$inputs.other", "quantity": "10001", "start": "$inputs.start", "end": "$inputs.end", "evidence_sha256": "$inputs.evidence"}}
+        successCriteria: [{"condition": "$statusCode == 409"}]
+      - stepId: pending
+        operationId: "bifurcateQuotaClose"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 409"}]
+      - stepId: capture
+        operationId: "bifurcateMeasurementSettle"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.measure.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$steps.measure.outputs.id", "state": "settled", "charge_atoms": "$inputs.captureAmount"}
+      - stepId: replayCapture
+        operationId: "bifurcateMeasurementSettle"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.measure.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-replay: "capture"
+      - stepId: captureBalance
+        operationId: "creditWalletRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.consumerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.consumerWallet", "unit": "HOTCHECK", "balance": "$inputs.captureWallet", "owner_kind": "personal"}
+      - stepId: captureEscrow
+        operationId: "bifurcateQuotaRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$steps.reserve.outputs.id", "escrow_balance": "$inputs.captureEscrow", "credit_unit": "HOTCHECK"}
+      - stepId: captureRevenue
+        operationId: "creditWalletRead"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.providerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.providerWallet", "unit": "HOTCHECK", "balance": "$inputs.captureSupplier", "owner_kind": "personal"}
+      - stepId: partial
+        operationId: "bifurcateMeasurementRefund"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.measure.outputs.id"}, {"name": "Idempotency-Key", "in": "header", "value": "$inputs.partialKey"}]
+        requestBody: {"payload": {"amount": "$inputs.partialAmount"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        x-expect: {"measurement_id": "$steps.measure.outputs.id", "amount_atoms": "$inputs.partialAmount"}
+      - stepId: replayPartial
+        operationId: "bifurcateMeasurementRefund"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.measure.outputs.id"}, {"name": "Idempotency-Key", "in": "header", "value": "$inputs.partialKey"}]
+        requestBody: {"payload": {"amount": "$inputs.partialAmount"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        x-replay: "partial"
+      - stepId: partialBalance
+        operationId: "creditWalletRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.consumerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.consumerWallet", "unit": "HOTCHECK", "balance": "$inputs.partialWallet", "owner_kind": "personal"}
+      - stepId: partialEscrow
+        operationId: "bifurcateQuotaRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$steps.reserve.outputs.id", "escrow_balance": "$inputs.partialEscrow", "credit_unit": "HOTCHECK"}
+      - stepId: partialRevenue
+        operationId: "creditWalletRead"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.providerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.providerWallet", "unit": "HOTCHECK", "balance": "$inputs.partialSupplier", "owner_kind": "personal"}
+      - stepId: full
+        operationId: "bifurcateMeasurementRefund"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.measure.outputs.id"}, {"name": "Idempotency-Key", "in": "header", "value": "$inputs.fullKey"}]
+        requestBody: {"payload": {"amount": "$inputs.fullAmount"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        x-expect: {"measurement_id": "$steps.measure.outputs.id", "amount_atoms": "$inputs.fullAmount"}
+      - stepId: replayFull
+        operationId: "bifurcateMeasurementRefund"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.measure.outputs.id"}, {"name": "Idempotency-Key", "in": "header", "value": "$inputs.fullKey"}]
+        requestBody: {"payload": {"amount": "$inputs.fullAmount"}}
+        successCriteria: [{"condition": "$statusCode == 201"}]
+        x-replay: "full"
+      - stepId: fullBalance
+        operationId: "creditWalletRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.consumerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.consumerWallet", "unit": "HOTCHECK", "balance": "$inputs.fullWallet", "owner_kind": "personal"}
+      - stepId: fullEscrow
+        operationId: "bifurcateQuotaRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$steps.reserve.outputs.id", "escrow_balance": "$inputs.fullEscrow", "credit_unit": "HOTCHECK"}
+      - stepId: fullRevenue
+        operationId: "creditWalletRead"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.providerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.providerWallet", "unit": "HOTCHECK", "balance": "$inputs.fullSupplier", "owner_kind": "personal"}
+      - stepId: release
+        operationId: "bifurcateQuotaClose"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"state": "closed", "released_atoms": "$inputs.releaseAmount"}
+      - stepId: replayClose
+        operationId: "bifurcateQuotaClose"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-replay: "release"
+      - stepId: releaseBalance
+        operationId: "creditWalletRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.consumerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.consumerWallet", "unit": "HOTCHECK", "balance": "$inputs.releaseWallet", "owner_kind": "personal"}
+      - stepId: releaseEscrow
+        operationId: "bifurcateQuotaRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$steps.reserve.outputs.id", "escrow_balance": "$inputs.releaseEscrow", "credit_unit": "HOTCHECK"}
+      - stepId: releaseRevenue
+        operationId: "creditWalletRead"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.providerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"id": "$inputs.providerWallet", "unit": "HOTCHECK", "balance": "$inputs.releaseSupplier", "owner_kind": "personal"}
+      - stepId: usagePreserved
+        operationId: "bifurcateQuotaRead"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"state": "closed", "consumed": "$inputs.quantity", "settled_atoms": "$inputs.captureAmount", "escrow_balance": "0"}
+      - stepId: quotaBalanced
+        operationId: "bifurcateQuotaReconcile"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$steps.reserve.outputs.id"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"quota_id": "$steps.reserve.outputs.id", "balanced": true, "escrow_difference": "0"}
+      - stepId: consumerBalanced
+        operationId: "creditWalletReconcile"
+        x-actor: "consumer"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.consumerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"wallet_id": "$inputs.consumerWallet", "unit": "HOTCHECK", "missing_transfers": "0", "difference": "0", "balanced": true}
+      - stepId: providerBalanced
+        operationId: "creditWalletReconcile"
+        x-actor: "provider"
+        parameters: [{"name": "id", "in": "path", "value": "$inputs.providerWallet"}]
+        successCriteria: [{"condition": "$statusCode == 200"}]
+        x-expect: {"wallet_id": "$inputs.providerWallet", "unit": "HOTCHECK", "missing_transfers": "0", "difference": "0", "balanced": true}

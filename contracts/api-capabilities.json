@@ -1,0 +1,1855 @@
+{
+  "version": 1,
+  "standard": "biziops-api-conformance-v1",
+  "obligations": [
+    {
+      "key": "identity-users:listUsers",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-users:createUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-users:getUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-users:updateUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-users:deleteUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-users:confirmUserEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-users:bindManagedUserEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-users:setUserPassword",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:myProfile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:updateMyProfile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:setMyAvatarSource",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:myUnverifiedEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:setMyUnverifiedEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:beginContactVerification",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:registerCurrentDevice",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:myDeviceSessions",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:identityCenter",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:organizationDirectory",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:searchIdentityUsers",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:createOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:createChildOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:renameOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:moveOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:setOrganizationMember",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:removeOrganizationMember",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-organizations-rpc:archiveOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-privacy:request_account_action",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-privacy:my_account_requests",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-privacy:cancel_account_request",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-privacy:admin_account_requests",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-privacy:admin_update_account_request",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-privacy:my_identity_export",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:listUsers",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:createUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:getUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:updateUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:deleteUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:confirmUserEmail",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:setUserPassword",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:listOrganizations",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:createOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:getOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:renameOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:archiveOrganization",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:listOrganizationMembers",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:addOrganizationMember",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:updateOrganizationMember",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-administration:removeOrganizationMember",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-session:nativeSessionToken",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-session:nativeSessionUser",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-session:nativeSessionLogout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:paymentHealth",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:paymentReady",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receiveStripeWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receivePayPalWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:listPayments",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:readSoftwareAccess",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:checkSirenProviderAccess",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:startContractSoftwareCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:startSoftwareUsageCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receiveStripeSoftwareWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receivePayPalSoftwareWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receiveStripeSoftwareUsageWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:receivePayPalSoftwareUsageWebhook",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:startSandboxSoftwareCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:createPayment",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:getPayPalCheckoutConfig",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:getPayment",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:listCreditServices",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:registerCreditService",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:updateCreditService",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:publishCreditServicePrice",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:reportCreditServiceHealth",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:getCreditWallet",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:createCreditWallet",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:createCreditServiceQuote",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "payment-credits:listSandboxTopupChannels",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:commerceHealth",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:commerceReady",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:listCommerceCatalog",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:listPurchasableServices",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:createServiceOrder",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:getCommerceWallet",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:listPaymentChannels",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:updatePaymentChannel",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:listCommerceOrders",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:createCommerceOrder",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:getCommerceOrder",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "tenant-native:nativeTenantRpc",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "billing-metering:recordUsageEvent",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "billing-metering:settleUsageHour",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "billing-metering:settleServiceQuote",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "billing-metering:releaseServiceQuote",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "identity-session:nativeIdentityContext",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditWalletEnsure",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditWalletRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditWalletReconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolCreate",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolDeposit",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditExchangeQuote",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:creditExchangeExecute",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateModelRegister",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateModelRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaCreate",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaClose",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateQuotaReconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateMeasurementRecord",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateMeasurementSettle",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateMeasurementRefund",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateResourceQuotas",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateResourceObserve",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolRead",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolReconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:fundsPoolWithdraw",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:retiredDirectCashTopup",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:bifurcateOccupancyObserve",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle",
+        "idempotency",
+        "reconciliation"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "bifurcate-credit-ledger:personalJournalPage",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_services",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_subscriptions",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_usage",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_earnings",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_orders",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_order",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_reserve",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "balanced-posting",
+        "serializable",
+        "idempotent-replay",
+        "concurrent-duplicate"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-catalog:catalog_confirm",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "balanced-posting",
+        "serializable",
+        "idempotent-replay",
+        "concurrent-duplicate"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:bifurcate_catalog_action",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:bifurcate_catalog_mcp",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:listNileChannels",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:getNileCheckout",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:createNileTopup",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:getNileTopup",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "commerce:submitNileReceipt",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "lifecycle"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_measurement_record",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_measurement_refund",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_measurement_settle",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_model_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_model_register",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_close",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_create",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_quota_reconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_resource_quotas",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_resource_tree",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:bifurcate_resource_usage",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:billing_wallets",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_accounts",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_quotas",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_register",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_report",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:book_transaction",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_exchange_execute",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_exchange_quote",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_reconcile",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_wallet_ensure",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:credit_wallet_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_create",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_deposit",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_read",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:funds_pool_withdraw",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial",
+        "lifecycle",
+        "idempotent-replay",
+        "conflicting-replay",
+        "balanced-posting"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:my_journal",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    },
+    {
+      "key": "native-ledger:my_wallets",
+      "requires": [
+        "schema",
+        "positive",
+        "negative",
+        "authorization",
+        "cross-customer-denial"
+      ],
+      "evidence": []
+    }
+  ],
+  "transportAdditionalObligations": [
+    "authenticated-catalog-schema",
+    "jsonrpc-error",
+    "tool-isError",
+    "session-reconnection",
+    "runtime-readback",
+    "cleanup"
+  ],
+  "accountingAdditionalObligations": [
+    "balanced-posting",
+    "serializable",
+    "no-overdraft",
+    "exact-integer-unit",
+    "idempotent-replay",
+    "conflicting-replay",
+    "concurrent-duplicate",
+    "partial-refund-limit",
+    "reversal-not-delete",
+    "usage-attribution",
+    "price-snapshot",
+    "settlement-replay",
+    "provider-signature",
+    "reconciliation-difference",
+    "cross-customer-denial"
+  ]
+}

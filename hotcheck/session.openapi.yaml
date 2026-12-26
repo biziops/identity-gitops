@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info: {title: Identity session lifecycle, version: 1.0.0}
+servers: [{url: 'https://db-rw.re8ch.com/auth/v1'}]
+security: [{client: []}]
+paths:
+  /token:
+    post:
+      operationId: sessionGrant
+      parameters:
+        - name: grant_type
+          in: query
+          required: true
+          schema: {type: string, enum: [password, refresh_token]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [email, password]
+                  properties:
+                    email: {type: string, format: email}
+                    password: {type: string, minLength: 1}
+                - type: object
+                  additionalProperties: false
+                  required: [refresh_token]
+                  properties:
+                    refresh_token: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Ordinary user grant
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, refresh_token]
+                properties:
+                  access_token: {type: string, minLength: 1}
+                  refresh_token: {type: string, minLength: 1}
+        '400':
+          description: Revoked or missing refresh
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RejectedRefresh'}
+        '401':
+          description: Session unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RejectedRefresh'}
+  /user:
+    get:
+      operationId: sessionSubject
+      security: [{client: [], session: []}]
+      responses:
+        '401': {description: Missing bearer token}
+        '200':
+          description: Authenticated subject
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+  /logout:
+    post:
+      operationId: revokeSession
+      security: [{client: [], session: []}]
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema: {type: string, const: global}
+      responses:
+        '204': {description: All refresh grants revoked}
+components:
+  securitySchemes:
+    client: {type: apiKey, in: header, name: apikey}
+    session: {type: http, scheme: bearer}
+  schemas:
+    RejectedRefresh:
+      type: object
+      required: [error_code]
+      properties:
+        error_code:
+          type: string
+          enum: [refresh_token_not_found, refresh_token_already_used, session_not_found, session_expired]

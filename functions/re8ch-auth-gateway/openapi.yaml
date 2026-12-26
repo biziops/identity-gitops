@@ -1,0 +1,227 @@
+openapi: 3.0.3
+info:
+  title: RE8CH Identity administration API
+  version: 1.0.0
+  description: Canary-safe platform user and organization lifecycle API. An active platform administrator session is required.
+servers:
+  - url: https://api.re8ch.com/auth
+security:
+  - bearerAuth: []
+paths:
+  /v2/users:
+    get:
+      operationId: listUsers
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}
+        - {name: perPage, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: User page, content: {application/json: {schema: {$ref: '#/components/schemas/UserPage'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: {type: string, format: email, maxLength: 254}
+                displayName: {type: string, minLength: 1, maxLength: 80}
+                emailConfirmed: {type: boolean, default: false, description: Explicit per-user confirmation; omission leaves the account unverified.}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /v2/users/{userId}:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getUser
+      responses:
+        '200': {description: User, content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateUser
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [displayName], properties: {displayName: {type: string, minLength: 1, maxLength: 80}}}}}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteUser
+      responses:
+        '200': {description: Soft deleted, content: {application/json: {schema: {type: object, required: [id, deleted], properties: {id: {type: string, format: uuid}, deleted: {type: boolean, enum: [true]}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /v2/users/{userId}/confirm-email:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: confirmUserEmail
+      description: Confirm one existing identity after exact expected-email matching. Does not initialize a password or IdP login.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [expectedEmail], properties: {expectedEmail: {type: string, format: email, maxLength: 254}}}}}
+      responses:
+        '200': {description: Confirmed identity, content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '405': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v2/users/{userId}/set-password:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: setUserPassword
+      description: Write-only administrator initialization or rotation. Intentionally unavailable through MCP.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [expectedEmail, password], properties: {expectedEmail: {type: string, format: email, maxLength: 254}, password: {type: string, minLength: 12, maxLength: 128, pattern: '^[^\u0000]{12,128}$', writeOnly: true}}}}}
+      responses:
+        '200': {description: Password accepted without credential echo, content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '405': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /v2/organizations:
+    get:
+      operationId: listOrganizations
+      responses:
+        '200': {description: Managed organization directory, content: {application/json: {schema: {type: object}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createOrganization
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateOrganization'}}}
+      responses:
+        '200': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /v2/organizations/{tenantRef}:
+    parameters:
+      - {$ref: '#/components/parameters/TenantRef'}
+    get:
+      operationId: getOrganization
+      responses:
+        '200': {description: Organization, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: renameOrganization
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [displayName], properties: {displayName: {type: string, minLength: 1, maxLength: 120}}}}}
+      responses:
+        '200': {description: Renamed, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: archiveOrganization
+      responses:
+        '200': {description: Archived, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /v2/organizations/{tenantRef}/members:
+    parameters:
+      - {$ref: '#/components/parameters/TenantRef'}
+    get:
+      operationId: listOrganizationMembers
+      responses:
+        '200': {description: Members, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: addOrganizationMember
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MemberMutation'}}}
+      responses:
+        '200': {description: Member added, content: {application/json: {schema: {type: object}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /v2/organizations/{tenantRef}/members/{userId}:
+    parameters:
+      - {$ref: '#/components/parameters/TenantRef'}
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: updateOrganizationMember
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [role], properties: {role: {$ref: '#/components/schemas/Role'}}}}}
+      responses:
+        '200': {description: Member updated, content: {application/json: {schema: {type: object}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removeOrganizationMember
+      responses:
+        '200': {description: Member removed, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    TenantRef: {name: tenantRef, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$', maxLength: 80}}
+  schemas:
+    Error: {type: object, required: [error], properties: {error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}}}}}
+    User: {type: object, required: [id, email], properties: {id: {type: string, format: uuid}, email: {type: string}, displayName: {type: string}, createdAt: {type: string}, emailConfirmed: {type: boolean}, deleted: {type: boolean}}}
+    UserPage: {type: object, required: [users], properties: {users: {type: array, items: {$ref: '#/components/schemas/User'}}}}
+    Organization: {type: object, properties: {tenantRef: {type: string}, displayName: {type: string}, status: {type: string}}}
+    CreateOrganization: {type: object, additionalProperties: false, required: [tenantRef, displayName], properties: {parentRef: {type: string}, tenantRef: {type: string, pattern: '^schemathesis-canary-[a-z0-9-]+$'}, displayName: {type: string, minLength: 1, maxLength: 120}}}
+    Role: {type: string, enum: [member, billing, admin, owner]}
+    MemberMutation: {type: object, additionalProperties: false, required: [userId, role], properties: {userId: {type: string, format: uuid}, role: {$ref: '#/components/schemas/Role'}}}
+  responses:
+    Error: {description: Declared error, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

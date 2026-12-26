@@ -1,0 +1,14 @@
+[Unit]
+Description=Re8ch customer subscription for Identity preferences
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+ExecStart=/usr/bin/python3 -EsB /etc/biziops-preferences/subscriber.py
+StateDirectory=biziops-preferences
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=10min
+PrivateTmp=yes
+LimitCORE=0

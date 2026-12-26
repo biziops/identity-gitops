@@ -1,0 +1,16 @@
+{
+  "customer": "re8ch",
+  "releases": [
+    "auth/identity-access-domain-auth",
+    "observability-ai/identity-access-domain-observability-ai",
+    "payments/identity-access-domain-payments",
+    "supabase-billing/identity-access-domain-supabase-billing",
+    "supabase-identity/identity-access-domain-supabase-identity"
+  ],
+  "nodeSelector": {"kubernetes.io/hostname": "r640"},
+  "route": {
+    "parentRef": {"name": "re8ch-gateway-canary", "namespace": "kube-system", "sectionName": "service-wildcard-https"},
+    "hostname": "open.service.re8ch.com",
+    "pathPrefix": "/.well-known/biziops-livehook"
+  }
+}

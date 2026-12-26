@@ -1,0 +1,149 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-siren-preflight-v1
+  namespace: supabase-pg-re8ch
+immutable: true
+data:
+  preflight.sql: |
+    begin isolation level repeatable read read only;
+    set local statement_timeout='10s';
+    set local lock_timeout='2s';
+    set local search_path=pg_catalog;
+    do $guard$
+    begin
+      if current_database()<>'re8ch_billing' or current_user<>'supabase_admin'
+         or pg_is_in_recovery() or current_setting('transaction_read_only')<>'on'
+         or current_setting('server_version_num')::int<160000 then
+        raise exception 'Unexpected Siren preflight target';
+      end if;
+    end $guard$;
+    select json_build_object(
+      'database',current_database(),
+      'create_role',rolcreaterole,
+      'schema_create', (select json_object_agg(nspname,has_schema_privilege(current_user,oid,'CREATE'))
+        from pg_namespace where nspname in ('billing','payment','payment_api','bifurcate_metering')),
+      'read_billing_accounts',has_table_privilege(current_user,to_regclass('billing.accounts'),'SELECT'),
+      'read_payment_registry',has_table_privilege(current_user,to_regclass('payment.payments'),'SELECT')
+    ) from pg_roles where rolname=current_user;
+
+    -- Role membership is evidence of capability, not endpoint configuration.
+    with candidates as (
+      select r.rolname,
+        pg_has_role(r.oid,to_regrole('payment_pgrst'),'SET') as payment_api,
+        pg_has_role(r.oid,to_regrole('payment_app_ro'),'SET') as reader,
+        pg_has_role(r.oid,to_regrole('payment_app_rw'),'SET') as writer,
+        pg_has_role(r.oid,to_regrole('software_event_writer'),'SET') as event_writer,
+        exists(select from pg_stat_activity a
+          where a.usesysid=r.oid and a.datname=current_database() and a.backend_type='client backend') as connected
+      from pg_roles r where r.rolcanlogin and not r.rolsuper and not r.rolcreaterole and not r.rolcreatedb
+    )
+    select json_build_object('payment_role_candidates',
+      coalesce(json_agg(c order by c.rolname),'[]'::json))
+      from candidates c where payment_api or reader or writer;
+
+    -- Object markers distinguish missing, partial and pre-ledger installs.
+    select json_build_object('migration_markers',json_object_agg(id,installed)) from (values
+      ('122',to_regclass('payment.software_sandbox_bills') is not null),
+      ('123',to_regclass('payment.software_access_bindings') is not null),
+      ('124',to_regclass('bifurcate_metering.software_usage_terms') is not null),
+      ('125',to_regclass('payment.software_contract_approvals') is not null),
+      ('126',to_regclass('bifurcate_metering.active_siren_terms') is not null),
+      ('127',exists(select from pg_proc p where p.oid=to_regprocedure('payment_api.software_contract_checkout(uuid,text,text)')
+        and position('checkout_expires' in p.prosrc)>0)),
+      ('128',to_regclass('bifurcate_metering.siren_usage_exports') is not null),
+      ('129',to_regclass('payment.siren_usage_statements') is not null),
+      ('131',to_regclass('payment.siren_usage_events') is not null)
+    ) as marker(id,installed);
+    select exists(select from pg_class where oid=to_regclass('payment.software_contract_offers') and relkind='r') as offers \gset
+    \if :offers
+    select json_build_object('paypal_130',exists(select from payment.software_contract_offers
+      where provider='paypal' and provider_plan='P-13532321JF201520ENMVQ4GQ'
+        and plan='siren-monthly-v1' and amount_minor=900 and currency='USD' and period_months=1));
+    \else
+    select json_build_object('paypal_130',false);
+    \endif
+    rollback;
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-siren-preflight-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - -X
+        - -qAt
+        - -w
+        - -v
+        - ON_ERROR_STOP=1
+        - -f
+        - /sql/preflight.sql
+        command:
+        - psql
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        - name: PGOPTIONS
+          value: -c default_transaction_read_only=on -c statement_timeout=10000
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: preflight
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-siren-preflight-v1
+        name: sql
+  activeDeadlineSeconds: 180

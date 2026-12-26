@@ -1,0 +1,108 @@
+arazzo: 1.1.0
+info: {title: Two-subject preference lifecycle, version: 1.0.0}
+sourceDescriptions:
+  - name: identity
+    url: ../api/preferences/openapi.yaml
+    type: openapi
+workflows:
+  - workflowId: preferenceLifecycle
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [preference, first, second]
+      properties:
+        preference: {type: string, minLength: 1}
+        first: {type: string, minLength: 1}
+        second: {type: string, minLength: 1}
+    x-cleanup: [remove, absent, empty]
+    steps:
+      - stepId: pristine
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: list}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: []
+      - stepId: create
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: create, preference: $inputs.preference, setting: $inputs.first}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        outputs: {id: '$response.body#/id'}
+        x-expect: {id: $steps.create.outputs.id, preference: $inputs.preference, setting: $inputs.first}
+      - stepId: conflict
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: create, preference: $inputs.preference, setting: $inputs.first}}
+        successCriteria: [{condition: '$statusCode == 409'}]
+      - stepId: read
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: read, entry_id: $steps.create.outputs.id}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: {id: $steps.create.outputs.id, preference: $inputs.preference, setting: $inputs.first}
+      - stepId: list
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: list}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: [{id: $steps.create.outputs.id, preference: $inputs.preference, setting: $inputs.first}]
+      - stepId: foreignList
+        operationId: myPreferences
+        x-actor: b
+        requestBody: {payload: {action: list}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: []
+      - stepId: foreignRead
+        operationId: myPreferences
+        x-actor: b
+        requestBody: {payload: {action: read, entry_id: $steps.create.outputs.id}}
+        successCriteria: [{condition: '$statusCode == 404'}]
+      - stepId: foreignUpdate
+        operationId: myPreferences
+        x-actor: b
+        requestBody: {payload: {action: update, entry_id: $steps.create.outputs.id, setting: $inputs.second}}
+        successCriteria: [{condition: '$statusCode == 404'}]
+      - stepId: foreignDelete
+        operationId: myPreferences
+        x-actor: b
+        requestBody: {payload: {action: delete, entry_id: $steps.create.outputs.id}}
+        successCriteria: [{condition: '$statusCode == 404'}]
+      - stepId: invalid
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: update, entry_id: $steps.create.outputs.id, setting: invalid}}
+        successCriteria: [{condition: '$statusCode == 400'}]
+      - stepId: unchanged
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: read, entry_id: $steps.create.outputs.id}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: {id: $steps.create.outputs.id, preference: $inputs.preference, setting: $inputs.first}
+      - stepId: update
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: update, entry_id: $steps.create.outputs.id, setting: $inputs.second}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: {id: $steps.create.outputs.id, preference: $inputs.preference, setting: $inputs.second}
+      - stepId: persisted
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: read, entry_id: $steps.create.outputs.id}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: {id: $steps.create.outputs.id, preference: $inputs.preference, setting: $inputs.second}
+      - stepId: remove
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: delete, entry_id: $steps.create.outputs.id}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+      - stepId: absent
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: read, entry_id: $steps.create.outputs.id}}
+        successCriteria: [{condition: '$statusCode == 404'}]
+      - stepId: empty
+        operationId: myPreferences
+        x-actor: a
+        requestBody: {payload: {action: list}}
+        successCriteria: [{condition: '$statusCode == 200'}]
+        x-expect: []

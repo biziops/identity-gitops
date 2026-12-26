@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the private HOT CHECK summary
+
+[Timer]
+OnBootSec=5s
+OnUnitActiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

@@ -23,7 +23,8 @@ def observe(root, contract=None):
             raise ValueError('bundle mismatch')
         _, objects = load_archive(bundle)
         contracts = Path(__file__).resolve().parents[2] / 'contracts'
-        contract = contract or next(v for p in contracts.rglob('*.yaml')
+        paths = list(contracts.rglob('*.yaml')) + list((contracts.parent / 'operations/releases/legacy-contracts').rglob('*.yaml'))
+        contract = contract or next(v for p in paths
                         if isinstance(v := yaml.safe_load(p.read_text()), dict)
                         and v.get('metadata', {}).get('name') == operation['releaseId']
                         and digest(canonical(v)) == operation['contractDigest'])
@@ -35,13 +36,6 @@ def observe(root, contract=None):
         # Never expose command input, decrypted values or raw API error bodies.
         observation['health'] = {'status': 'unknown', 'reason': 'Runtime observation unavailable (' + type(error).__name__ + ')'}
     (root / 'observation.json').write_text(json.dumps(observation, sort_keys=True) + '\n')
-    for path in (root / 'result.json', Path('static-release-result.json')):
-        if path.exists() and path.stat().st_size:
-            result = json.loads(path.read_text())
-            if (result.get('releaseId', result.get('release')) == operation['releaseId']
-                    and result.get('outcome') in {'applied', 'healthy', 'degraded', 'aligned', 'recovered'}):
-                result['health'] = observation['health']
-                path.write_text(json.dumps(result, sort_keys=True) + '\n')
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         with open(summary, 'a') as stream:

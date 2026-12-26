@@ -1,0 +1,245 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "biziops Bifurcate usage and settlement API",
+    "version": "1.0.0",
+    "description": "Protected payment service endpoints backed by OmniLedger. Normalized direct usage events are the stable contract; the legacy Bifurcate event envelope is an adapter, not a second usage authority."
+  },
+  "servers": [
+    {
+      "url": "https://api.re8ch.com/payment"
+    }
+  ],
+  "security": [
+    {
+      "serviceBearer": []
+    }
+  ],
+  "paths": {
+    "/v1/internal/credits/usage-events": {
+      "post": {
+        "operationId": "recordUsageEvent",
+        "description": "Protected service operation. Ordinary login tokens do not grant usage writer or settlement authority. Exact replay must not create another posting.",
+        "responses": {
+          "202": {
+            "description": "Accepted usage event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid event or settlement window"
+          },
+          "401": {
+            "description": "Missing service authority"
+          },
+          "500": {
+            "description": "Registry RPC failed; inspect stable source reference before retry"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "event_id",
+                  "service_ref",
+                  "wallet_id",
+                  "meter_code",
+                  "quantity",
+                  "period_start",
+                  "period_end",
+                  "evidence_sha256",
+                  "source_kind"
+                ],
+                "properties": {
+                  "event_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "service_ref": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "wallet_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "meter_code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "description": "Positive decimal quantity validated by the implementation"
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "evidence_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{64}$"
+                  },
+                  "source_kind": {
+                    "type": "string",
+                    "enum": [
+                      "platform_gateway",
+                      "signed_provider"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/credits/usage-settle": {
+      "post": {
+        "operationId": "settleUsageHour",
+        "description": "Protected service operation. Ordinary login tokens do not grant usage writer or settlement authority. Exact replay must not create another posting.",
+        "responses": {
+          "200": {
+            "description": "Settlement result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid event or settlement window"
+          },
+          "401": {
+            "description": "Missing service authority"
+          },
+          "500": {
+            "description": "Registry RPC failed; inspect stable source reference before retry"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "before": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000,
+                    "default": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/credits/service-quotes/{quoteId}/settle": {
+      "post": {
+        "operationId": "settleServiceQuote",
+        "description": "Protected service operation. Ordinary login tokens do not grant usage writer or settlement authority. Exact replay must not create another posting.",
+        "responses": {
+          "200": {
+            "description": "Settlement result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid event or settlement window"
+          },
+          "401": {
+            "description": "Missing service authority"
+          },
+          "500": {
+            "description": "Registry RPC failed; inspect stable source reference before retry"
+          }
+        },
+        "parameters": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/internal/credits/service-quotes/{quoteId}/release": {
+      "post": {
+        "operationId": "releaseServiceQuote",
+        "description": "Protected service operation. Ordinary login tokens do not grant usage writer or settlement authority. Exact replay must not create another posting.",
+        "responses": {
+          "200": {
+            "description": "Settlement result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid event or settlement window"
+          },
+          "401": {
+            "description": "Missing service authority"
+          },
+          "500": {
+            "description": "Registry RPC failed; inspect stable source reference before retry"
+          }
+        },
+        "parameters": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "serviceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Approved service credential binding; never publish or inject it into documentation"
+      }
+    }
+  }
+}

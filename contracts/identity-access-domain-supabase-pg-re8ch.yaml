@@ -10,27 +10,45 @@ spec:
   source:
     renderer: kustomize
     revision: github-main-reviewed
-    repository: re8ch/identity-gitops
+    repository: biziops/identity-gitops
     path: releases/identity-access-domain-supabase-pg-re8ch
   provenance:
-    repository: re8ch/identity-gitops
+    repository: biziops/identity-gitops
     workflow: .github/workflows/static-release.yml
     ref: refs/heads/main
     environment: release-executor-identity-access
     audience: https://kube-api.re8ch.com/release-executor-identity-access
-    signer: https://github.com/re8ch/identity-gitops/.github/workflows/static-release.yml@refs/heads/main
+    signer: https://github.com/biziops/identity-gitops/.github/workflows/static-release.yml@refs/heads/main
     issuer: https://token.actions.githubusercontent.com
   authorization:
     fieldManager: re8ch-release/main-data-storage-supabase-pg-re8ch
     resources:
-    - apps/Deployment
+    - batch/Job
+    - core/ConfigMap
     objectNames:
-    - supabase-rest
+    - billing-catalog-approval-v1
+    - billing-catalog-direct-v1
+    - billing-catalog-eighti-meta-v1
+    - billing-catalog-invocation-v1
+    - billing-catalog-native-mcp-v1
+    - billing-catalog-openapi-grant-v1
+    - billing-catalog-provider-v1
+    - billing-catalog-publication-v1
+    - billing-eighti-confirm-v1
+    - billing-eighti-health-v1
+    - billing-eighti-inbox-v1
+    - billing-eighti-install-v2
+    - billing-eighti-meta-v1
+    - billing-eighti-read-v1
+    - billing-eighti-resolver-v1
+    - billing-eighti-resolver-v2
+    - billing-eighti-services-v1
+    - billing-eighti-subscription-v1
     allowClusterScoped: false
-    requireExisting: true
+    requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:099635a0d33cb8472fd78dd4a4195d3fd71a532120e36810a293957a2e313571
+    digest: sha256:748c827b8d4e2590bc2788ebfd6a100b5749ad05249370eedbf519f05e1bc0a1
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

@@ -1,23 +1,10 @@
-# Identity GitOps repository
+# Project links
 
-- Use signed commits and pull requests for every desired-state change.
-- Never commit credentials or decrypted SOPS material.
-- Pin images and OCI/Helm artifacts by digest.
-- The production root is `clusters/re8ch`.
-- Do not add product-owned User Hub or application auth-gateway Deployments.
-- Local Flux writers are permanently retired and forbidden. Never create, restore, scale, restart, repair, proxy or grant RBAC to Source, Kustomize, Helm, Notification, image automation, compatibility or domain Flux controllers.
-- Retained Flux CRDs and manifests are historical/migration inputs only. GitHub webhooks/Actions plus the bounded cloud SSA executor are the sole delivery path, including emergency recovery.
-
-- Before using RE8CH self-service or platform tools, read [docs/RE8CH-TOOLS.md](docs/RE8CH-TOOLS.md) and discover the current authenticated catalog.
-
-## Shared developer context
-
-- This repository is the desired-state authority for its own domain. The
-  [service-backend developer-context declaration](https://github.com/re8ch/service-backend/blob/main/workspace/developer-context.yaml)
-  supplies cross-repository navigation only and never overrides this file.
-- Start every change from current `origin/main` in a task-specific `codex/*`
-  worktree. Keep the base checkout clean; preserve dirty work before cleanup.
-- A Codespace is an ephemeral developer machine, not a reconciliation
-  controller. GitHub Actions and runtime read-back remain delivery evidence.
-- Wiki, Projects and Gists are projections or task evidence. Stable context and
-  desired state must be reviewed in Git; never place credentials in them.
+- [Projects](https://github.com/orgs/biziops/projects)
+- [Issues](https://github.com/biziops/identity-gitops/issues)
+- [Discussions](https://github.com/biziops/identity-gitops/discussions)
+- [Wiki](https://github.com/biziops/identity-gitops/wiki/Agent-context-sources)
+- [Reviewed examples](https://github.com/biziops/identity-gitops/pulls?q=is%3Apr+is%3Amerged)
+- [Project context](https://github.com/biziops/identity-gitops/discussions/467)
+- [Migration](https://github.com/biziops/identity-gitops/issues/466)
+- [Repository history](https://github.com/biziops/identity-gitops/commits/main/)

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/biziops/identity-gitops/contracts/userhub-operations.schema.json",
+  "title": "UserHub and Catalog write operations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "operations"],
+  "properties": {
+    "version": {"const": 1},
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "class", "principals", "resource", "permission", "billing_impact", "destructive", "plan", "audit", "failure", "retry", "ui", "backend", "acceptance"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$"},
+          "title": {"type": "string", "minLength": 1},
+          "class": {"enum": ["operable", "read_only", "internal", "gap"]},
+          "principals": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["person", "agent_on_behalf", "workload"]}},
+          "resource": {"type": "string", "minLength": 1},
+          "permission": {"type": "string", "minLength": 1},
+          "billing_impact": {"enum": ["none", "creates_charges", "stops_charges", "payer_change"]},
+          "destructive": {"type": "boolean"},
+          "plan": {"enum": ["required", "not_required"]},
+          "payer_consent": {"enum": ["required"]},
+          "audit": {"type": "string", "minLength": 1},
+          "failure": {"type": "string", "minLength": 1},
+          "retry": {"enum": ["safe", "idempotent_key", "read_back_first", "not_applicable"]},
+          "ui": {"type": "string", "minLength": 1},
+          "backend": {
+            "oneOf": [
+              {"type": "null"},
+              {"type": "object", "additionalProperties": false, "required": ["openapi", "operation"], "properties": {"openapi": {"type": "string", "pattern": "^openapi/[\\w.-]+\\.(ya?ml|json)$"}, "operation": {"type": "string", "minLength": 1}}}
+            ]
+          },
+          "gap": {"type": "string", "minLength": 1},
+          "acceptance": {
+            "oneOf": [
+              {"const": "pending"},
+              {"type": "object", "additionalProperties": false, "required": ["evidence", "date"], "properties": {"evidence": {"type": "string", "pattern": "^https://github\\.com/"}, "date": {"type": "string", "format": "date"}}}
+            ]
+          }
+        }
+      }
+    }
+  }
+}

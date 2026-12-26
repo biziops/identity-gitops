@@ -1,0 +1,382 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tenant-invocation-credential-rotator
+  namespace: supabase-billing
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata: {}
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: tenant-invocation-credential-rotator
+        spec:
+          automountServiceAccountToken: true
+          containers:
+          - command:
+            - python3
+            - /app/rotate.py
+            env:
+            - name: BILLING_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: JWT_SECRET
+                  name: supabase-billing-secrets
+            image: ghcr.io/biziops/credential-rotator@sha256:f7b05a86c230140f7e4a2b2111e43e253d1f0e2260063c8c6a13207d2aaaa51d
+            imagePullPolicy: IfNotPresent
+            name: rotate
+            resources:
+              limits:
+                cpu: 250m
+                memory: 128Mi
+              requests:
+                cpu: 10m
+                memory: 32Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+              readOnlyRootFilesystem: true
+            terminationMessagePath: /dev/termination-log
+            terminationMessagePolicy: File
+            volumeMounts:
+            - mountPath: /app/rotate.py
+              name: script
+              readOnly: true
+              subPath: rotate.py
+          dnsPolicy: ClusterFirst
+          restartPolicy: Never
+          schedulerName: default-scheduler
+          securityContext: {}
+          serviceAccount: tenant-invocation-credential-rotator
+          serviceAccountName: tenant-invocation-credential-rotator
+          terminationGracePeriodSeconds: 30
+          volumes:
+          - configMap:
+              defaultMode: 292
+              name: tenant-invocation-credential-rotator
+            name: script
+          imagePullSecrets:
+          - name: biziops-ghcr-pull
+  schedule: 17 */12 * * *
+  successfulJobsHistoryLimit: 2
+  suspend: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: commerce-api
+  namespace: payments
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: commerce-api
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: commerce-api
+    spec:
+      containers:
+      - env:
+        - name: WX_PAY_MCH_ID
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_MCH_ID
+              name: commerce-ruiqi-merchant-certificate
+        - name: WX_PAY_SERIAL_NO
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_SERIAL_NO
+              name: commerce-ruiqi-merchant-certificate
+        - name: WX_PAY_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_PRIVATE_KEY
+              name: commerce-ruiqi-merchant-certificate
+        - name: WX_PAY_API_V3_KEY
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_API_V3_KEY
+              name: commerce-ruiqi-api-v3
+        - name: WX_PAY_PLATFORM_PUBLIC_KEY
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_PLATFORM_PUBLIC_KEY
+              name: commerce-ruiqi-platform-certificate
+        - name: WX_PAY_PLATFORM_SERIAL_NO
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_PLATFORM_SERIAL_NO
+              name: commerce-ruiqi-platform-certificate
+        - name: WX_PAY_APP_ID
+          valueFrom:
+            secretKeyRef:
+              key: WX_PAY_APP_ID
+              name: commerce-wechat-app-identities
+        - name: WECHAT_MINI_APP_ID
+          valueFrom:
+            secretKeyRef:
+              key: WECHAT_MINI_APP_ID
+              name: commerce-wechat-app-identities
+        - name: RE8CH_AUTH_BASE_URL
+          value: http://re8ch-auth-gateway.auth.svc.cluster.local:8080/auth
+        - name: COMMERCE_RW_URL
+          value: http://commerce-postgrest-rw.payments.svc.cluster.local:3000
+        - name: COMMERCE_RO_URL
+          value: http://commerce-postgrest-ro.payments.svc.cluster.local:3000
+        - name: WX_PAY_NOTIFY_URL
+          value: https://api.re8ch.com/commerce/v1/webhooks/wechat
+        - name: COMMERCE_CHECKOUT_ENABLED
+          value: 'true'
+        - name: COMMERCE_MINI_CHECKOUT_ENABLED
+          value: 'false'
+        envFrom:
+        - secretRef:
+            name: commerce-api-secrets
+        image: ghcr.io/biziops/commerce-api@sha256:c41f5fcac2da9338c993297216b7be4928bdd283665332e19662f9fc9e0281f9
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /v1/healthz
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: commerce-api
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /v1/readyz
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          limits:
+            cpu: '1'
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      imagePullSecrets:
+      - name: harbor-hyperswitch-admin
+      - name: ghcr-re8ch
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: commerce-wechat-reconcile
+  namespace: payments
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    metadata: {}
+    spec:
+      activeDeadlineSeconds: 250
+      backoffLimit: 1
+      template:
+        metadata: {}
+        spec:
+          containers:
+          - args:
+            - 'wget -qO- --header="X-Commerce-Reconcile-Token: ${COMMERCE_RECONCILE_TOKEN}"
+              --post-data="" --timeout=240 http://commerce-api.payments.svc.cluster.local:8080/v1/internal/reconcile'
+            command:
+            - sh
+            - -ec
+            env:
+            - name: COMMERCE_RECONCILE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: COMMERCE_RECONCILE_TOKEN
+                  name: commerce-api-secrets
+            image: busybox:1.37.0@sha256:9db7b59979c38555a39def84a31fb98b5296952f9e3afd4f6f11f05b07adfab0
+            imagePullPolicy: IfNotPresent
+            name: reconcile
+            resources:
+              limits:
+                cpu: 100m
+                memory: 64Mi
+              requests:
+                cpu: 5m
+                memory: 16Mi
+            terminationMessagePath: /dev/termination-log
+            terminationMessagePolicy: File
+          dnsPolicy: ClusterFirst
+          nodeSelector:
+            kubernetes.io/hostname: r640
+          restartPolicy: Never
+          schedulerName: default-scheduler
+          securityContext: {}
+          terminationGracePeriodSeconds: 30
+  schedule: '*/5 * * * *'
+  successfulJobsHistoryLimit: 1
+  suspend: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tenant-invocation-credential-rotator
+  namespace: supabase-billing
+data:
+  rotate.py: "import base64, hashlib, hmac, json, os, ssl, time, urllib.request, uuid\n\
+    from cryptography.hazmat.primitives import serialization\nfrom cryptography.hazmat.primitives.asymmetric\
+    \ import rsa\n\ndef b64(value): return base64.urlsafe_b64encode(value).rstrip(b\"\
+    =\").decode()\ntoken = open('/var/run/secrets/kubernetes.io/serviceaccount/token').read().strip()\n\
+    context = ssl.create_default_context(cafile='/var/run/secrets/kubernetes.io/serviceaccount/ca.crt')\n\
+    api = 'https://' + os.environ['KUBERNETES_SERVICE_HOST'] + ':' + os.environ.get('KUBERNETES_SERVICE_PORT_HTTPS',\
+    \ '443')\nheaders = {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'}\n\
+    \ndef get(name):\n  request = urllib.request.Request(api + '/api/v1/namespaces/tenant-infrastructure/secrets/'\
+    \ + name, headers=headers)\n  with urllib.request.urlopen(request, context=context,\
+    \ timeout=10) as response: return json.load(response)\ndef patch(name, data, annotations):\n\
+    \  body = json.dumps({'metadata': {'annotations': annotations}, 'data': data}).encode()\n\
+    \  request = urllib.request.Request(api + '/api/v1/namespaces/tenant-infrastructure/secrets/'\
+    \ + name,\n    data=body, method='PATCH', headers={**headers, 'Content-Type':\
+    \ 'application/merge-patch+json'})\n  with urllib.request.urlopen(request, context=context,\
+    \ timeout=10): pass\n\nnow = int(time.time())\nsecret = get('tenant-invocation-signing')\n\
+    ring = None\ntry: ring = json.loads(base64.b64decode(secret.get('data', {}).get('key-ring.json',\
+    \ '')).decode())\nexcept Exception: pass\ncurrent = next((k for k in (ring or\
+    \ {}).get('keys', []) if k.get('kid') == (ring or {}).get('currentKid')), None)\n\
+    rotate = not current or now - int(current.get('createdAt', 0)) >= 23 * 86400\n\
+    if rotate:\n  previous = []\n  if current:\n    private = serialization.load_pem_private_key(current['privateKeyPem'].encode(),\
+    \ password=None)\n    previous.append({'kid': current['kid'], 'createdAt': current['createdAt'],\n\
+    \      'retireAfter': now + 7 * 86400,\n      'publicKeyPem': private.public_key().public_bytes(serialization.Encoding.PEM,\n\
+    \        serialization.PublicFormat.SubjectPublicKeyInfo).decode()})\n  previous\
+    \ += [k for k in (ring or {}).get('keys', []) if k.get('publicKeyPem') and int(k.get('retireAfter',\
+    \ 0)) > now]\n  key = rsa.generate_private_key(public_exponent=65537, key_size=3072)\n\
+    \  kid = time.strftime('inv-%Y%m%d-', time.gmtime(now)) + uuid.uuid4().hex[:12]\n\
+    \  current = {'kid': kid, 'createdAt': now, 'privateKeyPem': key.private_bytes(\n\
+    \    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()}\n\
+    \  ring = {'currentKid': kid, 'keys': [current] + previous[:1]}\n  patch('tenant-invocation-signing',\
+    \ {'key-ring.json': base64.b64encode(json.dumps(ring, separators=(',', ':')).encode()).decode()},\n\
+    \    {'re8ch.com/current-kid': kid, 're8ch.com/rotated-at': str(now), 're8ch.com/rotation-overlap':\
+    \ '7d'})\n\nroot = os.environ['BILLING_JWT_SECRET'].encode()\nheader = b64(b'{\"\
+    alg\":\"HS256\",\"typ\":\"JWT\"}')\npayload = b64(json.dumps({'role': 'billing_commerce_runtime',\
+    \ 'iat': now, 'exp': now + 36 * 3600,\n  'jti': str(uuid.uuid4()), 'iss': 'tenant-invocation-credential-rotator'},\
+    \ separators=(',', ':')).encode())\nsignature = b64(hmac.new(root, (header + '.'\
+    \ + payload).encode(), hashlib.sha256).digest())\npatch('tenant-invocation-authority',\
+    \ {'BINDING_AUTHORITY_TOKEN': base64.b64encode((header + '.' + payload + '.' +\
+    \ signature).encode()).decode()},\n  {'re8ch.com/rotated-at': str(now), 're8ch.com/expires-at':\
+    \ str(now + 36 * 3600), 're8ch.com/role': 'billing_commerce_runtime'})\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: biziops-invocation-rotation-verify-v2
+  namespace: supabase-billing
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tenant-invocation-credential-rotator
+    spec:
+      automountServiceAccountToken: true
+      containers:
+      - command:
+        - python3
+        - /app/rotate.py
+        env:
+        - name: BILLING_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: JWT_SECRET
+              name: supabase-billing-secrets
+        image: ghcr.io/biziops/credential-rotator@sha256:f7b05a86c230140f7e4a2b2111e43e253d1f0e2260063c8c6a13207d2aaaa51d
+        imagePullPolicy: IfNotPresent
+        name: rotate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /app/rotate.py
+          name: script
+          readOnly: true
+          subPath: rotate.py
+      dnsPolicy: ClusterFirst
+      restartPolicy: Never
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: tenant-invocation-credential-rotator
+      serviceAccountName: tenant-invocation-credential-rotator
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - configMap:
+          defaultMode: 292
+          name: tenant-invocation-credential-rotator
+        name: script
+      imagePullSecrets:
+      - name: biziops-ghcr-pull
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: billing-credential-rotator-api
+  namespace: supabase-billing
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tenant-invocation-credential-rotator
+  egress:
+  - toEntities:
+    - kube-apiserver
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+      - port: '6443'
+        protocol: TCP

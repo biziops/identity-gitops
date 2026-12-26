@@ -1,0 +1,53 @@
+openapi: 3.1.0
+info: {title: Identity preferences, version: 1.0.0}
+servers:
+  - url: https://db-rw.re8ch.com/identity/rest/v1
+security: [{session: []}]
+paths:
+  /rpc/my_preferences:
+    post:
+      operationId: myPreferences
+      summary: Manage private UI preferences
+      description: Query capabilities for enabled keys and values. Create takes preference and setting. Read and delete take entry_id. Update takes entry_id and setting. List returns only the current subject's entries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: {enum: [capabilities, create, list, read, update, delete]}
+                entry_id: {type: string, format: uuid}
+                preference: {enum: [theme, locale]}
+                setting: {type: string, maxLength: 32}
+      responses:
+        '200':
+          description: Entry, list, or enabled settings
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/Entry'}
+                  - {type: array, items: {$ref: '#/components/schemas/Entry'}}
+                  - type: object
+                    required: [theme]
+                    additionalProperties: {type: array, items: {type: string}}
+        '400': {description: Invalid operation or value}
+        '401': {description: Authentication required}
+        '403': {description: Inactive subject}
+        '404': {description: Entry unavailable to this subject}
+        '409': {description: Preference already exists}
+components:
+  securitySchemes:
+    session: {type: http, scheme: bearer}
+  schemas:
+    Entry:
+      type: object
+      additionalProperties: false
+      required: [id, preference, setting]
+      properties:
+        id: {type: string, format: uuid}
+        preference: {enum: [theme, locale]}
+        setting: {type: string, maxLength: 32}

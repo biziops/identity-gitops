@@ -111,7 +111,7 @@ spec:
         - name: HTTP_PROXY
           value: http://mihomos-node-cn-local.egress-fabric.svc.cluster.local:17891
         - name: NO_PROXY
-          value: localhost,127.0.0.1,::1,.svc,.cluster.local,id.re8ch.com,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+          value: localhost,127.0.0.1,::1,.svc,.cluster.local,id.re8ch.com,api.re8ch.com,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
         - name: GOTRUE_DB_DRIVER
           value: postgres
         - name: GOTRUE_DB_DATABASE_URL
@@ -264,7 +264,7 @@ spec:
             name: supabase-identity-env
         - secretRef:
             name: supabase-identity-secrets
-        image: registry.re8ch.com/auth/supabase-auth:v2.196.0@sha256:1ac1f43d16100d8c89ad39462e3e1d9e25fb121ccdd6748f2766b34cd0edf1c2
+        image: docker.io/supabase/gotrue:v2.196.0@sha256:c0c25187a6b835e65a6f6e6c6b39d090e832d40e6de5186f2c038e0411944232
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -307,6 +307,174 @@ spec:
         ip: 10.43.141.120
       imagePullSecrets:
       - name: supabase-identity-harbor-pull
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-identity-kong
+  namespace: supabase-identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: kong
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        re8ch.com/kong-config-revision: identity-realtime-v1
+      labels:
+        app.kubernetes.io/component: kong
+        app.kubernetes.io/part-of: supabase-identity
+    spec:
+      containers:
+      - command:
+        - /bin/sh
+        - /home/kong/kong-entrypoint.sh
+        env:
+        - name: KONG_DATABASE
+          value: 'off'
+        - name: KONG_DECLARATIVE_CONFIG
+          value: /usr/local/kong/kong.yml
+        - name: KONG_ROUTER_FLAVOR
+          value: expressions
+        - name: KONG_NGINX_WORKER_PROCESSES
+          value: '1'
+        - name: KONG_DNS_ORDER
+          value: LAST,A,CNAME
+        - name: KONG_DNS_NOT_FOUND_TTL
+          value: '1'
+        - name: KONG_PLUGINS
+          value: bundled
+        - name: KONG_NGINX_PROXY_PROXY_BUFFER_SIZE
+          value: 160k
+        - name: KONG_NGINX_PROXY_PROXY_BUFFERS
+          value: 64 160k
+        - name: KONG_PROXY_ACCESS_LOG
+          value: /dev/stdout combined
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              key: ANON_KEY
+              name: supabase-identity-secrets
+        - name: SUPABASE_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: SERVICE_ROLE_KEY
+              name: supabase-identity-secrets
+        envFrom:
+        - secretRef:
+            name: supabase-identity-secrets
+        image: docker.io/kong/kong@sha256:a8fa6117fbbb6f0c59616ead2e5d86729e2179fde4edafb2d345adfa0111c9f1
+        imagePullPolicy: IfNotPresent
+        name: kong
+        ports:
+        - containerPort: 8000
+          name: http
+        resources:
+          limits:
+            cpu: 150m
+            memory: 512Mi
+          requests:
+            cpu: 70m
+            memory: 128Mi
+        volumeMounts:
+        - mountPath: /home/kong/temp.yml
+          name: kong-config
+          readOnly: true
+          subPath: kong.yml
+        - mountPath: /home/kong/kong-entrypoint.sh
+          name: kong-config
+          readOnly: true
+          subPath: kong-entrypoint.sh
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          defaultMode: 365
+          name: supabase-identity-kong-config
+        name: kong-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-identity-meta
+  namespace: supabase-identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: meta
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: meta
+        app.kubernetes.io/part-of: supabase-identity
+    spec:
+      containers:
+      - env:
+        - name: PG_META_PORT
+          value: '8080'
+        - name: PG_META_DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_HOST
+              name: supabase-identity-env
+        - name: PG_META_DB_PORT
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_PORT
+              name: supabase-identity-env
+        - name: PG_META_DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_DB
+              name: supabase-identity-env
+        - name: PG_META_DB_USER
+          value: supabase_admin
+        - name: PG_META_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-identity-secrets
+        - name: CRYPTO_KEY
+          valueFrom:
+            secretKeyRef:
+              key: PG_META_CRYPTO_KEY
+              name: supabase-identity-secrets
+        envFrom:
+        - configMapRef:
+            name: supabase-identity-env
+        - secretRef:
+            name: supabase-identity-secrets
+        image: docker.io/supabase/postgres-meta@sha256:b9edad6fff2d4fb991ecd57837dbe3f21d2efa0f0ccb186f6ccf0e2d57192fed
+        imagePullPolicy: IfNotPresent
+        name: meta
+        ports:
+        - containerPort: 8080
+          name: http
+        resources:
+          limits:
+            cpu: 100m
+            memory: 256Mi
+          requests:
+            cpu: 40m
+            memory: 96Mi
       nodeSelector:
         kubernetes.io/hostname: r640
       tolerations:
@@ -512,6 +680,8 @@ spec:
   template:
     metadata:
       annotations:
+        identity.re8ch.com/agent-directory-schema-revision: agent-directory-v2
+        identity.re8ch.com/agent-town-schema-revision: agent-town-presence-v1
         identity.re8ch.com/privacy-schema-revision: supabase-identity-privacy-v1
         identity.re8ch.com/schema-revision: supabase-platform-admin-api-v5
       labels:
@@ -566,6 +736,748 @@ spec:
         key: dedicated
         operator: Equal
         value: pg-re8ch
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-identity-studio
+  namespace: supabase-identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: studio
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: studio
+        app.kubernetes.io/part-of: supabase-identity
+    spec:
+      containers:
+      - env:
+        - name: HOSTNAME
+          value: 0.0.0.0
+        - name: STUDIO_PG_META_URL
+          value: http://supabase-identity-meta:8080
+        - name: SUPABASE_URL
+          value: http://supabase-identity-kong:8000
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              key: ANON_KEY
+              name: supabase-identity-secrets
+        - name: SUPABASE_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: SERVICE_ROLE_KEY
+              name: supabase-identity-secrets
+        - name: AUTH_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: JWT_SECRET
+              name: supabase-identity-secrets
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD_URLENCODED
+              name: supabase-identity-secrets
+        - name: DEFAULT_ORGANIZATION_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: STUDIO_DEFAULT_ORGANIZATION
+              name: supabase-identity-env
+        - name: DEFAULT_PROJECT_NAME
+          valueFrom:
+            configMapKeyRef:
+              key: STUDIO_DEFAULT_PROJECT
+              name: supabase-identity-env
+        - name: ENABLED_FEATURES_LOGS_ALL
+          value: 'false'
+        - name: SNIPPETS_MANAGEMENT_FOLDER
+          value: /tmp/snippets
+        - name: EDGE_FUNCTIONS_MANAGEMENT_FOLDER
+          value: /tmp/edge-functions
+        envFrom:
+        - configMapRef:
+            name: supabase-identity-env
+        - secretRef:
+            name: supabase-identity-secrets
+        image: docker.io/supabase/studio@sha256:952b673214c0062d0b4d9cfd4cc326acd7c4d29463280c5c16b36041aa8004f8
+        imagePullPolicy: IfNotPresent
+        name: studio
+        ports:
+        - containerPort: 3000
+          name: http
+        resources:
+          limits:
+            cpu: 200m
+            memory: 768Mi
+          requests:
+            cpu: 80m
+            memory: 256Mi
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    biziops.com/retry-failed-migration: oauth-ownership-v1
+  name: supabase-oauth-application-runtime-v2
+  namespace: supabase-identity
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 "$GOTRUE_DB_DATABASE_URL" -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: GOTRUE_DB_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: GOTRUE_DB_DATABASE_URL
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-oauth-application-runtime-v2
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-oauth-client-gitops-cli-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-identity-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: identity-owner
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      initContainers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 "$GOTRUE_DB_DATABASE_URL" -f /sql/auth-owner.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: GOTRUE_DB_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: GOTRUE_DB_DATABASE_URL
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: auth-owner
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-oauth-client-gitops-cli-v1
+        name: sql
+  ttlSecondsAfterFinished: 604800
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-oauth-client-type-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 "$GOTRUE_DB_DATABASE_URL" -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: GOTRUE_DB_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: GOTRUE_DB_DATABASE_URL
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-oauth-client-type-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-resource-tree-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-identity-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: identity-owner
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-resource-tree-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-sign-in-feedback-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/admin-owner.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGDATABASE
+          value: re8ch_identity
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-identity-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-identity-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: identity-owner
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: supabase-sign-in-feedback-v1
+        name: sql
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\nset local lock_timeout='10s';\nset local statement_timeout='45s';\n\
+    lock table core.organization_members,core.managed_admin_agent_targets,\n core.managed_admin_agent_authorizations,core.agent_session_bootstraps,\n\
+    \ core.tenant_agent_grants,core.platform_session_entitlements in share row exclusive\
+    \ mode;\n\n-- Keep SQL073 targets and their historical foreign keys intact. No\
+    \ delegated\n-- account can inherit this exception by changing its email or tenant.\n\
+    create table core.centurion_retirement_115 (\n user_id uuid primary key references\
+    \ core.managed_admin_agent_targets(user_id),\n email text not null unique, retired_at\
+    \ timestamptz not null default now()\n);\nalter table core.centurion_retirement_115\
+    \ owner to supabase_admin;\nrevoke all on core.centurion_retirement_115 from public,anon,authenticated,service_role;\n\
+    insert into core.centurion_retirement_115(user_id,email) values\n  ('a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd'::uuid,'aurora@re8ch.com'),\n\
+    \  ('789281c2-4061-4e77-b9fd-39d7cec19a86'::uuid,'eclipse@re8ch.com'),\n  ('01c1f48a-4dbb-41c3-b40f-91eaf95601d3'::uuid,'magnetar@re8ch.com'),\n\
+    \  ('684ba73e-9b76-4304-a596-b1b79369503c'::uuid,'nebula@re8ch.com'),\n  ('c0205824-f743-4fb2-829e-fc5787c37332'::uuid,'pulsar@re8ch.com'),\n\
+    \  ('45904ee8-df18-48f2-b5aa-0366a8631a47'::uuid,'quasar@re8ch.com'),\n  ('c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82'::uuid,'redshift@re8ch.com'),\n\
+    \  ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris@re8ch.com'),\n  ('89231e9b-a323-4034-80a3-c04e068269f7'::uuid,'supernova@re8ch.com'),\n\
+    \  ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith@re8ch.com');\n\ndo $$\n\
+    declare seats int; owners int;\nbegin\n select count(*) into seats from core.centurion_retirement_115\
+    \ c\n join core.managed_admin_agent_targets t using(user_id,email)\n join auth.users\
+    \ u on u.id=c.user_id and u.email=c.email\n join core.organization_members a on\
+    \ a.user_id=u.id and a.tenant_ref='admin' and a.role='admin' and a.status='active'\n\
+    \ join core.organization_members m on m.user_id=u.id and m.tenant_ref='re8ch'\
+    \ and m.role='member' and m.status='active'\n join core.organizations o on o.tenant_ref=m.tenant_ref\
+    \ and o.kind='enterprise' and o.status='active'\n where u.deleted_at is null and\
+    \ u.email_confirmed_at is not null;\n if seats<>10 then raise exception 'expected\
+    \ 10 confirmed SQL073 admins and re8ch members, matched %',seats; end if;\n if\
+    \ not exists(select from core.organization_members m where m.tenant_ref='admin'\n\
+    \  and m.status='active' and m.role in ('admin','owner')\n  and not exists(select\
+    \ from core.managed_admin_agent_targets t where t.user_id=m.user_id)) then\n \
+    \ raise exception 'no independent administrator remains';\n end if;\n select count(*)\
+    \ into owners from core.organization_members o join auth.users u on u.id=o.user_id\n\
+    \ where o.role='owner' and o.status='active' and o.tenant_ref='re8ch'\n and u.deleted_at\
+    \ is null and u.email_confirmed_at is not null\n and not exists(select from core.managed_admin_agent_targets\
+    \ t where t.user_id=o.user_id);\n raise notice 'Verified SQL073 subjects %, eligible\
+    \ re8ch owners %',seats,owners;\nend $$;\n\nupdate core.managed_admin_agent_authorizations\
+    \ a set state='revoked',version=version+1\n from core.centurion_retirement_115\
+    \ c where a.user_id=c.user_id and a.state not in ('revoked','cancelled');\nupdate\
+    \ core.tenant_agent_grants g set revoked_at=clock_timestamp()\n from core.centurion_retirement_115\
+    \ c where g.subject_id=c.user_id and g.revoked_at is null;\nwith retired as (\n\
+    \ update core.agent_session_bootstraps b set state='revoked',updated_at=clock_timestamp()\n\
+    \ from core.centurion_retirement_115 c where b.user_id=c.user_id and b.state<>'revoked'\n\
+    \ returning b.user_id,b.actor_id,b.target\n)\ninsert into core.agent_session_bootstrap_events(user_id,actor_id,target,action)\n\
+    \ select user_id,actor_id,target,'retired-115' from retired;\nupdate core.platform_session_entitlements\
+    \ e set allowed=false,decided_at=clock_timestamp()\n from core.centurion_retirement_115\
+    \ c where e.user_id=c.user_id and e.allowed;\nupdate core.organization_members\
+    \ m set role='member',status='suspended',updated_at=clock_timestamp()\n from core.centurion_retirement_115\
+    \ c where m.user_id=c.user_id and m.tenant_ref='admin';\nselect auth.retire_centurion_sessions_115();\n\
+    \n-- Historical managed and sandbox grants must never reactivate on replay.\n\
+    create function core.centurion_retirement_guard() returns trigger language plpgsql\n\
+    \ security definer set search_path=pg_catalog,pg_temp as $$\nbegin\n if exists(select\
+    \ from core.centurion_retirement_115 where user_id=new.user_id) then\n  raise\
+    \ exception 'Centurion legacy authority retired' using errcode='42501';\n end\
+    \ if;\n return new;\nend $$;\nalter function core.centurion_retirement_guard()\
+    \ owner to supabase_admin;\nrevoke all on function core.centurion_retirement_guard()\
+    \ from public,anon,authenticated,service_role;\ncreate trigger centurion_no_admin\
+    \ before insert or update on core.organization_members\n for each row when(new.tenant_ref='admin'\
+    \ and new.status='active') execute function core.centurion_retirement_guard();\n\
+    create trigger centurion_no_legacy_grant before insert or update on core.managed_admin_agent_authorizations\n\
+    \ for each row when(new.state not in ('revoked','cancelled')) execute function\
+    \ core.centurion_retirement_guard();\ncreate trigger centurion_no_sandbox_bootstrap\
+    \ before insert or update on core.agent_session_bootstraps\n for each row when(new.state<>'revoked')\
+    \ execute function core.centurion_retirement_guard();\ncreate trigger centurion_no_platform_session\
+    \ before insert or update on core.platform_session_entitlements\n for each row\
+    \ when(new.allowed) execute function core.centurion_retirement_guard();\n\ncreate\
+    \ or replace view core.eligible_agent_device_keys as\n select k.* from core.agent_device_keys\
+    \ k\n join auth.users u on u.id=k.subject_id and u.deleted_at is null and u.email_confirmed_at\
+    \ is not null\n join core.organization_members m on m.user_id=k.subject_id and\
+    \ m.tenant_ref='re8ch'\n  and m.status='active' and m.updated_at=k.member_generation\n\
+    \ where k.revoked_at is null and k.valid_until>clock_timestamp()\n and not exists(select\
+    \ from core.organization_members where user_id=k.subject_id and tenant_ref='admin'\
+    \ and status='active')\n and not exists(select from core.managed_admin_agent_targets\
+    \ where user_id=k.subject_id\n  and not exists(select from core.centurion_retirement_115\
+    \ c where c.user_id=u.id and c.email=u.email));\ncreate or replace view core.agent_enrollment_members\
+    \ as\n select m.user_id,m.updated_at,m.role\n from core.organization_members m\n\
+    \ join core.organizations o on o.tenant_ref=m.tenant_ref and o.kind='enterprise'\
+    \ and o.status='active'\n join auth.users u on u.id=m.user_id and u.deleted_at\
+    \ is null and u.email_confirmed_at is not null\n where m.tenant_ref='re8ch' and\
+    \ m.status='active'\n and not exists(select from core.managed_admin_agent_targets\
+    \ a where a.user_id=m.user_id\n  and not exists(select from core.centurion_retirement_115\
+    \ c where c.user_id=u.id and c.email=u.email));\ndo $$ begin\n if (select count(*)\
+    \ from core.agent_enrollment_members m join core.centurion_retirement_115 c using(user_id)\
+    \ where m.role='member')<>10\n or exists(select from core.organization_members\
+    \ m join core.centurion_retirement_115 c using(user_id)\n  where m.tenant_ref='admin'\
+    \ and m.status='active')\n or exists(select from core.managed_admin_agent_authorizations\
+    \ a join core.centurion_retirement_115 c using(user_id)\n  where a.state not in\
+    \ ('cancelled','revoked')) then raise exception 'retirement invariant failed';\
+    \ end if;\nend $$;\nnotify pgrst, 'reload schema';\ncommit;\n"
+  auth-owner.sql: "begin;\n-- GoTrue owns session RLS. This one-shot operation takes\
+    \ no caller-controlled\n-- identifiers. Its writes commit only with the Identity\
+    \ owner transaction.\ncreate table auth.centurion_retirement_115 (\n singleton\
+    \ boolean primary key check(singleton),\n retired_at timestamptz not null default\
+    \ clock_timestamp(),\n session_count bigint not null,refresh_count bigint not\
+    \ null\n);\nrevoke all on auth.centurion_retirement_115 from public,anon,authenticated,service_role,supabase_admin;\n\
+    create function auth.retire_centurion_sessions_115() returns void language plpgsql\n\
+    security definer set search_path=pg_catalog,pg_temp as $$\ndeclare targets uuid[];\
+    \ n bigint; r bigint;\nbegin\n select array_agg(u.id) into targets from auth.users\
+    \ u\n join (values\n  ('a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd'::uuid,'aurora@re8ch.com'),\n\
+    \  ('789281c2-4061-4e77-b9fd-39d7cec19a86'::uuid,'eclipse@re8ch.com'),\n  ('01c1f48a-4dbb-41c3-b40f-91eaf95601d3'::uuid,'magnetar@re8ch.com'),\n\
+    \  ('684ba73e-9b76-4304-a596-b1b79369503c'::uuid,'nebula@re8ch.com'),\n  ('c0205824-f743-4fb2-829e-fc5787c37332'::uuid,'pulsar@re8ch.com'),\n\
+    \  ('45904ee8-df18-48f2-b5aa-0366a8631a47'::uuid,'quasar@re8ch.com'),\n  ('c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82'::uuid,'redshift@re8ch.com'),\n\
+    \  ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris@re8ch.com'),\n  ('89231e9b-a323-4034-80a3-c04e068269f7'::uuid,'supernova@re8ch.com'),\n\
+    \  ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith@re8ch.com')\n ) expected(id,email)\
+    \ on u.id=expected.id and u.email=expected.email\n where u.deleted_at is null\
+    \ and u.email_confirmed_at is not null;\n if cardinality(targets) is distinct\
+    \ from 10 then raise exception 'Centurion account mismatch'; end if;\n insert\
+    \ into auth.centurion_retirement_115(singleton,session_count,refresh_count) values(true,0,0);\n\
+    \ update auth.sessions set not_after=clock_timestamp()\n where user_id=any(targets)\
+    \ and (not_after is null or not_after>clock_timestamp());\n get diagnostics n=row_count;\n\
+    \ update auth.refresh_tokens t set revoked=true\n where not t.revoked and exists(select\
+    \ from auth.sessions s where s.id=t.session_id and s.user_id=any(targets));\n\
+    \ get diagnostics r=row_count;\n update auth.centurion_retirement_115 set session_count=n,refresh_count=r;\n\
+    \ revoke execute on function auth.retire_centurion_sessions_115() from supabase_admin;\n\
+    \ raise notice 'Centurion expired sessions %, revoked refresh records %',n,r;\n\
+    end $$;\nrevoke all on function auth.retire_centurion_sessions_115() from public,anon,authenticated,service_role;\n\
+    grant execute on function auth.retire_centurion_sessions_115() to supabase_admin;\n\
+    commit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-centurion-retire-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\nset local lock_timeout='3s';\nset local statement_timeout='20s';\n\
+    \n-- The native effect is constant: create a Developer membership in private\n\
+    -- project re8ch (31). No client-supplied tenant, role, URL or actor.\ncreate\
+    \ table core.harbor_requests (\n  id uuid primary key default gen_random_uuid(),\n\
+    \  applicant uuid not null,\n  harbor_user text not null check (harbor_user ~\
+    \ '^[A-Za-z0-9_.@+-]{1,128}$'),\n  requested_at timestamptz not null default now(),\n\
+    \  expires_at timestamptz not null default now() + interval '24 hours',\n  state\
+    \ text not null default 'pending' check (state in\n    ('pending','approved','denied','expired','executing','verified','conflict','unconfirmed','invalid')),\n\
+    \  reviewer uuid check (reviewer <> applicant),\n  reviewed_at timestamptz,\n\
+    \  claimed_at timestamptz,\n  completed_at timestamptz,\n  member_id bigint check\
+    \ (member_id > 0),\n  check ((state='verified') = (member_id is not null))\n);\n\
+    alter table core.harbor_requests owner to supabase_admin;\nalter table core.harbor_requests\
+    \ enable row level security;\nrevoke all on core.harbor_requests from public,\
+    \ anon, authenticated, service_role;\ncreate unique index harbor_open_request\
+    \ on core.harbor_requests(applicant)\n  where state in ('pending','approved','executing','unconfirmed');\n\
+    \ncreate function core.harbor_eligible(subject uuid, manager boolean)\nreturns\
+    \ boolean language sql stable security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\n select exists (\n   select from core.organization_members m join core.organizations\
+    \ o using(tenant_ref)\n   join auth.users u on u.id=m.user_id\n   where m.tenant_ref='re8ch'\
+    \ and m.user_id=subject and m.status='active'\n     and o.status='active' and\
+    \ u.deleted_at is null and u.email_confirmed_at is not null\n     and (u.banned_until\
+    \ is null or u.banned_until < now())\n     and (not manager or m.role in ('owner','admin'))\n\
+    \ )\n$$;\nalter function core.harbor_eligible(uuid,boolean) owner to supabase_admin;\n\
+    revoke all on function core.harbor_eligible(uuid,boolean) from public,anon,authenticated,service_role;\n\
+    \ncreate function api.harbor_membership(p_action text, p_user text default null,\
+    \ p_request uuid default null)\nreturns jsonb language plpgsql security definer\
+    \ set search_path=pg_catalog,pg_temp as $$\ndeclare\n actor uuid:=api.current_user_id();\n\
+    \ manager boolean:=core.harbor_eligible(actor,true);\n rec core.harbor_requests%rowtype;\n\
+    \ result jsonb;\nbegin\n if current_setting('request.jwt.claims',true)::jsonb->>'role'\
+    \ is distinct from 'authenticated'\n   or core.can_access_tenant_resources(actor,'re8ch')\
+    \ is not true\n   or not core.harbor_eligible(actor,false) then\n   raise insufficient_privilege;\n\
+    \ end if;\n if p_action='mine' and p_user is null and p_request is null then\n\
+    \   select * into rec from core.harbor_requests where applicant=actor order by\
+    \ requested_at desc,id limit 1;\n   if not found then return jsonb_build_object('state','none');\
+    \ end if;\n elsif p_action='request' and p_user ~ '^[A-Za-z0-9_.@+-]{1,128}$'\
+    \ and p_request is null then\n   perform pg_advisory_xact_lock(hashtextextended(actor::text,104));\n\
+    \   update core.harbor_requests set state='expired',completed_at=now()\n     where\
+    \ applicant=actor and state in ('pending','approved') and expires_at<=now();\n\
+    \   select * into rec from core.harbor_requests where applicant=actor\n     and\
+    \ state in ('pending','approved','executing','unconfirmed') for update;\n   if\
+    \ not found then\n     insert into core.harbor_requests(applicant,harbor_user)\
+    \ values(actor,p_user) returning * into rec;\n     perform pg_notify('re8ch_harbor_inbox','');\n\
+    \   elsif rec.harbor_user<>p_user then\n     raise exception 'another request\
+    \ is open' using errcode='23505';\n   end if;\n elsif p_action='inbox' and manager\
+    \ and p_user is null and p_request is null then\n   select coalesce(jsonb_agg(to_jsonb(t)),'[]'::jsonb)\
+    \ into result from\n    (select id,applicant,harbor_user,requested_at,expires_at,\n\
+    \      (select email from auth.users u where u.id=applicant) as applicant_email\
+    \ from core.harbor_requests\n     where state='pending' and expires_at>now() and\
+    \ applicant<>actor\n       and core.harbor_eligible(applicant,false) order by\
+    \ requested_at,id limit 100) t;\n   return jsonb_build_object('project','re8ch','role','developer','pending',result);\n\
+    \ elsif p_action='status' and p_user is null and p_request is not null then\n\
+    \   select * into rec from core.harbor_requests where id=p_request and (manager\
+    \ or applicant=actor);\n   if not found then raise insufficient_privilege; end\
+    \ if;\n elsif p_action in ('approve','deny') and manager and p_user is null and\
+    \ p_request is not null then\n   perform core.require_admin_step_up();\n   select\
+    \ * into rec from core.harbor_requests where id=p_request for update;\n   if not\
+    \ found or rec.applicant=actor or rec.state<>'pending' or rec.expires_at<=clock_timestamp()\n\
+    \      or not core.harbor_eligible(rec.applicant,false) then raise insufficient_privilege;\
+    \ end if;\n   update core.harbor_requests set reviewer=actor,reviewed_at=now(),\n\
+    \     state=case when p_action='approve' then 'approved' else 'denied' end,\n\
+    \     expires_at=least(expires_at,now()+interval '10 minutes')\n     where id=p_request\
+    \ returning * into rec;\n   if p_action='approve' then perform pg_notify('re8ch_harbor_approved','');\
+    \ end if;\n else raise insufficient_privilege;\n end if;\n if rec.expires_at<=now()\
+    \ and rec.state in ('pending','approved') then rec.state:='expired'; end if;\n\
+    \ return to_jsonb(rec)||jsonb_build_object('project','re8ch','role','developer');\n\
+    end $$;\nalter function api.harbor_membership(text,text,uuid) owner to supabase_admin;\n\
+    revoke all on function api.harbor_membership(text,text,uuid) from public,anon,service_role;\n\
+    grant execute on function api.harbor_membership(text,text,uuid) to authenticated;\n\
+    \n-- Internal SQL only. Bind EXECUTE to the approved provider principal separately.\n\
+    -- An interrupted native write must be reconciled by reads, never resubmitted.\n\
+    create function core.harbor_dispatch(p_id uuid, p_action text, p_member bigint\
+    \ default null)\nreturns jsonb language plpgsql security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare r core.harbor_requests%rowtype;\nbegin\n if p_action='queue'\
+    \ and p_id is null and p_member is null then\n   return coalesce((select jsonb_agg(id)\
+    \ from\n     (select id from core.harbor_requests where state='approved' and expires_at>now()\n\
+    \      order by reviewed_at,id) q),'[]'::jsonb);\n end if;\n select * into r from\
+    \ core.harbor_requests where id=p_id for update;\n if not found then raise insufficient_privilege;\
+    \ end if;\n if p_action in ('inspect','claim') and r.state='approved' and p_member\
+    \ is null then\n   if r.expires_at<=clock_timestamp() or not core.harbor_eligible(r.applicant,false)\n\
+    \      or not core.harbor_eligible(r.reviewer,true) then\n     update core.harbor_requests\
+    \ set state='invalid',completed_at=now() where id=p_id;\n     return null;\n \
+    \  end if;\n   if p_action='claim' then\n     update core.harbor_requests set\
+    \ state='executing',claimed_at=now() where id=p_id;\n   end if;\n elsif p_action='readback'\
+    \ and r.state in ('executing','unconfirmed') and p_member is null then\n   null;\n\
+    \ elsif (p_action in ('unconfirmed','conflict','verified') and r.state='executing')\n\
+    \    or (p_action='verified' and r.state='unconfirmed') then\n   update core.harbor_requests\
+    \ set state=p_action,member_id=p_member,completed_at=now() where id=p_id;\n  \
+    \ return jsonb_build_object('state',p_action);\n else raise insufficient_privilege;\n\
+    \ end if;\n return jsonb_build_object('applicant',r.applicant,'user',r.harbor_user,'id',r.id,\n\
+    \   'expires',extract(epoch from r.expires_at));\nend $$;\nalter function core.harbor_dispatch(uuid,text,bigint)\
+    \ owner to supabase_admin;\nrevoke all on function core.harbor_dispatch(uuid,text,bigint)\
+    \ from public,anon,authenticated,service_role;\nnotify pgrst,'reload schema';\n\
+    commit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-harbor-membership-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\nset local lock_timeout='3s';\nset local statement_timeout='20s';\n\
+    \n-- Drop only the old separation-of-duties check, preserving pending requests.\n\
+    do $$\ndeclare rule_name name;\nbegin\n select conname into strict rule_name from\
+    \ pg_constraint\n where conrelid='core.harbor_requests'::regclass and contype='c'\n\
+    \   and pg_get_expr(conbin,conrelid)='(reviewer <> applicant)';\n execute format('alter\
+    \ table core.harbor_requests drop constraint %I',rule_name);\nend $$;\n\ncreate\
+    \ or replace function api.harbor_membership(p_action text, p_user text default\
+    \ null, p_request uuid default null)\nreturns jsonb language plpgsql security\
+    \ definer set search_path=pg_catalog,pg_temp as $$\ndeclare\n actor uuid:=api.current_user_id();\n\
+    \ manager boolean:=core.harbor_eligible(actor,true);\n rec core.harbor_requests%rowtype;\n\
+    \ result jsonb;\nbegin\n if current_setting('request.jwt.claims',true)::jsonb->>'role'\
+    \ is distinct from 'authenticated'\n   or core.can_access_tenant_resources(actor,'re8ch')\
+    \ is not true\n   or not core.harbor_eligible(actor,false) then\n   raise insufficient_privilege;\n\
+    \ end if;\n if p_action='confirm' and manager and p_request is null and p_user\
+    \ ~ '^[A-Za-z0-9_.@+-]{1,128}$' then\n   -- Both calls share the transaction.\
+    \ Failed step-up rolls back the request.\n   result := api.harbor_membership('request',p_user,null);\n\
+    \   if result->>'state'<>'pending' then return result; end if;\n   return api.harbor_membership('approve',null,(result->>'id')::uuid);\n\
+    \ elsif p_action='mine' and p_user is null and p_request is null then\n   select\
+    \ * into rec from core.harbor_requests where applicant=actor order by requested_at\
+    \ desc,id limit 1;\n   if not found then return jsonb_build_object('state','none');\
+    \ end if;\n elsif p_action='request' and p_user ~ '^[A-Za-z0-9_.@+-]{1,128}$'\
+    \ and p_request is null then\n   perform pg_advisory_xact_lock(hashtextextended(actor::text,104));\n\
+    \   update core.harbor_requests set state='expired',completed_at=now()\n     where\
+    \ applicant=actor and state in ('pending','approved') and expires_at<=now();\n\
+    \   select * into rec from core.harbor_requests where applicant=actor\n     and\
+    \ state in ('pending','approved','executing','unconfirmed') for update;\n   if\
+    \ not found then\n     insert into core.harbor_requests(applicant,harbor_user)\
+    \ values(actor,p_user) returning * into rec;\n     perform pg_notify('re8ch_harbor_inbox','');\n\
+    \   elsif rec.harbor_user<>p_user then\n     raise exception 'another request\
+    \ is open' using errcode='23505';\n   end if;\n elsif p_action='inbox' and manager\
+    \ and p_user is null and p_request is null then\n   select coalesce(jsonb_agg(to_jsonb(t)),'[]'::jsonb)\
+    \ into result from\n    (select id,applicant,harbor_user,requested_at,expires_at,\n\
+    \      (select email from auth.users u where u.id=applicant) as applicant_email\
+    \ from core.harbor_requests\n     where state='pending' and expires_at>now() and\
+    \ applicant<>actor\n       and core.harbor_eligible(applicant,false) order by\
+    \ requested_at,id limit 100) t;\n   return jsonb_build_object('project','re8ch','role','developer','pending',result);\n\
+    \ elsif p_action='status' and p_user is null and p_request is not null then\n\
+    \   select * into rec from core.harbor_requests where id=p_request and (manager\
+    \ or applicant=actor);\n   if not found then raise insufficient_privilege; end\
+    \ if;\n elsif p_action in ('approve','deny') and manager and p_user is null and\
+    \ p_request is not null then\n   perform core.require_admin_step_up();\n   select\
+    \ * into rec from core.harbor_requests where id=p_request for update;\n   if not\
+    \ found or not core.harbor_eligible(actor,true) or rec.state<>'pending' or rec.expires_at<=clock_timestamp()\n\
+    \      or not core.harbor_eligible(rec.applicant,false) then raise insufficient_privilege;\
+    \ end if;\n   update core.harbor_requests set reviewer=actor,reviewed_at=now(),\n\
+    \     state=case when p_action='approve' then 'approved' else 'denied' end,\n\
+    \     expires_at=least(expires_at,now()+interval '10 minutes')\n     where id=p_request\
+    \ returning * into rec;\n   if p_action='approve' then perform pg_notify('re8ch_harbor_approved','');\
+    \ end if;\n else raise insufficient_privilege;\n end if;\n if rec.expires_at<=now()\
+    \ and rec.state in ('pending','approved') then rec.state:='expired'; end if;\n\
+    \ return to_jsonb(rec)||jsonb_build_object('project','re8ch','role','developer');\n\
+    end $$;\nalter function api.harbor_membership(text,text,uuid) owner to supabase_admin;\n\
+    revoke all on function api.harbor_membership(text,text,uuid) from public,anon,service_role;\n\
+    grant execute on function api.harbor_membership(text,text,uuid) to authenticated;\n\
+    \nnotify pgrst,'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-harbor-membership-v2
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\nset local lock_timeout='3s';\nset local statement_timeout='20s';\n\
+    \ncreate or replace function api.harbor_membership(p_action text, p_user text\
+    \ default null, p_request uuid default null)\nreturns jsonb language plpgsql security\
+    \ definer set search_path=pg_catalog,pg_temp as $$\ndeclare\n actor uuid:=api.current_user_id();\n\
+    \ manager boolean:=core.harbor_eligible(actor,true);\n rec core.harbor_requests%rowtype;\n\
+    \ result jsonb;\nbegin\n if current_setting('request.jwt.claims',true)::jsonb->>'role'\
+    \ is distinct from 'authenticated'\n   or core.can_access_tenant_resources(actor,'re8ch')\
+    \ is not true\n   or not core.harbor_eligible(actor,false) then\n   raise insufficient_privilege;\n\
+    \ end if;\n if p_action='confirm' and manager and p_request is null and p_user\
+    \ ~ '^[A-Za-z0-9_.@+-]{1,128}$' then\n   -- Both calls share the transaction.\
+    \ Failed session validation rolls back the request.\n   result := api.harbor_membership('request',p_user,null);\n\
+    \   if result->>'state'<>'pending' then return result; end if;\n   return api.harbor_membership('approve',null,(result->>'id')::uuid);\n\
+    \ elsif p_action='mine' and p_user is null and p_request is null then\n   select\
+    \ * into rec from core.harbor_requests where applicant=actor order by requested_at\
+    \ desc,id limit 1;\n   if not found then return jsonb_build_object('state','none');\
+    \ end if;\n elsif p_action='request' and p_user ~ '^[A-Za-z0-9_.@+-]{1,128}$'\
+    \ and p_request is null then\n   perform pg_advisory_xact_lock(hashtextextended(actor::text,104));\n\
+    \   update core.harbor_requests set state='expired',completed_at=now()\n     where\
+    \ applicant=actor and state in ('pending','approved') and expires_at<=now();\n\
+    \   select * into rec from core.harbor_requests where applicant=actor\n     and\
+    \ state in ('pending','approved','executing','unconfirmed') for update;\n   if\
+    \ not found then\n     insert into core.harbor_requests(applicant,harbor_user)\
+    \ values(actor,p_user) returning * into rec;\n     perform pg_notify('re8ch_harbor_inbox','');\n\
+    \   elsif rec.harbor_user<>p_user then\n     raise exception 'another request\
+    \ is open' using errcode='23505';\n   end if;\n elsif p_action='inbox' and manager\
+    \ and p_user is null and p_request is null then\n   select coalesce(jsonb_agg(to_jsonb(t)),'[]'::jsonb)\
+    \ into result from\n    (select id,applicant,harbor_user,requested_at,expires_at,\n\
+    \      (select email from auth.users u where u.id=applicant) as applicant_email\
+    \ from core.harbor_requests\n     where state='pending' and expires_at>now() and\
+    \ applicant<>actor\n       and core.harbor_eligible(applicant,false) order by\
+    \ requested_at,id limit 100) t;\n   return jsonb_build_object('project','re8ch','role','developer','pending',result);\n\
+    \ elsif p_action='status' and p_user is null and p_request is not null then\n\
+    \   select * into rec from core.harbor_requests where id=p_request and (manager\
+    \ or applicant=actor);\n   if not found then raise insufficient_privilege; end\
+    \ if;\n elsif p_action in ('approve','deny') and manager and p_user is null and\
+    \ p_request is not null then\n   select * into rec from core.harbor_requests where\
+    \ id=p_request for update;\n   if not found or not core.harbor_eligible(actor,true)\
+    \ or rec.state<>'pending' or rec.expires_at<=clock_timestamp()\n      or not core.harbor_eligible(rec.applicant,false)\
+    \ then raise insufficient_privilege; end if;\n   if p_action='approve' and rec.applicant=actor\
+    \ then\n     -- The provider independently matches this subject to the Harbor\
+    \ OIDC account.\n     if auth.platform_session_active() is not true then raise\
+    \ insufficient_privilege; end if;\n   else\n     perform core.require_admin_step_up();\n\
+    \   end if;\n   update core.harbor_requests set reviewer=actor,reviewed_at=now(),\n\
+    \     state=case when p_action='approve' then 'approved' else 'denied' end,\n\
+    \     expires_at=least(expires_at,now()+interval '10 minutes')\n     where id=p_request\
+    \ returning * into rec;\n   if p_action='approve' then perform pg_notify('re8ch_harbor_approved','');\
+    \ end if;\n else raise insufficient_privilege;\n end if;\n if rec.expires_at<=now()\
+    \ and rec.state in ('pending','approved') then rec.state:='expired'; end if;\n\
+    \ return to_jsonb(rec)||jsonb_build_object('project','re8ch','role','developer');\n\
+    end $$;\nalter function api.harbor_membership(text,text,uuid) owner to supabase_admin;\n\
+    revoke all on function api.harbor_membership(text,text,uuid) from public,anon,service_role;\n\
+    grant execute on function api.harbor_membership(text,text,uuid) to authenticated;\n\
+    \nnotify pgrst,'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-harbor-membership-v3
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\nset local lock_timeout='3s';\nset local statement_timeout='20s';\n\
+    \n-- Fail on a pre-existing principal rather than trusting its grants or members.\n\
+    create role biziops_harbor_dispatch nologin noinherit;\ngrant usage on schema\
+    \ core to biziops_harbor_dispatch;\ngrant execute on function core.harbor_dispatch(uuid,text,bigint)\
+    \ to biziops_harbor_dispatch;\ndo $$\nbegin\n if has_table_privilege('biziops_harbor_dispatch','core.harbor_requests','SELECT,INSERT,UPDATE,DELETE')\n\
+    \    or has_function_privilege('authenticated','core.harbor_dispatch(uuid,text,bigint)','EXECUTE')\n\
+    \    or has_function_privilege('service_role','core.harbor_dispatch(uuid,text,bigint)','EXECUTE')\
+    \ then\n   raise exception 'unexpected Harbor queue access';\n end if;\nend $$;\n\
+    commit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-harbor-membership-v4
+  namespace: supabase-identity
 ---
 apiVersion: v1
 data:
@@ -710,6 +1622,130 @@ metadata:
 ---
 apiVersion: v1
 data:
+  admin-owner.sql: "begin;\n\n-- A node is a personal computer. Its owner approves\
+    \ it with a short code, and its own\n-- Ed25519 key then proves each login. The\
+    \ token names the node and nothing else: it is\n-- not a platform session and\
+    \ carries no role.\ncreate table core.node_devices (\n node_id uuid primary key\
+    \ default gen_random_uuid(),\n public_key text not null unique check(public_key\
+    \ ~ '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'),\n name text not null check(length(name)\
+    \ between 1 and 60 and name !~ '[[:cntrl:]]' and btrim(name)<>''),\n platform\
+    \ text not null check(platform in ('macos','linux')),\n user_code text unique,\
+    \ code_deadline timestamptz not null,\n subject_id uuid references auth.users(id),\
+    \ tenant_ref text, member_generation timestamptz,\n approved_at timestamptz, valid_until\
+    \ timestamptz, revoked_at timestamptz,\n challenge text, challenge_deadline timestamptz,\
+    \ token_hash text unique, expires_at timestamptz,\n check((approved_at is null)=(subject_id\
+    \ is null) and (approved_at is null)=(tenant_ref is null)\n  and (approved_at\
+    \ is null)=(member_generation is null) and (approved_at is null)=(valid_until\
+    \ is null))\n);\ncreate index node_devices_owner on core.node_devices(subject_id)\
+    \ where revoked_at is null;\nalter table core.node_devices owner to supabase_admin;\n\
+    revoke all on core.node_devices from public,anon,authenticated,service_role;\n\
+    \n-- Every login and token check passes through the current membership.\ncreate\
+    \ view core.live_node_devices as\n select d.* from core.node_devices d\n join\
+    \ auth.users u on u.id=d.subject_id and u.deleted_at is null\n join core.organizations\
+    \ o on o.tenant_ref=d.tenant_ref and o.status='active'\n join core.organization_members\
+    \ m on m.user_id=d.subject_id and m.tenant_ref=d.tenant_ref\n  and m.status='active'\
+    \ and m.updated_at=d.member_generation\n where d.approved_at is not null and d.revoked_at\
+    \ is null and d.valid_until>clock_timestamp();\nalter view core.live_node_devices\
+    \ owner to supabase_admin;\nrevoke all on core.live_node_devices from public,anon,authenticated,service_role;\n\
+    \ncreate function api.node_key_request(p_public text,p_name text,p_platform text)\n\
+    returns jsonb language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare\n letters constant text:='BCDFGHJKLMNPQRST'; -- 16 consonants:\
+    \ one per hex digit, no lookalikes\n code text;\n made core.node_devices;\nbegin\n\
+    \ delete from core.node_devices where approved_at is null and code_deadline<clock_timestamp();\n\
+    \ -- Callers are anonymous, so bound how many requests can wait at once.\n if\
+    \ (select count(*) from core.node_devices where approved_at is null)>=500 then\n\
+    \  raise exception 'too many pending nodes' using errcode='54000';\n end if;\n\
+    \ code:=translate(encode(substring(uuid_send(gen_random_uuid()) from 1 for 4),'hex'),'0123456789abcdef',letters);\n\
+    \ insert into core.node_devices(public_key,name,platform,user_code,code_deadline)\n\
+    \  values(p_public,btrim(p_name),p_platform,code,clock_timestamp()+interval '10\
+    \ minutes') returning * into made;\n return jsonb_build_object('nodeId',made.node_id,'userCode',made.user_code,'expiresAt',made.code_deadline);\n\
+    end $$;\n\n-- The owner first reads what asks for access, then approves it for\
+    \ one organization.\ncreate function api.node_key_review(p_tenant text,p_code\
+    \ text,p_approve boolean)\nreturns jsonb language plpgsql volatile security definer\
+    \ set search_path=pg_catalog,pg_temp as $$\ndeclare\n actor uuid:=api.current_user_id();\n\
+    \ claims jsonb:=nullif(current_setting('request.jwt.claims',true),'')::jsonb;\n\
+    \ generation timestamptz;\n found_node core.node_devices;\nbegin\n if actor is\
+    \ null or claims->>'role' is distinct from 'authenticated' or claims->>'sub' is\
+    \ distinct from actor::text\n or auth.platform_session_active() is not true then\n\
+    \  raise exception 'verified user session required' using errcode='42501';\n end\
+    \ if;\n select m.updated_at into generation from core.organization_members m\n\
+    \ join core.organizations o on o.tenant_ref=m.tenant_ref and o.status='active'\n\
+    \ where m.user_id=actor and m.tenant_ref=p_tenant and m.status='active';\n --\
+    \ The control organization never lends its membership to a personal computer.\n\
+    \ if generation is null or p_tenant='admin' then\n  raise exception 'active membership\
+    \ required' using errcode='42501';\n end if;\n perform pg_advisory_xact_lock(hashtextextended(actor::text,121));\n\
+    \ select * into found_node from core.node_devices\n where user_code=p_code and\
+    \ approved_at is null and revoked_at is null and code_deadline>clock_timestamp()\
+    \ for update;\n if not found then raise exception 'code unavailable' using errcode='P0002';\
+    \ end if;\n if p_approve is true then\n  if (select count(*) from core.node_devices\
+    \ where subject_id=actor and revoked_at is null and valid_until>clock_timestamp())>=10\
+    \ then\n   raise exception 'node limit reached' using errcode='54000';\n  end\
+    \ if;\n  update core.node_devices set subject_id=actor,tenant_ref=p_tenant,member_generation=generation,\n\
+    \   approved_at=clock_timestamp(),valid_until=clock_timestamp()+interval '30 days',user_code=null\n\
+    \  where node_id=found_node.node_id;\n end if;\n return jsonb_build_object('nodeId',found_node.node_id,'name',found_node.name,'platform',found_node.platform,\n\
+    \  'state',case when p_approve is true then 'approved' else 'pending' end);\n\
+    end $$;\n\ncreate function api.node_key_revoke(p_node uuid)\nreturns jsonb language\
+    \ plpgsql volatile security definer set search_path=pg_catalog,pg_temp as $$\n\
+    declare\n actor uuid:=api.current_user_id();\n claims jsonb:=nullif(current_setting('request.jwt.claims',true),'')::jsonb;\n\
+    begin\n if actor is null or claims->>'role' is distinct from 'authenticated' or\
+    \ claims->>'sub' is distinct from actor::text\n or auth.platform_session_active()\
+    \ is not true then\n  raise exception 'verified user session required' using errcode='42501';\n\
+    \ end if;\n update core.node_devices set revoked_at=coalesce(revoked_at,clock_timestamp()),challenge=null,token_hash=null,expires_at=null\n\
+    \ where node_id=p_node and subject_id=actor;\n if not found then raise exception\
+    \ 'node unavailable' using errcode='42501'; end if;\n return jsonb_build_object('nodeId',p_node,'state','revoked');\n\
+    end $$;\n\ncreate function api.node_key_challenge(p_node uuid)\nreturns jsonb\
+    \ language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare value text;\nbegin\n -- A second caller gets the same challenge,\
+    \ so nobody can cancel the owner's login.\n update core.node_devices d set\n \
+    \ challenge=case when d.challenge is not null and d.challenge_deadline>clock_timestamp()\
+    \ then d.challenge\n   else concat('userhub:node:v1:',d.node_id,':',gen_random_uuid())\
+    \ end,\n  challenge_deadline=case when d.challenge is not null and d.challenge_deadline>clock_timestamp()\
+    \ then d.challenge_deadline\n   else clock_timestamp()+interval '60 seconds' end\n\
+    \ where d.node_id=p_node and exists(select from core.live_node_devices where node_id=p_node)\
+    \ returning challenge into value;\n if value is not null then return jsonb_build_object('state','approved','challenge',value);\
+    \ end if;\n if exists(select from core.node_devices where node_id=p_node and approved_at\
+    \ is null and code_deadline>clock_timestamp()) then\n  return jsonb_build_object('state','pending');\n\
+    \ end if;\n -- Distinguish a paused membership, which can recover, from a node\
+    \ that must pair again.\n if exists(select from core.node_devices where node_id=p_node\
+    \ and approved_at is not null and revoked_at is null and valid_until>clock_timestamp())\
+    \ then\n  return jsonb_build_object('state','suspended');\n end if;\n return jsonb_build_object('state','gone');\n\
+    end $$;\n\ncreate function api.node_key_lookup(p_node uuid,p_challenge text)\n\
+    returns jsonb language sql stable security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\n select jsonb_build_object('publicKey',public_key) from core.live_node_devices\n\
+    \ where node_id=p_node and challenge=p_challenge and challenge_deadline>clock_timestamp()\n\
+    $$;\n\n-- A node in use stays enrolled; one that is silent for 30 days must pair\
+    \ again.\ncreate function api.node_key_exchange(p_node uuid,p_challenge text,p_public\
+    \ text,p_hash text)\nreturns jsonb language sql volatile security definer set\
+    \ search_path=pg_catalog,pg_temp as $$\n update core.node_devices d set challenge=null,challenge_deadline=null,token_hash=p_hash,\n\
+    \  expires_at=clock_timestamp()+interval '1 hour',valid_until=clock_timestamp()+interval\
+    \ '30 days'\n where d.node_id=p_node and d.public_key=p_public and d.challenge=p_challenge\
+    \ and d.challenge_deadline>clock_timestamp()\n  and p_hash ~ '^[a-f0-9]{64}$'\
+    \ and exists(select from core.live_node_devices where node_id=p_node)\n returning\
+    \ jsonb_build_object('expiresAt',expires_at)\n$$;\n\ncreate function api.node_key_identity(p_hash\
+    \ text)\nreturns jsonb language sql stable security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\n select jsonb_build_object('nodeId',node_id,'userId',subject_id,'organizationRef',tenant_ref,'name',name,'platform',platform,\n\
+    \  'audience','8i-node','scope','node:tasks','expiresAt',expires_at)\n from core.live_node_devices\
+    \ where token_hash=p_hash and expires_at>clock_timestamp()\n$$;\n\ncreate function\
+    \ api.node_key_leave(p_hash text)\nreturns jsonb language sql volatile security\
+    \ definer set search_path=pg_catalog,pg_temp as $$\n update core.node_devices\
+    \ set revoked_at=clock_timestamp(),challenge=null,token_hash=null,expires_at=null\n\
+    \ where token_hash=p_hash and expires_at>clock_timestamp() and revoked_at is null\n\
+    \ returning jsonb_build_object('nodeId',node_id,'state','revoked')\n$$;\n\ndo\
+    \ $$\ndeclare f text;\nbegin\n foreach f in array array['node_key_request(text,text,text)','node_key_challenge(uuid)','node_key_lookup(uuid,text)',\n\
+    \  'node_key_exchange(uuid,text,text,text)','node_key_identity(text)','node_key_leave(text)',\n\
+    \  'node_key_review(text,text,boolean)','node_key_revoke(uuid)'] loop\n  execute\
+    \ format('alter function api.%s owner to supabase_admin',f);\n  execute format('revoke\
+    \ all on function api.%s from public,anon,authenticated,service_role',f);\n  execute\
+    \ format('grant execute on function api.%s to %I',f,case when f like 'node_key_rev%'\
+    \ then 'authenticated' else 'service_role' end);\n end loop;\nend $$;\nnotify\
+    \ pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-identity-node-device-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
   migration.sql: "do $$ begin if to_regprocedure('api.platform_user_update(uuid,text)')\
     \ is null then raise exception 'identity migration 048 is required'; end if; end\
     \ $$;\n-- Source: re8ch/cloud-functions@7832f51762a9959d022d51be7e5b643e5271fa97\n\
@@ -846,179 +1882,379 @@ metadata:
 ---
 apiVersion: v1
 data:
-  clients.sql: "begin;\ninsert into auth.oauth_clients (\n  id, client_secret_hash,\
-    \ registration_type, client_type,\n  token_endpoint_auth_method, redirect_uris,\
-    \ grant_types,\n  client_name, client_uri\n) values (\n  '2981225a-da08-5aaa-9e84-8fd151696113',\
-    \ '', 'manual', 'public',\n  'none', 'https://tools.service.re8ch.com/api/auth/oauth2/callback/oidc',\n\
-    \  'authorization_code,refresh_token', 'RE8CH Tenant MCP',\n  'https://tools.service.re8ch.com/tenant/mcp'\n\
-    ) on conflict (id) do update set\n  client_secret_hash = excluded.client_secret_hash,\n\
-    \  registration_type = excluded.registration_type,\n  client_type = excluded.client_type,\n\
-    \  token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n  redirect_uris\
-    \ = excluded.redirect_uris,\n  grant_types = excluded.grant_types,\n  client_name\
-    \ = excluded.client_name,\n  client_uri = excluded.client_uri,\n  deleted_at =\
-    \ null,\n  updated_at = now();\ncommit;\n"
+  migration.sql: "begin;\ncreate extension if not exists pgcrypto;\n\ncreate table\
+    \ if not exists core.oauth_applications (\n  id uuid primary key references auth.oauth_clients(id)\
+    \ on delete cascade,\n  owner_org_ref text not null references core.organizations(tenant_ref)\
+    \ on delete restrict,\n  name text not null check (length(name) between 1 and\
+    \ 120),\n  client_uri text,\n  client_type text not null check (client_type in\
+    \ ('public', 'confidential')),\n  pkce_required boolean not null default true,\n\
+    \  lifecycle text not null check (lifecycle in ('active', 'suspended', 'deleted')),\n\
+    \  created_by_user_id uuid not null references auth.users(id) on delete restrict,\n\
+    \  operation_key text not null check (length(operation_key) between 1 and 200),\n\
+    \  request_hash text not null check (request_hash ~ '^[0-9a-f]{64}$'),\n  created_at\
+    \ timestamptz not null default now(),\n  updated_at timestamptz not null default\
+    \ now(),\n  unique (owner_org_ref, operation_key)\n);\ncreate index if not exists\
+    \ oauth_applications_owner_idx\n  on core.oauth_applications(owner_org_ref, lifecycle,\
+    \ created_at);\n\ncreate table if not exists core.oauth_application_redirect_uris\
+    \ (\n  application_id uuid not null references core.oauth_applications(id) on\
+    \ delete cascade,\n  redirect_uri text not null,\n  created_at timestamptz not\
+    \ null default now(),\n  primary key (application_id, redirect_uri),\n  constraint\
+    \ oauth_redirect_exact_https check (\n    redirect_uri ~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^#[:space:]]*)?$'\n\
+    \    and redirect_uri !~ '[*]'\n  )\n);\n\ncreate table if not exists core.oauth_application_secret_rotations\
+    \ (\n  application_id uuid not null references core.oauth_applications(id) on\
+    \ delete cascade,\n  operation_key text not null check (length(operation_key)\
+    \ between 1 and 200),\n  requested_by_user_id uuid not null references auth.users(id)\
+    \ on delete restrict,\n  rotated_at timestamptz not null default now(),\n  primary\
+    \ key (application_id, operation_key)\n);\n\nalter table core.oauth_applications\
+    \ owner to supabase_auth_admin;\nalter table core.oauth_application_redirect_uris\
+    \ owner to supabase_auth_admin;\nalter table core.oauth_application_secret_rotations\
+    \ owner to supabase_auth_admin;\nalter table core.oauth_applications enable row\
+    \ level security;\nalter table core.oauth_application_redirect_uris enable row\
+    \ level security;\nalter table core.oauth_application_secret_rotations enable\
+    \ row level security;\nrevoke all on core.oauth_applications, core.oauth_application_redirect_uris,\n\
+    \  core.oauth_application_secret_rotations\n  from public, anon, authenticated,\
+    \ service_role;\n\ndrop policy if exists oauth_applications_active_org_read on\
+    \ core.oauth_applications;\ncreate policy oauth_applications_active_org_read on\
+    \ core.oauth_applications\n  for select to authenticated using (\n    exists (\n\
+    \      select 1 from core.organization_members m\n      join core.organizations\
+    \ o on o.tenant_ref = m.tenant_ref\n      join core.user_active_organizations\
+    \ a\n        on a.user_id = m.user_id and a.tenant_ref = m.tenant_ref\n      where\
+    \ m.user_id = api.current_user_id()\n        and m.tenant_ref = owner_org_ref\n\
+    \        and m.status = 'active' and o.status = 'active'\n    )\n  );\ndrop policy\
+    \ if exists oauth_redirects_active_org_read on core.oauth_application_redirect_uris;\n\
+    create policy oauth_redirects_active_org_read on core.oauth_application_redirect_uris\n\
+    \  for select to authenticated using (\n    exists (\n      select 1 from core.oauth_applications\
+    \ a\n      join core.organization_members m on m.tenant_ref = a.owner_org_ref\n\
+    \      join core.organizations o on o.tenant_ref = m.tenant_ref\n      join core.user_active_organizations\
+    \ active\n        on active.user_id = m.user_id and active.tenant_ref = m.tenant_ref\n\
+    \      where a.id = application_id and m.user_id = api.current_user_id()\n   \
+    \     and m.status = 'active' and o.status = 'active'\n    )\n  );\n\ncreate or\
+    \ replace function core.oauth_redirect_uris_valid(p_uris jsonb)\nreturns boolean\
+    \ language sql immutable set search_path = pg_catalog, pg_temp as $$\n  select\
+    \ jsonb_typeof(p_uris) = 'array'\n    and jsonb_array_length(p_uris) between 1\
+    \ and 20\n    and (select count(*) = count(distinct value) from jsonb_array_elements_text(p_uris))\n\
+    \    and not exists (\n      select 1 from jsonb_array_elements_text(p_uris) u(value)\n\
+    \      where value !~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^#[:space:]]*)?$'\n\
+    \         or value ~ '[*]'\n    )\n$$;\nalter function core.oauth_redirect_uris_valid(jsonb)\
+    \ owner to supabase_auth_admin;\nrevoke all on function core.oauth_redirect_uris_valid(jsonb)\
+    \ from public, anon, authenticated, service_role;\n\n-- Existing administrator-owned\
+    \ helpers are callable but must never be replaced by this job.\nselect not exists\
+    \ (select from pg_proc where oid = to_regprocedure('core.active_oauth_org(uuid)')\n\
+    \  and proowner <> current_user::regrole) as manage_helper \\gset\n\\if :manage_helper\n\
+    create or replace function core.active_oauth_org(p_user uuid)\nreturns table(tenant_ref\
+    \ text, member_role text)\nlanguage sql stable security definer set search_path\
+    \ = pg_catalog, pg_temp as $$\n  select m.tenant_ref, m.role\n  from core.user_active_organizations\
+    \ a\n  join core.organization_members m\n    on m.user_id = a.user_id and m.tenant_ref\
+    \ = a.tenant_ref\n  join core.organizations o on o.tenant_ref = m.tenant_ref\n\
+    \  join auth.users u on u.id = m.user_id\n  where a.user_id = p_user and m.status\
+    \ = 'active' and o.status = 'active'\n    and u.deleted_at is null and m.role\
+    \ in ('owner', 'admin', 'member')\n$$;\nalter function core.active_oauth_org(uuid)\
+    \ owner to supabase_auth_admin;\nrevoke all on function core.active_oauth_org(uuid)\
+    \ from public, anon, authenticated, service_role;\n\\else\ndo $guard$\nbegin\n\
+    \  if not exists (\n    select from pg_proc p where p.oid = 'core.active_oauth_org(uuid)'::regprocedure\n\
+    \      and proowner = 'supabase_admin'::regrole and prosecdef and provolatile\
+    \ = 's'\n      and prolang = (select oid from pg_language where lanname = 'sql')\n\
+    \      and proconfig = array['search_path=pg_catalog, pg_temp']\n      and pg_get_function_result(p.oid)\
+    \ = 'TABLE(tenant_ref text, member_role text)'\n      and encode(sha256(convert_to(prosrc,\
+    \ 'UTF8')), 'hex') = '6d54bfa99a993de7eb51b2651aec776ce5f432262a61359a156c7ed07e5029ed'\n\
+    \      and has_function_privilege(current_user, p.oid, 'EXECUTE')\n      and not\
+    \ exists (select from aclexplode(coalesce(proacl, acldefault('f', proowner)))\
+    \ a\n        where a.grantee not in (proowner, current_user::regrole) or a.is_grantable)\n\
+    \  ) then\n    raise exception 'unexpected owner, definition or grants for core.active_oauth_org(uuid)';\n\
+    \  end if;\nend $guard$;\n\\endif\ngrant usage on schema api to supabase_auth_admin;\n\
+    grant execute on function api.current_user_id() to supabase_auth_admin;\ngrant\
+    \ usage on schema core to supabase_auth_admin;\n\n-- Existing administrator-owned\
+    \ helpers are callable but must never be replaced by this job.\nselect not exists\
+    \ (select from pg_proc where oid = to_regprocedure('core.can_manage_oauth_application(uuid,\
+    \ uuid)')\n  and proowner <> current_user::regrole) as manage_helper \\gset\n\\\
+    if :manage_helper\ncreate or replace function core.can_manage_oauth_application(\n\
+    \  p_user uuid, p_application uuid\n) returns boolean\nlanguage sql stable security\
+    \ definer set search_path = pg_catalog, pg_temp as $$\n  select exists (\n   \
+    \ select 1 from core.oauth_applications app\n    join core.organization_members\
+    \ m on m.tenant_ref = app.owner_org_ref\n    join core.organizations o on o.tenant_ref\
+    \ = m.tenant_ref\n    join core.user_active_organizations active\n      on active.user_id\
+    \ = m.user_id and active.tenant_ref = m.tenant_ref\n    join auth.users u on u.id\
+    \ = m.user_id\n    where app.id = p_application and m.user_id = p_user\n     \
+    \ and m.status = 'active' and o.status = 'active' and u.deleted_at is null\n \
+    \     and (m.role in ('owner', 'admin')\n        or (m.role = 'member' and app.created_by_user_id\
+    \ = p_user))\n  )\n$$;\nalter function core.can_manage_oauth_application(uuid,\
+    \ uuid) owner to supabase_auth_admin;\nrevoke all on function core.can_manage_oauth_application(uuid,\
+    \ uuid) from public, anon, authenticated, service_role;\n\\else\ndo $guard$\n\
+    begin\n  if not exists (\n    select from pg_proc p where p.oid = 'core.can_manage_oauth_application(uuid,\
+    \ uuid)'::regprocedure\n      and proowner = 'supabase_admin'::regrole and prosecdef\
+    \ and provolatile = 's'\n      and prolang = (select oid from pg_language where\
+    \ lanname = 'sql')\n      and proconfig = array['search_path=pg_catalog, pg_temp']\n\
+    \      and pg_get_function_result(p.oid) = 'boolean'\n      and encode(sha256(convert_to(prosrc,\
+    \ 'UTF8')), 'hex') = '7aeafa43a37ccd26de89ca19520f2f287ce6bd3dbbc732583e4d6932c71ef62c'\n\
+    \      and has_function_privilege(current_user, p.oid, 'EXECUTE')\n      and not\
+    \ exists (select from aclexplode(coalesce(proacl, acldefault('f', proowner)))\
+    \ a\n        where a.grantee not in (proowner, current_user::regrole) or a.is_grantable)\n\
+    \  ) then\n    raise exception 'unexpected owner, definition or grants for core.can_manage_oauth_application(uuid,\
+    \ uuid)';\n  end if;\nend $guard$;\n\\endif\n\ndrop function if exists api.create_oauth_application(text,jsonb,text,text,text);\n\
+    create or replace function api.create_oauth_application(\n  p_name text,\n  p_redirect_uris\
+    \ jsonb,\n  p_operation_key text,\n  p_client_uri text default null,\n  p_client_type\
+    \ text default 'public',\n  p_token_endpoint_auth_method text default null\n)\
+    \ returns jsonb\nlanguage plpgsql volatile security definer set search_path =\
+    \ pg_catalog, pg_temp as $$\ndeclare\n  v_user uuid := api.current_user_id();\n\
+    \  v_org text;\n  v_role text;\n  v_id uuid;\n  v_secret text;\n  v_hash text;\n\
+    \  v_redirects text;\n  v_request_hash text;\n  v_existing core.oauth_applications;\n\
+    begin\n  if v_user is null then raise exception 'authenticated user required'\
+    \ using errcode = '28000'; end if;\n  select tenant_ref, member_role into v_org,\
+    \ v_role from core.active_oauth_org(v_user);\n  if v_org is null then raise exception\
+    \ 'active organization membership required' using errcode = '42501'; end if;\n\
+    \  if nullif(btrim(p_name), '') is null or length(p_name) > 120 then raise exception\
+    \ 'application name must contain 1 to 120 characters'; end if;\n  if nullif(btrim(p_operation_key),\
+    \ '') is null or length(p_operation_key) > 200 then raise exception 'operation\
+    \ key is required'; end if;\n  if p_client_type not in ('public', 'confidential')\
+    \ then raise exception 'client type must be public or confidential'; end if;\n\
+    \  if coalesce(p_token_endpoint_auth_method,\n      case when p_client_type =\
+    \ 'public' then 'none' else 'client_secret_basic' end)\n      not in (case when\
+    \ p_client_type = 'public' then 'none' else 'client_secret_basic' end,\n     \
+    \         case when p_client_type = 'public' then 'none' else 'client_secret_post'\
+    \ end) then\n    raise exception 'token endpoint authentication method is incompatible\
+    \ with client type';\n  end if;\n  if not core.oauth_redirect_uris_valid(p_redirect_uris)\
+    \ then raise exception 'redirect URIs must be unique exact HTTPS URLs'; end if;\n\
+    \  if p_client_uri is not null and (p_client_uri !~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^#[:space:]]*)?$'\
+    \ or p_client_uri ~ '[*]') then\n    raise exception 'client URI must be an exact\
+    \ HTTPS URL';\n  end if;\n\n  select encode(public.digest(convert_to(jsonb_build_object(\n\
+    \    'name', btrim(p_name),\n    'redirectUris', (select jsonb_agg(value order\
+    \ by value) from jsonb_array_elements_text(p_redirect_uris)),\n    'clientUri',\
+    \ p_client_uri,\n    'clientType', p_client_type,\n    'tokenEndpointAuthMethod',\
+    \ coalesce(p_token_endpoint_auth_method,\n      case when p_client_type = 'public'\
+    \ then 'none' else 'client_secret_basic' end)\n  )::text, 'UTF8'), 'sha256'),\
+    \ 'hex') into v_request_hash;\n\n  perform pg_advisory_xact_lock(hashtextextended('oauth-app:'\
+    \ || v_org || ':' || p_operation_key, 0));\n  select * into v_existing from core.oauth_applications\n\
+    \    where owner_org_ref = v_org and operation_key = p_operation_key;\n  if found\
+    \ then\n    if v_existing.request_hash <> v_request_hash then\n      raise exception\
+    \ 'operation key is already bound to a different OAuth application request'\n\
+    \        using errcode = '22023';\n    end if;\n    return jsonb_build_object(\n\
+    \      'applicationId', v_existing.id, 'clientId', v_existing.id,\n      'ownerOrgRef',\
+    \ v_existing.owner_org_ref, 'lifecycle', v_existing.lifecycle,\n      'clientType',\
+    \ v_existing.client_type, 'pkceRequired', v_existing.pkce_required,\n      'idempotentReplay',\
+    \ true, 'clientSecretIssued', false\n    );\n  end if;\n\n  v_id := gen_random_uuid();\n\
+    \  if p_client_type = 'confidential' then\n    v_secret := rtrim(translate(encode(public.gen_random_bytes(32),\
+    \ 'base64'), '+/', '-_'), '=');\n    v_hash := rtrim(translate(encode(public.digest(convert_to(v_secret,\
+    \ 'UTF8'), 'sha256'), 'base64'), '+/', '-_'), '=');\n  else\n    v_hash := '';\n\
+    \  end if;\n  select string_agg(value, ',' order by value) into v_redirects\n\
+    \    from jsonb_array_elements_text(p_redirect_uris);\n\n  insert into auth.oauth_clients(\n\
+    \    id, client_secret_hash, registration_type, client_type,\n    token_endpoint_auth_method,\
+    \ redirect_uris, grant_types,\n    client_name, client_uri\n  ) values (\n   \
+    \ v_id, v_hash, 'dynamic', p_client_type::auth.oauth_client_type,\n    coalesce(p_token_endpoint_auth_method,\n\
+    \      case when p_client_type = 'public' then 'none' else 'client_secret_basic'\
+    \ end),\n    v_redirects, 'authorization_code,refresh_token', btrim(p_name), p_client_uri\n\
+    \  );\n  insert into core.oauth_applications(\n    id, owner_org_ref, name, client_uri,\
+    \ client_type, pkce_required,\n    lifecycle, created_by_user_id, operation_key,\
+    \ request_hash\n  ) values (v_id, v_org, btrim(p_name), p_client_uri, p_client_type,\
+    \ true,\n    'active', v_user, p_operation_key, v_request_hash);\n  insert into\
+    \ core.oauth_application_redirect_uris(application_id, redirect_uri)\n    select\
+    \ v_id, value from jsonb_array_elements_text(p_redirect_uris);\n\n  return jsonb_strip_nulls(jsonb_build_object(\n\
+    \    'applicationId', v_id, 'clientId', v_id, 'ownerOrgRef', v_org,\n    'lifecycle',\
+    \ 'active', 'clientType', p_client_type, 'pkceRequired', true,\n    'idempotentReplay',\
+    \ false, 'clientSecretIssued', p_client_type = 'confidential',\n    'clientSecret',\
+    \ v_secret\n  ));\nend $$;\n\ncreate or replace function api.my_oauth_applications()\n\
+    returns table(\n  application_id uuid, owner_org_ref text, name text, client_uri\
+    \ text,\n  client_type text, pkce_required boolean, lifecycle text,\n  redirect_uris\
+    \ jsonb, created_at timestamptz, updated_at timestamptz\n) language sql stable\
+    \ security definer set search_path = pg_catalog, pg_temp as $$\n  select a.id,\
+    \ a.owner_org_ref, a.name, a.client_uri, a.client_type,\n    a.pkce_required,\
+    \ a.lifecycle,\n    coalesce((select jsonb_agg(r.redirect_uri order by r.redirect_uri)\n\
+    \      from core.oauth_application_redirect_uris r where r.application_id = a.id),\
+    \ '[]'::jsonb),\n    a.created_at, a.updated_at\n  from core.oauth_applications\
+    \ a\n  join core.active_oauth_org(api.current_user_id()) active\n    on active.tenant_ref\
+    \ = a.owner_org_ref\n  order by a.created_at, a.id\n$$;\n\ncreate or replace function\
+    \ api.set_oauth_application_lifecycle(\n  p_application_id uuid, p_lifecycle text\n\
+    ) returns jsonb\nlanguage plpgsql volatile security definer set search_path =\
+    \ pg_catalog, pg_temp as $$\ndeclare v_user uuid := api.current_user_id(); v_owner\
+    \ text;\nbegin\n  if v_user is null then raise exception 'authenticated user required'\
+    \ using errcode = '28000'; end if;\n  if p_lifecycle not in ('active', 'suspended',\
+    \ 'deleted') then raise exception 'invalid OAuth application lifecycle'; end if;\n\
+    \  if not core.can_manage_oauth_application(v_user, p_application_id) then raise\
+    \ exception 'OAuth application management denied' using errcode = '42501'; end\
+    \ if;\n  if exists (select 1 from core.oauth_applications where id = p_application_id\
+    \ and lifecycle = 'deleted' and p_lifecycle <> 'deleted') then\n    raise exception\
+    \ 'deleted OAuth application is terminal; restore requires a separate reviewed\
+    \ contract' using errcode = '55000';\n  end if;\n  update core.oauth_applications\
+    \ set lifecycle = p_lifecycle, updated_at = now()\n    where id = p_application_id\
+    \ returning owner_org_ref into v_owner;\n  update auth.oauth_clients set deleted_at\
+    \ = case when p_lifecycle = 'active' then null else now() end,\n    updated_at\
+    \ = now() where id = p_application_id;\n  return jsonb_build_object('applicationId',\
+    \ p_application_id, 'ownerOrgRef', v_owner, 'lifecycle', p_lifecycle);\nend $$;\n\
+    \ncreate or replace function api.rotate_oauth_application_secret(\n  p_application_id\
+    \ uuid, p_operation_key text\n)\nreturns jsonb\nlanguage plpgsql volatile security\
+    \ definer set search_path = pg_catalog, pg_temp as $$\ndeclare v_user uuid :=\
+    \ api.current_user_id(); v_secret text; v_owner text;\nbegin\n  if v_user is null\
+    \ then raise exception 'authenticated user required' using errcode = '28000';\
+    \ end if;\n  if nullif(btrim(p_operation_key), '') is null or length(p_operation_key)\
+    \ > 200 then raise exception 'operation key is required'; end if;\n  if not core.can_manage_oauth_application(v_user,\
+    \ p_application_id) then raise exception 'OAuth application management denied'\
+    \ using errcode = '42501'; end if;\n  select owner_org_ref into v_owner from core.oauth_applications\n\
+    \    where id = p_application_id and client_type = 'confidential' and lifecycle\
+    \ = 'active';\n  if v_owner is null then raise exception 'active confidential\
+    \ OAuth application required'; end if;\n  perform pg_advisory_xact_lock(hashtextextended('oauth-secret-rotation:'\
+    \ || p_application_id::text || ':' || p_operation_key, 0));\n  if exists (select\
+    \ 1 from core.oauth_application_secret_rotations\n    where application_id = p_application_id\
+    \ and operation_key = p_operation_key) then\n    return jsonb_build_object('applicationId',\
+    \ p_application_id, 'ownerOrgRef', v_owner,\n      'idempotentReplay', true, 'clientSecretIssued',\
+    \ false);\n  end if;\n  v_secret := rtrim(translate(encode(public.gen_random_bytes(32),\
+    \ 'base64'), '+/', '-_'), '=');\n  update auth.oauth_clients set client_secret_hash\
+    \ =\n    rtrim(translate(encode(public.digest(convert_to(v_secret, 'UTF8'), 'sha256'),\
+    \ 'base64'), '+/', '-_'), '='),\n    updated_at = now()\n    where id = p_application_id\
+    \ and deleted_at is null;\n  insert into core.oauth_application_secret_rotations(application_id,\
+    \ operation_key, requested_by_user_id)\n    values (p_application_id, p_operation_key,\
+    \ v_user);\n  return jsonb_build_object('applicationId', p_application_id, 'ownerOrgRef',\
+    \ v_owner,\n    'idempotentReplay', false, 'clientSecretIssued', true, 'clientSecret',\
+    \ v_secret);\nend $$;\n\nupdate auth.oauth_clients c\n  set token_endpoint_auth_method\
+    \ = 'client_secret_post', updated_at = now()\n  from core.oauth_applications a\n\
+    \  where a.id = c.id\n    and a.owner_org_ref = 're8ch'\n    and a.name = 'RE8CH\
+    \ Harbor'\n    and a.client_uri = 'https://registry.re8ch.com'\n    and c.client_type\
+    \ = 'confidential'\n    and c.token_endpoint_auth_method <> 'client_secret_post';\n\
+    \nalter function api.create_oauth_application(text,jsonb,text,text,text,text)\
+    \ owner to supabase_auth_admin;\nalter function api.my_oauth_applications() owner\
+    \ to supabase_auth_admin;\nalter function api.set_oauth_application_lifecycle(uuid,text)\
+    \ owner to supabase_auth_admin;\nalter function api.rotate_oauth_application_secret(uuid,text)\
+    \ owner to supabase_auth_admin;\nrevoke all on function api.create_oauth_application(text,jsonb,text,text,text,text)\
+    \ from public, anon, service_role;\nrevoke all on function api.my_oauth_applications()\
+    \ from public, anon, service_role;\nrevoke all on function api.set_oauth_application_lifecycle(uuid,text)\
+    \ from public, anon, service_role;\nrevoke all on function api.rotate_oauth_application_secret(uuid,text)\
+    \ from public, anon, service_role;\ngrant usage on schema api to authenticated;\n\
+    grant execute on function api.create_oauth_application(text,jsonb,text,text,text,text)\
+    \ to authenticated;\ngrant execute on function api.my_oauth_applications() to\
+    \ authenticated;\ngrant execute on function api.set_oauth_application_lifecycle(uuid,text)\
+    \ to authenticated;\ngrant execute on function api.rotate_oauth_application_secret(uuid,text)\
+    \ to authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n"
 kind: ConfigMap
 metadata:
-  name: supabase-oauth-client-tenant-mcp-v1
+  name: supabase-oauth-application-runtime-v2
   namespace: supabase-identity
 ---
 apiVersion: v1
 data:
-  clients.sql: "begin;\ninsert into auth.oauth_clients (\n  id, client_secret_hash,\
-    \ registration_type, client_type,\n  token_endpoint_auth_method, redirect_uris,\
-    \ grant_types,\n  client_name, client_uri\n) values (\n  'e93247af-5bc0-4f3d-829b-8a70e0a69d31',\
-    \ '', 'manual', 'public',\n  'none', 'https://sub.access.re8ch.com/oauth/callback',\n\
-    \  'authorization_code,refresh_token', 'RE8CH Access subscription',\n  'https://sub.access.re8ch.com'\n\
-    ) on conflict (id) do update set\n  client_secret_hash = excluded.client_secret_hash,\n\
-    \  registration_type = excluded.registration_type,\n  client_type = excluded.client_type,\n\
-    \  token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n  redirect_uris\
-    \ = excluded.redirect_uris,\n  grant_types = excluded.grant_types,\n  client_name\
-    \ = excluded.client_name,\n  client_uri = excluded.client_uri,\n  deleted_at =\
-    \ null,\n  updated_at = now();\ncommit;\n"
+  admin-owner.sql: "begin;\ncreate or replace function api.gitops_cli_identity()\n\
+    returns jsonb language plpgsql stable security definer\nset search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare c jsonb:=nullif(current_setting('request.jwt.claims',true),'')::jsonb;\
+    \ u uuid:=api.current_user_id();\nbegin\n if u is null or c->>'sub'<>u::text or\
+    \ c->>'iss' is distinct from 'https://db-rw.re8ch.com/auth/v1'\n  or c->>'client_id'\
+    \ is distinct from '2892bd14-c8f5-5c34-8eff-dddc446e55f5'\n  or coalesce(c->'aud'\
+    \ in ('\"authenticated\"'::jsonb,'[\"authenticated\"]'::jsonb),false) is not true\n\
+    \  or c->>'resource_audience' is distinct from 'https://operate.tools.re8ch.com/v1/gitops'\n\
+    \  or c->>'token_use' is distinct from 'access' or c->>'role' is distinct from\
+    \ 'authenticated'\n  or c->'is_anonymous' is distinct from 'false'::jsonb or c->>'session_id'\
+    \ is null\n  or (c->>'exp')::numeric<=extract(epoch from now())\n  or not coalesce((c->>'exp')::numeric-(c->>'iat')::numeric\
+    \ between 1 and 300,false)\n  or not auth.gitops_cli_session_active() then\n \
+    \ raise exception 'native GitOps session required' using errcode='28000';\n end\
+    \ if;\n return jsonb_build_object('subject',u,'sessionId',c->>'session_id','issuer',c->>'iss',\n\
+    \  'clientId',c->>'client_id','resource',c->>'resource_audience','tokenUse','access',\n\
+    \  'platformAdmin',core.is_platform_admin(u));\nend $$;\nalter function api.gitops_cli_identity()\
+    \ owner to supabase_admin;\nrevoke all on function api.gitops_cli_identity() from\
+    \ public,anon,service_role;\ngrant execute on function api.gitops_cli_identity()\
+    \ to authenticated;\nnotify pgrst,'reload schema';\ncommit;\n"
+  auth-owner.sql: "begin;\ninsert into auth.oauth_clients\n  (id,client_secret_hash,registration_type,client_type,token_endpoint_auth_method,\n\
+    \   redirect_uris,grant_types,client_name,client_uri)\nvalues ('2892bd14-c8f5-5c34-8eff-dddc446e55f5','','manual','public','none',\n\
+    \ 'http://127.0.0.1:43821/callback/gitops','authorization_code','RE8CH GitOps\
+    \ CLI','https://operate.tools.re8ch.com')\non conflict (id) do nothing;\ndo $$\
+    \ begin\n if not exists(select 1 from auth.oauth_clients where id='2892bd14-c8f5-5c34-8eff-dddc446e55f5'\n\
+    \  and client_secret_hash='' and client_type='public' and token_endpoint_auth_method='none'\n\
+    \  and redirect_uris='http://127.0.0.1:43821/callback/gitops' and grant_types='authorization_code'\n\
+    \  and registration_type='manual' and client_name='RE8CH GitOps CLI'\n  and client_uri='https://operate.tools.re8ch.com'\
+    \ and deleted_at is null) then raise exception 'GitOps client binding differs;\
+    \ reviewed migration required';end if;\nend $$;\n\n-- The standard audience is\
+    \ preserved for the native GoTrue userinfo and existing\n-- PostgREST verification\
+    \ paths. Only this dedicated client gains the fixed\n-- signed resource/type binding;\
+    \ no role or organization entitlement is minted.\ncreate or replace function auth.gitops_cli_access_token_hook(event\
+    \ jsonb)\nreturns jsonb language plpgsql stable security definer\nset search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare output jsonb:=event; claims jsonb;\nbegin\n if to_regprocedure('auth.cimd_access_token_hook(jsonb)')\
+    \ is not null then\n  execute 'select auth.cimd_access_token_hook($1)' into output\
+    \ using event;\n end if;\n claims:=output->'claims';\n if claims->>'client_id'='2892bd14-c8f5-5c34-8eff-dddc446e55f5'\
+    \ then\n  if coalesce(claims->'aud' in ('\"authenticated\"'::jsonb,'[\"authenticated\"\
+    ]'::jsonb),false) is not true\n   or claims->>'role' is distinct from 'authenticated'\
+    \ or claims->>'session_id' is null then\n   raise exception 'native GitOps access-token\
+    \ contract rejected';\n  end if;\n  claims:=claims||jsonb_build_object('resource_audience','https://operate.tools.re8ch.com/v1/gitops',\n\
+    \   'token_use','access','exp',least((claims->>'exp')::bigint,(claims->>'iat')::bigint+300));\n\
+    \ end if;\n return jsonb_build_object('claims',claims);\nend $$;\nalter function\
+    \ auth.gitops_cli_access_token_hook(jsonb) owner to supabase_auth_admin;\nrevoke\
+    \ all on function auth.gitops_cli_access_token_hook(jsonb) from public,anon,authenticated,service_role;\n\
+    grant execute on function auth.gitops_cli_access_token_hook(jsonb) to supabase_auth_admin;\n\
+    \ncreate or replace function auth.gitops_cli_session_active()\nreturns boolean\
+    \ language sql stable security definer\nset search_path=pg_catalog,pg_temp as\
+    \ $$\n select auth.platform_session_active() and exists(select 1 from auth.sessions\
+    \ s\n  where s.id=(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'session_id')::uuid\n\
+    \   and s.user_id=(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid\n\
+    \   and s.oauth_client_id='2892bd14-c8f5-5c34-8eff-dddc446e55f5'::uuid)\n$$;\n\
+    alter function auth.gitops_cli_session_active() owner to supabase_auth_admin;\n\
+    revoke all on function auth.gitops_cli_session_active() from public,anon,authenticated,service_role;\n\
+    grant execute on function auth.gitops_cli_session_active() to supabase_admin;\n\
+    commit;\n"
 kind: ConfigMap
 metadata:
-  name: supabase-oauth-clients-access-subscription-v1
+  name: supabase-oauth-client-gitops-cli-v1
   namespace: supabase-identity
 ---
 apiVersion: v1
 data:
-  clients.sql: "begin;\ninsert into auth.oauth_clients (\n  id, client_secret_hash,\
-    \ registration_type, client_type,\n  token_endpoint_auth_method, redirect_uris,\
-    \ grant_types,\n  client_name, client_uri\n) values\n  ('99dfaad5-0948-43af-bf07-195d94b59171',\
-    \ '', 'manual', 'public',\n   'none', 'com.phonaid.anycam:/oauth/callback',\n\
-    \   'authorization_code,refresh_token', 'Anycam Android',\n   'https://anycam.re8ch.com'),\n\
-    \  ('6e0eb2e4-2d9a-409c-bc32-34d931e0f95e', '', 'manual', 'public',\n   'none',\
-    \ 'com.phonaid.anycam.ios:/oauth/callback',\n   'authorization_code,refresh_token',\
-    \ 'Anycam iOS',\n   'https://anycam.re8ch.com')\non conflict (id) do update set\n\
-    \  client_secret_hash = excluded.client_secret_hash,\n  registration_type = excluded.registration_type,\n\
-    \  client_type = excluded.client_type,\n  token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n\
-    \  redirect_uris = excluded.redirect_uris,\n  grant_types = excluded.grant_types,\n\
-    \  client_name = excluded.client_name,\n  client_uri = excluded.client_uri,\n\
-    \  deleted_at = null,\n  updated_at = now();\ncommit;\n"
+  migration.sql: "begin;\ncreate or replace function api.create_oauth_application(\n\
+    \  p_name text,\n  p_redirect_uris jsonb,\n  p_operation_key text,\n  p_client_uri\
+    \ text default null,\n  p_client_type text default 'public',\n  p_token_endpoint_auth_method\
+    \ text default null\n) returns jsonb\nlanguage plpgsql volatile security definer\
+    \ set search_path = pg_catalog, pg_temp as $$\ndeclare\n  v_user uuid := api.current_user_id();\n\
+    \  v_org text;\n  v_role text;\n  v_id uuid;\n  v_secret text;\n  v_hash text;\n\
+    \  v_redirects text;\n  v_request_hash text;\n  v_existing core.oauth_applications;\n\
+    begin\n  if v_user is null then raise exception 'authenticated user required'\
+    \ using errcode = '28000'; end if;\n  select tenant_ref, member_role into v_org,\
+    \ v_role from core.active_oauth_org(v_user);\n  if v_org is null then raise exception\
+    \ 'active organization membership required' using errcode = '42501'; end if;\n\
+    \  if nullif(btrim(p_name), '') is null or length(p_name) > 120 then raise exception\
+    \ 'application name must contain 1 to 120 characters'; end if;\n  if nullif(btrim(p_operation_key),\
+    \ '') is null or length(p_operation_key) > 200 then raise exception 'operation\
+    \ key is required'; end if;\n  if p_client_type not in ('public', 'confidential')\
+    \ then raise exception 'client type must be public or confidential'; end if;\n\
+    \  if coalesce(p_token_endpoint_auth_method,\n      case when p_client_type =\
+    \ 'public' then 'none' else 'client_secret_basic' end)\n      not in (case when\
+    \ p_client_type = 'public' then 'none' else 'client_secret_basic' end,\n     \
+    \         case when p_client_type = 'public' then 'none' else 'client_secret_post'\
+    \ end) then\n    raise exception 'token endpoint authentication method is incompatible\
+    \ with client type';\n  end if;\n  if not core.oauth_redirect_uris_valid(p_redirect_uris)\
+    \ then raise exception 'redirect URIs must be unique exact HTTPS URLs'; end if;\n\
+    \  if p_client_uri is not null and (p_client_uri !~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^#[:space:]]*)?$'\
+    \ or p_client_uri ~ '[*]') then\n    raise exception 'client URI must be an exact\
+    \ HTTPS URL';\n  end if;\n\n  select encode(public.digest(convert_to(jsonb_build_object(\n\
+    \    'name', btrim(p_name),\n    'redirectUris', (select jsonb_agg(value order\
+    \ by value) from jsonb_array_elements_text(p_redirect_uris)),\n    'clientUri',\
+    \ p_client_uri,\n    'clientType', p_client_type,\n    'tokenEndpointAuthMethod',\
+    \ coalesce(p_token_endpoint_auth_method,\n      case when p_client_type = 'public'\
+    \ then 'none' else 'client_secret_basic' end)\n  )::text, 'UTF8'), 'sha256'),\
+    \ 'hex') into v_request_hash;\n\n  perform pg_advisory_xact_lock(hashtextextended('oauth-app:'\
+    \ || v_org || ':' || p_operation_key, 0));\n  select * into v_existing from core.oauth_applications\n\
+    \    where owner_org_ref = v_org and operation_key = p_operation_key;\n  if found\
+    \ then\n    if v_existing.request_hash <> v_request_hash then\n      raise exception\
+    \ 'operation key is already bound to a different OAuth application request'\n\
+    \        using errcode = '22023';\n    end if;\n    return jsonb_build_object(\n\
+    \      'applicationId', v_existing.id, 'clientId', v_existing.id,\n      'ownerOrgRef',\
+    \ v_existing.owner_org_ref, 'lifecycle', v_existing.lifecycle,\n      'clientType',\
+    \ v_existing.client_type, 'pkceRequired', v_existing.pkce_required,\n      'idempotentReplay',\
+    \ true, 'clientSecretIssued', false\n    );\n  end if;\n\n  v_id := gen_random_uuid();\n\
+    \  if p_client_type = 'confidential' then\n    v_secret := rtrim(translate(encode(public.gen_random_bytes(32),\
+    \ 'base64'), '+/', '-_'), '=');\n    v_hash := rtrim(translate(encode(public.digest(convert_to(v_secret,\
+    \ 'UTF8'), 'sha256'), 'base64'), '+/', '-_'), '=');\n  else\n    v_hash := '';\n\
+    \  end if;\n  select string_agg(value, ',' order by value) into v_redirects\n\
+    \    from jsonb_array_elements_text(p_redirect_uris);\n\n  insert into auth.oauth_clients(\n\
+    \    id, client_secret_hash, registration_type, client_type,\n    token_endpoint_auth_method,\
+    \ redirect_uris, grant_types,\n    client_name, client_uri\n  ) values (\n   \
+    \ v_id, v_hash, 'dynamic', p_client_type::auth.oauth_client_type,\n    coalesce(p_token_endpoint_auth_method,\n\
+    \      case when p_client_type = 'public' then 'none' else 'client_secret_basic'\
+    \ end),\n    v_redirects, 'authorization_code,refresh_token', btrim(p_name), p_client_uri\n\
+    \  );\n  insert into core.oauth_applications(\n    id, owner_org_ref, name, client_uri,\
+    \ client_type, pkce_required,\n    lifecycle, created_by_user_id, operation_key,\
+    \ request_hash\n  ) values (v_id, v_org, btrim(p_name), p_client_uri, p_client_type,\
+    \ true,\n    'active', v_user, p_operation_key, v_request_hash);\n  insert into\
+    \ core.oauth_application_redirect_uris(application_id, redirect_uri)\n    select\
+    \ v_id, value from jsonb_array_elements_text(p_redirect_uris);\n\n  return jsonb_strip_nulls(jsonb_build_object(\n\
+    \    'applicationId', v_id, 'clientId', v_id, 'ownerOrgRef', v_org,\n    'lifecycle',\
+    \ 'active', 'clientType', p_client_type, 'pkceRequired', true,\n    'idempotentReplay',\
+    \ false, 'clientSecretIssued', p_client_type = 'confidential',\n    'clientSecret',\
+    \ v_secret\n  ));\nend $$;\nnotify pgrst, 'reload schema';\ncommit;\n"
 kind: ConfigMap
 metadata:
-  name: supabase-oauth-clients-anycam-v1
-  namespace: supabase-identity
----
-apiVersion: v1
-data:
-  clients.sql: "begin;\ninsert into auth.oauth_clients (\n  id, client_secret_hash,\
-    \ registration_type, client_type,\n  token_endpoint_auth_method, redirect_uris,\
-    \ grant_types,\n  client_name, client_uri\n) values (\n  '78b8cdcf-444a-43c1-aa22-c7947046e481',\
-    \ '', 'manual', 'public',\n  'none', 'https://catalog.re8ch.com/',\n  'authorization_code,refresh_token',\
-    \ 'RE8CH Catalog',\n  'https://catalog.re8ch.com'\n) on conflict (id) do update\
-    \ set\n  client_secret_hash = excluded.client_secret_hash,\n  registration_type\
-    \ = excluded.registration_type,\n  client_type = excluded.client_type,\n  token_endpoint_auth_method\
-    \ = excluded.token_endpoint_auth_method,\n  redirect_uris = excluded.redirect_uris,\n\
-    \  grant_types = excluded.grant_types,\n  client_name = excluded.client_name,\n\
-    \  client_uri = excluded.client_uri,\n  deleted_at = null,\n  updated_at = now();\n\
-    do $$\nbegin\n  if not exists (\n    select 1 from auth.oauth_clients\n    where\
-    \ id = '78b8cdcf-444a-43c1-aa22-c7947046e481'\n      and client_secret_hash =\
-    \ ''\n      and client_type = 'public' and token_endpoint_auth_method = 'none'\n\
-    \      and redirect_uris = 'https://catalog.re8ch.com/'\n      and deleted_at\
-    \ is null\n  ) then\n    raise exception 'Catalog OAuth client was not registered';\n\
-    \  end if;\nend $$;\ncommit;\n"
-kind: ConfigMap
-metadata:
-  name: supabase-oauth-clients-catalog-v1
-  namespace: supabase-identity
----
-apiVersion: v1
-data:
-  clients.sql: "begin;\ninsert into auth.oauth_clients (\n  id, client_secret_hash,\
-    \ registration_type, client_type,\n  token_endpoint_auth_method, redirect_uris,\
-    \ grant_types,\n  client_name, client_uri\n) values (\n  '5e150902-f015-5c2d-b962-049f71900311',\n\
-    \  translate(rtrim(encode(digest(:'client_secret', 'sha256'), 'base64'), '='),\
-    \ '+/', '-_'),\n  'manual', 'confidential',\n  'client_secret_basic', 'https://cube.service.re8ch.com/oauth2/callback',\n\
-    \  'authorization_code,refresh_token', 'CubeSandbox',\n  'https://cube.service.re8ch.com'\n\
-    ) on conflict (id) do update set\n  client_secret_hash = excluded.client_secret_hash,\n\
-    \  registration_type = excluded.registration_type,\n  client_type = excluded.client_type,\n\
-    \  token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n  redirect_uris\
-    \ = excluded.redirect_uris,\n  grant_types = excluded.grant_types,\n  client_name\
-    \ = excluded.client_name,\n  client_uri = excluded.client_uri,\n  deleted_at =\
-    \ null,\n  updated_at = now();\nselect 1 / case when exists (\n  select 1 from\
-    \ auth.oauth_clients\n  where id = '5e150902-f015-5c2d-b962-049f71900311'\n  \
-    \  and client_secret_hash = translate(rtrim(encode(digest(:'client_secret', 'sha256'),\
-    \ 'base64'), '='), '+/', '-_')\n    and client_type = 'confidential'\n    and\
-    \ token_endpoint_auth_method = 'client_secret_basic'\n    and redirect_uris =\
-    \ 'https://cube.service.re8ch.com/oauth2/callback'\n    and deleted_at is null\n\
-    ) then 1 else 0 end;\ncommit;\n"
-kind: ConfigMap
-metadata:
-  name: supabase-oauth-clients-cube-v3
-  namespace: supabase-identity
----
-apiVersion: v1
-data:
-  clients.sql: "begin;\ninsert into auth.oauth_clients (\n  id, client_secret_hash,\
-    \ registration_type, client_type,\n  token_endpoint_auth_method, redirect_uris,\
-    \ grant_types,\n  client_name, client_uri\n) values (\n  'c3ce4282-3121-409d-b2dd-acbc3714d255',\
-    \ '', 'manual', 'public',\n  'none', 'https://grafana.service.re8ch.com/grafana/login/generic_oauth',\n\
-    \  'authorization_code,refresh_token', 'RE8CH Grafana',\n  'https://grafana.service.re8ch.com/grafana/'\n\
-    ) on conflict (id) do update set\n  client_secret_hash = excluded.client_secret_hash,\n\
-    \  registration_type = excluded.registration_type,\n  client_type = excluded.client_type,\n\
-    \  token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n  redirect_uris\
-    \ = excluded.redirect_uris,\n  grant_types = excluded.grant_types,\n  client_name\
-    \ = excluded.client_name,\n  client_uri = excluded.client_uri,\n  deleted_at =\
-    \ null,\n  updated_at = now();\ndo $$\nbegin\n  if not exists (\n    select 1\
-    \ from auth.oauth_clients\n    where id = 'c3ce4282-3121-409d-b2dd-acbc3714d255'\n\
-    \      and client_secret_hash = ''\n      and client_type = 'public'\n      and\
-    \ token_endpoint_auth_method = 'none'\n      and redirect_uris = 'https://grafana.service.re8ch.com/grafana/login/generic_oauth'\n\
-    \      and deleted_at is null\n  ) then\n    raise exception 'RE8CH Grafana OAuth\
-    \ client was not registered';\n  end if;\nend $$;\ncommit;\n"
-kind: ConfigMap
-metadata:
-  name: supabase-oauth-clients-grafana-v1
-  namespace: supabase-identity
----
-apiVersion: v1
-data:
-  clients.sql: "begin;\ninsert into auth.oauth_clients (\n  id, client_secret_hash,\
-    \ registration_type, client_type,\n  token_endpoint_auth_method, redirect_uris,\
-    \ grant_types,\n  client_name, client_uri\n) values (\n  'ed4e0331-7522-59f8-8a72-2d558844dc24',\
-    \ '', 'manual', 'public',\n  'none', 'https://headlamp.service.re8ch.com/oidc-callback',\n\
-    \  'authorization_code,refresh_token', 'Headlamp Kubernetes console',\n  'https://headlamp.service.re8ch.com'\n\
-    ) on conflict (id) do update set\n  client_secret_hash = excluded.client_secret_hash,\n\
-    \  registration_type = excluded.registration_type,\n  client_type = excluded.client_type,\n\
-    \  token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n  redirect_uris\
-    \ = excluded.redirect_uris,\n  grant_types = excluded.grant_types,\n  client_name\
-    \ = excluded.client_name,\n  client_uri = excluded.client_uri,\n  deleted_at =\
-    \ null,\n  updated_at = now();\ndo $$\nbegin\n  if not exists (\n    select 1\
-    \ from auth.oauth_clients\n    where id = 'ed4e0331-7522-59f8-8a72-2d558844dc24'\n\
-    \      and client_secret_hash = ''\n      and client_type = 'public' and token_endpoint_auth_method\
-    \ = 'none'\n      and deleted_at is null\n  ) then\n    raise exception 'Headlamp\
-    \ OAuth client was not registered';\n  end if;\nend $$;\ncommit;\n"
-kind: ConfigMap
-metadata:
-  name: supabase-oauth-clients-headlamp-v2
-  namespace: supabase-identity
----
-apiVersion: v1
-data:
-  clients.sql: 'begin;
-
-    insert into auth.oauth_clients (id, client_secret_hash, registration_type, client_type,
-    token_endpoint_auth_method, redirect_uris, grant_types, client_name, client_uri)
-
-    values (''705c1168-43d8-4ec3-980a-0327a59c7fc6'', '''', ''manual'', ''public'',
-    ''none'', ''https://mail.re8ch.com/auth/callback,https://mail.re8ch.com/ar/auth/callback,https://mail.re8ch.com/ca/auth/callback,https://mail.re8ch.com/cs/auth/callback,https://mail.re8ch.com/da/auth/callback,https://mail.re8ch.com/de/auth/callback,https://mail.re8ch.com/en/auth/callback,https://mail.re8ch.com/es/auth/callback,https://mail.re8ch.com/fa/auth/callback,https://mail.re8ch.com/fr/auth/callback,https://mail.re8ch.com/he/auth/callback,https://mail.re8ch.com/hu/auth/callback,https://mail.re8ch.com/it/auth/callback,https://mail.re8ch.com/ja/auth/callback,https://mail.re8ch.com/ko/auth/callback,https://mail.re8ch.com/lv/auth/callback,https://mail.re8ch.com/mn/auth/callback,https://mail.re8ch.com/nb/auth/callback,https://mail.re8ch.com/nl/auth/callback,https://mail.re8ch.com/pl/auth/callback,https://mail.re8ch.com/pt/auth/callback,https://mail.re8ch.com/ro/auth/callback,https://mail.re8ch.com/ru/auth/callback,https://mail.re8ch.com/sk/auth/callback,https://mail.re8ch.com/tr/auth/callback,https://mail.re8ch.com/uk/auth/callback,https://mail.re8ch.com/zh/auth/callback,https://mail.re8ch.com/zh-TW/auth/callback'',
-    ''authorization_code,refresh_token'', ''RE8CH Mail'', ''https://mail.re8ch.com'')
-
-    on conflict (id) do update set client_secret_hash=excluded.client_secret_hash,
-    registration_type=excluded.registration_type, client_type=excluded.client_type,
-    token_endpoint_auth_method=excluded.token_endpoint_auth_method, redirect_uris=excluded.redirect_uris,
-    grant_types=excluded.grant_types, client_name=excluded.client_name, client_uri=excluded.client_uri,
-    deleted_at=null, updated_at=now();
-
-    select id, client_name, client_type from auth.oauth_clients where id=''705c1168-43d8-4ec3-980a-0327a59c7fc6''
-    and deleted_at is null;
-
-    commit;
-
-    '
-kind: ConfigMap
-metadata:
-  name: supabase-oauth-clients-stalwart-v1
+  name: supabase-oauth-client-type-v1
   namespace: supabase-identity
 ---
 apiVersion: v1
@@ -1186,6 +2422,425 @@ data:
 kind: ConfigMap
 metadata:
   name: supabase-platform-admin-api-v5
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "-- Apply in re8ch_identity after 096_identity_native_books.sql.\
+    \ It does not depend on 117 or 119.\n-- An owner or admin of an organization reads\
+    \ the resource quotas of every organization below it.\n-- Same reach as api.credits_spend_report\
+    \ (045): below admin it needs the administrator step-up.\n-- Other people's personal\
+    \ organizations are left out. Read-only; memberships do not change, and\n-- api.bifurcate_resource_quotas()\
+    \ keeps answering for direct memberships only, because its callers\n-- add up\
+    \ everything it returns.\nbegin;\nset local lock_timeout='3s';\ncreate function\
+    \ api.bifurcate_resource_tree() returns jsonb\nlanguage plpgsql volatile security\
+    \ definer set default_transaction_isolation='serializable'\nset search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare uid uuid:=native_ledger.session_actor(); verified boolean:=true;\
+    \ tenants text[]; result_value jsonb;\nbegin\n if uid is null then raise insufficient_privilege\
+    \ using message='active session required'; end if;\n begin\n  perform core.require_admin_step_up();\n\
+    \ exception when insufficient_privilege then verified:=false;\n end;\n with recursive\
+    \ own as (\n  select o.tenant_ref,o.kind,m.role from core.organization_members\
+    \ m join core.organizations o using(tenant_ref)\n  where m.user_id=uid and m.status='active'\
+    \ and o.status='active'\n ), managed(tenant_ref,depth) as (\n  select tenant_ref,0\
+    \ from own where role in ('owner','admin') and kind<>'personal'\n   and (tenant_ref<>'admin'\
+    \ or verified)\n  union\n  select o.tenant_ref,p.depth+1 from core.organizations\
+    \ o join managed p on o.parent_ref=p.tenant_ref\n  where o.status='active' and\
+    \ o.kind<>'personal' and p.depth<50\n )\n select coalesce(array_agg(tenant_ref\
+    \ order by tenant_ref),array[]::text[]) into tenants\n from (select tenant_ref\
+    \ from own union select tenant_ref from managed) readable;\n insert into native_ledger.calls(actor,op,args)\n\
+    \ values(uid,'bifurcate_resource_quotas',jsonb_build_object('scope',tenants,'params',jsonb_build_array()))\n\
+    \ returning result into result_value;\n -- An organization listed here without\
+    \ items has no readings; one that is absent is not readable.\n return result_value||jsonb_build_object('organizations',to_jsonb(tenants));\n\
+    end$$;\nrevoke all on function api.bifurcate_resource_tree() from public,anon,authenticated,service_role;\n\
+    grant execute on function api.bifurcate_resource_tree() to authenticated;\n--\
+    \ The billing connection belongs to the role that owns the existing read, so this\
+    \ function needs the\n-- same owner. That role must be able to check the step-up;\
+    \ otherwise administrators would silently\n-- read less than intended.\ndo $$declare\
+    \ owner_name name:=(select proowner::regrole::text from pg_proc\n where oid='api.bifurcate_resource_quotas()'::regprocedure);\n\
+    begin\n execute format('alter function api.bifurcate_resource_tree() owner to\
+    \ %s',owner_name);\n if not has_function_privilege(owner_name,'core.require_admin_step_up()','execute')\n\
+    \  or not has_table_privilege(owner_name,'core.organizations','select')\n  or\
+    \ not has_table_privilege(owner_name,'core.organization_members','select')\n \
+    \ or not has_table_privilege(owner_name,'native_ledger.calls','insert') then\n\
+    \  raise exception 'the ledger owner lacks a privilege this function needs';\n\
+    \ end if;\nend$$;\nnotify pgrst,'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-resource-tree-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\n\n-- A failed sign-in has no session, so anyone may report\
+    \ one. A report therefore names a step and an\n-- error code, never a person,\
+    \ an address or a device. The note is whatever the person chose to write.\ncreate\
+    \ table core.sign_in_problems (\n report_id uuid primary key,\n reported_at timestamptz\
+    \ not null default clock_timestamp(),\n stage text not null check(stage in ('start','provider','callback','code','password','passkey','session','consent','handoff')),\n\
+    \ code text not null check(code ~ '^[a-z][a-z0-9_]{0,63}$'),\n provider text check(provider\
+    \ ~ '^[a-z]{2,20}$'),\n status integer check(status between 100 and 599),\n site\
+    \ text check(length(site)<=253 and site ~ '^[a-z0-9.-]+$'),\n note text check(length(note)\
+    \ between 1 and 1000)\n);\ncreate index sign_in_problems_time on core.sign_in_problems(reported_at);\n\
+    alter table core.sign_in_problems owner to supabase_admin;\nrevoke all on core.sign_in_problems\
+    \ from public,anon,authenticated,service_role;\n\n-- True when the report is kept.\
+    \ The page chooses the ID, so a repeated call adds the note, not a row.\ncreate\
+    \ function api.report_sign_in_problem(p_report uuid,p_stage text,p_code text,p_provider\
+    \ text default null,\n p_status integer default null,p_site text default null,p_note\
+    \ text default null)\nreturns boolean language plpgsql volatile security definer\
+    \ set search_path=pg_catalog,pg_temp as $$\ndeclare written text:=nullif(btrim(p_note),'');\n\
+    begin\n delete from core.sign_in_problems where reported_at<clock_timestamp()-interval\
+    \ '90 days';\n update core.sign_in_problems set note=coalesce(note,written)\n\
+    \ where report_id=p_report and reported_at>clock_timestamp()-interval '1 hour';\n\
+    \ if found then return true; end if;\n -- Callers are anonymous, so bound how\
+    \ much an hour can add.\n if (select count(*) from core.sign_in_problems where\
+    \ reported_at>clock_timestamp()-interval '1 hour')>=1000 then\n  return false;\n\
+    \ end if;\n insert into core.sign_in_problems(report_id,stage,code,provider,status,site,note)\n\
+    \ values(p_report,p_stage,p_code,p_provider,p_status,lower(p_site),written) on\
+    \ conflict do nothing;\n return found;\nend $$;\n\ncreate function api.admin_sign_in_problems(p_days\
+    \ integer default 7)\nreturns jsonb language plpgsql stable security definer set\
+    \ search_path=pg_catalog,pg_temp as $$\ndeclare actor uuid:=api.current_user_id();\
+    \ since timestamptz;\nbegin\n if actor is null or auth.platform_session_active()\
+    \ is not true or core.is_platform_admin(actor) is not true then\n  raise exception\
+    \ 'permission denied' using errcode='42501';\n end if;\n if p_days is null or\
+    \ p_days not between 1 and 90 then raise exception 'invalid days' using errcode='22023';\
+    \ end if;\n since:=clock_timestamp()-make_interval(days=>p_days);\n return jsonb_build_object('since',since,\n\
+    \  'groups',(select coalesce(jsonb_agg(to_jsonb(g) order by g.reports desc,g.stage,g.code),'[]')\
+    \ from (\n    select stage,code,provider,status,site,count(*) reports,count(note)\
+    \ notes,max(reported_at) \"lastReportedAt\"\n    from core.sign_in_problems where\
+    \ reported_at>=since group by stage,code,provider,status,site) g),\n  'notes',(select\
+    \ coalesce(jsonb_agg(to_jsonb(n) order by n.\"reportedAt\" desc),'[]') from (\n\
+    \    select reported_at \"reportedAt\",stage,code,provider,site,note\n    from\
+    \ core.sign_in_problems where reported_at>=since and note is not null order by\
+    \ reported_at desc limit 200) n));\nend $$;\n\nalter function api.report_sign_in_problem(uuid,text,text,text,integer,text,text)\
+    \ owner to supabase_admin;\nalter function api.admin_sign_in_problems(integer)\
+    \ owner to supabase_admin;\nrevoke all on function api.report_sign_in_problem(uuid,text,text,text,integer,text,text),\n\
+    \ api.admin_sign_in_problems(integer) from public,anon,authenticated,service_role;\n\
+    grant execute on function api.report_sign_in_problem(uuid,text,text,text,integer,text,text)\
+    \ to anon,authenticated;\ngrant execute on function api.admin_sign_in_problems(integer)\
+    \ to authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-sign-in-feedback-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\nset local lock_timeout='3s';\nset local statement_timeout='20s';\n\
+    \n-- Derive the channel from the sealed account. Neither a reference nor a\n--\
+    \ replacement identity can be specified by the caller.\ncreate function api.provision_tenant_agent_channel(p_id\
+    \ uuid)\nreturns jsonb language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare\n actor uuid:=api.current_user_id();\n jwt jsonb:=current_setting('request.jwt.claims',true)::jsonb;\n\
+    \ g core.tenant_agent_grants%rowtype;\n ref text; binding text; created boolean;\n\
+    begin\n if jwt->>'role' is distinct from 'authenticated' or actor is null\n  \
+    \  or jwt->>'sub' is distinct from actor::text or core.has_platform_session(actor)\
+    \ is not true then\n   raise exception 'owner session required' using errcode='42501';\n\
+    \ end if;\n select * into g from core.tenant_agent_grants\n where id=p_id and\
+    \ owner_id=actor and tenant_ref='re8ch' and revoked_at is null for update;\n if\
+    \ not found or api.tenant_agent_session_permit(g.id,g.subject_id,g.runtime_uid,g.sandbox_id,g.tenant_ref)\
+    \ is null then\n   raise exception 'active tenant permit required' using errcode='42501';\n\
+    \ end if;\n select split_part(target->>'expectedEmail','@',1) into ref\n from\
+    \ core.agent_session_bootstraps where user_id=g.subject_id and actor_id=actor\n\
+    \ and created_at=g.seal_generation and state='sealed' and target->>'loginMethod'='one-time-link'\n\
+    \ and target->>'expectedEmail' ~ '^town-test-(courier|host|scout)@re8ch[.]com$';\n\
+    \ if ref is null then raise exception 'dedicated tenant channel required' using\
+    \ errcode='42501'; end if;\n binding:='tenant-agent:'||encode(sha256(convert_to(jsonb_build_array(g.tenant_ref,g.subject_id,g.runtime_uid,g.sandbox_id)::text,'UTF8')),'hex');\n\
+    \ perform pg_advisory_xact_lock(hashtextextended(ref,103));\n insert into core.agent_identities(agent_ref,tenant_ref,display_name,role_title,public_enabled)\n\
+    \ values(ref,g.tenant_ref,ref,'Tenant Agent',false) on conflict(agent_ref) do\
+    \ nothing;\n created:=found;\n if created then\n   insert into core.agent_channels(channel_ref,tenant_ref,display_name,source_kind,source_ref)\n\
+    \   values(ref,g.tenant_ref,ref,'operations',binding);\n elsif not exists (\n\
+    \   select from core.agent_identities i join core.agent_channels c\n   on c.channel_ref=i.agent_ref\
+    \ and c.tenant_ref=i.tenant_ref\n   where i.agent_ref=ref and i.tenant_ref=g.tenant_ref\
+    \ and c.enabled\n   and c.source_kind='operations' and c.source_ref=binding for\
+    \ share of i,c\n ) then raise exception 'channel binding conflict' using errcode='23505';\
+    \ end if;\n if api.tenant_agent_session_permit(g.id,g.subject_id,g.runtime_uid,g.sandbox_id,g.tenant_ref)\
+    \ is null then\n   raise exception 'tenant permit ended' using errcode='42501';\n\
+    \ end if;\n return jsonb_build_object('authorizationId',g.id,'organizationRef',g.tenant_ref,\n\
+    \ 'channelRef',ref,'agentRef',ref,'enabled',true);\nend $$;\nalter function api.provision_tenant_agent_channel(uuid)\
+    \ owner to supabase_admin;\nrevoke all on function api.provision_tenant_agent_channel(uuid)\
+    \ from public,anon,service_role;\ngrant execute on function api.provision_tenant_agent_channel(uuid)\
+    \ to authenticated;\n\ncreate function core.provision_channel_after_grant() returns\
+    \ trigger\nlanguage plpgsql security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\nbegin\n if exists(select from core.agent_session_bootstraps where user_id=new.subject_id\n\
+    \    and created_at=new.seal_generation and target->>'loginMethod'='one-time-link'\n\
+    \    and target->>'expectedEmail' ~ '^town-test-(courier|host|scout)@re8ch[.]com$')\
+    \ then\n   perform api.provision_tenant_agent_channel(new.id);\n end if;\n return\
+    \ new;\nend $$;\nalter function core.provision_channel_after_grant() owner to\
+    \ supabase_admin;\nrevoke all on function core.provision_channel_after_grant()\
+    \ from public,anon,authenticated,service_role;\ncreate trigger dedicated_channel_after_grant\
+    \ after insert on core.tenant_agent_grants\nfor each row when (new.tenant_ref='re8ch')\
+    \ execute function core.provision_channel_after_grant();\n\n-- Keep the historical\
+    \ Issue URL contract and admit only the dedicated\n-- manual mention shape. No\
+    \ enterprise Issue row or source number is copied.\nalter table core.agent_channel_tasks\
+    \ drop constraint agent_channel_tasks_source_url_check,\n add constraint agent_channel_tasks_source_url_check\
+    \ check (\n source_url is null or source_url ~ '^https://github.com/[^/]+/[^/]+/(issues|pull)/[0-9]+$'\
+    \ or\n (tenant_ref='re8ch' and channel_ref in ('town-test-courier','town-test-host','town-test-scout')\
+    \ and source_kind='manual'\n  and source_number is null and source_repo is not\
+    \ distinct from '8iops/agent-gitops'\n  and labels='[\"executor:managed-cube\"\
+    ]'::jsonb\n  and source_url ~ '^https://github[.]com/8iops/agent-gitops/issues/999#issuecomment-[1-9][0-9]{0,18}$'\n\
+    \  and task_ref='mention-'||encode(sha256(convert_to(channel_ref||chr(10)||source_url,'UTF8')),'hex')\n\
+    \  and (claimed_by is null or claimed_by=channel_ref)));\nnotify pgrst,'reload\
+    \ schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-tenant-agent-channel-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\n\ncreate or replace function api.my_tenant_agent_directory(p_expected_tenant\
+    \ text)\nreturns table(\n  agent_ref text, display_name text, role_title text,\
+    \ avatar_url text,\n  state text, activity_category text, status_started_at timestamptz,\n\
+    \  heartbeat_at timestamptz, public_status_url text, public_work_url text)\nlanguage\
+    \ sql stable security definer set search_path = pg_catalog, pg_temp as $$\n  select\
+    \ i.agent_ref, i.display_name, i.role_title, i.avatar_url,\n    case\n      when\
+    \ p.heartbeat_at is null or p.heartbeat_at < now() - interval '5 minutes' then\
+    \ 'offline'\n      when p.heartbeat_at < now() - interval '90 seconds' then 'degraded'\n\
+    \      else p.reported_state\n    end,\n    case when p.heartbeat_at is null or\
+    \ p.heartbeat_at < now() - interval '5 minutes'\n      then 'none' else p.activity_category\
+    \ end,\n    p.status_started_at, p.heartbeat_at, p.public_status_url, p.public_work_url\n\
+    \  from core.agent_identities i\n  join core.agent_presence p using (agent_ref)\n\
+    \  where i.public_enabled and i.tenant_ref = p_expected_tenant\n    and core.can_access_tenant_resources(api.current_user_id(),\
+    \ i.tenant_ref)\n  order by i.agent_ref\n$$;\nalter function api.my_tenant_agent_directory(text)\
+    \ owner to supabase_admin;\nrevoke all on function api.my_tenant_agent_directory(text)\
+    \ from public, anon, service_role;\ngrant execute on function api.my_tenant_agent_directory(text)\
+    \ to authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-tenant-agent-directory-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\n\n-- The subject and organization owner must independently\
+    \ present the same tuple.\n-- A pending request confers no access. The existing\
+    \ login challenges the key.\ncreate table core.agent_key_requests (\n key_id uuid\
+    \ primary key default gen_random_uuid(),\n subject_id uuid not null references\
+    \ auth.users(id),\n subject_generation timestamptz not null,\n runtime_uid uuid\
+    \ not null,\n public_key text not null check(public_key ~ '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'),\n\
+    \ valid_until timestamptz not null,\n requested_at timestamptz not null default\
+    \ clock_timestamp(),\n approved_by uuid references auth.users(id),\n approved_at\
+    \ timestamptz,\n owner_generation timestamptz,\n revoked_by uuid references auth.users(id),\n\
+    \ revoked_at timestamptz\n);\nalter table core.agent_key_requests owner to supabase_admin;\n\
+    revoke all on core.agent_key_requests from public, anon, authenticated, service_role;\n\
+    create unique index agent_pending_subject on core.agent_key_requests(subject_id)\n\
+    \ where approved_at is null and revoked_at is null;\n\ncreate view core.agent_enrollment_members\
+    \ as\n select m.user_id,m.updated_at,m.role\n from core.organization_members m\n\
+    \ join core.organizations o on o.tenant_ref=m.tenant_ref and o.kind='enterprise'\
+    \ and o.status='active'\n join auth.users u on u.id=m.user_id and u.deleted_at\
+    \ is null and u.email_confirmed_at is not null\n where m.tenant_ref='re8ch' and\
+    \ m.status='active'\n and not exists(select from core.managed_admin_agent_targets\
+    \ a where a.user_id=m.user_id);\nalter view core.agent_enrollment_members owner\
+    \ to supabase_admin;\nrevoke all on core.agent_enrollment_members from public,\
+    \ anon, authenticated, service_role;\n\ncreate function api.agent_key_enrollment(p_action\
+    \ text,p_tenant text,p_key uuid,\n p_subject uuid,p_runtime uuid,p_public text,p_until\
+    \ timestamptz)\nreturns jsonb language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare\n actor uuid:=api.current_user_id();\n claims jsonb:=nullif(current_setting('request.jwt.claims',true),'')::jsonb;\n\
+    \ member_version timestamptz;\n owner_version timestamptz;\n request core.agent_key_requests;\n\
+    begin\n if p_tenant is distinct from 're8ch' or actor is null or p_subject is\
+    \ null\n or claims->>'role' is distinct from 'authenticated' or claims->>'sub'\
+    \ is distinct from actor::text\n or auth.platform_session_active() is not true\n\
+    \ or not exists(select from core.user_active_organizations where user_id=actor\
+    \ and tenant_ref=p_tenant) then\n  raise exception 'verified organization session\
+    \ required' using errcode='42501';\n end if;\n perform pg_advisory_xact_lock(hashtextextended(p_subject::text,114));\n\
+    \ select updated_at into owner_version from core.agent_enrollment_members\n where\
+    \ user_id=actor and role='owner' and actor<>p_subject;\n if p_action='revoke'\
+    \ then\n  update core.agent_key_requests set revoked_by=actor,revoked_at=clock_timestamp()\n\
+    \  where key_id=p_key and subject_id=p_subject and revoked_at is null\n   and\
+    \ (actor=p_subject or owner_version is not null) returning * into request;\n \
+    \ if not found then raise exception 'revocation denied' using errcode='42501';\
+    \ end if;\n  update core.agent_device_keys set revoked_at=request.revoked_at\n\
+    \  where key_id=p_key and revoked_at is null;\n  return jsonb_build_object('keyId',p_key,'state','revoked');\n\
+    \ end if;\n select updated_at into member_version from core.agent_enrollment_members\n\
+    \ where user_id=p_subject and role='member'\n and not exists(select from core.organization_members\
+    \ where user_id=p_subject and tenant_ref='admin' and status='active');\n if member_version\
+    \ is null or p_runtime is null or p_public is null or p_until is null\n or not\
+    \ isfinite(p_until) or p_until<=clock_timestamp() or p_until>clock_timestamp()+interval\
+    \ '7 days' then\n  raise exception 'invalid enrollment' using errcode='42501';\n\
+    \ end if;\n if p_action='request' and actor=p_subject and p_key is null then\n\
+    \  update core.agent_key_requests set revoked_by=actor,revoked_at=clock_timestamp()\n\
+    \  where subject_id=actor and approved_at is null and revoked_at is null;\n  insert\
+    \ into core.agent_key_requests(subject_id,subject_generation,runtime_uid,public_key,valid_until)\n\
+    \   values(actor,member_version,p_runtime,p_public,p_until) returning * into request;\n\
+    \  return jsonb_build_object('keyId',request.key_id,'state','pending','validUntil',request.valid_until);\n\
+    \ end if;\n if p_action='approve' and owner_version is not null then\n  update\
+    \ core.agent_key_requests set approved_by=actor,approved_at=clock_timestamp(),owner_generation=owner_version\n\
+    \  where key_id=p_key and subject_id=p_subject and subject_generation=member_version\n\
+    \   and runtime_uid=p_runtime and public_key=p_public and valid_until=p_until\n\
+    \   and requested_at>clock_timestamp()-interval '15 minutes' and approved_at is\
+    \ null and revoked_at is null\n  returning * into request;\n  if found then\n\
+    \   insert into core.agent_device_keys(key_id,subject_id,runtime_uid,public_key,member_generation,valid_until)\n\
+    \    values(p_key,p_subject,p_runtime,p_public,member_version,p_until);\n   return\
+    \ jsonb_build_object('keyId',p_key,'state','approved');\n  end if;\n end if;\n\
+    \ raise exception 'enrollment denied' using errcode='42501';\nend $$;\nalter function\
+    \ api.agent_key_enrollment(text,text,uuid,uuid,uuid,text,timestamptz) owner to\
+    \ supabase_admin;\nrevoke all on function api.agent_key_enrollment(text,text,uuid,uuid,uuid,text,timestamptz)\
+    \ from public,anon,service_role;\ngrant execute on function api.agent_key_enrollment(text,text,uuid,uuid,uuid,text,timestamptz)\
+    \ to authenticated;\n\n-- Preserve the original membership gates, including for\
+    \ owner-provisioned keys.\nalter view core.live_agent_device_keys rename to eligible_agent_device_keys;\n\
+    create view core.live_agent_device_keys as\n select k.* from core.eligible_agent_device_keys\
+    \ k\n join core.agent_enrollment_members m on m.user_id=k.subject_id and m.role='member'\n\
+    \ left join core.agent_key_requests r on r.key_id=k.key_id\n where r.key_id is\
+    \ null or (r.approved_at is not null and r.revoked_at is null and exists(\n  select\
+    \ from core.agent_enrollment_members o where o.user_id=r.approved_by\n   and o.role='owner'\
+    \ and o.updated_at=r.owner_generation));\nalter view core.live_agent_device_keys\
+    \ owner to supabase_admin;\nrevoke all on core.live_agent_device_keys from public,anon,authenticated,service_role;\n\
+    notify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-tenant-agent-enrollment-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\n-- Ordinary tenant grants are distinct from SQL073 platform\
+    \ administrator grants.\ncreate table core.tenant_agent_grants (\n id uuid primary\
+    \ key default gen_random_uuid(),\n subject_id uuid not null references auth.users(id),\n\
+    \ owner_id uuid not null references auth.users(id),\n owner_session uuid not null,\n\
+    \ owner_decision timestamptz not null,\n owner_generation timestamptz not null,\n\
+    \ member_generation timestamptz not null,\n seal_generation timestamptz not null,\n\
+    \ runtime_uid uuid not null,\n sandbox_id text not null,\n tenant_ref text not\
+    \ null check (tenant_ref <> 'admin'),\n issued_at timestamptz not null default\
+    \ clock_timestamp(),\n valid_until timestamptz not null,\n revoked_at timestamptz,\n\
+    \ check (subject_id <> owner_id and issued_at < valid_until)\n);\ncreate unique\
+    \ index tenant_agent_grant_subject on core.tenant_agent_grants(subject_id) where\
+    \ revoked_at is null;\ncreate unique index tenant_agent_grant_runtime on core.tenant_agent_grants(runtime_uid)\
+    \ where revoked_at is null;\ncreate unique index tenant_agent_grant_sandbox on\
+    \ core.tenant_agent_grants(sandbox_id) where revoked_at is null;\nalter table\
+    \ core.tenant_agent_grants owner to supabase_admin;\nalter table core.tenant_agent_grants\
+    \ enable row level security;\nrevoke all on core.tenant_agent_grants from public,anon,authenticated,service_role;\n\
+    \n-- A permit is valid only alongside a current sealed receipt. Renewing the receipt\n\
+    -- can advance its expiry but cannot move this grant to a new owner or runtime.\n\
+    create function api.tenant_agent_session_permit(p_id uuid, p_subject uuid, p_runtime\
+    \ uuid, p_sandbox text, p_tenant text)\nreturns jsonb language sql volatile security\
+    \ definer set search_path=pg_catalog,pg_temp as $$\n select jsonb_build_object('authorizationId',g.id,'userId',g.subject_id,'runtimeUID',g.runtime_uid,\n\
+    \ 'providerSandboxId',g.sandbox_id,'organizationRef',g.tenant_ref,'standingGrantUntil',g.valid_until,\n\
+    \ 'expiresAt',least(g.valid_until,b.expires_at),'purpose','tenant-agent')\n from\
+    \ core.tenant_agent_grants g\n join core.agent_session_bootstraps b on b.user_id=g.subject_id\
+    \ and b.actor_id=g.owner_id\n  and b.created_at=g.seal_generation and b.state='sealed'\
+    \ and b.expires_at>clock_timestamp()\n  and b.custody_ref='credential://agent-session/'||g.runtime_uid::text\n\
+    \ join auth.users u on u.id=g.subject_id and u.deleted_at is null and u.email_confirmed_at\
+    \ is not null\n join auth.users h on h.id=g.owner_id and h.deleted_at is null\
+    \ and h.email_confirmed_at is not null\n join core.organization_members m on m.user_id=u.id\
+    \ and m.tenant_ref=g.tenant_ref\n  and m.status='active' and m.updated_at=g.member_generation\n\
+    \ join core.organization_members o on o.user_id=h.id and o.tenant_ref='admin'\
+    \ and o.role='owner'\n  and o.status='active' and o.updated_at=g.owner_generation\n\
+    \ join core.platform_session_entitlements e on e.session_id=g.owner_session and\
+    \ e.user_id=h.id\n  and e.allowed and e.decided_at=g.owner_decision\n where g.id=p_id\
+    \ and g.subject_id=p_subject and g.runtime_uid=p_runtime and g.sandbox_id=p_sandbox\n\
+    \  and g.tenant_ref=p_tenant and g.revoked_at is null and g.valid_until>clock_timestamp()\n\
+    \  and b.target @> jsonb_build_object('userId',u.id,'expectedEmail',u.email,'runtimeUID',p_runtime,\n\
+    \   'providerSandboxId',p_sandbox,'organizationRef',p_tenant,'agentManaged',true)\n\
+    \  and not exists(select from core.organization_members where user_id=u.id and\
+    \ tenant_ref='admin' and status='active')\n  and not exists(select from core.managed_admin_agent_targets\
+    \ where user_id in (u.id,h.id))\n$$;\n\ncreate function api.tenant_agent_authorize(p_subject\
+    \ uuid,p_runtime uuid,p_sandbox text,p_tenant text,p_until timestamptz)\nreturns\
+    \ jsonb language plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare\n h uuid:=api.current_user_id(); jwt jsonb:=current_setting('request.jwt.claims',true)::jsonb;\n\
+    \ sid uuid:=(jwt->>'session_id')::uuid; item uuid; result jsonb;\nbegin\n if jwt->>'role'\
+    \ is distinct from 'authenticated' or h is null or sid is null or h=p_subject\n\
+    \ or jwt->>'sub' is distinct from h::text or core.has_platform_session(h) is not\
+    \ true\n or p_until is null or p_until<=clock_timestamp() or p_until>clock_timestamp()+interval\
+    \ '7 days'\n or p_tenant is null or p_tenant='admin' or nullif(p_sandbox,'') is\
+    \ null then\n  raise exception 'owner approval and bounded tenant scope required'\
+    \ using errcode='42501';\n end if;\n perform pg_advisory_xact_lock(hashtextextended(p_subject::text,0));\n\
+    \ update core.tenant_agent_grants set revoked_at=clock_timestamp()\n where subject_id=p_subject\
+    \ and owner_id=h and revoked_at is null and valid_until<=clock_timestamp();\n\
+    \ select id into item from core.tenant_agent_grants where subject_id=p_subject\
+    \ and owner_id=h\n  and owner_session=sid and valid_until=p_until and revoked_at\
+    \ is null;\n if item is null then\n  insert into core.tenant_agent_grants(subject_id,owner_id,owner_session,owner_decision,owner_generation,\n\
+    \   member_generation,seal_generation,runtime_uid,sandbox_id,tenant_ref,valid_until)\n\
+    \  select b.user_id,h,sid,e.decided_at,o.updated_at,m.updated_at,b.created_at,p_runtime,p_sandbox,p_tenant,p_until\n\
+    \  from core.agent_session_bootstraps b\n  join core.organization_members m on\
+    \ m.user_id=b.user_id and m.tenant_ref=p_tenant and m.status='active'\n  join\
+    \ core.organization_members o on o.user_id=h and o.tenant_ref='admin' and o.role='owner'\
+    \ and o.status='active'\n  join core.platform_session_entitlements e on e.user_id=h\
+    \ and e.session_id=sid and e.allowed\n  where b.user_id=p_subject and b.actor_id=h\
+    \ and b.state='sealed' returning id into item;\n end if;\n result:=api.tenant_agent_session_permit(item,p_subject,p_runtime,p_sandbox,p_tenant);\n\
+    \ if result is null then raise exception 'exact live seal required' using errcode='42501';\
+    \ end if;\n return result;\nend $$;\n\ncreate function api.tenant_agent_revoke(p_id\
+    \ uuid) returns boolean\nlanguage plpgsql volatile security definer set search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare h uuid:=api.current_user_id();\nbegin\n if core.has_platform_session(h)\
+    \ is not true then raise exception 'platform owner required' using errcode='42501';\
+    \ end if;\n update core.tenant_agent_grants set revoked_at=clock_timestamp()\n\
+    \ where id=p_id and owner_id=h and revoked_at is null;\n return found;\nend $$;\n\
+    alter function api.tenant_agent_session_permit(uuid,uuid,uuid,text,text) owner\
+    \ to supabase_admin;\nalter function api.tenant_agent_authorize(uuid,uuid,text,text,timestamptz)\
+    \ owner to supabase_admin;\nalter function api.tenant_agent_revoke(uuid) owner\
+    \ to supabase_admin;\nrevoke all on function api.tenant_agent_session_permit(uuid,uuid,uuid,text,text),\n\
+    \ api.tenant_agent_authorize(uuid,uuid,text,text,timestamptz),api.tenant_agent_revoke(uuid)\n\
+    \ from public,anon,authenticated,service_role;\ngrant execute on function api.tenant_agent_session_permit(uuid,uuid,uuid,text,text)\
+    \ to service_role;\ngrant execute on function api.tenant_agent_authorize(uuid,uuid,text,text,timestamptz),api.tenant_agent_revoke(uuid)\
+    \ to authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-tenant-agent-grants-v1
+  namespace: supabase-identity
+---
+apiVersion: v1
+data:
+  admin-owner.sql: "begin;\n-- Enrollment is private, by reviewed public-key inventory\
+    \ only. No self-enrollment.\ncreate table core.agent_device_keys (\n key_id uuid\
+    \ primary key default gen_random_uuid(),\n subject_id uuid not null references\
+    \ auth.users(id),\n runtime_uid uuid not null,\n public_key text unique not null\
+    \ check(public_key ~ '^[A-Za-z0-9_-]{43}$'),\n member_generation timestamptz not\
+    \ null,\n valid_until timestamptz not null,\n revoked_at timestamptz,\n challenge\
+    \ text, deadline timestamptz, token_hash text unique, expires_at timestamptz\n\
+    );\ncreate unique index agent_device_owner on core.agent_device_keys(subject_id)\
+    \ where revoked_at is null;\ncreate unique index agent_device_runtime on core.agent_device_keys(runtime_uid)\
+    \ where revoked_at is null;\nalter table core.agent_device_keys owner to supabase_admin;\n\
+    revoke all on core.agent_device_keys from public,anon,authenticated,service_role;\n\
+    \n-- Rotate by revoking and inserting a fresh key, never by moving live tokens.\n\
+    create function core.agent_key_guard() returns trigger language plpgsql set search_path=pg_catalog,pg_temp\
+    \ as $$\nbegin\n if old.revoked_at is not null or\n    (new.key_id,new.subject_id,new.runtime_uid,new.public_key,new.member_generation,new.valid_until)\n\
+    \    is distinct from\n    (old.key_id,old.subject_id,old.runtime_uid,old.public_key,old.member_generation,old.valid_until)\n\
+    \ then raise exception 'immutable enrollment'; end if;\n return new;\nend $$;\n\
+    alter function core.agent_key_guard() owner to supabase_admin;\nrevoke all on\
+    \ function core.agent_key_guard() from public,anon,authenticated,service_role;\n\
+    create trigger guard_agent_key before update on core.agent_device_keys\n for each\
+    \ row execute function core.agent_key_guard();\n\ncreate view core.live_agent_device_keys\
+    \ as\n select k.* from core.agent_device_keys k\n join auth.users u on u.id=k.subject_id\
+    \ and u.deleted_at is null and u.email_confirmed_at is not null\n join core.organization_members\
+    \ m on m.user_id=k.subject_id and m.tenant_ref='re8ch'\n  and m.status='active'\
+    \ and m.updated_at=k.member_generation\n where k.revoked_at is null and k.valid_until>clock_timestamp()\n\
+    \ and not exists(select from core.organization_members where user_id=k.subject_id\
+    \ and tenant_ref='admin' and status='active')\n and not exists(select from core.managed_admin_agent_targets\
+    \ where user_id=k.subject_id);\nalter view core.live_agent_device_keys owner to\
+    \ supabase_admin;\nrevoke all on core.live_agent_device_keys from public,anon,authenticated,service_role;\n\
+    \ncreate function api.agent_key_challenge(p_key uuid)\nreturns jsonb language\
+    \ sql volatile security definer set search_path=pg_catalog,pg_temp as $$\n update\
+    \ core.agent_device_keys k set\n challenge=case when k.deadline>clock_timestamp()\
+    \ then k.challenge else\n  concat('userhub:centurion:re8ch:v1:',k.key_id,':',k.subject_id,':',k.runtime_uid,':',gen_random_uuid())\
+    \ end,\n deadline=case when k.deadline>clock_timestamp() then k.deadline else\
+    \ clock_timestamp()+interval '60 seconds' end\n where k.key_id=p_key and k.revoked_at\
+    \ is null and exists(select from core.live_agent_device_keys where key_id=p_key)\n\
+    \ returning jsonb_build_object('challenge',challenge)\n$$;\n\ncreate function\
+    \ api.agent_key_lookup(p_key uuid,p_challenge text)\nreturns jsonb language sql\
+    \ volatile security definer set search_path=pg_catalog,pg_temp as $$\n select\
+    \ jsonb_build_object('publicKey',public_key) from core.live_agent_device_keys\n\
+    \ where key_id=p_key and challenge=p_challenge and deadline>clock_timestamp()\n\
+    $$;\n\ncreate function api.agent_key_exchange(p_key uuid,p_challenge text,p_public\
+    \ text,p_hash text)\nreturns jsonb language sql volatile security definer set\
+    \ search_path=pg_catalog,pg_temp as $$\n update core.agent_device_keys k set challenge=null,\
+    \ deadline=null,token_hash=p_hash,\n expires_at=least(valid_until,clock_timestamp()+interval\
+    \ '5 minutes')\n where k.key_id=p_key and k.revoked_at is null and k.public_key=p_public\
+    \ and k.challenge=p_challenge\n and k.deadline>clock_timestamp() and p_hash ~\
+    \ '^[a-f0-9]{64}$'\n and exists(select from core.live_agent_device_keys where\
+    \ key_id=p_key)\n returning jsonb_build_object('expiresAt',expires_at)\n$$;\n\n\
+    create function api.agent_key_identity(p_hash text)\nreturns jsonb language sql\
+    \ volatile security definer set search_path=pg_catalog,pg_temp as $$\n select\
+    \ jsonb_build_object('userId',subject_id,'runtimeUID',runtime_uid,'organizationRef','re8ch',\n\
+    \  'audience','centurion','scope','agent:identity','expiresAt',expires_at)\n from\
+    \ core.live_agent_device_keys where token_hash=p_hash and expires_at>clock_timestamp()\n\
+    $$;\nalter function api.agent_key_challenge(uuid) owner to supabase_admin;\nalter\
+    \ function api.agent_key_lookup(uuid,text) owner to supabase_admin;\nalter function\
+    \ api.agent_key_exchange(uuid,text,text,text) owner to supabase_admin;\nalter\
+    \ function api.agent_key_identity(text) owner to supabase_admin;\nrevoke all on\
+    \ function api.agent_key_challenge(uuid),api.agent_key_lookup(uuid,text),\n api.agent_key_exchange(uuid,text,text,text),api.agent_key_identity(text)\
+    \ from public,anon,authenticated;\ngrant execute on function api.agent_key_challenge(uuid),api.agent_key_lookup(uuid,text),\n\
+    \ api.agent_key_exchange(uuid,text,text,text),api.agent_key_identity(text) to\
+    \ service_role;\nnotify pgrst, 'reload schema';\ncommit;\n"
+kind: ConfigMap
+metadata:
+  name: supabase-tenant-agent-key-v1
   namespace: supabase-identity
 ---
 apiVersion: v1
@@ -1468,6 +3123,16 @@ spec:
         path:
           replaceFullPath: /oauth/token/compat
           type: ReplaceFullPath
+    - cors:
+        allowHeaders:
+        - Content-Type
+        allowMethods:
+        - POST
+        - OPTIONS
+        allowOrigins:
+        - https://stalwart-admin.service.re8ch.com
+        maxAge: 600
+      type: CORS
     matches:
     - path:
         type: Exact
@@ -1476,6 +3141,26 @@ spec:
     - name: supabase-identity-auth
       port: 9999
     filters:
+    - cors:
+        allowCredentials: true
+        allowHeaders:
+        - Authorization
+        - Content-Type
+        - apikey
+        allowMethods:
+        - GET
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+        allowOrigins:
+        - https://auth.re8ch.com
+        - https://biziops.github.io
+        exposeHeaders:
+        - X-Request-Id
+        maxAge: 600
+      type: CORS
     - type: URLRewrite
       urlRewrite:
         path:
@@ -1574,6 +3259,76 @@ spec:
     - path:
         type: PathPrefix
         value: /realtime/v1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: supabase-identity-open-oauth
+  namespace: supabase-identity
+spec:
+  hostnames:
+  - open.service.re8ch.com
+  parentRefs:
+  - name: re8ch-gateway-canary
+    namespace: kube-system
+    sectionName: service-wildcard-https
+  rules:
+  - backendRefs:
+    - name: supabase-identity-rest
+      port: 3000
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /rpc/create_oauth_application
+          type: ReplaceFullPath
+    matches:
+    - method: POST
+      path:
+        type: Exact
+        value: /oauth-applications/v1/register
+  - backendRefs:
+    - name: supabase-identity-rest
+      port: 3000
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /rpc/my_oauth_applications
+          type: ReplaceFullPath
+    matches:
+    - method: POST
+      path:
+        type: Exact
+        value: /oauth-applications/v1/list
+  - backendRefs:
+    - name: supabase-identity-rest
+      port: 3000
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /rpc/set_oauth_application_lifecycle
+          type: ReplaceFullPath
+    matches:
+    - method: POST
+      path:
+        type: Exact
+        value: /oauth-applications/v1/lifecycle
+  - backendRefs:
+    - name: supabase-identity-rest
+      port: 3000
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /rpc/rotate_oauth_application_secret
+          type: ReplaceFullPath
+    matches:
+    - method: POST
+      path:
+        type: Exact
+        value: /oauth-applications/v1/rotate-secret
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

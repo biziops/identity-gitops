@@ -1,0 +1,155 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supabase-oauth-client-type-v1
+  namespace: supabase-identity
+data:
+  migration.sql: |
+    begin;
+    create or replace function api.create_oauth_application(
+      p_name text,
+      p_redirect_uris jsonb,
+      p_operation_key text,
+      p_client_uri text default null,
+      p_client_type text default 'public',
+      p_token_endpoint_auth_method text default null
+    ) returns jsonb
+    language plpgsql volatile security definer set search_path = pg_catalog, pg_temp as $$
+    declare
+      v_user uuid := api.current_user_id();
+      v_org text;
+      v_role text;
+      v_id uuid;
+      v_secret text;
+      v_hash text;
+      v_redirects text;
+      v_request_hash text;
+      v_existing core.oauth_applications;
+    begin
+      if v_user is null then raise exception 'authenticated user required' using errcode = '28000'; end if;
+      select tenant_ref, member_role into v_org, v_role from core.active_oauth_org(v_user);
+      if v_org is null then raise exception 'active organization membership required' using errcode = '42501'; end if;
+      if nullif(btrim(p_name), '') is null or length(p_name) > 120 then raise exception 'application name must contain 1 to 120 characters'; end if;
+      if nullif(btrim(p_operation_key), '') is null or length(p_operation_key) > 200 then raise exception 'operation key is required'; end if;
+      if p_client_type not in ('public', 'confidential') then raise exception 'client type must be public or confidential'; end if;
+      if coalesce(p_token_endpoint_auth_method,
+          case when p_client_type = 'public' then 'none' else 'client_secret_basic' end)
+          not in (case when p_client_type = 'public' then 'none' else 'client_secret_basic' end,
+                  case when p_client_type = 'public' then 'none' else 'client_secret_post' end) then
+        raise exception 'token endpoint authentication method is incompatible with client type';
+      end if;
+      if not core.oauth_redirect_uris_valid(p_redirect_uris) then raise exception 'redirect URIs must be unique exact HTTPS URLs'; end if;
+      if p_client_uri is not null and (p_client_uri !~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^#[:space:]]*)?$' or p_client_uri ~ '[*]') then
+        raise exception 'client URI must be an exact HTTPS URL';
+      end if;
+
+      select encode(public.digest(convert_to(jsonb_build_object(
+        'name', btrim(p_name),
+        'redirectUris', (select jsonb_agg(value order by value) from jsonb_array_elements_text(p_redirect_uris)),
+        'clientUri', p_client_uri,
+        'clientType', p_client_type,
+        'tokenEndpointAuthMethod', coalesce(p_token_endpoint_auth_method,
+          case when p_client_type = 'public' then 'none' else 'client_secret_basic' end)
+      )::text, 'UTF8'), 'sha256'), 'hex') into v_request_hash;
+
+      perform pg_advisory_xact_lock(hashtextextended('oauth-app:' || v_org || ':' || p_operation_key, 0));
+      select * into v_existing from core.oauth_applications
+        where owner_org_ref = v_org and operation_key = p_operation_key;
+      if found then
+        if v_existing.request_hash <> v_request_hash then
+          raise exception 'operation key is already bound to a different OAuth application request'
+            using errcode = '22023';
+        end if;
+        return jsonb_build_object(
+          'applicationId', v_existing.id, 'clientId', v_existing.id,
+          'ownerOrgRef', v_existing.owner_org_ref, 'lifecycle', v_existing.lifecycle,
+          'clientType', v_existing.client_type, 'pkceRequired', v_existing.pkce_required,
+          'idempotentReplay', true, 'clientSecretIssued', false
+        );
+      end if;
+
+      v_id := gen_random_uuid();
+      if p_client_type = 'confidential' then
+        v_secret := rtrim(translate(encode(public.gen_random_bytes(32), 'base64'), '+/', '-_'), '=');
+        v_hash := rtrim(translate(encode(public.digest(convert_to(v_secret, 'UTF8'), 'sha256'), 'base64'), '+/', '-_'), '=');
+      else
+        v_hash := '';
+      end if;
+      select string_agg(value, ',' order by value) into v_redirects
+        from jsonb_array_elements_text(p_redirect_uris);
+
+      insert into auth.oauth_clients(
+        id, client_secret_hash, registration_type, client_type,
+        token_endpoint_auth_method, redirect_uris, grant_types,
+        client_name, client_uri
+      ) values (
+        v_id, v_hash, 'dynamic', p_client_type::auth.oauth_client_type,
+        coalesce(p_token_endpoint_auth_method,
+          case when p_client_type = 'public' then 'none' else 'client_secret_basic' end),
+        v_redirects, 'authorization_code,refresh_token', btrim(p_name), p_client_uri
+      );
+      insert into core.oauth_applications(
+        id, owner_org_ref, name, client_uri, client_type, pkce_required,
+        lifecycle, created_by_user_id, operation_key, request_hash
+      ) values (v_id, v_org, btrim(p_name), p_client_uri, p_client_type, true,
+        'active', v_user, p_operation_key, v_request_hash);
+      insert into core.oauth_application_redirect_uris(application_id, redirect_uri)
+        select v_id, value from jsonb_array_elements_text(p_redirect_uris);
+
+      return jsonb_strip_nulls(jsonb_build_object(
+        'applicationId', v_id, 'clientId', v_id, 'ownerOrgRef', v_org,
+        'lifecycle', 'active', 'clientType', p_client_type, 'pkceRequired', true,
+        'idempotentReplay', false, 'clientSecretIssued', p_client_type = 'confidential',
+        'clientSecret', v_secret
+      ));
+    end $$;
+    notify pgrst, 'reload schema';
+    commit;
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-oauth-client-type-v1
+  namespace: supabase-identity
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      tolerations:
+      - key: dedicated
+        operator: Equal
+        value: pg-re8ch
+        effect: NoSchedule
+      containers:
+      - name: migrate
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        command:
+        - /bin/sh
+        - -ceu
+        args:
+        - psql -X -v ON_ERROR_STOP=1 "$GOTRUE_DB_DATABASE_URL" -f /sql/migration.sql
+        env:
+        - name: GOTRUE_DB_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-identity-secrets
+              key: GOTRUE_DB_DATABASE_URL
+        volumeMounts:
+        - name: sql
+          mountPath: /sql
+          readOnly: true
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+      volumes:
+      - name: sql
+        configMap:
+          name: supabase-oauth-client-type-v1

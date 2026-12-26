@@ -1,0 +1,24 @@
+[Unit]
+Description=Private HOT CHECK Prometheus endpoint
+Wants=biziops-snapshot.timer
+After=biziops-snapshot.timer
+
+[Service]
+DynamicUser=yes
+SupplementaryGroups=biziops-observability
+LoadCredential=metrics.py:/etc/biziops-live/metrics.py
+ExecStart=/usr/bin/python3 -IB %d/metrics.py serve
+Restart=on-failure
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+InaccessiblePaths=-/run/postgresql -/etc/biziops-live -/var/lib/biziops-preferences
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
