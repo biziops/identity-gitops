@@ -157,3 +157,26 @@ def test_siren_no_unreviewed_settings(profile):
     container["env"].append({"name": "SOFTWARE_SANDBOX_CHECKOUT", "value": "enabled"})
     with pytest.raises(ssa.Rejected):
         ssa.verify_registry_diff(current, objects)
+
+
+def test_product_rollout_keeps_checkout_and_all_other_objects():
+    import copy
+
+    objects = list(yaml.safe_load_all(SOURCE.read_text()))
+    target = next(obj for obj in objects if object_identity(obj) == ssa.REGISTRY)
+    c = target["spec"]["template"]["spec"]["containers"][0]
+    baseline, _ = ssa.siren_profile.resolve(c["env"])
+    c["env"] = ssa.siren_profile.settings(baseline, "checkout")
+    c["image"] = ssa.PREVIOUS_WALLET_IMAGE
+    prior = copy.deepcopy(objects)
+    c["image"] = ssa.WALLET_REGISTRY_IMAGE
+    ssa.verify_registry_diff(prior, objects)
+    ssa.verify_registry_diff(objects, prior)
+    ssa.verify_registry_diff(objects, objects)
+    c["image"] = ssa.DB_REGISTRY_IMAGE
+    with pytest.raises(ssa.Rejected):
+        ssa.verify_registry_diff(prior, objects)
+    c["image"] = ssa.WALLET_REGISTRY_IMAGE
+    c["env"] = ssa.siren_profile.settings(baseline, "stripe-mandates")
+    with pytest.raises(ssa.Rejected):
+        ssa.verify_registry_diff(prior, objects)
