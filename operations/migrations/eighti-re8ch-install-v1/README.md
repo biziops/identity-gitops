@@ -27,3 +27,36 @@ Identity and Billing are separate databases. The actor check expires after
 Run `bash operations/migrations/eighti-re8ch-install-v1/test.sh` from the root
 with PostgreSQL 17, PyYAML and Python 3 available. The script uses a private
 socket-only PostgreSQL fixture. Its simulated ready states are test data only.
+
+## Separate activation after rollout
+
+The activation is for the reviewed runtime and controller in
+8iops/agent-gitops#1539. It does not deploy them. From the trusted platform
+session, run `python3 ready.py queries` to obtain the six argv arrays. Execute
+each through the reviewed Re8ch platform_kubectl_exec on the self cluster.
+Use only complete successful reads. Collect the first read's Unix time in
+seconds, and feed the following shape to the renderer in memory.
+
+```text
+{"cluster":"re8ch","observed":<first read Unix seconds>,
+ "results":{<each exact query key>:{"audit":<unique operationId>,"stdout":<raw TSV>}}}
+```
+
+The data must come directly from the authenticated broker. The renderer checks
+the shape, production image and pin digests, deployment generations, ready
+replicas, ReplicaSet ownership and running Pod readiness. It cannot verify the
+origin of copied text. Do not accept a client-supplied evidence file. Keep
+the six audit references with the receipt digest, without logging env values.
+
+Pipe the evidence into `python3 ready.py rehearse`. Apply the resulting SQL
+with the same audited supplier procedure as the pending stage. The rehearsal
+always rolls back. For an approved activation, run `python3 ready.py apply`
+with fresh evidence and the same subject verification. The transaction checks
+the two exact pending installs, the original audiences and subscriptions, and
+the current provider health. It requires both grants to be readable through
+the live API, resolver and 8i projection before commit. Evidence expires after
+five minutes. Recheck the deployment if the rollout changes or time expires.
+No synthetic tool requests or billing events are needed or generated.
+
+Run `bash operations/migrations/eighti-re8ch-install-v1/test-ready.sh` for the
+isolated rollback, activation, stale evidence, replay and revocation checks.
