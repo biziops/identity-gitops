@@ -63,6 +63,7 @@ def main():
                 "-f", "test.sql",
                 "-c", "set test.own_review='yes'", "-f", "test.sql",
                 "-f", "../catalog-native-mcp-v1/test.sql",
+                "-f", "../catalog-merchant-v1/test.sql",
                 "-f", "../catalog-invocation-v1/test.sql",
                 "-f", "../catalog-publication-v1/migration.sql",
                 "-f", "../catalog-publication-v1/migration.sql",
