@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-direct-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-openapi-grant-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-health-v1', 'billing-eighti-inbox-v1', 'billing-eighti-install-v2', 'billing-eighti-meta-v1', 'billing-eighti-peer-v1', 'billing-eighti-read-v1', 'billing-eighti-resolver-v1', 'billing-eighti-resolver-v2', 'billing-eighti-services-v1', 'billing-eighti-subscription-v1']
+MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-direct-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-openapi-grant-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-health-v1', 'billing-eighti-inbox-v1', 'billing-eighti-install-v2', 'billing-eighti-mailcheck-v1', 'billing-eighti-meta-v1', 'billing-eighti-peer-v1', 'billing-eighti-read-v1', 'billing-eighti-resolver-v1', 'billing-eighti-resolver-v2', 'billing-eighti-services-v1', 'billing-eighti-subscription-v1']
 
 
 def test_active_root_contains_only_owned_products():
@@ -188,6 +188,21 @@ def test_catalog_openapi_grant_batch_is_exact():
     cm, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-openapi-grant.yaml').read_text())
     assert cm['immutable'] is True
     assert cm['data'] == {'migration.sql': runpy.run_path(str(source))['render']()}
+    _, expected = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
+    expected['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
+    assert job['spec'] == expected['spec']
+
+
+def test_eighti_mailcheck_is_read_only_and_separately_authorized():
+    import runpy
+    source = ROOT / 'operations/migrations/eighti-mailcheck-v1/release.py'
+    cm, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/eighti-mailcheck.yaml').read_text())
+    assert cm['immutable'] is True
+    sql = runpy.run_path(str(source))['render']()
+    assert cm['data'] == {'migration.sql': sql}
+    assert 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' in sql
+    assert sql.endswith('ROLLBACK;\n')
+    assert 'billing-eighti-mailcheck-v1' not in (ROOT / 'operations/releases/domain-access.yaml').read_text()
     _, expected = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
     expected['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
     assert job['spec'] == expected['spec']

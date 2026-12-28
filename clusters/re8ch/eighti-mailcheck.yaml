@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-eighti-mailcheck-v1
+  namespace: supabase-pg-re8ch
+data:
+  migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\set QUIET on\n\\\
+    pset format unaligned\n\\pset tuples_only on\nBEGIN ISOLATION LEVEL REPEATABLE\
+    \ READ READ ONLY;\nSET LOCAL statement_timeout='8s';\nSET LOCAL lock_timeout='1s';\n\
+    SET LOCAL search_path=pg_catalog;\n-- Pin tenant, exact workload, broker reference\
+    \ and provider account as one tuple.\n-- No user IDs, email addresses, broker\
+    \ references or credentials in output.\nWITH expected(agent,pin) AS (VALUES\n\
+    \ ('solaris','b36b855bde5014f093ee2435dccacd875d2a4b57c1f9805da9272869b1722cb1'),\n\
+    \ ('zenith','a031cb9a671d0bce2c0a8bb3ae94661abc948e64befb4f60b374aac0921f5c97')\n\
+    ), checked AS (\n SELECT e.agent, count(c.ref)=1 AS ready FROM expected AS e\n\
+    \ LEFT JOIN tenant_runtime.collaboration_connections AS c\n   ON c.tenant='re8ch'\
+    \ AND c.workload_subject<>''\n  AND c.state='Ready' AND c.expires>extract(epoch\
+    \ FROM statement_timestamp())\n  AND c.scopes::jsonb @> '[\"mail.read\",\"mail.send\"\
+    ]'::jsonb\n  AND c.workload_subject ~ '^[0-9a-f-]{36}$'\n  AND c.provider_credential_ref\
+    \ ~ '^credential://stalwart/re8ch/[0-9a-f]{32}$'\n  AND e.pin=encode(sha256(convert_to(c.tenant||'|'||c.workload_subject||'|'||\n\
+    \              c.provider_credential_ref||'|'||c.account_id,'UTF8')),'hex')\n\
+    \ GROUP BY e.agent\n)\nSELECT json_object_agg(agent,ready ORDER BY agent) FROM\
+    \ checked;\nROLLBACK;\n"
+immutable: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-mailcheck-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-mailcheck-v1
+        name: sql
+  activeDeadlineSeconds: 180

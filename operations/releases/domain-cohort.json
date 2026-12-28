@@ -1,6 +1,6 @@
 {
   "domain": "identity-access",
-  "sourceObjects": 187,
+  "sourceObjects": 189,
   "releases": [
     {
       "name": "identity-access-domain-auth",
@@ -35,11 +35,11 @@
     {
       "name": "identity-access-domain-supabase-pg-re8ch",
       "namespace": "supabase-pg-re8ch",
-      "objects": 38,
+      "objects": 40,
       "contract": "contracts/identity-access-domain-supabase-pg-re8ch.yaml"
     }
   ],
-  "publishableObjects": 170,
+  "publishableObjects": 172,
   "deferred": [
     {
       "identity": "batch/Job/supabase-identity/supabase-centurion-retire-v1",

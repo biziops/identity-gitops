@@ -67,6 +67,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-pg-re8ch/billing-eighti-health-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-inbox-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-install-v2",
+    "batch/Job/supabase-pg-re8ch/billing-eighti-mailcheck-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-meta-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-peer-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-read-v1",
@@ -159,7 +160,11 @@ def compile_outputs():
         files[package/'kustomization.yaml']=yaml.safe_dump({'apiVersion':'kustomize.config.k8s.io/v1beta1','kind':'Kustomization','resources':['resources.yaml']},sort_keys=False)
         files[ROOT/'contracts'/f'{name}.yaml']=yaml.safe_dump(contract,sort_keys=False)
         state=state_configmap_name(name);rules=defaultdict(set)
-        for d in objects:rules[(group(d),PLURALS.get(d['kind']) or CUSTOM_TYPES[group(d)+'/'+d['kind']])].add(d['metadata']['name'])
+        for d in objects:
+            # The temporary verifier has independent, revocable publication access.
+            if namespace == "supabase-pg-re8ch" and d["metadata"]["name"] == "billing-eighti-mailcheck-v1":
+                continue
+            rules[(group(d),PLURALS.get(d['kind']) or CUSTOM_TYPES[group(d)+'/'+d['kind']])].add(d['metadata']['name'])
         rules[('core','configmaps')].add(state)
         role_rules=[]
         for (api,resource),names in sorted(rules.items()):
