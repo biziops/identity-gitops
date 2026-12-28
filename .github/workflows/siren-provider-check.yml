@@ -2,6 +2,10 @@ name: Siren provider verification
 on:
   workflow_dispatch:
     inputs:
+      receipt_match:
+        description: Optional receipt digest for a read-only Stripe invoice check
+        type: string
+        required: false
       register_missing:
         description: Register only missing Siren Live PayPal webhook destinations
         type: boolean
@@ -29,6 +33,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: ./check
         env:
+          RECEIPT_MATCH: ${{ inputs.receipt_match }}
           STRIPE_KEY: ${{ secrets.SIREN_STRIPE_RESTRICTED_KEY }}
           PP_CLIENT: ${{ secrets.SIREN_PAYPAL_CLIENT_ID }}
           PP_SECRET: ${{ secrets.SIREN_PAYPAL_CLIENT_SECRET }}
