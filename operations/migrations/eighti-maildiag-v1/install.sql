@@ -35,6 +35,14 @@ WITH expected(agent,principal,provider,account) AS (VALUES
 SELECT json_build_object(
  'billing',current_database()='re8ch_billing',
  'primary',NOT pg_is_in_recovery(),
+ 'runtimeRole',to_regrole('mcp_catalog_runtime') IS NOT NULL,
+ 'schemaUsage',coalesce(has_schema_privilege(to_regrole('mcp_catalog_runtime')::oid,'tenant_runtime','USAGE'),false),
+ 'canSelect',coalesce(has_table_privilege(to_regrole('mcp_catalog_runtime')::oid,'tenant_runtime.collaboration_connections','SELECT'),false),
+ 'canInsert',coalesce(has_table_privilege(to_regrole('mcp_catalog_runtime')::oid,'tenant_runtime.collaboration_connections','INSERT'),false),
+ 'canUpdate',coalesce(has_table_privilege(to_regrole('mcp_catalog_runtime')::oid,'tenant_runtime.collaboration_connections','UPDATE'),false),
+ 'rowSecurity',(SELECT relrowsecurity FROM pg_class WHERE oid='tenant_runtime.collaboration_connections'::regclass),
+ 'workloadColumn',EXISTS(SELECT FROM pg_attribute WHERE attrelid='tenant_runtime.collaboration_connections'::regclass AND attname='workload_subject' AND NOT attisdropped),
+ 'providerColumn',EXISTS(SELECT FROM pg_attribute WHERE attrelid='tenant_runtime.collaboration_connections'::regclass AND attname='provider_credential_ref' AND NOT attisdropped),
  'indexed',EXISTS(SELECT FROM pg_index WHERE indrelid='tenant_runtime.collaboration_connections'::regclass
     AND indexrelid=to_regclass('tenant_runtime.collaboration_workload_owner')
     AND indisvalid AND indisunique AND indisready),

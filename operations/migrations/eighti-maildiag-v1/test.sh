@@ -29,6 +29,9 @@ CREATE UNIQUE INDEX collaboration_workload_owner ON tenant_runtime.collaboration
 CREATE TABLE eighti.collaboration_connections (tenant text,subject text,provider_credential_ref text,
 account_id text,state text,expires_at timestamptz,scopes jsonb);
 CREATE ROLE viewer LOGIN;
+CREATE ROLE mcp_catalog_runtime;
+GRANT USAGE ON SCHEMA tenant_runtime TO mcp_catalog_runtime;
+GRANT SELECT ON tenant_runtime.collaboration_connections TO mcp_catalog_runtime;
 GRANT USAGE ON SCHEMA tenant_runtime,eighti TO viewer;
 GRANT SELECT ON tenant_runtime.collaboration_connections,eighti.collaboration_connections TO viewer;
 INSERT INTO tenant_runtime.collaboration_connections
@@ -42,6 +45,8 @@ check(){
 import sys,json
 v=json.load(sys.stdin)
 assert v["primary"] and v["indexed"]
+assert v["runtimeRole"] and v["schemaUsage"] and v["canSelect"] and not v["canInsert"] and not v["canUpdate"]
+assert v["providerColumn"] and v["workloadColumn"] and not v["rowSecurity"]
 a=v["agents"]
 assert set(a)=={"solaris","zenith"} and all(type(v)==bool for f in a.values() for v in f.values())
 assert a["zenith"]["qualifies"] and a["zenith"]["productReady"]
