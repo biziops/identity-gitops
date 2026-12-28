@@ -148,6 +148,14 @@ func paypalRead() bool {
 	return err == nil && os.WriteFile("app.sealed.json", data, 0600) == nil
 }
 func main() {
+	if want := os.Getenv("RECEIPT_MATCH"); want != "" {
+		ok := verifyReceipt(want)
+		fmt.Println("Stripe live session and paid invoice match", ok)
+		if !ok {
+			os.Exit(1)
+		}
+		return
+	}
 	ok := true
 	for _, path := range []string{"checkout/sessions", "invoices"} {
 		result := stripeRead(path)
