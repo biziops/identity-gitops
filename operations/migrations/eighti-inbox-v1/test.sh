@@ -52,3 +52,5 @@ BEGIN
  ASSERT NOT has_column_privilege('eighti.inbox_messages','body','UPDATE');
 END $$;
 SQL
+# The peer grant migration must preserve the existing trial and reject stale identities.
+source operations/migrations/eighti-peer-v1/test.sh
