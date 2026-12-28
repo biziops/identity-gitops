@@ -8,6 +8,7 @@ resources:
 - eighti-inbox.yaml
 - eighti-install.yaml
 - eighti-meta.yaml
+- eighti-peer.yaml
 - eighti-read.yaml
 - eighti-resolver.yaml
 - eighti-resolver-v2.yaml

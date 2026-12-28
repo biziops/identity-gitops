@@ -1013,6 +1013,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-peer-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-peer-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-eighti-read-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -2513,6 +2589,60 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-eighti-meta-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='10s';\n\
+    -- UserHub verifies the UUID subject. Do not infer it from the public alias.\n\
+    WITH expected(id,alias) AS (VALUES\n ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris'),\n\
+    \ ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith')\n)\nSELECT jsonb_object_agg(e.alias,e.id)\
+    \ AS accounts\nFROM expected e\nJOIN core.managed_admin_agent_targets t ON t.user_id=e.id\
+    \ AND t.email=e.alias||'@re8ch.com'\nJOIN auth.users u ON u.id=t.user_id AND lower(u.email)=t.email\n\
+    JOIN core.organization_members m ON m.user_id=u.id AND m.tenant_ref='re8ch'\n\
+    JOIN core.organizations o USING (tenant_ref)\nWHERE m.status='active' AND o.status='active'\
+    \ AND u.deleted_at IS NULL\n AND (u.banned_until IS NULL OR u.banned_until<=now())\n\
+    HAVING count(*)=2 AND count(DISTINCT e.id)=2 AND count(DISTINCT e.alias)=2\n\\\
+    gset\nCOMMIT;\n\\connect re8ch_billing\nBEGIN ISOLATION LEVEL SERIALIZABLE;\n\
+    SET LOCAL lock_timeout='3s';\nSET LOCAL statement_timeout='20s';\nSELECT pg_advisory_xact_lock(732846103);\n\
+    DO $$\nBEGIN\n IF current_user<>'supabase_admin' OR current_database()<>'re8ch_billing'\
+    \ OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET')\n    OR NOT\
+    \ pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR (SELECT\
+    \ nspowner FROM pg_namespace WHERE nspname='eighti') IS DISTINCT FROM 'eighti_owner'::regrole\n\
+    \ THEN RAISE EXCEPTION 'unexpected supplier, role or inbox ownership'; END IF;\n\
+    END $$;\nGRANT eighti_owner TO CURRENT_USER WITH ADMIN FALSE, INHERIT FALSE, SET\
+    \ TRUE GRANTED BY CURRENT_USER;\nSET LOCAL ROLE eighti_owner;\n-- Fixed expiry\
+    \ prevents a delayed release from creating an unbounded lease.\nSELECT set_config('eighti.verified_peers',\
+    \ :'accounts', true) IS NOT NULL AS verified;\nDO $$\nDECLARE\n accounts jsonb\
+    \ := current_setting('eighti.verified_peers')::jsonb;\n deadline timestamptz :=\
+    \ '2027-01-04 11:00:00+00';\n affected integer;\nBEGIN\n IF has_table_privilege('mcp_catalog_runtime','eighti.inbox_routes','INSERT,UPDATE,DELETE')\n\
+    \    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_grants','INSERT,UPDATE,DELETE')\
+    \ THEN RAISE EXCEPTION 'unexpected runtime rights'; END IF;\n IF deadline<=now()\
+    \ OR deadline>now()+interval '168 hours' THEN\n  RAISE EXCEPTION 'outside reviewed\
+    \ peer trial';\n END IF;\n LOCK TABLE eighti.inbox_routes, eighti.inbox_grants\
+    \ IN SHARE ROW EXCLUSIVE MODE;\n -- Extending a route must not reactivate a dormant\
+    \ third-party grant.\n IF EXISTS(SELECT FROM eighti.inbox_routes r JOIN eighti.inbox_grants\
+    \ g USING(tenant,route_ref)\n     WHERE r.tenant='re8ch' AND r.route_ref IN ('direct:centurion-zenith','direct:centurion-solaris')\n\
+    \       AND r.expires_at<deadline AND g.expires_at>greatest(now(),r.expires_at))\n\
+    \ THEN RAISE EXCEPTION 'dormant grant requires separate review'; END IF;\n UPDATE\
+    \ eighti.inbox_routes r SET expires_at=greatest(r.expires_at,deadline)\n FROM\
+    \ jsonb_each_text(accounts) AS a(alias,subject)\n WHERE r.tenant='re8ch' AND r.route_kind='agent'\
+    \ AND r.thread_ref=''\n   AND r.route_ref='direct:centurion-'||a.alias AND r.agent_ref='centurion-'||a.alias\n\
+    \   AND r.recipient=a.subject;\n GET DIAGNOSTICS affected = ROW_COUNT;\n IF affected<>2\
+    \ THEN RAISE EXCEPTION 'reviewed recipients differ'; END IF;\n -- Reject preexisting\
+    \ peer grants instead of overriding a revocation.\n INSERT INTO eighti.inbox_grants(tenant,route_ref,sender,expires_at)\n\
+    \ SELECT 're8ch','direct:centurion-'||a.alias,b.subject,deadline\n FROM jsonb_each_text(accounts)\
+    \ AS a(alias,subject)\n JOIN jsonb_each_text(accounts) AS b(alias,subject) ON\
+    \ a.alias<>b.alias;\n GET DIAGNOSTICS affected = ROW_COUNT;\n IF affected<>2 THEN\
+    \ RAISE EXCEPTION 'expected exactly two peer grants'; END IF;\nEND $$;\nRESET\
+    \ ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\nDO $$\n\
+    BEGIN\n IF pg_has_role('eighti_owner','SET') THEN RAISE EXCEPTION 'residual owner\
+    \ access'; END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-peer-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
