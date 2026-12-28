@@ -9,6 +9,7 @@ resources:
 - eighti-install.yaml
 - eighti-meta.yaml
 - eighti-mailcheck.yaml
+- eighti-maildiag.yaml
 - eighti-peer.yaml
 - eighti-read.yaml
 - eighti-resolver.yaml

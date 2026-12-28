@@ -1013,6 +1013,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-maildiag-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-maildiag-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-eighti-meta-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -2567,6 +2643,59 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-eighti-mailcheck-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\set QUIET on\n\\\
+    pset format unaligned\n\\pset tuples_only on\nBEGIN ISOLATION LEVEL REPEATABLE\
+    \ READ READ ONLY;\nSET LOCAL statement_timeout='8s';\nSET LOCAL lock_timeout='1s';\n\
+    SET LOCAL search_path=pg_catalog;\n-- Never report provider identifiers, third-party\
+    \ principals, row counts or dates.\nWITH expected(agent,principal,provider,account)\
+    \ AS (VALUES\n ('solaris','61c99dc3746cb5d36aad4b3ed43acac3c9dade59bb50e6de0922ddf1b4d20b5a','895d97e456371c84383aec3db056a6c6229aa14fa66187f44d045360fff2f411','efd08ae3daca404fc87be1f2f1688324f9081791f44c8ddfdab743f5a012db1a'),\n\
+    \ ('zenith','876e181d79e7188c534a507dc9bdfc681db79fcc972eb22e3bfab269f05bacbf','6f441056a3a55345f771ac9eb382d5a7e51721f53a4ae692fe3e662d708a3f20','c7243c117b667f02654f9679b33d47afde31740f83ef782ae276288e91e4abfd')\n\
+    ), matched AS (\n SELECT e.agent, c.state, c.expires, c.scopes,\n   h.workload=e.principal\
+    \ AS delegated,\n   h.owner=e.principal AS owned,\n   h.provider=e.provider AS\
+    \ linked,\n   encode(sha256(convert_to('re8ch|'||c.workload_subject||'|'||c.account_id,'UTF8')),'hex')=e.account\
+    \ AS acct\n FROM tenant_runtime.collaboration_connections c\n CROSS JOIN LATERAL\
+    \ (SELECT\n   encode(sha256(convert_to('re8ch|'||c.workload_subject,'UTF8')),'hex')\
+    \ AS workload,\n   encode(sha256(convert_to('re8ch|'||c.subject,'UTF8')),'hex')\
+    \ AS owner,\n   encode(sha256(convert_to('re8ch|'||c.provider_credential_ref,'UTF8')),'hex')\
+    \ AS provider) h\n JOIN expected e ON h.workload=e.principal OR (h.owner=e.principal\
+    \ AND h.provider=e.provider)\n WHERE c.tenant='re8ch'\n), product AS (\n SELECT\
+    \ e.agent, c.state, c.expires_at, c.scopes,\n   encode(sha256(convert_to('re8ch|'||c.provider_credential_ref,'UTF8')),'hex')=e.provider\
+    \ AS linked,\n   encode(sha256(convert_to('re8ch|'||c.subject||'|'||c.account_id,'UTF8')),'hex')=e.account\
+    \ AS acct\n FROM eighti.collaboration_connections c JOIN expected e\n ON encode(sha256(convert_to('re8ch|'||c.subject,'UTF8')),'hex')=e.principal\n\
+    \ WHERE c.tenant='re8ch'\n)\nSELECT json_build_object(\n 'billing',current_database()='re8ch_billing',\n\
+    \ 'primary',NOT pg_is_in_recovery(),\n 'indexed',EXISTS(SELECT FROM pg_index WHERE\
+    \ indrelid='tenant_runtime.collaboration_connections'::regclass\n    AND indexrelid=to_regclass('tenant_runtime.collaboration_workload_owner')\n\
+    \    AND indisvalid AND indisunique AND indisready),\n 'agents',json_object_agg(e.agent,json_build_object(\n\
+    \   'noWorkload',NOT EXISTS(SELECT FROM matched WHERE agent=e.agent AND delegated),\n\
+    \   'occupied',EXISTS(SELECT FROM matched WHERE agent=e.agent AND delegated AND\
+    \ state<>'Revoked'),\n   'revoked',EXISTS(SELECT FROM matched WHERE agent=e.agent\
+    \ AND delegated AND state='Revoked'),\n   'ownerOnly',EXISTS(SELECT FROM matched\
+    \ WHERE agent=e.agent AND owned AND linked AND NOT delegated AND state<>'Revoked'),\n\
+    \   'otherOwner',EXISTS(SELECT FROM matched WHERE agent=e.agent AND delegated\
+    \ AND NOT owned AND state<>'Revoked'),\n   'providerMismatch',EXISTS(SELECT FROM\
+    \ matched WHERE agent=e.agent AND delegated AND NOT linked AND state<>'Revoked'),\n\
+    \   'accountMismatch',EXISTS(SELECT FROM matched WHERE agent=e.agent AND delegated\
+    \ AND NOT acct AND state<>'Revoked'),\n   'notReady',EXISTS(SELECT FROM matched\
+    \ WHERE agent=e.agent AND delegated AND state NOT IN ('Ready','Revoked')),\n \
+    \  'readyExpired',EXISTS(SELECT FROM matched WHERE agent=e.agent AND delegated\
+    \ AND state='Ready' AND expires<=extract(epoch FROM statement_timestamp())),\n\
+    \   'scopeMissing',EXISTS(SELECT FROM matched WHERE agent=e.agent AND delegated\
+    \ AND state='Ready' AND NOT scopes::jsonb @> '[\"mail.read\",\"mail.send\"]'::jsonb),\n\
+    \   'qualifies',EXISTS(SELECT FROM matched WHERE agent=e.agent AND delegated AND\
+    \ linked AND acct AND state='Ready'\n       AND expires>extract(epoch FROM statement_timestamp())\
+    \ AND scopes::jsonb @> '[\"mail.read\",\"mail.send\"]'::jsonb),\n   'productRecord',EXISTS(SELECT\
+    \ FROM product WHERE agent=e.agent),\n   'productReady',EXISTS(SELECT FROM product\
+    \ WHERE agent=e.agent AND linked AND acct AND state='Ready'\n       AND expires_at>statement_timestamp()\
+    \ AND scopes @> '[\"mail.read\",\"mail.send\"]'::jsonb)\n ) ORDER BY e.agent))\
+    \ FROM expected e;\nROLLBACK;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-maildiag-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
