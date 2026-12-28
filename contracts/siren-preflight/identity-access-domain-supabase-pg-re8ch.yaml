@@ -39,6 +39,7 @@ spec:
     - billing-eighti-inbox-v1
     - billing-eighti-install-v2
     - billing-eighti-mailcheck-v1
+    - billing-eighti-maildiag-v1
     - billing-eighti-meta-v1
     - billing-eighti-peer-v1
     - billing-eighti-read-v1
@@ -51,7 +52,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:f9dd01b5d2483c4280f9ab25b4af1fac7d139692f5e152ca8d75b4863d2024ed
+    digest: sha256:7c1a9a7c617961cbfa73bab0a734573820a66cfea50fa1ff05c895a92f829de7
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
