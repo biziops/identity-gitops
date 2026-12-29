@@ -17,6 +17,7 @@ resources:
 - eighti-services.yaml
 - eighti-subscription.yaml
 - catalog-invocation.yaml
+- catalog-collaboration.yaml
 - catalog-native-mcp.yaml
 - catalog-openapi-grant.yaml
 - catalog-provider.yaml

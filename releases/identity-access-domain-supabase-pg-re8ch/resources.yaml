@@ -81,6 +81,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-collaboration-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-collaboration-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-catalog-direct-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -1766,6 +1842,57 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-catalog-approval-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "-- Private RPC consumed by invocation_token_issuer.py after User\
+    \ Hub verification.\n-- Preserve the collaboration:// and ready_tool_bindings\
+    \ contract. Read both\n-- decisions for every invocation, without creating a grant\
+    \ or returning a credential.\nbegin;\nset local role re8ch_billing_migrator;\n\
+    set local lock_timeout='2s';\nset local statement_timeout='15s';\n\n-- Resolve\
+    \ references at installation time too. A missing authority must abort\n-- this\
+    \ transaction instead of publishing a broken PostgREST route.\nselect ref,tenant,subject,workload_subject,scopes,state,expires,provider_credential_ref\n\
+    \  from tenant_runtime.collaboration_connections where false;\nselect provider_kind,active_org_ref,tool_ref,owner_org_ref,provider_audience,allowed_scopes\n\
+    \  from bifurcate.ready_tool_bindings where false;\n\ncreate or replace function\
+    \ invocation_api.resolve_collaboration_invocation(\n  p_binding_ref text, p_active_org_ref\
+    \ text, p_verified_subject uuid,\n  p_tool_ref text, p_requested_scopes jsonb)\n\
+    returns table(binding_ref text,tool_ref text,active_org_ref text,owner_org_ref\
+    \ text,\n              provider_audience text,allowed_scopes jsonb,max_ttl_seconds\
+    \ integer)\nlanguage plpgsql security definer stable strict\nset search_path=pg_catalog,pg_temp\
+    \ as $$\ndeclare\n  granted jsonb;\n  provider record;\nbegin\n  if (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'iss')\n\
+    \       is distinct from 'tenant-invocation-credential-rotator'\n     or p_verified_subject='00000000-0000-0000-0000-000000000000'::uuid\n\
+    \     or p_active_org_ref !~ '^[a-z0-9][a-z0-9_-]{0,127}$'\n     or p_binding_ref\
+    \ !~ '^collaboration://[a-f0-9]{32}$'\n     or p_tool_ref !~ '^[a-z][a-z0-9+.-]*://[^[:space:]]+$'\
+    \ or length(p_tool_ref)>512\n     or jsonb_typeof(p_requested_scopes)<>'array'\
+    \ then return; end if;\n  if jsonb_array_length(p_requested_scopes) not between\
+    \ 1 and 16\n     or exists(select from jsonb_array_elements(p_requested_scopes)\
+    \ s\n               where jsonb_typeof(s)<>'string' or s #>> '{}' !~ '^[a-z][a-z0-9:._/-]{0,127}$')\n\
+    \     or (select count(distinct s) from jsonb_array_elements(p_requested_scopes)\
+    \ s)\n         <>jsonb_array_length(p_requested_scopes) then return; end if;\n\
+    \n  select c.scopes::jsonb,least(300,floor(c.expires-extract(epoch from statement_timestamp())))::integer\n\
+    \    into strict granted,max_ttl_seconds\n    from tenant_runtime.collaboration_connections\
+    \ c\n   where c.ref=p_binding_ref and c.tenant=p_active_org_ref\n     and (c.subject=p_verified_subject::text\
+    \ or c.workload_subject=p_verified_subject::text)\n     and c.state='Ready' and\
+    \ c.expires>extract(epoch from statement_timestamp())\n     and c.provider_credential_ref\
+    \ ~ ('^credential://stalwart/'||p_active_org_ref||'/[a-f0-9]{32}$');\n  if max_ttl_seconds<1\
+    \ or jsonb_typeof(granted) is distinct from 'array'\n     or not granted @> p_requested_scopes\
+    \ then return; end if;\n\n  select b.owner_org_ref,b.provider_audience,b.allowed_scopes\
+    \ into strict provider\n    from bifurcate.ready_tool_bindings b\n   where b.active_org_ref=p_active_org_ref\
+    \ and b.tool_ref=p_tool_ref and b.provider_kind='stalwart';\n  if coalesce(provider.owner_org_ref,'')\
+    \ !~ '^[a-z0-9][a-z0-9_-]{0,127}$'\n     or length(coalesce(provider.provider_audience,''))\
+    \ not between 1 and 512\n     or jsonb_typeof(provider.allowed_scopes) is distinct\
+    \ from 'array'\n     or not provider.allowed_scopes @> p_requested_scopes then\
+    \ return; end if;\n  return query select p_binding_ref,p_tool_ref,p_active_org_ref,provider.owner_org_ref,\n\
+    \                      provider.provider_audience,p_requested_scopes,max_ttl_seconds;\n\
+    exception when no_data_found or too_many_rows or invalid_text_representation then\
+    \ return;\nend $$;\nrevoke all on function invocation_api.resolve_collaboration_invocation(text,text,uuid,text,jsonb)\
+    \ from public;\ngrant execute on function invocation_api.resolve_collaboration_invocation(text,text,uuid,text,jsonb)\
+    \ to billing_commerce_runtime;\nnotify pgrst, 'reload schema';\ncommit;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-catalog-collaboration-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
