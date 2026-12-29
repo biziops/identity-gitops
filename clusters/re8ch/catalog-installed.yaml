@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-catalog-installed-v1
+  namespace: supabase-pg-re8ch
+data:
+  migration.sql: "-- Signed installation metadata. This is a provider scope ceiling\
+    \ only.\n-- The invocation issuer still requires separate active subject consent.\n\
+    begin;\nset local role re8ch_billing_migrator;\nset local lock_timeout='5s';\n\
+    set local statement_timeout='30s';\ncreate table if not exists bifurcate.installed_tool_revisions\
+    \ (\n active_org_ref text not null check(active_org_ref ~ '^[a-z0-9][a-z0-9_-]{0,127}$'\
+    \ and active_org_ref<>'admin'),\n tool_ref text not null,\n owner_org_ref text\
+    \ not null check(owner_org_ref ~ '^[a-z0-9][a-z0-9_-]{0,127}$'),\n provider_kind\
+    \ text not null check(provider_kind ~ '^[a-z][a-z0-9_-]{0,63}$'),\n provider_audience\
+    \ text not null check(provider_audience ~ '^https://[a-z0-9.-]+/[a-zA-Z0-9._/-]+$'),\n\
+    \ allowed_scopes jsonb not null check(jsonb_typeof(allowed_scopes)='array' and\
+    \ jsonb_array_length(allowed_scopes) between 1 and 16),\n revision_ref text not\
+    \ null check(revision_ref ~ '^sha256:[0-9a-f]{64}$'),\n valid_from timestamptz\
+    \ not null default transaction_timestamp(),\n valid_until timestamptz not null\
+    \ default 'infinity',\n revoked_at timestamptz,\n primary key(active_org_ref,tool_ref,revision_ref),\n\
+    \ check(valid_from < valid_until),\n check(tool_ref ~ ('^tool://'||owner_org_ref||'/[a-z][a-z0-9-]{1,63}$'))\n\
+    );\nrevoke all on bifurcate.installed_tool_revisions from public,billing_commerce_runtime;\n\
+    create unique index if not exists one_installed_provider\n on bifurcate.installed_tool_revisions(active_org_ref,tool_ref)\
+    \ where revoked_at is null;\n\n-- A native publication always owns its namespace,\
+    \ including after revocation.\n-- A previous registration can never silently fall\
+    \ back to the installation.\ncreate or replace view bifurcate.installed_tool_bindings\
+    \ as\n select i.active_org_ref,i.tool_ref,i.owner_org_ref,i.provider_kind,i.provider_audience,\n\
+    \        i.allowed_scopes,i.revision_ref\n from bifurcate.installed_tool_revisions\
+    \ i\n where i.revoked_at is null and i.valid_from <= statement_timestamp()\n and\
+    \ i.valid_until > statement_timestamp()\n and not exists(select from bifurcate.tool_revisions\
+    \ r where r.definition->>'toolRef'=i.tool_ref)\n and not exists(select from jsonb_array_elements(i.allowed_scopes)\
+    \ as s\n   where jsonb_typeof(s)<>'string' or s#>>'{}' !~ '^[a-z][a-z0-9:._/-]{0,127}$');\n\
+    revoke all on bifurcate.installed_tool_bindings from public,billing_commerce_runtime;\n\
+    grant select on bifurcate.installed_tool_bindings to re8ch_billing_migrator;\n\
+    \n-- GitOps supplier 8iops/agent-gitops 9118412009a58fbcd89382c12e6319965ba4b377\n\
+    -- operations/catalog-directory/installed.json, exact four operations.\n-- Replaying\
+    \ this revision never renews or un-revokes it.\ninsert into bifurcate.installed_tool_revisions\n\
+    \ (active_org_ref,tool_ref,owner_org_ref,provider_kind,provider_audience,allowed_scopes,revision_ref)\n\
+    \ values('re8ch','tool://8iops/stalwart-agent-tools','8iops','stalwart',\n 'https://tools.service.re8ch.com/stalwart/mcp',\n\
+    \ '[\"contacts.read\",\"contacts.write\",\"calendar.read\",\"calendar.subscribe\"\
+    ]',\n 'sha256:29541039ed2ddaab7b64099cb6ea757284711e6064b837e05bddb44b921c40ba')\n\
+    \ on conflict (active_org_ref,tool_ref,revision_ref) do nothing;\nselect count(*)\
+    \ as eligible_provider_revisions from bifurcate.installed_tool_bindings\n where\
+    \ active_org_ref='re8ch' and tool_ref='tool://8iops/stalwart-agent-tools';\ncommit;\n"
+immutable: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-catalog-installed-v1
+  namespace: supabase-pg-re8ch
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-catalog-installed-v1
+        name: sql
+  activeDeadlineSeconds: 180

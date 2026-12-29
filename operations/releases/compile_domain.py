@@ -59,6 +59,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-pg-re8ch/billing-catalog-collaboration-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-direct-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-eighti-meta-v1",
+    "batch/Job/supabase-pg-re8ch/billing-catalog-installed-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-invocation-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-native-mcp-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-openapi-grant-v1",
