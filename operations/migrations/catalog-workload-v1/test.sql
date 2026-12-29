@@ -71,3 +71,38 @@ do $$ begin
  update invocation_api.workload_approvals set enabled=false;
  assert not pg_temp.permitted();
 end $$;
+\ir renew.sql
+\ir renew.sql
+update invocation_api.workload_approvals set enabled=true where approval_ref='test';
+insert into invocation_api.renewal_policy values ('test',14*86400,90*86400,true);
+-- A stale request and synthetic expiry must not auto-renew a credential.
+update invocation_api.workload_leases set requested_at=now()-interval '30 days';
+do $$
+declare u uuid:='00000000-0000-0000-0000-000000000001'; t text:='tool://acme/tools';
+ b text:='collaboration://'||repeat('a',32); a text:='credential://test/re8ch/123';
+ r record; d bigint:=floor(extract(epoch from now()))+45*86400;
+begin
+ select * into strict r from invocation_api.resolve_collaboration_projection('re8ch',u,a,t);
+ assert r.expires=r.renew_until;
+ assert not exists(select from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',d));
+ perform * from invocation_api.resolve_collaboration_invocation(b,'re8ch',u,t,'["test.read"]');
+ select * into strict r from invocation_api.resolve_collaboration_projection('re8ch',u,a,t);
+ assert r.expires<r.renew_until;
+ assert not exists(select from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'other',d));
+ assert not exists(select from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',r.renew_until+1));
+ update invocation_api.workload_approvals set expires_at=now()+interval '10 days' where approval_ref='test';
+ assert not exists(select from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',d));
+ update invocation_api.workload_approvals set expires_at=null where approval_ref='test';
+ update tenant_runtime.collaboration_connections set state='Revoked';
+ assert not exists(select from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',d));
+ update tenant_runtime.collaboration_connections set state='Ready';
+ update invocation_api.renewal_policy set enabled=false where approval='test';
+ assert not exists(select from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',d));
+ update invocation_api.renewal_policy set enabled=true where approval='test';
+ assert (select expires from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',d))=d;
+ assert (select expires from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',d))=d;
+ assert not exists(select from invocation_api.renew_collaboration_lease('re8ch',u,a,t,'account',d+1));
+ assert (select expires from tenant_runtime.collaboration_connections)=d;
+ assert (select expires from invocation_api.workload_leases)=d;
+ assert (select scopes::jsonb from tenant_runtime.collaboration_connections)='["mail.read"]';
+end $$;

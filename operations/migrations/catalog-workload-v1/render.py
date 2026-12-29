@@ -45,7 +45,33 @@ def render():
       'parentRefs':[{'name':'re8ch-gateway-canary','namespace':'kube-system','sectionName':'service-wildcard-https'}],
       'rules':[{'matches':[{'path':{'type':'Exact','value':'/grants/request'}}],
                 'backendRefs':[{'name':workload,'port':8080}]}]}}
-    return [cm,job,code,deployment,service,route]
+    policies = [{'apiVersion': 'networking.k8s.io/v1',
+      'kind': 'NetworkPolicy',
+      'metadata': {'name': 'allow-workload-grants-invocation', 'namespace': 'supabase-billing'},
+      'spec': {'ingress': [{'from': [{'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'tenant-infrastructure'}},
+                                      'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'workload-grants'}}}],
+                            'ports': [{'port': 3000, 'protocol': 'TCP'}]}],
+               'podSelector': {'matchLabels': {'app.kubernetes.io/component': 'invocation-rest'}},
+               'policyTypes': ['Ingress']}},
+     {'apiVersion': 'networking.k8s.io/v1',
+      'kind': 'NetworkPolicy',
+      'metadata': {'name': 'allow-workload-grants-issuer', 'namespace': 'tenant-infrastructure'},
+      'spec': {'ingress': [{'from': [{'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'tenant-infrastructure'}},
+                                      'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'workload-grants'}}}],
+                            'ports': [{'port': 19447, 'protocol': 'TCP'}]}],
+               'podSelector': {'matchLabels': {'app': 'tenant-control-controller'}},
+               'policyTypes': ['Ingress']}}]
+    return [cm,job,code,deployment,service,route,*policies]
+
+
+def renewal():
+    cm,job=render()[:2]
+    name='billing-catalog-renewal-v1'
+    for obj in (cm,job):
+        obj['metadata']['name']=name
+    job['spec']['template']['spec']['volumes'][0]['configMap']['name']=name
+    cm['data']['migration.sql']=(here/'renew.sql').read_text()
+    return [cm,job]
 
 if __name__=='__main__':
-    print(yaml.safe_dump_all(render(),sort_keys=False))
+    print(yaml.safe_dump_all(render()+renewal(),sort_keys=False))

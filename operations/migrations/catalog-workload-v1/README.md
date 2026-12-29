@@ -29,3 +29,23 @@ with python3 render.py. Preview the exact ConfigMap and Job through Re8ch,
 wait for migration success, then preview and apply the separate gateway
 ConfigMap, Deployment, Service and Exact HTTPRoute. Only the gateway reads
 the two named authority files. No signing key or account credential is mounted.
+
+## Exact network and renewal release
+
+The two dedicated NetworkPolicy entries only permit the grant gateway
+in tenant-infrastructure to reach the billing decision listener on 3000
+and the private invocation issuer on 19447. Keep the existing access
+rules and the current authenticated service token checks in place.
+
+Apply the final billing-catalog-renewal-v1 pair after the original migration.
+Only the approved Zenith binding has the renewal policy. A verified request in
+the existing 14-day rotation window allows preparation of a replacement.
+The reported renew_until is a preparation ceiling and never an access expiry.
+The credential custodian must re-read the new credential and call
+renew_collaboration_lease using its actual expiry. Never call this endpoint
+with inferred dates. The ceiling also honors approval expiry. A repeated
+projection query or old lease cannot renew without fresh activity. A new
+expiry cannot exceed the provider's 90-day TTL. Unchanged values are a no-op.
+The original connection and lease deadlines move in the same transaction.
+Disable renewal_policy.enabled to stop new rotations without invalidating
+current leases. Disabling the approval also denies future calls and projections.
