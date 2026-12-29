@@ -56,6 +56,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-identity/supabase-sign-in-feedback-rollback-v1",
     "batch/Job/supabase-identity/supabase-oauth-client-type-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-approval-v1",
+    "batch/Job/supabase-pg-re8ch/billing-catalog-collaboration-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-direct-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-eighti-meta-v1",
     "batch/Job/supabase-pg-re8ch/billing-catalog-invocation-v1",
