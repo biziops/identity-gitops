@@ -12,6 +12,7 @@ resources:
 - eighti-maildiag.yaml
 - eighti-peer.yaml
 - eighti-renew.yaml
+- eighti-mesh.yaml
 - eighti-read.yaml
 - eighti-resolver.yaml
 - eighti-resolver-v2.yaml

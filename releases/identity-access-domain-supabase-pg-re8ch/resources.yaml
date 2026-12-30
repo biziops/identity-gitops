@@ -1,5 +1,88 @@
 ---
 apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-mesh-v1
+  namespace: supabase-pg-re8ch
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 180
+      backoffLimit: 0
+      template:
+        spec:
+          automountServiceAccountToken: false
+          containers:
+          - args:
+            - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+            command:
+            - /bin/sh
+            - -ceu
+            env:
+            - name: PGHOST
+              value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+            - name: PGPORT
+              value: '5432'
+            - name: PGDATABASE
+              value: re8ch_billing
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER_READ_WRITE
+                  name: supabase-pg-re8ch-secrets
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: supabase-pg-re8ch-secrets
+            image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+            name: migrate
+            resources:
+              limits:
+                cpu: 250m
+                memory: 128Mi
+              requests:
+                cpu: 10m
+                memory: 32Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+              readOnlyRootFilesystem: true
+            volumeMounts:
+            - mountPath: /sql
+              name: sql
+              readOnly: true
+          nodeSelector:
+            kubernetes.io/hostname: r640
+          restartPolicy: Never
+          securityContext:
+            runAsGroup: 65532
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          serviceAccountName: supabase-billing-schema-migrator
+          tolerations:
+          - effect: NoSchedule
+            key: dedicated
+            operator: Equal
+            value: pg-re8ch
+          volumes:
+          - configMap:
+              name: billing-eighti-mesh-v1
+            name: sql
+  schedule: '*/5 * * * *'
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 2
+---
+apiVersion: batch/v1
 kind: Job
 metadata:
   labels:
@@ -3031,6 +3114,89 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-eighti-maildiag-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_identity\n\
+    BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='10s';\n\
+    -- UserHub verifies the UUID subject. Do not infer it from the public alias.\n\
+    WITH expected(id,alias) AS (VALUES\n ('a5881e3d-c8ca-4662-9d0f-bd41b3e79dcd'::uuid,'aurora'),\n\
+    \ ('789281c2-4061-4e77-b9fd-39d7cec19a86'::uuid,'eclipse'),\n ('01c1f48a-4dbb-41c3-b40f-91eaf95601d3'::uuid,'magnetar'),\n\
+    \ ('684ba73e-9b76-4304-a596-b1b79369503c'::uuid,'nebula'),\n ('c0205824-f743-4fb2-829e-fc5787c37332'::uuid,'pulsar'),\n\
+    \ ('45904ee8-df18-48f2-b5aa-0366a8631a47'::uuid,'quasar'),\n ('c5eb8c4e-b5df-4fdb-85d8-ef0efabe1f82'::uuid,'redshift'),\n\
+    \ ('8336188a-26d4-4f98-98e8-04a4afda6bd3'::uuid,'solaris'),\n ('89231e9b-a323-4034-80a3-c04e068269f7'::uuid,'supernova'),\n\
+    \ ('719d72b1-ce78-467a-9cdf-76c852ebf379'::uuid,'zenith')\n)\nSELECT jsonb_object_agg(e.alias,e.id)\
+    \ AS accounts,\n       jsonb_object_agg(e.alias, EXISTS(\n          SELECT 1 FROM\
+    \ core.managed_admin_agent_targets t\n          JOIN auth.users u ON u.id=t.user_id\
+    \ AND lower(u.email)=t.email\n          JOIN core.organization_members m ON m.user_id=u.id\
+    \ AND m.tenant_ref='re8ch'\n          JOIN core.organizations o USING (tenant_ref)\n\
+    \          WHERE t.user_id=e.id AND t.email=e.alias||'@re8ch.com'\n          \
+    \ AND m.status='active' AND o.status='active' AND u.deleted_at IS NULL\n     \
+    \      AND (u.banned_until IS NULL OR u.banned_until<=now())\n       )) AS eligible\n\
+    FROM expected e\nHAVING count(*)=10 AND count(DISTINCT e.id)=10 AND count(DISTINCT\
+    \ e.alias)=10\n\\gset\nCOMMIT;\n\\connect re8ch_billing\nBEGIN ISOLATION LEVEL\
+    \ SERIALIZABLE;\nSET LOCAL lock_timeout='3s';\nSET LOCAL statement_timeout='20s';\n\
+    SELECT pg_advisory_xact_lock(732846103);\nDO $$\nBEGIN\n IF current_user<>'supabase_admin'\
+    \ OR current_database()<>'re8ch_billing' OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET')\n\
+    \    OR NOT pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR\
+    \ (SELECT nspowner FROM pg_namespace WHERE nspname='eighti') IS DISTINCT FROM\
+    \ 'eighti_owner'::regrole\n THEN RAISE EXCEPTION 'unexpected supplier, role or\
+    \ inbox ownership'; END IF;\nEND $$;\nGRANT eighti_owner TO CURRENT_USER WITH\
+    \ ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY CURRENT_USER;\nSET LOCAL ROLE\
+    \ eighti_owner;\n\nSELECT set_config('eighti.verified_peers', :'accounts', true)\
+    \ IS NOT NULL AS verified,\n       set_config('eighti.active_peers', :'eligible',\
+    \ true) IS NOT NULL AS checked;\nLOCK TABLE eighti.inbox_routes, eighti.inbox_grants\
+    \ IN SHARE ROW EXCLUSIVE MODE;\n-- Record only the last deadline written by this\
+    \ reconciler. Absent or altered\n-- grants on a subsequent pass are explicit withdrawals.\
+    \ Do not restore them.\nCREATE TABLE IF NOT EXISTS eighti.direct_lease_v1 (\n\
+    \ route_ref text NOT NULL, sender text NOT NULL, deadline timestamptz NOT NULL,\n\
+    \ PRIMARY KEY (route_ref,sender)\n);\nREVOKE ALL ON eighti.direct_lease_v1 FROM\
+    \ PUBLIC,eighti_runtime;\nDO $$\nDECLARE\n accounts jsonb := current_setting('eighti.verified_peers')::jsonb;\n\
+    \ eligible jsonb := current_setting('eighti.active_peers')::jsonb;\n previous\
+    \ timestamptz;\n observed timestamptz;\n desired timestamptz;\n member record;\n\
+    \ peer record;\n route text;\n live_count int := 0;\nBEGIN\n IF has_table_privilege('mcp_catalog_runtime','eighti.inbox_routes','INSERT,UPDATE,DELETE')\n\
+    \    OR has_table_privilege('mcp_catalog_runtime','eighti.inbox_grants','INSERT,UPDATE,DELETE')\n\
+    \    OR has_table_privilege('mcp_catalog_runtime','eighti.direct_lease_v1','INSERT,UPDATE,DELETE')\n\
+    \ THEN RAISE EXCEPTION 'unexpected runtime rights'; END IF;\n FOR member IN SELECT\
+    \ * FROM jsonb_each_text(accounts) LOOP\n  route := 'direct:centurion-'||member.key;\n\
+    \  SELECT r.expires_at INTO STRICT observed FROM eighti.inbox_routes r\n   WHERE\
+    \ r.tenant='re8ch' AND r.route_ref=route AND r.agent_ref='centurion-'||member.key\n\
+    \   AND r.route_kind='agent' AND r.thread_ref='' AND r.recipient=member.value;\n\
+    \  -- Empty sender denotes the route lease. A manually changed route is left alone.\n\
+    \  SELECT l.deadline INTO previous FROM eighti.direct_lease_v1 l\n   WHERE l.route_ref=route\
+    \ AND l.sender='';\n  IF FOUND AND previous<>observed THEN CONTINUE; END IF;\n\
+    \  IF previous IS NULL OR observed<now()+interval '1 day' THEN\n   IF EXISTS (SELECT\
+    \ FROM eighti.inbox_grants g WHERE g.tenant='re8ch' AND g.route_ref=route\n  \
+    \     AND g.expires_at>greatest(now(),observed)\n       AND NOT EXISTS (SELECT\
+    \ FROM jsonb_each_text(accounts) a WHERE a.value=g.sender AND a.key<>member.key))\n\
+    \   THEN RAISE EXCEPTION 'dormant external grant requires review'; END IF;\n \
+    \  observed := greatest(observed,now()+interval '7 days');\n   UPDATE eighti.inbox_routes\
+    \ SET expires_at=observed WHERE tenant='re8ch' AND route_ref=route;\n   INSERT\
+    \ INTO eighti.direct_lease_v1 VALUES(route,'',observed)\n    ON CONFLICT(route_ref,sender)\
+    \ DO UPDATE SET deadline=excluded.deadline;\n  END IF;\n  FOR peer IN SELECT *\
+    \ FROM jsonb_each_text(accounts) WHERE key<>member.key LOOP\n   SELECT l.deadline\
+    \ INTO previous FROM eighti.direct_lease_v1 l\n      WHERE l.route_ref=route AND\
+    \ l.sender=peer.value;\n   SELECT g.expires_at INTO observed FROM eighti.inbox_grants\
+    \ g\n      WHERE g.tenant='re8ch' AND g.route_ref=route AND g.sender=peer.value;\n\
+    \   IF previous IS NOT NULL AND previous IS DISTINCT FROM observed THEN CONTINUE;\
+    \ END IF;\n   IF (eligible->>member.key)::boolean AND (eligible->>peer.key)::boolean\
+    \ THEN\n    desired := CASE WHEN observed IS NULL OR observed<now()+interval '1\
+    \ day'\n                    THEN now()+interval '2 days' ELSE observed END;\n\
+    \    live_count := live_count+1;\n   ELSE\n    desired := least(observed,now());\n\
+    \   END IF;\n   IF desired IS DISTINCT FROM observed THEN\n    INSERT INTO eighti.inbox_grants\
+    \ VALUES('re8ch',route,peer.value,desired)\n      ON CONFLICT(tenant,route_ref,sender)\
+    \ DO UPDATE SET expires_at=excluded.expires_at;\n   END IF;\n   IF previous IS\
+    \ DISTINCT FROM desired THEN\n    INSERT INTO eighti.direct_lease_v1 VALUES(route,peer.value,desired)\n\
+    \     ON CONFLICT(route_ref,sender) DO UPDATE SET deadline=excluded.deadline;\n\
+    \   END IF;\n  END LOOP;\n END LOOP;\n RAISE NOTICE 'verified direct grants: %',live_count;\n\
+    END $$;\nRESET ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\n\
+    DO $$\nBEGIN\n IF pg_has_role('eighti_owner','SET') THEN RAISE EXCEPTION 'residual\
+    \ owner access'; END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-mesh-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
