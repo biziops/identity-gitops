@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Sign in · BiziOps</title>
+<link rel="stylesheet" href="./login.css">
+<script defer src="./login.js"></script>
+</head>
+<body><main>
+<header><b>B</b>BiziOps<small>bzops.net</small></header>
+<h1 id="heading">Choose an identity provider</h1>
+<p id="notice"></p>
+<form autocomplete="off" hidden>
+<label><input type="radio" name="choice" value="auto" checked><span><strong>RE8CH</strong> · <span id="preferred">Preferred</span><small>auth.re8ch.com</small></span></label>
+<label><input type="radio" name="choice" value="custom"><span id="other">Custom identity domain</span></label>
+<section><input type="text" name="domain" aria-label="Identity domain" maxlength="253" autocapitalize="none" spellcheck="false" placeholder="auth.example.org"><small id="hint">Use a domain registered with BiziOps.</small></section>
+<p role="alert" hidden></p>
+<button type="submit">Continue</button>
+</form>
+<noscript>Enable JavaScript to select your identity provider.</noscript>
+</main></body></html>
