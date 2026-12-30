@@ -60,3 +60,9 @@ The provider projection is the dedicated database owner. For the long-running
 issuer provide bzops-issuer-runtime-db with a separate URI binding scoped to CRUD
 on oidc_objects. Never put the migration URI in runtimeSecret. The migration
 does not create Firebase links or change any upstream identity database.
+
+The platform certificate release can render this chart separately with
+requestCertificate=true in re8ch-bzops. It needs the DNS-01 issuer to be
+authorized for bzops.net. Wait for the Certificate to be Ready and keep
+requestCertificate=false on the workload release. The tenant workload API
+does not accept Certificate objects.

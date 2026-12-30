@@ -1,4 +1,5 @@
 {{- if .Values.enabled }}
+{{- if eq .Values.databaseSecret .Values.migrationSecret }}{{ fail "use a separate runtime DB role" }}{{ end }}
 {{- if not (regexMatch "^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$" .Values.image) }}{{ fail "pin issuer by digest" }}{{ end }}
 apiVersion: apps/v1
 kind: Deployment
