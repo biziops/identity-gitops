@@ -26,9 +26,10 @@ def main() -> None:
     allowed_force = set(authorization.get("forceConflictObjects", []))
 
     objects = [doc for doc in yaml.safe_load_all(args.rendered.read_text()) if doc]
-    if os.environ.get("PEER_RENEWAL_ONLY") == "true":
+    hive = os.environ.get("HIVE_ONLY") == "true"
+    if hive or os.environ.get("PEER_RENEWAL_ONLY") == "true":
         from peer_renewal import select
-        objects = select(contract, objects)
+        objects = select(contract, objects, hive)
     for item in objects:
         identity = object_identity(item)
         command = [

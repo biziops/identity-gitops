@@ -1000,6 +1000,82 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
+  name: billing-eighti-hive-v1
+  namespace: supabase-pg-re8ch
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - psql -X -v ON_ERROR_STOP=1 -f /sql/migration.sql
+        command:
+        - /bin/sh
+        - -ceu
+        env:
+        - name: PGHOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: re8ch_billing
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER_READ_WRITE
+              name: supabase-pg-re8ch-secrets
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: supabase-pg-re8ch-secrets
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        name: migrate
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /sql
+          name: sql
+          readOnly: true
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: supabase-billing-schema-migrator
+      tolerations:
+      - effect: NoSchedule
+        key: dedicated
+        operator: Equal
+        value: pg-re8ch
+      volumes:
+      - configMap:
+          name: billing-eighti-hive-v1
+        name: sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app.kubernetes.io/component: schema-migration
+    app.kubernetes.io/part-of: supabase-billing
   name: billing-eighti-inbox-v1
   namespace: supabase-pg-re8ch
 spec:
@@ -2857,6 +2933,32 @@ immutable: true
 kind: ConfigMap
 metadata:
   name: billing-eighti-health-v1
+  namespace: supabase-pg-re8ch
+---
+apiVersion: v1
+data:
+  migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_billing\n\
+    BEGIN ISOLATION LEVEL SERIALIZABLE;\nSET LOCAL lock_timeout='3s';\nSET LOCAL statement_timeout='20s';\n\
+    SELECT pg_advisory_xact_lock(732846103);\nDO $$\nBEGIN\n IF current_user<>'supabase_admin'\
+    \ OR current_database()<>'re8ch_billing' OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET')\n\
+    \    OR NOT pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR\
+    \ (SELECT nspowner FROM pg_namespace WHERE nspname='eighti') IS DISTINCT FROM\
+    \ 'eighti_owner'::regrole\n    OR to_regclass('eighti.inbox_messages') IS NULL\n\
+    \ THEN RAISE EXCEPTION 'unexpected supplier or inbox'; END IF;\nEND $$;\nGRANT\
+    \ eighti_owner TO CURRENT_USER WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED\
+    \ BY CURRENT_USER;\nSET LOCAL ROLE eighti_owner;\n-- NULL means the producer predates\
+    \ attribution. Never backfill from request keys.\nALTER TABLE eighti.inbox_messages\n\
+    \  ADD COLUMN IF NOT EXISTS hive_protocol text CHECK (hive_protocol IN ('Plugin','Mailbox','A2A')),\n\
+    \  ADD COLUMN IF NOT EXISTS hive_source text;\nALTER TABLE IF EXISTS eighti.node_tasks\n\
+    \  ADD COLUMN IF NOT EXISTS hive_protocol text CHECK (hive_protocol = 'Plugin');\n\
+    \nSELECT hive_source, hive_protocol FROM eighti.inbox_messages LIMIT 0;\nRESET\
+    \ ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\nDO $$\n\
+    BEGIN\n IF pg_has_role('eighti_owner','SET') THEN RAISE EXCEPTION 'residual owner\
+    \ access'; END IF;\nEND $$;\nCOMMIT;\n"
+immutable: true
+kind: ConfigMap
+metadata:
+  name: billing-eighti-hive-v1
   namespace: supabase-pg-re8ch
 ---
 apiVersion: v1
