@@ -1,0 +1,5 @@
+FROM node:24-alpine
+WORKDIR /app
+COPY product.mjs worker.mjs provider.mjs provider.gen.mjs link.mjs sites.json ./
+USER node
+CMD ["node","product.mjs"]

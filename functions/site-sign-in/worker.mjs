@@ -3,8 +3,13 @@
 // a cookie for that host. A site that names a service to forward to also keeps the
 // access token there, sealed the same way, and only that service receives it. Every sign-in names its source. sites.json
 // says which sites exist, which sources each one offers and who owns a source.
+import { chooseLogin, firebasePage, jwks, toolkit } from './provider.mjs';
 import registry from './sites.json' with { type: 'json' };
 
+import { registryFor, linkPage } from './link.mjs';
+
+const proofCookie = '__Host-link';
+const clearProof = () => cookie(proofCookie, '', 0);
 const attemptCookie = '__Host-sign-in';
 const sessionCookie = '__Host-session';
 const accessCookie = '__Host-access';
@@ -121,19 +126,35 @@ async function verifyIdToken(token, source, endpoints, nonce) {
 function returnPath(site, value) {
   try {
     const url = new URL(value || '/', site);
-    return url.origin === site && !url.pathname.startsWith('/auth/') ? url.pathname : '/';
+    return url.origin === site && !url.pathname.startsWith('//') && !url.pathname.startsWith('/auth/') ? url.pathname : '/';
   } catch { return '/'; }
 }
 
 const redirectUri = (config, id) => `${config.origin}/auth/callback/${id}`;
 const failed = (config, back) => `${config.origin}${back}?login=failed`;
 
-async function start(config, url) {
+async function start(config, url, link, pinned=false) {
   const back = returnPath(config.origin, url.searchParams.get('return_to'));
-  const id = url.searchParams.get('source');
-  if (!id) {
+  let id = url.searchParams.get('source');
+  if(config.defaultSource==='biziops' && (!id || id==='re8ch')) {
+    url.searchParams.set('source','biziops');
+    id='biziops';
+  }
+  if (config.firebaseKey && !link && !pinned && (!id || id === 're8ch' || id === 'auto')) {
+    const decision = await chooseLogin(config);
+    if (decision === '-') return answer(503, {error:'providers_unavailable'});
+    url.searchParams.set('source',decision === 'F' ? 'firebase' : 're8ch');
+  }
+  if (!id && !config.firebaseKey) {
     const named = new URLSearchParams({ source: config.defaultSource, return_to: back });
     return answer(302, null, { location: `${config.origin}/auth/start?${named}` });
+  }
+  id = url.searchParams.get('source');
+  if (id === 'firebase') {
+    if (!config.firebaseKey) return answer(400,{error:'unknown_source'});
+    const attempt = {source:id, link, back, state:random(), issued:now(), exp:now()+300};
+    return firebasePage(config.firebaseKey,attempt.state,random(),
+      cookie(attemptCookie,await seal(config,attemptCookie,attempt),300));
   }
   const source = own(config.sources, id);
   if (!source) return answer(400, { error: 'unknown_source' });
@@ -142,7 +163,7 @@ async function start(config, url) {
     console.error('sign-in cannot start', id, error.message);
     return answer(302, null, { location: failed(config, back) });
   }
-  const attempt = { source: id, back, state: random(), nonce: random(), verifier: random(), exp: now() + attemptSeconds };
+  const attempt = { link, source: id, back, state: random(), nonce: random(), verifier: random(), exp: now() + attemptSeconds };
   const challenge = toBase64url(await crypto.subtle.digest('SHA-256', encoder.encode(attempt.verifier)));
   const location = new URL(endpoints.authorization_endpoint);
   for (const [name, value] of Object.entries({
@@ -150,6 +171,49 @@ async function start(config, url) {
     state: attempt.state, nonce: attempt.nonce, code_challenge: challenge, code_challenge_method: 'S256',
   })) location.searchParams.set(name, value);
   return answer(302, null, { location: location.href, cookies: [cookie(attemptCookie, await seal(config, attemptCookie, attempt), attemptSeconds)] });
+}
+
+const interactionId = attempt => /^\/interaction\/([\w-]+)\/finish$/.exec(attempt.back)?.[1];
+
+async function firebaseCallback(config, request) {
+  if (!config.firebaseKey || request.method !== 'POST' || request.headers.get('Origin') !== config.origin)
+    return answer(403,{error:'firebase_origin'});
+  const attempt = await unseal(config,attemptCookie,request);
+  const forget = cookie(attemptCookie,'',0);
+  const form = new URLSearchParams(await request.text());
+  if (attempt?.source !== 'firebase' || attempt.state !== form.get('state'))
+    return answer(403,{error:'invalid_attempt'});
+  const source = config.sources.firebase;
+  const token = form.get('idToken');
+  let c;
+  try {
+    if (!token || token.length > 8192 || token.split('.').length !== 3 ||
+        JSON.parse(new TextDecoder().decode(fromBase64url(token.split('.')[0]))).alg !== 'RS256') throw Error();
+    c = await verifyIdToken(token,source,{jwks_uri:jwks},undefined);
+    if (c.aud !== source.clientId || c.sub.length > 128 || !Number.isInteger(c.exp) || c.exp <= now() ||
+        !Number.isInteger(c.iat) || c.iat > now()+clockSkew || !Number.isInteger(c.auth_time) ||
+        c.auth_time < attempt.issued-clockSkew || c.auth_time > now()+clockSkew ||
+        c.firebase?.sign_in_provider !== 'password' || c.firebase.tenant) throw Error();
+    const data = await getJson(toolkit+'accounts:lookup?key='+encodeURIComponent(config.firebaseKey), {
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
+    const user = data.users?.[0];
+    if (user?.localId !== c.sub || user.disabled || Number(user.validSince) > c.auth_time) throw Error();
+  } catch { return answer(401,{error:'invalid_firebase_login'},{cookies:[forget]}); }
+  const account = { issuer:source.issuer,subject:c.sub,email:c.email_verified === true ? c.email : null };
+  if (attempt.link) {
+    const {first, exp, target} = attempt.link;
+    if (!first || target !== 'firebase' || exp <= now() || first.issuer !== config.sources.re8ch.issuer)
+      return answer(403,{error:'invalid_link'});
+    const proof={first,second:account,exp,ticket:random()};
+    return answer(303,null,{location:config.origin+'/auth/link',cookies:[forget,
+      cookie(proofCookie,await seal(config,proofCookie,proof),exp-now())]});
+  }
+  const gid=await config.registry('resolve_identity',{provider:account.issuer,account:c.sub});
+  if (!gid) return answer(403,{error:'unlinked_firebase_account'},{cookies:[forget]});
+  const exp=Math.min(c.exp,now()+sessionSeconds);
+  const value={...account,interaction:interactionId(attempt),source:'firebase',name:null,exp,linkedId:gid};
+  return answer(303,null,{location:config.origin+attempt.back,cookies:[forget, cookie(accessCookie,'',0),
+    cookie(sessionCookie,await seal(config,sessionCookie,value),exp-now())]});
 }
 
 async function callback(config, request, url, id) {
@@ -175,11 +239,24 @@ async function callback(config, request, url, id) {
     const claims = await verifyIdToken(token.id_token, source, endpoints, attempt.nonce);
     const text = (value) => (typeof value === 'string' ? value.slice(0, 200) : null);
     const session = {
-      source: id, issuer: source.issuer, subject: claims.sub, name: text(claims.name),
+      interaction:interactionId(attempt),source: id, issuer: source.issuer, subject: claims.sub, name: text(claims.name),
       email: claims.email_verified === true ? text(claims.email) : null, exp: now() + sessionSeconds,
     };
+    if (attempt.link) {
+      const { first, exp } = attempt.link;
+      if (!config.registry || exp <= now() || id !== (first ? attempt.link.target : 're8ch'))
+        throw new Error('invalid linking attempt');
+      const account = { issuer: session.issuer, subject: session.subject, email: session.email };
+      if (!first) {
+        const target=attempt.link.target;
+        return start(config,new URL('/auth/start?source='+target,config.origin),{first:account,exp,target});
+      }
+      const proof = { first, second: account, ticket: random(), exp };
+      return answer(303, null, { location: config.origin + '/auth/link',
+        cookies: [forget, cookie(proofCookie, await seal(config, proofCookie, proof), exp - now())] });
+    }
     const cookies = [forget, cookie(sessionCookie, await seal(config, sessionCookie, session), sessionSeconds)];
-    if (config.forward.some((rule) => rule.source === id)) cookies.push(await accessTokenCookie(config, id, session, token));
+    if (config.forward.some((rule) => rule.source === id) || (config.host==='bzops.net' && id==='re8ch')) cookies.push(await accessTokenCookie(config, id, session, token));
     return answer(302, null, { location: config.origin + attempt.back, cookies });
   } catch (error) {
     console.error('sign-in failed', id, error.message);
@@ -233,6 +310,38 @@ async function forward(config, request, url, rule) {
   return passed;
 }
 
+async function linkAccounts(config, request) {
+  const pageFor = (proof,message,status) => linkPage(proof,message,status,config.sources);
+  const proof = await unseal(config, proofCookie, request);
+  if (request.method === 'GET') return pageFor(proof);
+  if (request.method !== 'POST') return answer(405, { error: 'method_not_allowed' });
+  if (request.headers.get('Origin') !== config.origin) return answer(403, { error: 'wrong_origin' });
+  const form = new URLSearchParams(await request.text());
+  const action = form.get('action');
+  if (action === 'start' || action === 'firebase') {
+    const target=action === 'firebase' ? 'firebase' : 'supabase';
+    if (!config.sources[target]) return answer(400,{error:'unknown_source'});
+    const response = await start(config, new URL('/auth/start?source=re8ch', config.origin),
+      { target, exp: now() + 300 });
+    response.headers.append('Set-Cookie', clearProof());
+    return response;
+  }
+  if (!proof || proof.ticket !== form.get('ticket') ||
+      proof.first.issuer !== config.sources.re8ch.issuer || ![config.sources.supabase?.issuer,config.sources.firebase?.issuer].includes(proof.second.issuer))
+    return pageFor(null, '验证已失效，请重新开始。', 403);
+  let page;
+  if (action === 'cancel') page = pageFor(null, '已取消绑定。');
+  else if (action === 'confirm') {
+    const id = await config.registry('link_identity', {
+      first_issuer: proof.first.issuer, first_subject: proof.first.subject,
+      second_issuer: proof.second.issuer, second_subject: proof.second.subject,
+    });
+    page = id ? pageFor(null, '绑定成功 · ' + id) : pageFor(null, '账号已有其他绑定，未做更改。', 409);
+  } else return answer(400, { error: 'unknown_action' });
+  page.headers.append('Set-Cookie', clearProof());
+  return page;
+}
+
 async function session(config, request) {
   let value = await vouched(config, sessionCookie, request);
   // Where a service needs the token, nobody is signed in without it: the page then starts again.
@@ -240,9 +349,12 @@ async function session(config, request) {
     const access = await vouched(config, accessCookie, request);
     if (access?.source !== value.source || access.subject !== value.subject) value = null;
   }
+  const identity = value && config.registry ? { globalId: await config.registry('resolve_identity',
+    { provider: value.issuer, account: value.subject }) } : {};
+  if (value?.source === 'firebase' && (!identity.globalId || identity.globalId !== value.linkedId)) value=null;
   return answer(200, {
     sources: Object.keys(config.sources), defaultSource: config.defaultSource,
-    user: value ? { source: value.source, subject: value.subject, name: value.name, email: value.email } : null,
+    user: value ? { ...identity, interaction:value.interaction, source: value.source, subject: value.subject, name: value.name, email: value.email } : null,
   });
 }
 
@@ -251,19 +363,43 @@ export const signIn = (sites) => ({
     const url = new URL(request.url);
     const returning = /^\/auth\/callback\/([a-z0-9-]{1,32})$/.exec(url.pathname);
     const rule = own(sites.sites, url.host)?.forward?.find(({ path }) => (path.endsWith('/') ? url.pathname.startsWith(path) : url.pathname === path));
-    if (!rule && !returning && !['/auth/start', '/auth/session', '/auth/logout'].includes(url.pathname)) return answer(404, { error: 'not_found' });
+    if (!rule && !returning && !['/auth/link', '/auth/start', '/auth/session', '/auth/logout'].includes(url.pathname)) return answer(404, { error: 'not_found' });
     if (url.protocol !== 'https:') return answer(400, { error: 'https_required' });
     const config = siteConfig(sites, env, url.host);
     if (!config) return answer(503, { error: 'sign_in_not_configured' });
     if (rule) return forward(config, request, url, rule);
+    try {
+      config.registry = registryFor(config, env);
+      const f=config.sources.firebase;
+      if (f) {
+        if (!config.registry || !env.FIREBASE_WEB_API_KEY || !/^[0-9]{5,20}$/.test(env.FIREBASE_PROJECT_NUMBER) || config.defaultSource !== 're8ch' ||
+            f.issuer !== 'https://securetoken.google.com/'+f.clientId ||
+            !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(f.clientId) || config.forward.some(x=>x.source==='firebase'))
+          return answer(503,{error:'firebase_not_configured'});
+        config.firebaseKey=env.FIREBASE_WEB_API_KEY; config.firebaseNumber=env.FIREBASE_PROJECT_NUMBER;
+      }
+      if (returning?.[1]==='firebase') return await firebaseCallback(config,request);
+      if (url.pathname === '/auth/link') return config.registry ? await linkAccounts(config, request) : answer(404, { error: 'not_found' });
+      if (url.pathname === '/auth/session' && request.method === 'GET') return await session(config, request);
+    } catch { return answer(503, { error: 'registry_unavailable' }); }
     const method = url.pathname === '/auth/logout' ? 'POST' : 'GET';
     if (request.method !== method) return answer(405, { error: 'method_not_allowed' });
     if (returning) return callback(config, request, url, returning[1]);
-    if (url.pathname === '/auth/start') return start(config, url);
-    if (url.pathname === '/auth/session') return session(config, request);
+    if (url.pathname === '/auth/start') return start(config, url, null, config.host==='bzops.net' && url.searchParams.get('pinned')==='1');
     if (request.headers.get('Origin') !== config.origin) return answer(403, { error: 'wrong_origin' });
-    return answer(204, null, { cookies: [cookie(sessionCookie, '', 0), cookie(accessCookie, '', 0)] });
+    return answer(204, null, { cookies: [cookie(sessionCookie, '', 0), cookie(accessCookie, '', 0), ...(config.registry ? [clearProof(), cookie(attemptCookie, '', 0)] : [])] });
   },
 });
 
 export default signIn(registry);
+
+// Broker-only helper. No HTTP handler exposes upstream bearer credentials.
+export async function delegatedAccess(sites,env,host,headers) {
+  const config=siteConfig(sites,env,host);
+  const request=new Request(config.origin,{headers});
+  const person=await vouched(config,sessionCookie,request);
+  const access=await vouched(config,accessCookie,request);
+  if (!person || person.source!=='re8ch' || access?.source!==person.source ||
+      access.subject!==person.subject) return null;
+  return {token:access.token,exp:access.exp};
+}

@@ -6,7 +6,7 @@ python3 compose.py
 python3 - <<'CHECK'
 from hashlib import sha256
 from pathlib import Path
-files = ('session.sql', 'identity.sql', 'billing.sql', 'self_service.sql')
+files = ('session.sql', 'identity.sql', 'billing.sql', 'self_service.sql', 'hosted/identity.sql', 'global_identity.sql')
 expected = ''.join(f'{sha256(Path(f).read_bytes()).hexdigest()}  {f}\n' for f in files)
 if Path('SHA256SUMS').read_text() != expected:
     raise SystemExit('SQL release checksums differ')
@@ -29,6 +29,16 @@ alter table auth.sessions enable row level security;
 
 SQL
 sql -v installer=installer -f session.sql
+createdb hosted_identity
+sql -d hosted_identity -f tests/hosted_fixture.sql
+if PGOPTIONS='-c role=installer' sql -d hosted_identity -f hosted/identity.sql 2>"$tmp/denied"; then
+    echo "accepted installer unable to read Auth under RLS" >&2
+    exit 1
+fi
+grep -q 'row-level security' "$tmp/denied"
+# Reuse the same database to verify that the rejected install rolled back.
+sql -d hosted_identity -f tests/hosted.sql
+sql -d hosted_identity -f tests/global_identity.sql
 export PGOPTIONS='-c role=installer'
 sql -f identity.sql
 sql -f billing.sql

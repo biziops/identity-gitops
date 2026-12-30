@@ -256,3 +256,38 @@ test('the registry is complete and every site has its route', async () => {
     }
   }
 });
+
+test('linking requires opt-in, both issuers and a sealed proof', async () => {
+  const host = 'pilrs.org';
+  const request = (path, options) => new Request('https://' + host + path, options);
+  assert.equal((await signIn(sites).fetch(request('/auth/link'), env)).status, 404);
+  const enabled = { ...env, LINK_HOST: host, LINK_RPC_URL: 'https://registry.example/rpc', LINK_RPC_TOKEN: 'private' };
+  assert.equal((await signIn(sites).fetch(request('/auth/link'), enabled)).status, 503);
+  const worker = signIn({
+    sources: { ...sites.sources, supabase: sites.sources.other },
+    sites: { [host]: { defaultSource: 're8ch', clients: { re8ch: 'a', supabase: 'b' } } },
+  });
+  const page = await worker.fetch(request('/auth/link'), enabled);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('Cache-Control'), 'no-store');
+  assert.doesNotMatch(await page.text(), /private|registry.example/);
+  const post = (origin, body) => worker.fetch(request('/auth/link', { method: 'POST', headers: { Origin: origin }, body }), enabled);
+  assert.equal((await post('https://other.example', 'action=start')).status, 403);
+  assert.equal((await post('https://' + host, 'action=confirm&first_subject=a&second_subject=b')).status, 403);
+});
+
+test('product registrations expose only BiziOps, preserving the separate 8i configuration',async t=>{
+  source(t);
+  for (const host of ['stsil.com','pilrs.org']) {
+    const app=signIn(registry);
+    const read=path=>app.fetch(new Request('https://'+host+path),env);
+    assert.deepEqual(await (await read('/auth/session')).json(),{sources:['biziops'],defaultSource:'biziops',user:null});
+    assert.equal((await read('/auth/start?source=firebase')).status,400);
+    for(const legacy of ['', '?source=re8ch']){
+      const start=await read('/auth/start'+legacy);
+      assert.equal(start.status,302);
+      assert.equal(new URL(start.headers.get('location')).searchParams.get('redirect_uri'),'https://'+host+'/auth/callback/biziops');
+    }
+  }
+  assert.equal(registry.sites['8i.fyi'].defaultSource,'re8ch');
+});

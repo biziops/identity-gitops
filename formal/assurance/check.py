@@ -10,6 +10,9 @@ HERE = Path(__file__).resolve().parent
 
 
 def generate():
+    routes = subprocess.check_output(["lean", "-DwarningAsError=true", "--run", "Provider.lean"], cwd=HERE)
+    if routes != (HERE.parents[1] / "functions/site-sign-in/provider.gen.mjs").read_bytes():
+        raise SystemExit("Provider.lean and Worker routes disagree")
     subprocess.run(["lean", "-DwarningAsError=true", "--run", "LiteLLM.lean"], cwd=HERE, check=True)
     subprocess.run(["lean", "-DwarningAsError=true", "--run", "Stalwart.lean"], cwd=HERE, check=True)
     subprocess.run(["lean", "-DwarningAsError=true", "Preferences.lean"], cwd=HERE, check=True)

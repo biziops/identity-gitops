@@ -1,0 +1,5 @@
+{
+  "ledger":"https://db-rw.re8ch.com/identity/rest/v1/rpc/",
+  "sources": {"re8ch":{"issuer":"https://db-rw.re8ch.com/auth/v1"}},
+  "sites": {"bzops.net":{"defaultSource":"re8ch","domains":{"auth.re8ch.com":"re8ch"},"clients":{"re8ch":null}}}
+}
