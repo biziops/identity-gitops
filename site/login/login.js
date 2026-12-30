@@ -1,0 +1,44 @@
+// Public routing only. Each product owns its PKCE state, callback and session.
+const params = new URLSearchParams(location.search);
+const routes = new Map([
+  ['pilrs-web', 'pilrs.org'],
+  ['stsil-web', 'stsil.com'],
+]);
+const host = routes.get(params.get('client'));
+const locale = params.get('lang') || 'en';
+const lang = /^[a-z]{2,3}(-[a-zA-Z]{2,8}){0,2}$/.test(locale) ? locale : 'en';
+const zh = lang.startsWith('zh');
+const t = (en,cn) => zh ? cn : en;
+const el = selector => document.querySelector(selector);
+const form = el('form');
+const error = el('[role=alert]');
+const domain = form.elements.domain;
+document.documentElement.lang = zh ? 'zh-CN' : 'en';
+if (!host || window.top !== window.self) {
+  el('#notice').textContent = t('Start sign-in from your product website.', '请从产品网站发起登录。');
+} else {
+  el('#heading').textContent = t('Choose an identity provider','选择身份提供方');
+  el('#notice').textContent = t('You are signing in to ', '正在登录 ') + host;
+  el('#preferred').textContent = t('Preferred','首选');
+  el('#other').textContent = t('Custom identity domain','自定义身份域名');
+  el('#hint').textContent = t('Use a domain registered with BiziOps.','请输入已在 BiziOps 登记的域名。');
+  domain.setAttribute('aria-label', t('Identity domain','身份域名'));
+  el('button').textContent = t('Continue','继续');
+  form.hidden = false;
+  form.addEventListener('input', () => { error.hidden = true; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const selected = form.elements.choice.value === 'auto' ? 'auth.re8ch.com' : domain.value.trim().toLowerCase();
+    const source = new Map([['auth.re8ch.com','re8ch'],['db-rw.re8ch.com','re8ch']]).get(selected);
+    if (!source) {
+      error.textContent = t('Domain not registered. Check the name or select RE8CH.', '域名尚未登记，请检查拼写或选择 RE8CH。');
+      error.hidden = false;
+      domain.focus();
+      return;
+    }
+    const start = new URL('/auth/start', 'https://' + host);
+    start.searchParams.set('source', source);
+    start.searchParams.set('return_to', host === 'pilrs.org' ? '/' + lang + '/account/' : '/console/');
+    location.assign(start);
+  });
+}
