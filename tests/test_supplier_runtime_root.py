@@ -7,15 +7,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 MIGRATION_NS = 'supabase-pg-re8ch'
-MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-collaboration-v1', 'billing-catalog-direct-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-installed-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-openapi-grant-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-health-v1', 'billing-eighti-inbox-v1', 'billing-eighti-install-v2', 'billing-eighti-mailcheck-v1', 'billing-eighti-maildiag-v1', 'billing-eighti-meta-v1', 'billing-eighti-peer-v1', 'billing-eighti-read-v1', 'billing-eighti-renew-v1', 'billing-eighti-resolver-v1', 'billing-eighti-resolver-v2', 'billing-eighti-services-v1', 'billing-eighti-subscription-v1']
+MIGRATION_NAMES = ['billing-catalog-approval-v1', 'billing-catalog-collaboration-v1', 'billing-catalog-direct-v1', 'billing-catalog-eighti-meta-v1', 'billing-catalog-installed-v1', 'billing-catalog-invocation-v1', 'billing-catalog-native-mcp-v1', 'billing-catalog-openapi-grant-v1', 'billing-catalog-provider-v1', 'billing-catalog-publication-v1', 'billing-eighti-confirm-v1', 'billing-eighti-health-v1', 'billing-eighti-inbox-v1', 'billing-eighti-install-v2', 'billing-eighti-mailcheck-v1', 'billing-eighti-maildiag-v1', 'billing-eighti-mesh-v1', 'billing-eighti-meta-v1', 'billing-eighti-peer-v1', 'billing-eighti-read-v1', 'billing-eighti-renew-v1', 'billing-eighti-resolver-v1', 'billing-eighti-resolver-v2', 'billing-eighti-services-v1', 'billing-eighti-subscription-v1']
 
 
 def test_active_root_contains_only_owned_products():
     items = [d for d in yaml.safe_load_all(subprocess.check_output(
         ['kubectl', 'kustomize', str(ROOT / 'clusters/re8ch')], text=True)) if d]
     migration = [d for d in items if d['metadata'].get('namespace') == MIGRATION_NS]
-    assert sorted((d['apiVersion'], d['kind'], d['metadata']['name']) for d in migration) == [
-        (api, kind, name) for api, kind in [('batch/v1', 'Job'), ('v1', 'ConfigMap')] for name in MIGRATION_NAMES]
+    assert sorted((d['apiVersion'], d['kind'], d['metadata']['name']) for d in migration) == sorted(
+        (api, kind, name) for name in MIGRATION_NAMES
+        for api, kind in [('batch/v1', 'CronJob' if name == 'billing-eighti-mesh-v1' else 'Job'), ('v1', 'ConfigMap')])
     assert {d['metadata'].get('namespace') for d in items if d not in migration} == {
         'auth', 'supabase-identity', 'supabase-billing', 'payments', 'observability-ai'}
     assert not any(d['metadata']['name'] in {'re8ch-catalog', 're8ch-catalog-public'} for d in items)
@@ -29,7 +30,7 @@ def test_only_reviewed_billing_migration_can_target_customer_database():
     migration, = [c for c in contracts if c['spec']['target']['namespace'] == MIGRATION_NS]
     auth = migration['spec']['authorization']
     assert auth['objectNames'] == MIGRATION_NAMES
-    assert sorted(auth['resources']) == ['batch/Job', 'core/ConfigMap']
+    assert sorted(auth['resources']) == ['batch/CronJob', 'batch/Job', 'core/ConfigMap']
     assert auth['allowClusterScoped'] is False
     assert migration['spec']['lifecycle']['prune'] is False
     contracts.remove(migration)
@@ -233,3 +234,13 @@ def test_eighti_maildiag_is_read_only_and_separately_authorized():
     _, expected = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
     expected['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
     assert job['spec'] == expected['spec']
+
+
+def test_peer_mesh_pod_is_existing_supplier_pod():
+    cm, cron = yaml.safe_load_all((ROOT / 'clusters/re8ch/eighti-mesh.yaml').read_text())
+    _, job = yaml.safe_load_all((ROOT / 'clusters/re8ch/catalog-migration.yaml').read_text())
+    assert cm['immutable'] is True
+    assert cm['data'] == {'migration.sql': (ROOT / 'operations/migrations/eighti-mesh-v1/install.sql').read_text()}
+    job['spec']['template']['spec']['volumes'][0]['configMap']['name'] = cm['metadata']['name']
+    assert cron['spec']['jobTemplate']['spec'] == job['spec']
+    assert cron['spec']['concurrencyPolicy'] == 'Forbid'

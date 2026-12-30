@@ -165,8 +165,8 @@ def compile_outputs():
         files[ROOT/'contracts'/f'{name}.yaml']=yaml.safe_dump(contract,sort_keys=False)
         state=state_configmap_name(name);rules=defaultdict(set)
         for d in objects:
-            # The temporary verifier has independent, revocable publication access.
-            if namespace == "supabase-pg-re8ch" and d["metadata"]["name"] in {"billing-eighti-mailcheck-v1", "billing-eighti-maildiag-v1"}:
+            # The verifiers and recurring peer lease have independent, revocable publication access.
+            if namespace == "supabase-pg-re8ch" and d["metadata"]["name"] in {"billing-eighti-mailcheck-v1", "billing-eighti-maildiag-v1", "billing-eighti-mesh-v1"}:
                 continue
             rules[(group(d),PLURALS.get(d['kind']) or CUSTOM_TYPES[group(d)+'/'+d['kind']])].add(d['metadata']['name'])
         rules[('core','configmaps')].add(state)

@@ -55,3 +55,4 @@ SQL
 # The peer grant migration must preserve the existing trial and reject stale identities.
 source operations/migrations/eighti-peer-v1/test.sh
 source operations/migrations/eighti-renew-v1/test.sh
+source operations/migrations/eighti-mesh-v1/test.sh

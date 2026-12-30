@@ -23,6 +23,7 @@ spec:
   authorization:
     fieldManager: re8ch-release/main-data-storage-supabase-pg-re8ch
     resources:
+    - batch/CronJob
     - batch/Job
     - core/ConfigMap
     objectNames:
@@ -42,6 +43,7 @@ spec:
     - billing-eighti-install-v2
     - billing-eighti-mailcheck-v1
     - billing-eighti-maildiag-v1
+    - billing-eighti-mesh-v1
     - billing-eighti-meta-v1
     - billing-eighti-peer-v1
     - billing-eighti-read-v1
@@ -54,7 +56,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:d4cf1626f8c0cfb14c36cc1a4d8bef21aae3e9f2d8396a1dd723f53f559d6815
+    digest: sha256:1072d8632aba253052bd7459e47fccf92deb3d2a424a6eface54f84c2df40c1c
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

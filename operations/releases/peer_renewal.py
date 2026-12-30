@@ -1,4 +1,4 @@
-"""Publish the reviewed SQL and Job without replaying or accepting the entire domain."""
+"""Publish the reviewed SQL and CronJob without replaying or accepting the entire domain."""
 import argparse
 import json
 from pathlib import Path
@@ -9,10 +9,10 @@ from unified_bundle import canonical, digest, object_identity
 
 RELEASE = "identity-access-domain-supabase-pg-re8ch"
 PINS = {
-    "core/ConfigMap/supabase-pg-re8ch/billing-eighti-renew-v1":
-        "sha256:6163bda8dd5858b0465e2c0bc86c9d066405cba46ef14589f7c0144d4a3848d5",
-    "batch/Job/supabase-pg-re8ch/billing-eighti-renew-v1":
-        "sha256:d4dae01345f1919983459dfd9efaff67a0e1b8c8216c9186d291e8aa5dacd9a6",
+    "core/ConfigMap/supabase-pg-re8ch/billing-eighti-mesh-v1":
+        "sha256:e452ebe215044f03d0b90dc1233568d975105c457395269cff684c236abcabdf",
+    "batch/CronJob/supabase-pg-re8ch/billing-eighti-mesh-v1":
+        "sha256:40afecc37521bb6e1731017091d60db00c1c734c8921cb608df310f87c799df3",
 }
 
 

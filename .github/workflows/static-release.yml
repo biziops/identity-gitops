@@ -78,7 +78,7 @@ jobs:
         run: |
           [[ '${{ inputs.contract == 'contracts/identity-access-domain-supabase-pg-re8ch.yaml' && inputs.mode == 'publish' }}' == true ]]
           [[ '${{ inputs.force_takeover || inputs.siren_preflight_only || inputs.payment_registry_only || inputs.workload_input_gateway_only || inputs.version_tag != '' }}' == false ]]
-          [[ '${{ inputs.execute != inputs.dry_run && inputs.reuse_digest != '' && inputs.reuse_source_commit != '' }}' == true ]]
+          [[ '${{ inputs.execute != inputs.dry_run && (inputs.dry_run || (inputs.reuse_digest != '' && inputs.reuse_source_commit != '')) }}' == true ]]
       - name: Restrict database publication to reviewed Siren preflight
         if: inputs.siren_preflight_only || inputs.contract == 'contracts/siren-preflight/identity-access-domain-supabase-pg-re8ch.yaml'
         env:
