@@ -32,6 +32,10 @@ on:
         description: Execute through the bounded SSA executor
         type: boolean
         default: false
+      peer_renewal_only:
+        description: Apply only the reviewed peer renewal pair, leaving domain state unchanged
+        type: boolean
+        default: false
       siren_preflight_only:
         description: Add the reviewed read-only Siren preflight pair only
         type: boolean
@@ -69,6 +73,12 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+      - name: Restrict peer renewal to the signed supplier migration pair
+        if: inputs.peer_renewal_only
+        run: |
+          [[ '${{ inputs.contract == 'contracts/identity-access-domain-supabase-pg-re8ch.yaml' && inputs.mode == 'publish' }}' == true ]]
+          [[ '${{ inputs.force_takeover || inputs.siren_preflight_only || inputs.payment_registry_only || inputs.workload_input_gateway_only || inputs.version_tag != '' }}' == false ]]
+          [[ '${{ inputs.execute != inputs.dry_run && inputs.reuse_digest != '' && inputs.reuse_source_commit != '' }}' == true ]]
       - name: Restrict database publication to reviewed Siren preflight
         if: inputs.siren_preflight_only || inputs.contract == 'contracts/siren-preflight/identity-access-domain-supabase-pg-re8ch.yaml'
         env:
@@ -295,6 +305,7 @@ jobs:
           PY
           )
           kubectl kustomize "${fields[0]}" > "$RUNNER_TEMP/rendered.yaml"
+          export PEER_RENEWAL_ONLY='${{ inputs.peer_renewal_only }}'
           python operations/releases/bounded_dry_run.py --contract "$CONTRACT" \
             --rendered "$RUNNER_TEMP/rendered.yaml" | tee runtime-dry-run.txt
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -398,7 +409,9 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
           flux pull artifact "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
           scope=()
-          if [[ '${{ inputs.payment_registry_only }}' == true ]]; then
+          if [[ '${{ inputs.peer_renewal_only }}' == true ]]; then
+            : # The scoped publisher performs no historical retirements.
+          elif [[ '${{ inputs.payment_registry_only }}' == true ]]; then
             scope+=(--payment-registry-only)
           elif [[ '${{ inputs.workload_input_gateway_only }}' == true ]]; then
             scope+=(--workload-input-gateway-only)
@@ -423,6 +436,11 @@ jobs:
             )
           fi
           python operations/releases/operation_materialize.py "${request_args[@]}"
+          if [[ '${{ inputs.peer_renewal_only }}' == true ]]; then
+            python operations/releases/peer_renewal.py --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
+              --bundle "$RUNNER_TEMP/pulled/release.bundle" --root "$root" > static-release-result.json
+            exit 0
+          fi
           executor_status=0
           python operations/releases/ssa_executor.py --apply-only "${scope[@]}" --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
             --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json" || executor_status=$?
