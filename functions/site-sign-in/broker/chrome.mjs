@@ -22,7 +22,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 function local(url,opts={}) {
  return new Promise((resolve,reject)=>{
  const u=new URL(url);
- const r=request({hostname:'127.0.0.1',port:server.address().port,path:u.pathname+u.search,method:opts.method||'GET',rejectUnauthorized:false,headers:{...opts.headers,host:'bzops.net'}},res=>{
+ const r=request({hostname:'127.0.0.1',port:server.address().port,path:u.pathname+u.search,method:opts.method||'GET',ca:readFileSync(process.env.TEST_CERT),servername:'localhost',headers:{...opts.headers,host:'bzops.net'}},res=>{
  const chunks=[];res.on('data',b=>chunks.push(b));res.on('end',()=>{
  const h=new Headers();for(let i=0;i<res.rawHeaders.length;i+=2)h.append(res.rawHeaders[i],res.rawHeaders[i+1]);
  resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers:h}));

@@ -11,8 +11,9 @@ the two product sites. The only downstream issuer is https://bzops.net.
    usage and execute on identity_registry.primary_subject to the issuer role.
    Configure the registry RPC to use that same database. Grant only required
    CRUD on oidc_objects. Protect database storage, backups and signing keys.
-2. Register https://bzops.net/auth/callback/re8ch with the upstream. Set
-   UPSTREAM_CLIENT_ID, DATABASE_URL (TLS), AUTH_COOKIE_KEY and optionally
+2. The default upstreamClientId is registered for https://bzops.net/auth/callback/re8ch
+   on RE8CH (public PKCE). Override it for other hosting environments. Set
+   DATABASE_URL (TLS), AUTH_COOKIE_KEY and optionally
    AUTH_CLIENT_SECRETS in runtimeSecret. Use a distinct cookie key per host.
    Mount signing.json (private JWKS with kid) and cookies.json (an array of
    strong independent cookie keys) via signingSecret. Use the bzops.net TLS
