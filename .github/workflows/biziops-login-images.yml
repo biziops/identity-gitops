@@ -1,0 +1,67 @@
+name: BiziOps login images
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/bzops-direct-issuer]
+    paths: [.github/workflows/biziops-login-images.yml, functions/site-sign-in/**]
+permissions:
+  contents: read
+concurrency:
+  group: bzops-images-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  image:
+    if: github.repository == 'biziops/identity-gitops' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/bzops-direct-issuer')
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [issuer, product]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/biziops/bzops-${{ matrix.component }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: node --test functions/site-sign-in/*.test.mjs
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        name: Publish once for exact source revision
+        run: |
+          set -euo pipefail
+          ref="$IMAGE:source-$GITHUB_SHA"
+          if ! docker buildx imagetools inspect "$ref" > /dev/null 2>"$RUNNER_TEMP/inspect"; then
+            grep -Ei 'not found|manifest unknown' "$RUNNER_TEMP/inspect" >/dev/null
+            docker buildx build --platform linux/amd64 --sbom=true --provenance=mode=max --push \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -f functions/site-sign-in/Dockerfile.${{ matrix.component }} --tag "$ref" \
+              --metadata-file "$RUNNER_TEMP/build.json" functions/site-sign-in
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/build.json")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          else
+            echo "Existing tag requires its original trusted build receipt. Refusing to attest unverified bytes."
+            exit 1
+          fi
+          echo "$IMAGE@$digest" > bzops-${{ matrix.component }}.image
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-name: ghcr.io/biziops/bzops-${{ matrix.component }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: bzops-${{ matrix.component }}-${{ github.sha }}
+          path: bzops-${{ matrix.component }}.image
+          if-no-files-found: error
