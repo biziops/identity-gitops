@@ -45,6 +45,7 @@ spec:
     - billing-eighti-meta-v1
     - billing-eighti-peer-v1
     - billing-eighti-read-v1
+    - billing-eighti-renew-v1
     - billing-eighti-resolver-v1
     - billing-eighti-resolver-v2
     - billing-eighti-services-v1
@@ -53,7 +54,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:97354b35cb4db5437320762eaba3cb63ef84ba3492ec9e515537a37633d8e1f3
+    digest: sha256:d4cf1626f8c0cfb14c36cc1a4d8bef21aae3e9f2d8396a1dd723f53f559d6815
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
