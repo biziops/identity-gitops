@@ -19,7 +19,7 @@ def render():
 if __name__ == '__main__':
     cluster = ROOT / 'clusters/re8ch'
     cm, job = yaml.safe_load_all((cluster / 'catalog-migration.yaml').read_text())
-    name = 'billing-eighti-hive-v1'
+    name = 'billing-eighti-hive-v2'
     for obj in (cm, job):
         obj['metadata']['name'] = name
     job['spec']['template']['spec']['volumes'][0]['configMap']['name'] = name
