@@ -121,13 +121,15 @@ try{
   const home=base+back;
   if(host==='pilrs.org' && process.env.BZ_SHELL && process.env.PILLARS_DIST){
    await page.goto(base+'/en/');
-   await page.locator('re8ch-navigator a[data-auth-state=signed-out][href*="/auth/start"]:visible').first().click();
+   await page.locator('re8ch-navigator a[data-auth-state=signed-out][href*="/account/"]:visible').first().click();
    await page.waitForURL(home);
   }else await page.goto(home);
   if(host==='pilrs.org'&&process.env.PILLARS_DIST){
    const radio=page.locator('input[name=idp][value=biziops]');
    await radio.waitFor();
    assert.ok(await radio.isChecked());
+   assert.equal(await page.locator('input[name=idp]').count(),1);
+   assert.doesNotMatch(await page.locator('[data-auth-choices]').innerText(),/re8ch/i);
    assert.equal(new URL(await page.locator('[data-auth-login]').evaluate(a=>a.href)).searchParams.get('source'),'biziops');
    if(process.env.BZ_SCREEN)await page.screenshot({path:process.env.BZ_SCREEN+'/pilrs.png',fullPage:true});
    await page.locator('[data-auth-login]').click();
@@ -159,7 +161,7 @@ try{
   }
   await page.locator('button').click();
   await page.waitForURL(home+'*');
-  assert.equal(await page.locator('input[name=idp]').count(),0);
+  await page.locator('input[name=idp]:visible').waitFor({state:'hidden'});
   const session=()=>page.evaluate(async()=> (await fetch('/auth/session')).json());
   const s=await session();
   assert.equal(s.user?.source,'biziops');
