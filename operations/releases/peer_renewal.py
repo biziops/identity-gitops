@@ -1,4 +1,4 @@
-"""Publish the reviewed SQL and CronJob without replaying or accepting the entire domain."""
+"""Publish the reviewed supplier pair without replaying or accepting the entire domain."""
 import argparse
 import json
 from pathlib import Path
@@ -16,7 +16,14 @@ PINS = {
 }
 
 
-def select(contract, objects):
+HIVE_PINS = {
+    "core/ConfigMap/supabase-pg-re8ch/billing-eighti-hive-v1": "sha256:efdedd0ac07ef1b02641627b974c5b7eaf564e643225d2894909d35c77a462ef",
+    "batch/Job/supabase-pg-re8ch/billing-eighti-hive-v1": "sha256:7c8464dfde8b1972ff68d0cbba7ed89c1bba31e935d57a980fe39448fdaab85d"
+}
+
+
+def select(contract, objects, hive=False):
+    pins = HIVE_PINS if hive else PINS
     spec = contract["spec"]
     if (contract["metadata"]["name"] != RELEASE
             or spec["target"] != {"cluster": "re8ch", "namespace": "supabase-pg-re8ch"}
@@ -25,12 +32,12 @@ def select(contract, objects):
         raise ValueError("unexpected supplier contract")
     index = {object_identity(o): o for o in objects}
     if len(index) != len(objects) or any(
-            key not in index or digest(canonical(index[key])) != value for key, value in PINS.items()):
-        raise ValueError("expected exact renewal pair")
-    return [index[key] for key in PINS]
+            key not in index or digest(canonical(index[key])) != value for key, value in pins.items()):
+        raise ValueError("expected exact supplier pair")
+    return [index[key] for key in pins]
 
 
-def publish(contract, operation, bundle, root):
+def publish(contract, operation, bundle, root, hive=False):
     from ssa_executor import Executor, Store
     executor = Executor()
     executor.apply_only = True
@@ -42,18 +49,19 @@ def publish(contract, operation, bundle, root):
                 or manifest["inventoryDigest"] != contract["spec"]["inventory"]["digest"]):
             raise ValueError("expected signed supplier inventory")
         executor.verify_signature(operation)
-        selected = executor.with_audit(select(contract, objects), operation)
+        selected = executor.with_audit(select(contract, objects, hive), operation)
         manager = contract["spec"]["authorization"]["fieldManager"]
         for dry in (True, False):
             executor.apply(selected, manager, dry_run=dry)
         return {"releaseId": RELEASE, "digest": operation["bundle"]["digest"],
-                "appliedInventory": list(PINS), "domainAccepted": False}
+                "appliedInventory": list(HIVE_PINS if hive else PINS), "domainAccepted": False}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for arg in ("contract", "operation", "bundle", "root"):
         parser.add_argument("--" + arg, type=Path, required=True)
+    parser.add_argument("--hive", action="store_true")
     args = parser.parse_args()
     print(json.dumps(publish(yaml.safe_load(args.contract.read_text()),
-                             json.loads(args.operation.read_text()), args.bundle, args.root)))
+                             json.loads(args.operation.read_text()), args.bundle, args.root, args.hive)))

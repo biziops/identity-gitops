@@ -11,23 +11,24 @@ sys.path.insert(0, str(ROOT / "operations/releases"))
 import peer_renewal as peer
 
 
-def test_renewal_only():
+@pytest.mark.parametrize("hive", [True, False])
+def test_renewal_only(hive):
     contract = yaml.safe_load((ROOT / "contracts" / (peer.RELEASE + ".yaml")).read_text())
     objects = list(yaml.safe_load_all(subprocess.check_output(["kubectl", "kustomize", "releases/" + peer.RELEASE])))
-    pair = peer.select(contract, objects)
-    assert [peer.object_identity(o) for o in pair] == list(peer.PINS)
+    pair = peer.select(contract, objects, hive)
+    assert [peer.object_identity(o) for o in pair] == list(peer.HIVE_PINS if hive else peer.PINS)
     assert len(objects) > len(pair) == 2
     for changed in (pair[:1], pair + pair, []):
         with pytest.raises(ValueError):
-            peer.select(contract, changed)
+            peer.select(contract, changed, hive)
     for obj in copy.deepcopy(pair):
         altered = [obj if x["kind"] == obj["kind"] else x for x in pair]
         obj["metadata"]["labels"] = {"mutated": "true"}
         with pytest.raises(ValueError):
-            peer.select(contract, altered)
+            peer.select(contract, altered, hive)
     contract["spec"]["target"]["cluster"] = "other"
     with pytest.raises(ValueError):
-        peer.select(contract, pair)
+        peer.select(contract, pair, hive)
 
 
 def test_scoped_publisher_checks_signature_and_preserves_domain(tmp_path, monkeypatch):

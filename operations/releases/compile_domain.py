@@ -67,6 +67,7 @@ PUBLISHABLE_ONE_SHOT_JOBS = {
     "batch/Job/supabase-pg-re8ch/billing-catalog-publication-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-confirm-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-health-v1",
+    "batch/Job/supabase-pg-re8ch/billing-eighti-hive-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-inbox-v1",
     "batch/Job/supabase-pg-re8ch/billing-eighti-install-v2",
     "batch/Job/supabase-pg-re8ch/billing-eighti-mailcheck-v1",
@@ -166,7 +167,7 @@ def compile_outputs():
         state=state_configmap_name(name);rules=defaultdict(set)
         for d in objects:
             # The verifiers and recurring peer lease have independent, revocable publication access.
-            if namespace == "supabase-pg-re8ch" and d["metadata"]["name"] in {"billing-eighti-mailcheck-v1", "billing-eighti-maildiag-v1", "billing-eighti-mesh-v1"}:
+            if namespace == "supabase-pg-re8ch" and d["metadata"]["name"] in {"billing-eighti-hive-v1", "billing-eighti-mailcheck-v1", "billing-eighti-maildiag-v1", "billing-eighti-mesh-v1"}:
                 continue
             rules[(group(d),PLURALS.get(d['kind']) or CUSTOM_TYPES[group(d)+'/'+d['kind']])].add(d['metadata']['name'])
         rules[('core','configmaps')].add(state)
