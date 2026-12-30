@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: billing-eighti-hive-v1
+  name: billing-eighti-hive-v2
   namespace: supabase-pg-re8ch
 data:
   migration.sql: "\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n\\connect re8ch_billing\n\
@@ -10,18 +10,25 @@ data:
     \ OR current_database()<>'re8ch_billing' OR pg_is_in_recovery()\n    OR pg_has_role('eighti_owner','SET')\n\
     \    OR NOT pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')\n    OR\
     \ (SELECT nspowner FROM pg_namespace WHERE nspname='eighti') IS DISTINCT FROM\
-    \ 'eighti_owner'::regrole\n    OR to_regclass('eighti.inbox_messages') IS NULL\n\
-    \ THEN RAISE EXCEPTION 'unexpected supplier or inbox'; END IF;\nEND $$;\nGRANT\
-    \ eighti_owner TO CURRENT_USER WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED\
-    \ BY CURRENT_USER;\nSET LOCAL ROLE eighti_owner;\n-- NULL means the producer predates\
-    \ attribution. Never backfill from request keys.\nALTER TABLE eighti.inbox_messages\n\
-    \  ADD COLUMN IF NOT EXISTS hive_protocol text CHECK (hive_protocol IN ('Plugin','Mailbox','A2A')),\n\
+    \ 'eighti_owner'::regrole\n    OR NOT EXISTS (SELECT FROM pg_catalog.pg_class\
+    \ c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n        WHERE n.nspname='eighti'\
+    \ AND c.relname='inbox_messages' AND c.relowner='eighti_owner'::regrole)\n THEN\
+    \ RAISE EXCEPTION 'unexpected supplier or inbox'; END IF;\nEND $$;\nGRANT eighti_owner\
+    \ TO CURRENT_USER WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY CURRENT_USER;\n\
+    SET LOCAL ROLE eighti_owner;\n-- NULL means the producer predates attribution.\
+    \ Never backfill from request keys.\nALTER TABLE eighti.inbox_messages\n  ADD\
+    \ COLUMN IF NOT EXISTS hive_protocol text CHECK (hive_protocol IN ('Plugin','Mailbox','A2A')),\n\
     \  ADD COLUMN IF NOT EXISTS hive_source text;\nALTER TABLE IF EXISTS eighti.node_tasks\n\
     \  ADD COLUMN IF NOT EXISTS hive_protocol text CHECK (hive_protocol = 'Plugin');\n\
-    \nSELECT hive_source, hive_protocol FROM eighti.inbox_messages LIMIT 0;\nRESET\
-    \ ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\nDO $$\n\
-    BEGIN\n IF pg_has_role('eighti_owner','SET') THEN RAISE EXCEPTION 'residual owner\
-    \ access'; END IF;\nEND $$;\nCOMMIT;\n"
+    \nSELECT hive_source, hive_protocol FROM eighti.inbox_messages LIMIT 0;\nDO $$\n\
+    BEGIN\n IF NOT has_column_privilege('eighti_runtime','eighti.inbox_messages','hive_source','INSERT')\n\
+    \    OR NOT has_column_privilege('eighti_runtime','eighti.inbox_messages','hive_protocol','INSERT')\n\
+    \ THEN RAISE EXCEPTION 'missing inbox runtime grant'; END IF;\n IF to_regclass('eighti.node_tasks')\
+    \ IS NOT NULL THEN\n    IF NOT has_column_privilege('eighti_runtime','eighti.node_tasks','hive_protocol','INSERT')\n\
+    \    THEN RAISE EXCEPTION 'missing task runtime grant'; END IF;\n END IF;\nEND\
+    \ $$;\nRESET ROLE;\nREVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;\n\
+    DO $$\nBEGIN\n IF pg_has_role('eighti_owner','SET') THEN RAISE EXCEPTION 'residual\
+    \ owner access'; END IF;\nEND $$;\nCOMMIT;\n"
 immutable: true
 ---
 apiVersion: batch/v1
@@ -30,7 +37,7 @@ metadata:
   labels:
     app.kubernetes.io/component: schema-migration
     app.kubernetes.io/part-of: supabase-billing
-  name: billing-eighti-hive-v1
+  name: billing-eighti-hive-v2
   namespace: supabase-pg-re8ch
 spec:
   backoffLimit: 0
@@ -96,6 +103,6 @@ spec:
         value: pg-re8ch
       volumes:
       - configMap:
-          name: billing-eighti-hive-v1
+          name: billing-eighti-hive-v2
         name: sql
   activeDeadlineSeconds: 180

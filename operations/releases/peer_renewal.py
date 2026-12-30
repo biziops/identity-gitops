@@ -17,8 +17,8 @@ PINS = {
 
 
 HIVE_PINS = {
-    "core/ConfigMap/supabase-pg-re8ch/billing-eighti-hive-v1": "sha256:efdedd0ac07ef1b02641627b974c5b7eaf564e643225d2894909d35c77a462ef",
-    "batch/Job/supabase-pg-re8ch/billing-eighti-hive-v1": "sha256:7c8464dfde8b1972ff68d0cbba7ed89c1bba31e935d57a980fe39448fdaab85d"
+    "core/ConfigMap/supabase-pg-re8ch/billing-eighti-hive-v2": "sha256:0c88911f564757e4e9f0419959ed4fb9425e5aa9d534529854f6b51463d189fb",
+    "batch/Job/supabase-pg-re8ch/billing-eighti-hive-v2": "sha256:4aa51bf0251cf86c8b18681380144b271412200c250248a270e353e436d9c503"
 }
 
 
