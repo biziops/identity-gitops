@@ -78,6 +78,19 @@ const front=createServer(tls,async(req,res)=>{
    assert.equal(pending.get('redirect_uri'),'https://bzops.net/auth/callback/re8ch');
    res.writeHead(302,{location:pending.get('redirect_uri')+'?code=fixture&state='+pending.get('state')}).end();return;
   }
+  if(u.host==='pillars-live.apps.re8ch.com'){res.writeHead(204,{'access-control-allow-origin':'https://pilrs.org'}).end();return}
+  if(u.host==='stsil.com' && path==='/api/space/usage'){
+    res.writeHead(403,{'content-type':'application/json'}).end('{"error":{"code":"no_organization"}}');return;
+  }
+  if(u.host==='brand-assets.re8ch.com'){
+   const file=path.split('/').pop();
+   const js=file.endsWith('.js');
+   const headers={'access-control-allow-origin':'*','content-type':js?'application/javascript':'text/css'};
+   if(process.env.BZ_SHELL && /^re8ch-[a-z-]+\.(css|js)$/.test(file)){
+     res.writeHead(200,headers).end(readFileSync(process.env.BZ_SHELL+'/'+file));return;
+   }
+   res.writeHead(200,headers).end();return;
+  }
   if(!['pilrs.org','stsil.com'].includes(u.host)){res.writeHead(204).end();return}
   if(path.startsWith('/auth/')||path==='/api/space/probe'){
    const r=await (products.get(u.host)??worker).fetch(new Request(u.href,{headers:req.headers,method:req.method}),env);
@@ -98,6 +111,7 @@ const browser=await chromium.launch({channel:'chrome',args:['--no-proxy-server',
 try{
  const page=await browser.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'&&!m.text().startsWith('Failed to load resource'))errors.push(m.text().slice(0,200))});
  page.on('response',r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()).pathname.slice(0,28))});
  page.setDefaultTimeout(9000);
  for(const [host,back] of [['pilrs.org','/en/account/'],['stsil.com','/console/']]){
@@ -105,12 +119,45 @@ try{
   await page.setViewportSize(host==='pilrs.org'?{width:1360,height:860}:{width:390,height:844});
   const base='https://'+host;
   const home=base+back;
-  await page.goto(home);
-  if(host==='pilrs.org'&&process.env.PILLARS_DIST)await page.locator('[data-auth-login]').click();
+  if(host==='pilrs.org' && process.env.BZ_SHELL && process.env.PILLARS_DIST){
+   await page.goto(base+'/en/');
+   await page.locator('re8ch-navigator a[data-auth-state=signed-out][href*="/auth/start"]:visible').first().click();
+   await page.waitForURL(home);
+  }else await page.goto(home);
+  if(host==='pilrs.org'&&process.env.PILLARS_DIST){
+   const radio=page.locator('input[name=idp][value=biziops]');
+   await radio.waitFor();
+   assert.ok(await radio.isChecked());
+   assert.equal(new URL(await page.locator('[data-auth-login]').evaluate(a=>a.href)).searchParams.get('source'),'biziops');
+   if(process.env.BZ_SCREEN)await page.screenshot({path:process.env.BZ_SCREEN+'/pilrs.png',fullPage:true});
+   await page.locator('[data-auth-login]').click();
+  }
   else if(process.env.STRATA_DIST) {
-   console.log((await page.locator('button').allTextContents()).filter(t=>/sign in|登录/i.test(t)).slice(0,4));
+   await page.goto(home+'#/organization');
    await page.getByRole('button',{name:/sign in|登录/i}).first().click();
   } else await page.goto(base+'/auth/start?return_to='+back);
+  await page.waitForURL('https://bzops.net/interaction/*');
+  const preferred=page.locator('input[value=auto]');
+  const custom=page.locator('input[value=custom]');
+  const domain=page.locator('input[name=domain]');
+  assert.ok(await preferred.isChecked());
+  assert.ok(!await domain.isVisible());
+  if(process.env.BZ_SCREEN)await page.screenshot({path:process.env.BZ_SCREEN+'/'+host+'.png'});
+  await custom.check();
+  await domain.fill('untrusted.test');
+  await domain.clear();
+  await preferred.check();
+  assert.ok(!await domain.isVisible());
+  if(host==='stsil.com'){
+   await custom.check();
+   if(process.env.BZ_SCREEN)await page.screenshot({path:process.env.BZ_SCREEN+'/custom.png'});
+   await domain.fill('untrusted.test');
+   await page.locator('button').click();
+   await page.locator('[role=alert]').waitFor();
+   assert.equal(new URL(page.url()).hostname,'bzops.net');
+   await domain.fill('AUTH.RE8CH.COM');
+  }
+  await page.locator('button').click();
   await page.waitForURL(home+'*');
   assert.equal(await page.locator('input[name=idp]').count(),0);
   const session=()=>page.evaluate(async()=> (await fetch('/auth/session')).json());

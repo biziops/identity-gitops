@@ -1,3 +1,4 @@
+import {chooseUpstream} from './choice.mjs';
 // BiziOps terminates the downstream OIDC flow. Upstream credentials never
 // become product credentials. Keep the provider and login Worker same-origin.
 import Provider from 'oidc-provider';
@@ -83,11 +84,10 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       if(prompt.name==='login'){
         const back='/interaction/'+info.uid+'/finish';
         if(!match[2]){
-          const domain=params.bz_domain;
-          const source=domain ? sites.sites[host].domains?.[domain] : 're8ch';
-          if(!source || typeof source!=='string') throw Error('unknown domain');
-          const q=new URLSearchParams({source,return_to:back});
-          if(domain)q.set('pinned','1');
+          const choice=chooseUpstream(res,url,sites.sites[host],params.bz_domain);
+          if(!choice)return;
+          const q=new URLSearchParams({source:choice.source,return_to:back});
+          if(choice.pinned)q.set('pinned','1');
           res.writeHead(303,{location:'/auth/start?'+q,'Cache-Control':'no-store'}).end();return;
         }
         const r=await call(origin+'/auth/session');
