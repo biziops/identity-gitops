@@ -2,6 +2,7 @@
 """Run server-side dry-run with force conflicts limited to contract identities."""
 
 import argparse
+import os
 import subprocess
 from pathlib import Path
 
@@ -24,7 +25,11 @@ def main() -> None:
     manager = authorization["fieldManager"]
     allowed_force = set(authorization.get("forceConflictObjects", []))
 
-    for item in (doc for doc in yaml.safe_load_all(args.rendered.read_text()) if doc):
+    objects = [doc for doc in yaml.safe_load_all(args.rendered.read_text()) if doc]
+    if os.environ.get("PEER_RENEWAL_ONLY") == "true":
+        from peer_renewal import select
+        objects = select(contract, objects)
+    for item in objects:
         identity = object_identity(item)
         command = [
             "kubectl", "apply", "--server-side", "--dry-run=server",
