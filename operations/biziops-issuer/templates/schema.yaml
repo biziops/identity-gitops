@@ -1,0 +1,71 @@
+{{- if .Values.migrate }}
+{{- if .Values.enabled }}{{ fail "run migrations independently of the issuer release" }}{{ end }}
+{{- if not (regexMatch "^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$" .Values.image) }}{{ fail "pin issuer by digest" }}{{ end }}
+{{- $sql := required "supply --set-file schemaSql=functions/site-sign-in/broker/store.sql" .Values.schemaSql }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-schema
+immutable: true
+data:
+  store.sql: |
+{{ $sql | indent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-schema
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 120
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+      {{- end }}
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: schema
+        image: {{ .Values.image | quote }}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+        command: ["node", "--input-type=module", "-e"]
+        args:
+        - |
+          import {Client} from 'pg';
+          import {readFileSync} from 'node:fs';
+          const db = new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:10000});
+          try {
+            await db.connect();
+            await db.query('BEGIN');
+            await db.query('SET LOCAL search_path=public');
+            await db.query(readFileSync('/schema/store.sql','utf8'));
+            await db.query('SELECT kind,id,payload,expires_at FROM public.oidc_objects LIMIT 0');
+            await db.query('COMMIT');
+          } catch {
+            console.error('Issuer schema migration failed');
+            process.exitCode=1;
+          } finally { await db.end(); }
+        env:
+          - {name: PGSSLMODE, value: "verify-full"}
+          - name: DATABASE_URL
+            valueFrom:
+              secretKeyRef: {name: {{ required "database binding required" .Values.migrationSecret | quote }}, key: uri}
+          {{- if .Values.databaseCaConfigMap }}
+          - {name: NODE_EXTRA_CA_CERTS, value: /ca/ca.crt}
+          {{- end }}
+        volumeMounts:
+          - {name: schema, mountPath: /schema, readOnly: true}
+          {{- if .Values.databaseCaConfigMap }}
+          - {name: ca, mountPath: /ca, readOnly: true}
+          {{- end }}
+      volumes:
+        - name: schema
+          configMap: {name: {{ .Release.Name }}-schema}
+        {{- with .Values.databaseCaConfigMap }}
+        - name: ca
+          configMap: {name: {{ . | quote }}}
+        {{- end }}
+{{- end }}
