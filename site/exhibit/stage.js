@@ -14,11 +14,21 @@ function start() {
   const $ = (q) => root.querySelector(q);
   const sheet = document.createElement("link");
   sheet.rel = "stylesheet";
-  sheet.href = new URL("stage.css?v=stream2", import.meta.url);
+  sheet.href = new URL("stage.css?v=stream3", import.meta.url);
   root.innerHTML = `<div class="stage"><aside><canvas aria-label="3D"></canvas><footer><button id="rotate" aria-label="3D ↶">↶</button><button id="reset"></button></footer></aside>
  <section><small></small><h1></h1><p></p><div class="actions"><a id="primary" hidden></a><button id="open"></button><button id="down">GitHub ↓</button></div></section>
  <section><article></article><button id="up" aria-label="↑">↑</button></section></div>`;
   host.style.setProperty("--accent", color);
+  // A page with modules keeps them on the page: a shorter stage, then the page's own content,
+  // then the GitHub feed. Other pages still open their content over the stage.
+  const home = !!main.querySelector(".modules");
+  const feed = home ? document.createElement("div") : host;
+  const under = home ? feed.attachShadow({ mode: "open" }) : root;
+  if (home) {
+    host.className = feed.className = "home";
+    feed.style.setProperty("--accent", color);
+    under.append(sheet.cloneNode(), $("section+section"));
+  }
   const original = main.querySelector("h1");
   const dialog = document.createElement("dialog");
   dialog.className = "exhibit-reader";
@@ -36,6 +46,16 @@ function start() {
  dialog.exhibit-reader{position:fixed;inset:0;width:100%;max-width:none;max-height:none;height:100dvh;background:var(--bg,Canvas);color:inherit;border:0;margin:0;padding:46px 0 20px;overflow:auto;overscroll-behavior:contain}
  .exhibit-reader:not([open]){display:none!important}
  dialog.exhibit-reader>button:first-child{position:fixed;z-index:999;inset:10px 16px auto auto;border:1px solid #8886;border-radius:50%;background:Canvas;color:CanvasText;font:28px/40px Arial;width:42px;padding:0;cursor:pointer}
+ main.on-page{display:flex;flex-direction:column;padding-block:8px 32px}
+ main.on-page>.modules{order:-2}
+ main.on-page>section{order:-1}
+ main.on-page>:is(.hero,small),main.on-page .pulse>:not(:nth-child(2)){display:none}
+ main.on-page .pulse small{display:none}
+ main.on-page .pulse .trace{height:10px;align-items:stretch}
+ main.on-page .modules{margin:0 0 2.4rem}
+ main.on-page aside.pulse{display:block;width:100%;margin:2.4rem 0 1.6rem}
+ main.on-page .pulse>div{padding:20px 0}
+ main.on-page :is(section,article,h2){scroll-margin-top:80px}
  #product-exhibit{display:block;width:100%;max-width:none;margin:auto;position:relative}
  `;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -44,16 +64,21 @@ function start() {
   const go = (y) =>
     scrollTo({ top: y, behavior: reduce.matches ? "instant" : "smooth" });
   function open() {
+    if (home) {
+      const top = topic === main ? main.querySelector(".modules") : topic;
+      go(scrollY + top.getBoundingClientRect().top - 80);
+      return;
+    }
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     if (topic !== main) topic.scrollIntoView({ block: "start" });
   }
-  $("#open").textContent = words[0] + " ↗";
+  $("#open").textContent = words[0] + (home ? " ↓" : " ↗");
   $("#open").onclick = open;
   $("#reset").textContent = words[8];
   $("#down").onclick = () =>
-    go(scrollY + $("section+section").getBoundingClientRect().top - 64);
-  $("#up").onclick = () => go(0);
+    go(scrollY + under.querySelector("article").getBoundingClientRect().top - 80);
+  under.querySelector("#up").onclick = () => go(0);
   function route() {
     let hash = location.hash.slice(1);
     try {
@@ -62,7 +87,7 @@ function start() {
     const target = hash && document.getElementById(hash);
     topic = target && main.contains(target) ? target : main;
     const block =
-      topic === main
+      topic === main || home
         ? original.closest("header,section,article,main")
         : topic.closest("section,header,article") || topic;
     const title = block.querySelector("h1,h2,h3") || original;
@@ -77,16 +102,20 @@ function start() {
     $("h1").classList.toggle("long", $("h1").textContent.length > 42);
     $("p").textContent = lead?.textContent.trim() || "";
     // The page's own call to action leads; opening the full page comes second.
-    const action = topic === main && block.querySelector(".links a[href]");
+    const action = (topic === main || home) && block.querySelector(".links a[href]");
     $("#primary").hidden = !action;
     if (action) {
       $("#primary").href = action.href;
       $("#primary").textContent = action.textContent.trim();
     }
     $("section small").textContent =
-      name + "   /   " + (hash && topic !== main ? hash.toUpperCase() : "01");
+      name + "   /   " + (hash && topic !== main && !home ? hash.toUpperCase() : "01");
     if (model)
-      model.build(index, color, topic === main ? 0 : 1 + (hash.length % 4));
+      model.build(index, color, topic === main || home ? 0 : 1 + (hash.length % 4));
+    if (home) {
+      if (topic !== main) open();
+      return;
+    }
     if (dialog.open) {
       open();
       return;
@@ -97,13 +126,18 @@ function start() {
   sheet.onload = () => {
     document.head.append(style);
     sheet.onload = null;
-    main.before(dialog);
-    dialog.append(close, main);
+    if (home) {
+      main.classList.add("on-page");
+      main.after(feed);
+    } else {
+      main.before(dialog);
+      dialog.append(close, main);
+    }
     host.style.removeProperty("display");
     route();
     window.addEventListener("hashchange", route);
     mountFeed(
-      $("article"),
+      under.querySelector("article"),
       repo,
       lang,
       location.pathname.includes("/community") ? 1 : 0,
@@ -111,7 +145,7 @@ function start() {
     import("./model.js")
       .then((m) => {
         model = m;
-        m.build(index, color, topic === main ? 0 : 1);
+        m.build(index, color, topic === main || home ? 0 : 1);
         $("#rotate").onclick = m.rotate;
         $("#reset").onclick = m.reset;
       })
