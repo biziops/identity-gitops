@@ -317,3 +317,18 @@ nav button {flex:none;white-space:nowrap}
 @media (min-width: 850px) and (min-height: 720px) {
   nav {flex-wrap:wrap}
 }
+
+/* Home: the stage leaves room for the first row of modules; the feed has a host of its own. */
+:host(.home) {background:none}
+:host(.home) .stage {width:min(1110px,92vw);margin:auto;display:grid;grid-template-columns:1.15fr 1fr;align-items:center}
+:host(.home) aside {position:static;float:none;width:auto;order:1;height:min(56svh,480px)}
+:host(.home) section {width:auto;height:auto;padding:24px 0;min-width:0}
+:host(.home) h1 {font-size:clamp(34px,min(4.4vw,8svh),64px)}
+:host(.home) h1.long {font-size:clamp(28px,min(3.4vw,6svh),50px)}
+:host(.home)>section {width:min(1110px,92vw);margin:auto;border-top:1px solid #8896aa44}
+@media (max-width: 800px), (max-aspect-ratio: 1/1) {
+  :host(.home) .stage {grid-template-columns:1fr}
+  :host(.home) aside {order:0;height:24svh;background-color:transparent}
+  :host(.home) section {padding:8px 0 20px}
+  :host(.home) h1, :host(.home) h1.long {font-size:min(9vw,40px)}
+}
