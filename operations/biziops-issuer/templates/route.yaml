@@ -22,4 +22,15 @@ spec:
   validation:
     wellKnownCACertificates: System
     hostname: bzops.net
+---
+# The namespace refuses traffic from outside the tenant. Let the gateway in, on this port only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-issuer-from-gateway
+spec:
+  endpointSelector: {matchLabels: {app: {{ .Release.Name }}-issuer}}
+  ingress:
+    - fromEntities: [ingress]
+      toPorts: [{ports: [{port: "8443", protocol: TCP}]}]
 {{- end }}
