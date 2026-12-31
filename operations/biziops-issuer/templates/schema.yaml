@@ -11,6 +11,7 @@ data:
   store.sql: |
 {{ $sql | indent 4 }}
   grant.sql: |
+    GRANT CONNECT ON DATABASE :"DBNAME" TO :"runtime_role";
     GRANT USAGE ON SCHEMA public TO :"runtime_role";
     GRANT SELECT, INSERT, UPDATE, DELETE ON public.oidc_objects TO :"runtime_role";
 ---
