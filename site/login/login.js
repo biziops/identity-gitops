@@ -1,4 +1,5 @@
 // Public routing only. Each product owns its PKCE state, callback and session.
+// The CDN keeps this file for four hours: raise ?v= in index.html with every change here.
 const params = new URLSearchParams(location.search);
 const routes = new Map([
   ['pilrs-web', 'pilrs.org'],
