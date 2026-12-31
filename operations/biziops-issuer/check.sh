@@ -12,3 +12,6 @@ done
 # The runtime never sees the owner password.
 if helm template test . --set enabled=true | grep -A1 'bzops-issuer-db' | grep -E 'key: (password|uri)'; then exit 1; fi
 helm template test . --set enabled=true,originHost=issuer.example | grep 'hostname: bzops.net'
+# The shared gateway's Envoy rejects the System roots, although the policy reads Accepted.
+if grep -rn '^ *wellKnownCACertificates:' templates; then exit 1; fi
+helm template test . --set enabled=true,originHost=issuer.example | grep -- '-----BEGIN CERTIFICATE-----'
