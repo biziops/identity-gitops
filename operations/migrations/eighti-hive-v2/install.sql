@@ -11,13 +11,24 @@ BEGIN
     OR pg_has_role('eighti_owner','SET')
     OR NOT pg_has_role('mcp_catalog_runtime','eighti_runtime','USAGE')
     OR (SELECT nspowner FROM pg_namespace WHERE nspname='eighti') IS DISTINCT FROM 'eighti_owner'::regrole
-    OR to_regclass('eighti.inbox_messages') IS NULL
+    OR NOT EXISTS (SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname='eighti' AND c.relname='inbox_messages' AND c.relowner='eighti_owner'::regrole)
  THEN RAISE EXCEPTION 'unexpected supplier or inbox'; END IF;
 END $$;
 GRANT eighti_owner TO CURRENT_USER WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY CURRENT_USER;
 SET LOCAL ROLE eighti_owner;
 @migration@
 SELECT hive_source, hive_protocol FROM eighti.inbox_messages LIMIT 0;
+DO $$
+BEGIN
+ IF NOT has_column_privilege('eighti_runtime','eighti.inbox_messages','hive_source','INSERT')
+    OR NOT has_column_privilege('eighti_runtime','eighti.inbox_messages','hive_protocol','INSERT')
+ THEN RAISE EXCEPTION 'missing inbox runtime grant'; END IF;
+ IF to_regclass('eighti.node_tasks') IS NOT NULL THEN
+    IF NOT has_column_privilege('eighti_runtime','eighti.node_tasks','hive_protocol','INSERT')
+    THEN RAISE EXCEPTION 'missing task runtime grant'; END IF;
+ END IF;
+END $$;
 RESET ROLE;
 REVOKE eighti_owner FROM CURRENT_USER GRANTED BY CURRENT_USER;
 DO $$

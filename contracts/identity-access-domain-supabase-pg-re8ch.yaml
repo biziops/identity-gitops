@@ -39,7 +39,7 @@ spec:
     - billing-catalog-publication-v1
     - billing-eighti-confirm-v1
     - billing-eighti-health-v1
-    - billing-eighti-hive-v1
+    - billing-eighti-hive-v2
     - billing-eighti-inbox-v1
     - billing-eighti-install-v2
     - billing-eighti-mailcheck-v1
@@ -57,7 +57,7 @@ spec:
     requireExisting: false
     forceConflictObjects: []
   inventory:
-    digest: sha256:7bf2abb0eebef6e1367fce790a20c003edf0d7c088b0531a54aba3ffd1ec264b
+    digest: sha256:3f5275b9ea7e91d9eb168a741ce8c52908bd476ee33663361500d860136ae6cc
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
