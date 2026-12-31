@@ -1,0 +1,188 @@
+import {Pool} from 'pg';
+import {postgresAdapter} from './store.mjs';
+import {issuer} from './issuer.mjs';
+import {signIn} from '../worker.mjs';
+import live from '../sites.json' with {type:'json'};
+import {cutover} from '../cutover.mjs';
+import upstream from './upstreams.json' with {type:'json'};
+import {createRequire} from 'node:module';
+import {createServer,request} from 'node:https';
+import {readFileSync} from 'node:fs';
+import {X509Certificate,randomBytes,generateKeyPairSync,createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+// The live registry switches neither site. This drill runs both as if they had moved.
+const sites=cutover(cutover(live,'pilrs.org'),'stsil.com','stsil-web');
+const env={AUTH_COOKIE_KEY:randomBytes(32).toString('base64url')};
+const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+const jwk={...privateKey.export({format:'jwk'}),kid:'local',use:'sig',alg:'RS256'};
+upstream.sites['bzops.net'].clients.re8ch='local-upstream';
+const pool=new Pool();
+await pool.query(readFileSync(new URL('store.sql',import.meta.url),'utf8'));
+const app=issuer({adapter:postgresAdapter(pool),sites:upstream,env,jwks:{keys:[jwk]},keys:[randomBytes(32).toString('hex')],test:true});
+const server=createServer({cert:readFileSync(process.env.TEST_CERT),key:readFileSync(process.env.TEST_KEY)},app);
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+function local(url,opts={}) {
+ return new Promise((resolve,reject)=>{
+ const u=new URL(url);
+ const r=request({hostname:'127.0.0.1',port:server.address().port,path:u.pathname+u.search,method:opts.method||'GET',ca:readFileSync(process.env.TEST_CERT),servername:'localhost',headers:{...opts.headers,host:'bzops.net'}},res=>{
+ const chunks=[];res.on('data',b=>chunks.push(b));res.on('end',()=>{
+ const h=new Headers();for(let i=0;i<res.rawHeaders.length;i+=2)h.append(res.rawHeaders[i],res.rawHeaders[i+1]);
+ resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers:h}));
+ })});r.on('error',reject);r.end(opts.body);
+ });
+}
+const source=upstream.sources.re8ch.issuer;
+let pending;
+globalThis.fetch=async (url,options)=>{
+ if(url instanceof Request && url.url==='https://stsil.com/api/space/probe'){
+   const authorization=url.headers.get('authorization');
+   assert.ok(authorization && authorization!=='Bearer upstream-only');
+   return local('https://bzops.net/identity/rpc/my_tenant_runtime_contexts',{method:'POST',headers:{authorization},body:'{}'});
+ }
+ const u=new URL(url);
+ if(u.host==='bzops.net')return local(url,options);
+ if(u.host==='api.example')return new Response('ok');
+ assert.equal(u.host,'db-rw.re8ch.com');
+ if(url===upstream.ledger+'my_tenant_runtime_contexts'){
+   assert.equal(options.headers.Authorization,'Bearer upstream-only');
+   return Response.json([{role:'member'}]);
+ }
+ if(url.endsWith('openid-configuration'))return Response.json({issuer:source,authorization_endpoint:source+'/authorize',token_endpoint:source+'/token',jwks_uri:source+'/keys'});
+ if(url.endsWith('/keys'))return Response.json({keys:[jwk]});
+ assert.ok(url.endsWith('/token'));
+ const form=new URLSearchParams(options.body);
+ assert.equal(form.get('redirect_uri'),'https://bzops.net/auth/callback/re8ch');
+ assert.equal(createHash('sha256').update(form.get('code_verifier')).digest('base64url'),pending.get('code_challenge'));
+ const {SignJWT}=await import('jose');
+ const id_token=await new SignJWT({nonce:pending.get('nonce')}).setProtectedHeader({alg:'RS256',kid:'local'}).setIssuer(source).setAudience('local-upstream').setSubject('user-1').setExpirationTime('5m').sign(privateKey);
+ return Response.json({id_token,access_token:'upstream-only',expires_in:3600});
+};
+const components=(process.env.RENDERED_SITES || '').split(':').filter(Boolean);
+const products=new Map();
+for(const file of components){
+ const doc=JSON.parse(readFileSync(file,'utf8'));
+ const [host]=Object.keys(doc.sites);
+ const {closed:_,...moved}=sites.sites[host];
+ assert.deepEqual(doc.sites[host],{...moved,clients:{biziops:moved.clients.biziops}});
+ assert.deepEqual(doc.sources,{biziops:sites.sources.biziops});
+ products.set(host,signIn(doc));
+}
+if(components.length)assert.equal(products.size,2);
+const worker=signIn(sites);
+const tls={cert:readFileSync(process.env.TEST_CERT),key:readFileSync(process.env.TEST_KEY)};
+const pin=createHash('sha256').update(new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'})).digest('base64');
+const front=createServer(tls,async(req,res)=>{
+ try {
+  const u=new URL('https://'+req.headers.host+req.url),path=u.pathname;
+  if(req.headers['sec-fetch-dest']==='document')console.log(u.host,path.replace(/\/[\w-]{20,}/g,'/…'));
+  if(u.host==='bzops.net')return app(req,res);
+  if(u.host==='db-rw.re8ch.com'){
+   pending=u.searchParams;
+   assert.equal(pending.get('redirect_uri'),'https://bzops.net/auth/callback/re8ch');
+   res.writeHead(302,{location:pending.get('redirect_uri')+'?code=fixture&state='+pending.get('state')}).end();return;
+  }
+  if(u.host==='pillars-live.apps.re8ch.com'){res.writeHead(204,{'access-control-allow-origin':'https://pilrs.org'}).end();return}
+  if(u.host==='stsil.com' && path==='/api/space/usage'){
+    res.writeHead(403,{'content-type':'application/json'}).end('{"error":{"code":"no_organization"}}');return;
+  }
+  if(u.host==='brand-assets.re8ch.com'){
+   const file=path.split('/').pop();
+   const js=file.endsWith('.js');
+   const headers={'access-control-allow-origin':'*','content-type':js?'application/javascript':'text/css'};
+   if(process.env.BZ_SHELL && /^re8ch-[a-z-]+\.(css|js)$/.test(file)){
+     res.writeHead(200,headers).end(readFileSync(process.env.BZ_SHELL+'/'+file));return;
+   }
+   res.writeHead(200,headers).end();return;
+  }
+  if(!['pilrs.org','stsil.com'].includes(u.host)){res.writeHead(204).end();return}
+  if(path.startsWith('/auth/')||path==='/api/space/probe'){
+   const r=await (products.get(u.host)??worker).fetch(new Request(u.href,{headers:req.headers,method:req.method}),env);
+   res.writeHead(r.status,{...Object.fromEntries(r.headers),'set-cookie':r.headers.getSetCookie()}).end(await r.text());return;
+  }
+  const root=process.env[u.host==='pilrs.org'?'PILLARS_DIST':'STRATA_DIST'];
+  if(root&&!path.includes('..')){
+   try{
+    const data=readFileSync(root+path+(path.endsWith('/')?'index.html':''));
+    res.writeHead(200,{'content-type':path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html; charset=utf-8'}).end(data);return
+   }catch{}
+  }
+  res.writeHead(200,{'content-type':'text/html'}).end('<title>Home</title>');
+ }catch(e){console.log(e.name);res.writeHead(500).end()}
+});
+await new Promise(r=>front.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({channel:'chrome',args:['--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1:'+front.address().port,'--ignore-certificate-errors-spki-list='+pin]});
+try{
+ const page=await browser.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'&&!m.text().startsWith('Failed to load resource'))errors.push(m.text().slice(0,200))});
+ page.on('response',r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()).pathname.slice(0,28))});
+ page.setDefaultTimeout(9000);
+ for(const [host,back] of [['pilrs.org','/en/account/'],['stsil.com','/console/']]){
+  await page.context().clearCookies();
+  await page.setViewportSize(host==='pilrs.org'?{width:1360,height:860}:{width:390,height:844});
+  const base='https://'+host;
+  const home=base+back;
+  if(host==='pilrs.org' && process.env.BZ_SHELL && process.env.PILLARS_DIST){
+   await page.goto(base+'/en/');
+   await page.locator('re8ch-navigator a[data-auth-state=signed-out][href*="/account/"]:visible').first().click();
+   await page.waitForURL(home);
+  }else await page.goto(home);
+  if(host==='pilrs.org'&&process.env.PILLARS_DIST){
+   const radio=page.locator('input[name=idp][value=biziops]');
+   await radio.waitFor();
+   assert.ok(await radio.isChecked());
+   assert.equal(await page.locator('input[name=idp]').count(),1);
+   assert.doesNotMatch(await page.locator('[data-auth-choices]').innerText(),/re8ch/i);
+   assert.equal(new URL(await page.locator('[data-auth-login]').evaluate(a=>a.href)).searchParams.get('source'),'biziops');
+   if(process.env.BZ_SCREEN)await page.screenshot({path:process.env.BZ_SCREEN+'/pilrs.png',fullPage:true});
+   await page.locator('[data-auth-login]').click();
+  }
+  else if(process.env.STRATA_DIST) {
+   await page.goto(home+'#/organization');
+   await page.getByRole('button',{name:/sign in|登录/i}).first().click();
+  } else await page.goto(base+'/auth/start?return_to='+back);
+  await page.waitForURL('https://bzops.net/interaction/*');
+  const preferred=page.locator('input[value=auto]');
+  const custom=page.locator('input[value=custom]');
+  const domain=page.locator('input[name=domain]');
+  assert.ok(await preferred.isChecked());
+  assert.ok(!await domain.isVisible());
+  if(process.env.BZ_SCREEN)await page.screenshot({path:process.env.BZ_SCREEN+'/'+host+'.png'});
+  await custom.check();
+  await domain.fill('untrusted.test');
+  await domain.clear();
+  await preferred.check();
+  assert.ok(!await domain.isVisible());
+  if(host==='stsil.com'){
+   await custom.check();
+   if(process.env.BZ_SCREEN)await page.screenshot({path:process.env.BZ_SCREEN+'/custom.png'});
+   await domain.fill('untrusted.test');
+   await page.locator('button').click();
+   await page.locator('[role=alert]').waitFor();
+   assert.equal(new URL(page.url()).hostname,'bzops.net');
+   await domain.fill('AUTH.RE8CH.COM');
+  }
+  await page.locator('button').click();
+  await page.waitForURL(home+'*');
+  await page.locator('input[name=idp]:visible').waitFor({state:'hidden'});
+  const session=()=>page.evaluate(async()=> (await fetch('/auth/session')).json());
+  const s=await session();
+  assert.equal(s.user?.source,'biziops');
+  assert.deepEqual(s.user.key,{source:'re8ch',subject:'user-1'});
+  if(host==='stsil.com'){
+    const response=await page.evaluate(async()=>{const r=await fetch('/api/space/probe');return [r.status,await r.text()]});
+    assert.deepEqual(response,[200,'[{"role":"member"}]']);
+    console.log('PASS Strata scoped ledger call');
+  }
+  assert.equal(await page.evaluate(async()=> (await fetch('/auth/logout',{method:'POST'})).status),204);
+  assert.equal((await session()).user,null);
+  console.log('PASS',host,'login, subject, logout');
+ }
+ const bad=await local('https://bzops.net/login/untrusted.test');
+ assert.equal(bad.status,400);
+ const explicit=await local('https://bzops.net/login/auth.re8ch.com?client_id=pilrs-web');
+ assert.equal(explicit.status,302);
+ assert.equal(new URL(explicit.headers.get('location'),'https://bzops.net').searchParams.get('bz_domain'),'auth.re8ch.com');
+ assert.deepEqual(errors,[]);
+}finally{await browser.close();server.close();front.close();await pool.end()}

@@ -1,0 +1,73 @@
+{{- if .Values.enabled }}
+{{- if eq .Values.databaseSecret .Values.migrationSecret }}{{ fail "use a separate runtime DB role" }}{{ end }}
+{{- if not (regexMatch "^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$" .Values.image) }}{{ fail "pin issuer by digest" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-issuer
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: {{ .Release.Name }}-issuer}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}-issuer}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+      {{- end }}
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: issuer
+        image: {{ .Values.image | quote }}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+        ports: [{name: https, containerPort: 8443}]
+        readinessProbe:
+          httpGet:
+            scheme: HTTPS
+            port: https
+            path: /.well-known/openid-configuration
+            httpHeaders: [{name: Host, value: bzops.net}]
+        envFrom:
+          - secretRef: {name: {{ required "runtime secret required" .Values.runtimeSecret | quote }}}
+        env:
+          - name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: {{ required "issuer database binding required" .Values.databaseSecret | quote }}
+                key: uri
+          {{- if .Values.databaseCaConfigMap }}
+          - {name: NODE_EXTRA_CA_CERTS, value: /ca/ca.crt}
+          {{- end }}
+          - {name: PGSSLMODE, value: "verify-full"}
+          - {name: UPSTREAM_CLIENT_ID, value: {{ required "public PKCE client required" .Values.upstreamClientId | quote }}}
+          - {name: SIGNING_JWKS_FILE, value: /keys/signing.json}
+          - {name: COOKIE_KEYS_FILE, value: /keys/cookies.json}
+          - {name: TLS_CERT_FILE, value: /tls/tls.crt}
+          - {name: TLS_KEY_FILE, value: /tls/tls.key}
+        volumeMounts:
+          {{- if .Values.databaseCaConfigMap }}
+          - {name: ca, mountPath: /ca, readOnly: true}
+          {{- end }}
+          - {name: keys, mountPath: /keys, readOnly: true}
+          - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        {{- with .Values.databaseCaConfigMap }}
+        - name: ca
+          configMap: {name: {{ . | quote }}}
+        {{- end }}
+        - name: keys
+          secret: {secretName: {{ required "signing secret required" .Values.signingSecret | quote }}}
+        - name: tls
+          secret: {secretName: {{ required "TLS secret required" .Values.tlsSecret | quote }}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-issuer
+spec:
+  selector: {app: {{ .Release.Name }}-issuer}
+  ports: [{name: https, port: 443, targetPort: https}]
+{{- end }}

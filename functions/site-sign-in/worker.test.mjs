@@ -1,3 +1,4 @@
+import { cutover } from './cutover.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import registry from './sites.json' with { type: 'json' };
@@ -80,7 +81,7 @@ test('a person signs in, is recognised and signs out', async (t) => {
   assert.equal(Buffer.from(digest).toString('base64url'), to.searchParams.get('code_challenge'));
   assert.ok(!back.headers.getSetCookie().join().includes('TOKEN'));
   const session = jar(back);
-  assert.deepEqual((await (await get('/auth/session', session)).json()).user, { source: 're8ch', subject: 'u1', name: 'Ann', email: 'a@example.org' });
+  assert.deepEqual((await (await get('/auth/session', session)).json()).user, { source: 're8ch', subject: 'u1', key: { source: 're8ch', subject: 'u1' }, name: 'Ann', email: 'a@example.org' });
   const moved = { ...sites, sources: { ...sites.sources, re8ch: { owner: 're8ch', issuer: 'https://new.example' } } };
   assert.equal((await (await get('/auth/session', session, { sites: moved })).json()).user, null);
   assert.equal((await (await get('/auth/session', session, { site: 'https://stsil.com' })).json()).user, null);
@@ -255,4 +256,67 @@ test('the registry is complete and every site has its route', async () => {
       assert.ok(to.startsWith('https://') && sources[source], `${host} ${path}`);
     }
   }
+});
+
+test('linking requires opt-in, both issuers and a sealed proof', async () => {
+  const host = 'pilrs.org';
+  const request = (path, options) => new Request('https://' + host + path, options);
+  assert.equal((await signIn(sites).fetch(request('/auth/link'), env)).status, 404);
+  const enabled = { ...env, LINK_HOST: host, LINK_RPC_URL: 'https://registry.example/rpc', LINK_RPC_TOKEN: 'private' };
+  assert.equal((await signIn(sites).fetch(request('/auth/link'), enabled)).status, 503);
+  const worker = signIn({
+    sources: { ...sites.sources, supabase: sites.sources.other },
+    sites: { [host]: { defaultSource: 're8ch', clients: { re8ch: 'a', supabase: 'b' } } },
+  });
+  const page = await worker.fetch(request('/auth/link'), enabled);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('Cache-Control'), 'no-store');
+  assert.doesNotMatch(await page.text(), /private|registry.example/);
+  const post = (origin, body) => worker.fetch(request('/auth/link', { method: 'POST', headers: { Origin: origin }, body }), enabled);
+  assert.equal((await post('https://other.example', 'action=start')).status, 403);
+  assert.equal((await post('https://' + host, 'action=confirm&first_subject=a&second_subject=b')).status, 403);
+});
+
+test('merging the BiziOps source switches no site', async (t) => {
+  source(t);
+  for (const host of Object.keys(registry.sites)) {
+    const read = (path) => signIn(registry).fetch(new Request('https://' + host + path), env);
+    assert.deepEqual(await (await read('/auth/session')).json(), { sources: ['re8ch'], defaultSource: 're8ch', user: null });
+    for (const query of ['?source=re8ch', ...(registry.sites[host].closed ? ['?source=biziops'] : [])]) {
+      const to = new URL((await read('/auth/start' + query)).headers.get('Location'));
+      assert.equal(to.searchParams.get('redirect_uri'), `https://${host}/auth/callback/re8ch`);
+    }
+  }
+  const prepared = Object.keys(registry.sites).filter((host) => registry.sites[host].clients.biziops);
+  assert.deepEqual(prepared, ['pilrs.org']);
+  assert.equal(registry.sources.biziops.keeps.issuer, registry.sources.re8ch.issuer);
+});
+
+test('a site moves to BiziOps and back without signing anyone out or changing their key', async (t) => {
+  const main = sites.sources.re8ch.issuer;
+  const broker = 'https://bzops.example';
+  const before = { sources: { ...sites.sources, biziops: { owner: 'biziops', issuer: broker, keeps: { source: 're8ch', issuer: main } } },
+    sites: { 'pilrs.org': { defaultSource: 're8ch', clients: { re8ch: 'pillars', biziops: 'pillars' }, closed: ['biziops'] } } };
+  const after = cutover(before, 'pilrs.org');
+  const user = async (cookies, state) => (await (await get('/auth/session', cookies, { sites: state })).json()).user;
+  const login = async (state, id, claims) => {
+    const seen = source(t, { claims });
+    const response = await get('/auth/start?source=re8ch&return_to=/', '', { sites: state });
+    const to = new URL(response.headers.get('Location'));
+    assert.equal(to.searchParams.get('redirect_uri'), 'https://pilrs.org/auth/callback/' + id);
+    seen.nonce = to.searchParams.get('nonce');
+    const back = await get(`/auth/callback/${id}?code=c&state=${to.searchParams.get('state')}`, jar(response), { sites: state });
+    t.mock.restoreAll();
+    return jar(back);
+  };
+  const old = await login(before, 're8ch');
+  const moved = await login(after, 'biziops', { iss: broker, idp_iss: main });
+  for (const state of [before, after]) {
+    assert.deepEqual((await user(old, state)).key, { source: 're8ch', subject: 'u1' });
+    assert.deepEqual((await user(moved, state)).key, { source: 're8ch', subject: 'u1' });
+  }
+  assert.deepEqual((await (await get('/auth/session', '', { sites: after })).json()).sources, ['biziops']);
+  // A token that does not name the original source, or names another one, signs nobody in.
+  assert.equal(await login(after, 'biziops', { iss: broker }), '');
+  assert.equal(await login(after, 'biziops', { iss: broker, idp_iss: 'https://other.example' }), '');
 });

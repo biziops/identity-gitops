@@ -1,0 +1,14 @@
+create role auth_owner;
+create schema auth authorization auth_owner;
+set role auth_owner;
+create table auth.users(id uuid primary key, deleted_at timestamptz, banned_until timestamptz, is_anonymous boolean default false);
+create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
+alter table auth.users enable row level security;
+alter table auth.sessions enable row level security;
+insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
+insert into auth.sessions select overlay(id::text placing '1' from 1 for 1)::uuid,id,null from auth.users;
+grant usage on schema auth to installer;
+grant select on auth.users,auth.sessions to installer;
+grant references(id) on auth.users to installer;
+reset role;
+grant create on database hosted_identity to installer;
