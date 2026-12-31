@@ -5,7 +5,7 @@ kind: HTTPRoute
 metadata:
   name: {{ .Release.Name }}-issuer
 spec:
-  parentRefs: [{name: re8ch-gateway-canary, namespace: kube-system, sectionName: service-wildcard-https}]
+  parentRefs: [{name: re8ch-gateway-canary, namespace: kube-system, sectionName: apps-wildcard-https}]
   hostnames: [{{ .Values.originHost | quote }}]
   rules:
     - filters:
@@ -20,8 +20,17 @@ metadata:
 spec:
   targetRefs: [{group: "", kind: Service, name: {{ .Release.Name }}-issuer, sectionName: https}]
   validation:
-    wellKnownCACertificates: System
+    # Cilium's Envoy refuses `wellKnownCACertificates: System` with a hostname check, so name the root.
+    caCertificateRefs: [{group: "", kind: ConfigMap, name: {{ .Release.Name }}-issuer-public-ca}]
     hostname: bzops.net
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-issuer-public-ca
+data:
+  ca.crt: |
+{{ .Files.Get "isrg-root-x1.pem" | indent 4 }}
 ---
 # The namespace refuses traffic from outside the tenant. Let the gateway in, on this port only.
 apiVersion: cilium.io/v2

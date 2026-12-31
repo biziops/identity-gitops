@@ -128,5 +128,10 @@ host in `functions/bzops-edge/wrangler.jsonc`, then deploy that Worker. Its rout
 the issuer paths only, so the public pages, including the /login/ picker, never pass
 through it. Compare the public pages before and after.
 
+The host must be under apps.re8ch.com. Names under service.re8ch.com do not resolve until
+PublicEdge registers them. The gateway checks the issuer's certificate against
+`isrg-root-x1.pem`, the public Let's Encrypt root. Replace that file if the certificate
+stops chaining to it.
+
 To go back, delete the routes of `bzops-edge`. The issuer paths then return the
 GitHub Pages 404 again.

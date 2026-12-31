@@ -4,7 +4,7 @@
   "compatibility_date": "2026-06-12",
   "workers_dev": false,
   "preview_urls": false,
-  "vars": { "ORIGIN_HOST": "bzops-issuer.service.re8ch.com" },
+  "vars": { "ORIGIN_HOST": "re8ch-bzops-issuer.apps.re8ch.com" },
   // Every other path stays on GitHub Pages, including the /login/ picker and its files.
   "routes": [
     { "pattern": "bzops.net/.well-known/openid-configuration", "zone_name": "bzops.net" },
