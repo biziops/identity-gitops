@@ -19,10 +19,11 @@ languages = data['languages']
 
 
 ASSETS = 'https://brand-assets.re8ch.com/dist/current'
+NAVIGATOR = 'https://brand-assets.re8ch.com/dist/navigator/20261231-cf27760'
 CHROME = ''.join(
-    f'<link rel="stylesheet" href="{ASSETS}/re8ch-{part}.css">'
-    f'<script defer src="{ASSETS}/re8ch-{part}.js"></script>'
-    for part in ('navigator', 'footer')
+    f'<link rel="stylesheet" href="{base}/re8ch-{part}.css">'
+    f'<script defer src="{base}/re8ch-{part}.js"></script>'
+    for part, base in (('navigator', NAVIGATOR), ('footer', ASSETS))
 )
 
 
