@@ -55,6 +55,14 @@ def with_footer(html, lang, footer):
     return page
 
 
+def with_inquiry(html, link):
+    # The page's own first paragraph is its tagline (site/exhibit/stage.js shows it in the
+    # hero), so the sales link goes after the page content, never between </h1> and it.
+    if '</main>' not in html:
+        raise ValueError('Page has no main content')
+    return html.replace('</main>', f'<p class="inquiry">{link}</p></main>', 1)
+
+
 def recovery(root, nav, footer, home):
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -172,7 +180,7 @@ time,code{font: .92rem monospace;direction:ltr;display:inline-block;margin-inlin
         def sales_link(source):
             return f'<a style="color:inherit;text-decoration:underline" href="https://re8ch.com/inquire?site={data["host"]}&amp;page={source}">{inquiry}</a>'
         if 're8ch.com/inquire?' not in html:
-            html = html.replace('</h1>', '</h1><p>' + sales_link(home) + '</p>', 1)
+            html = with_inquiry(html, sales_link(home))
 
         nav, footer = components(html, lang, home)
         html = with_footer(html, lang, footer)

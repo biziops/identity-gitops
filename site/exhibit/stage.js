@@ -14,9 +14,9 @@ function start() {
   const $ = (q) => root.querySelector(q);
   const sheet = document.createElement("link");
   sheet.rel = "stylesheet";
-  sheet.href = new URL("stage.css?v=stream1", import.meta.url);
+  sheet.href = new URL("stage.css?v=stream2", import.meta.url);
   root.innerHTML = `<div class="stage"><aside><canvas aria-label="3D"></canvas><footer><button id="rotate" aria-label="3D ↶">↶</button><button id="reset"></button></footer></aside>
- <section><small></small><h1></h1><p></p><div class="actions"><button id="open"></button><button id="down">GitHub ↓</button></div></section>
+ <section><small></small><h1></h1><p></p><div class="actions"><a id="primary" hidden></a><button id="open"></button><button id="down">GitHub ↓</button></div></section>
  <section><article></article><button id="up" aria-label="↑">↑</button></section></div>`;
   host.style.setProperty("--accent", color);
   const original = main.querySelector("h1");
@@ -76,6 +76,13 @@ function start() {
     $("h1").textContent = copy.textContent.trim() || name;
     $("h1").classList.toggle("long", $("h1").textContent.length > 42);
     $("p").textContent = lead?.textContent.trim() || "";
+    // The page's own call to action leads; opening the full page comes second.
+    const action = topic === main && block.querySelector(".links a[href]");
+    $("#primary").hidden = !action;
+    if (action) {
+      $("#primary").href = action.href;
+      $("#primary").textContent = action.textContent.trim();
+    }
     $("section small").textContent =
       name + "   /   " + (hash && topic !== main ? hash.toUpperCase() : "01");
     if (model)

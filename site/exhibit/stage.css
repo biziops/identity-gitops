@@ -144,12 +144,26 @@ button:hover,
 button:active {
   transform: scale(0.96);
 }
-.actions button {
+.actions :is(button, a) {
   padding: 13px 20px;
 }
-#open {
+.actions a {
+  border: 1px solid transparent;
+  border-radius: 32px;
+  font-size: 14px;
+}
+[hidden] {
+  display: none !important;
+}
+/* One filled button: the page's own action when it has one, otherwise "open". */
+#primary,
+#primary[hidden] + #open {
   color: var(--paper);
   background: var(--ink);
+}
+.actions :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 #up {
   margin-top: 16px;
@@ -264,7 +278,7 @@ time {
   #up {
     margin-top: 6px;
   }
-  .actions button {
+  .actions :is(button, a) {
     padding: 10px 14px;
   }
 }

@@ -1,3 +1,4 @@
+import re
 import unittest
 from unittest.mock import patch
 import journal as j
@@ -52,6 +53,17 @@ class JournalTest(unittest.TestCase):
         self.assertIn('locale="ja"', rendered)
         self.assertNotIn('/updates/', rendered)
         self.assertEqual(rendered, j.with_footer(rendered, 'ja', footer))
+
+
+    def test_inquiry_never_replaces_the_page_tagline(self):
+        for page in (j.source.parent / 'site').glob('**/index.html'):
+            html = page.read_text()
+            if 'exhibit/stage.js' not in html:
+                continue
+            first = lambda text: re.search(r'<p\b[^>]*>(.*?)</p>', text[text.index('</h1>'):], re.S)[1]
+            rendered = j.with_inquiry(html, '<a href="https://re8ch.com/inquire?">Contact sales</a>')
+            self.assertEqual(first(rendered), first(html), page)
+            self.assertIn('Contact sales</a></p></main>', rendered)
 
 
 if __name__ == '__main__':
