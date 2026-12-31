@@ -88,12 +88,20 @@ Run bash render-check.sh from the broker directory.
 
 ## RE8CH bindings
 
-In re8ch-bzops wait for the bzops-issuer instance to report projectionReady.
-The provider supplies the database owner URI at bzops-issuer-db / uri. Use
-the reviewed installer to provide biziops-ghcr-pull in each workload namespace.
-Verify package read access to the pinned digest before rollout. Configure
-databaseCaConfigMap with ca.crt for private trust roots. Verify the DNS name
-against the server certificate. Do not disable TLS verification.
+The namespace is re8ch-bzops. Two database instances project a login there once they
+report projectionReady:
+
+- `bzops-issuer` owns the database. Only the migration Job uses it.
+- `bzops-issuer-runtime` is the login of the running issuer. It can read and write
+  `oidc_objects` in the first database and nothing else. Its own database stays empty.
+
+The database certificate comes from a private CA and names `pg-re8ch`. Set
+`databaseCaConfigMap` to a ConfigMap whose `ca.crt` holds that CA, and
+`databaseService` to the Kubernetes service behind the name. Do not disable TLS
+verification.
+
+`operations/bootstrap/project_registry_pull_binding.py re8ch-bzops` installs
+biziops-ghcr-pull. Check that it can read the pinned digest before rollout.
 
 For a fresh install render a separate migration release with a unique name.
 Use the reviewed store.sql from the image source revision. Check the Job for
@@ -102,13 +110,23 @@ completion before starting any issuer replicas.
     helm template bzops-init-v1 operations/biziops-issuer --set migrate=true \
       --set-file schemaSql=functions/site-sign-in/broker/store.sql
 
-The provider projection is the dedicated database owner. For the long-running
-issuer provide bzops-issuer-runtime-db with a separate URI binding scoped to CRUD
-on oidc_objects. Never put the migration URI in runtimeSecret. The migration
-does not create Firebase links or change any upstream identity database.
+The Job creates the table and grants the runtime login access to it. Never put the
+owner URI in runtimeSecret. The migration does not create Firebase links or change
+any upstream identity database.
 
 The platform certificate release can render this chart separately with
-requestCertificate=true in re8ch-bzops. It needs the DNS-01 issuer to be
-authorized for bzops.net. Wait for the Certificate to be Ready and keep
+requestCertificate=true in re8ch-bzops. The DNS-01 issuer has no access to the
+bzops.net zone. `_acme-challenge.bzops.net` is a CNAME to a name in re8ch.com that it
+can write. Wait for the Certificate to be Ready and keep
 requestCertificate=false on the workload release. The tenant workload API
 does not accept Certificate objects.
+
+## Putting it on bzops.net
+
+bzops.net stays a GitHub Pages site. Set `originHost` to publish the issuer at the
+host in `functions/bzops-edge/wrangler.jsonc`, then deploy that Worker. Its routes are
+the issuer paths only, so the public pages, including the /login/ picker, never pass
+through it. Compare the public pages before and after.
+
+To go back, delete the routes of `bzops-edge`. The issuer paths then return the
+GitHub Pages 404 again.

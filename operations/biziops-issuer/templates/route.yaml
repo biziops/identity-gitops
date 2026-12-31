@@ -1,0 +1,36 @@
+{{- if .Values.originHost }}
+# Only the bzops.net edge calls this host. The issuer accepts no other Host than bzops.net.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-issuer
+spec:
+  parentRefs: [{name: re8ch-gateway-canary, namespace: kube-system, sectionName: service-wildcard-https}]
+  hostnames: [{{ .Values.originHost | quote }}]
+  rules:
+    - filters:
+        - type: URLRewrite
+          urlRewrite: {hostname: bzops.net}
+      backendRefs: [{name: {{ .Release.Name }}-issuer, port: 443}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: {{ .Release.Name }}-issuer
+spec:
+  targetRefs: [{group: "", kind: Service, name: {{ .Release.Name }}-issuer, sectionName: https}]
+  validation:
+    wellKnownCACertificates: System
+    hostname: bzops.net
+---
+# The namespace refuses traffic from outside the tenant. Let the gateway in, on this port only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-issuer-from-gateway
+spec:
+  endpointSelector: {matchLabels: {app: {{ .Release.Name }}-issuer}}
+  ingress:
+    - fromEntities: [ingress]
+      toPorts: [{ports: [{port: "8443", protocol: TCP}]}]
+{{- end }}

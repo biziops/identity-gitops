@@ -9,3 +9,6 @@ helm template init . --set migrate=true --set-file schemaSql=../../functions/sit
 for opts in enabled=true,migrate=true enabled=true,databaseSecret=bzops-issuer-db migrate=true enabled=true,image=latest; do
   if helm template test . --set "$opts" >/dev/null 2>&1; then exit 1; fi
 done
+# The runtime never sees the owner password.
+if helm template test . --set enabled=true | grep -A1 'bzops-issuer-db' | grep -E 'key: (password|uri)'; then exit 1; fi
+helm template test . --set enabled=true,originHost=issuer.example | grep 'hostname: bzops.net'

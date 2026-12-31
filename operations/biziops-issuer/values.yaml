@@ -6,8 +6,15 @@ tlsSecret: bzops-tls
 requestCertificate: false
 upstreamClientId: "6871db9f-fcf7-49a3-9772-a85ec962367c"
 imagePullSecret: biziops-ghcr-pull
+# This login does not own the database. Only its username and password are used.
 databaseSecret: bzops-issuer-runtime-db
+# A name on the server certificate, served in this namespace by databaseService.
+databaseHost: pg-re8ch
+databaseService: ""
 migrationSecret: bzops-issuer-db
 migrate: false
+migrationImage: "docker.io/library/postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
 schemaSql: ""
 databaseCaConfigMap: ""
+# Set to publish the host that the bzops.net edge Worker calls.
+originHost: ""

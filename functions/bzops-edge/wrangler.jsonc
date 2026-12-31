@@ -1,0 +1,17 @@
+{
+  "name": "bzops-edge",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-12",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "ORIGIN_HOST": "bzops-issuer.service.re8ch.com" },
+  // Every other path stays on GitHub Pages, including the /login/ picker and its files.
+  "routes": [
+    { "pattern": "bzops.net/.well-known/openid-configuration", "zone_name": "bzops.net" },
+    { "pattern": "bzops.net/oauth/*", "zone_name": "bzops.net" },
+    { "pattern": "bzops.net/interaction/*", "zone_name": "bzops.net" },
+    { "pattern": "bzops.net/login/auth.re8ch.com*", "zone_name": "bzops.net" },
+    { "pattern": "bzops.net/identity/rpc/*", "zone_name": "bzops.net" },
+    { "pattern": "bzops.net/auth/*", "zone_name": "bzops.net" }
+  ]
+}

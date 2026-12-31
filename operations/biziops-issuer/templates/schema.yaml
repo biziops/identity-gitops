@@ -1,6 +1,6 @@
 {{- if .Values.migrate }}
 {{- if .Values.enabled }}{{ fail "run migrations independently of the issuer release" }}{{ end }}
-{{- if not (regexMatch "^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$" .Values.image) }}{{ fail "pin issuer by digest" }}{{ end }}
+{{- if not (regexMatch "^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$" .Values.migrationImage) }}{{ fail "pin migration image by digest" }}{{ end }}
 {{- $sql := required "supply --set-file schemaSql=functions/site-sign-in/broker/store.sql" .Values.schemaSql }}
 apiVersion: v1
 kind: ConfigMap
@@ -10,52 +10,51 @@ immutable: true
 data:
   store.sql: |
 {{ $sql | indent 4 }}
+  grant.sql: |
+    GRANT CONNECT ON DATABASE :"DBNAME" TO :"runtime_role";
+    GRANT USAGE ON SCHEMA public TO :"runtime_role";
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.oidc_objects TO :"runtime_role";
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: {{ .Release.Name }}-schema
 spec:
-  backoffLimit: 1
+  backoffLimit: 0
   activeDeadlineSeconds: 120
   template:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
-      {{- with .Values.imagePullSecret }}
-      imagePullSecrets:
-        - name: {{ . | quote }}
-      {{- end }}
       securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
       containers:
       - name: schema
-        image: {{ .Values.image | quote }}
+        image: {{ .Values.migrationImage | quote }}
+        resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
         securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
-        command: ["node", "--input-type=module", "-e"]
+        command: ["psql", "-X", "-w", "-v", "ON_ERROR_STOP=1", "--single-transaction"]
         args:
-        - |
-          import {Client} from 'pg';
-          import {readFileSync} from 'node:fs';
-          const db = new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:10000});
-          try {
-            await db.connect();
-            await db.query('BEGIN');
-            await db.query('SET LOCAL search_path=public');
-            await db.query(readFileSync('/schema/store.sql','utf8'));
-            await db.query('SELECT kind,id,payload,expires_at FROM public.oidc_objects LIMIT 0');
-            await db.query('COMMIT');
-          } catch {
-            console.error('Issuer schema migration failed');
-            process.exitCode=1;
-          } finally { await db.end(); }
+        - -c
+        - SET LOCAL search_path=public
+        - -f
+        - /schema/store.sql
+        - -v
+        - runtime_role=$(RUNTIME_ROLE)
+        - -f
+        - /schema/grant.sql
         env:
-          - {name: PGSSLMODE, value: "verify-full"}
-          - name: DATABASE_URL
+          - {name: PGHOST, value: {{ .Values.databaseHost | quote }}}
+          - {name: PGSSLMODE, value: verify-full}
+          - {name: PGSSLROOTCERT, value: {{ if .Values.databaseCaConfigMap }}/ca/ca.crt{{ else }}system{{ end }}}
+          - {name: PGCONNECT_TIMEOUT, value: "10"}
+          {{- range $name, $key := dict "PGDATABASE" "database" "PGUSER" "username" "PGPASSWORD" "password" }}
+          - name: {{ $name }}
             valueFrom:
-              secretKeyRef: {name: {{ required "database binding required" .Values.migrationSecret | quote }}, key: uri}
-          {{- if .Values.databaseCaConfigMap }}
-          - {name: NODE_EXTRA_CA_CERTS, value: /ca/ca.crt}
+              secretKeyRef: {name: {{ required "database binding required" $.Values.migrationSecret | quote }}, key: {{ $key }}}
           {{- end }}
+          - name: RUNTIME_ROLE
+            valueFrom:
+              secretKeyRef: {name: {{ .Values.databaseSecret | quote }}, key: username}
         volumeMounts:
           - {name: schema, mountPath: /schema, readOnly: true}
           {{- if .Values.databaseCaConfigMap }}
