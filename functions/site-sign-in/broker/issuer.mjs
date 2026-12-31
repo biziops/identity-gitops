@@ -29,7 +29,11 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       response_types:['code'],redirect_uris:['https://'+site+'/auth/callback/biziops']
     })),
     interactions:{url:(_ctx,interaction)=>'/interaction/'+interaction.uid},
-    async findAccount(_ctx,sub){return {accountId:sub,claims:async()=>({sub})}},
+    // Every subject is a RE8CH subject, see subject(). Say so, so that a product keeps its keys.
+    claims:{openid:['sub','idp_iss']},conformIdTokenClaims:false,
+    async findAccount(_ctx,sub){return {accountId:sub,claims:async()=>({sub,idp_iss:sites.sources.re8ch.issuer})}},
+    // Ask RE8CH again after an hour: an account closed there must not keep signing in here.
+    ttl:{Session:3600,Interaction:600,Grant:12*3600,AccessToken:3600,IdToken:600,AuthorizationCode:60},
   });
   const delegated=new adapter('DelegatedSession');
   const handle=oidc.callback();

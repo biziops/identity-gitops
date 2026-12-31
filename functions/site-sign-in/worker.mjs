@@ -36,8 +36,10 @@ export function siteConfig({ sources, sites }, env, host) {
     if (key.length !== 32) return null;
     return {
       host, origin: `https://${host}`, key, defaultSource: site.defaultSource, forward: site.forward ?? [],
+      // A closed source starts no new sign-in, but the sessions it already vouched for stay valid.
+      closed: site.closed ?? [],
       sources: Object.fromEntries(Object.entries(site.clients)
-        .map(([id, clientId]) => [id, { issuer: sources[id].issuer, clientId, secret: own(secrets, id) }])),
+        .map(([id, clientId]) => [id, { issuer: sources[id].issuer, keeps: sources[id].keeps, clientId, secret: own(secrets, id) }])),
     };
   } catch { return null; }
 }
@@ -136,9 +138,10 @@ const failed = (config, back) => `${config.origin}${back}?login=failed`;
 async function start(config, url, link, pinned=false) {
   const back = returnPath(config.origin, url.searchParams.get('return_to'));
   let id = url.searchParams.get('source');
-  if(config.defaultSource==='biziops' && (!id || id==='re8ch')) {
-    url.searchParams.set('source','biziops');
-    id='biziops';
+  // An old link to a closed source, or a tab from before a switch, uses the default instead.
+  if (!link && config.closed.includes(id)) {
+    id = config.defaultSource;
+    url.searchParams.set('source', id);
   }
   if (config.firebaseKey && !link && !pinned && (!id || id === 're8ch' || id === 'auto')) {
     const decision = await chooseLogin(config);
@@ -237,6 +240,8 @@ async function callback(config, request, url, id) {
       body: new URLSearchParams({ grant_type: 'authorization_code', code: query.get('code'), redirect_uri: redirectUri(config, id), code_verifier: attempt.verifier, ...(!secret && { client_id: source.clientId }) }).toString(),
     });
     const claims = await verifyIdToken(token.id_token, source, endpoints, attempt.nonce);
+    // An issuer in front of another source must say whose subject it passes on.
+    if (source.keeps && claims.idp_iss !== source.keeps.issuer) throw new Error('the ID token does not name the original source');
     const text = (value) => (typeof value === 'string' ? value.slice(0, 200) : null);
     const session = {
       interaction:interactionId(attempt),source: id, issuer: source.issuer, subject: claims.sub, name: text(claims.name),
@@ -353,8 +358,10 @@ async function session(config, request) {
     { provider: value.issuer, account: value.subject }) } : {};
   if (value?.source === 'firebase' && (!identity.globalId || identity.globalId !== value.linkedId)) value=null;
   return answer(200, {
-    sources: Object.keys(config.sources), defaultSource: config.defaultSource,
-    user: value ? { ...identity, interaction:value.interaction, source: value.source, subject: value.subject, name: value.name, email: value.email } : null,
+    sources: Object.keys(config.sources).filter((id) => !config.closed.includes(id)), defaultSource: config.defaultSource,
+    user: value ? { ...identity, interaction:value.interaction, source: value.source, subject: value.subject,
+      // The key of a person. It is the same before and after a site moves to an issuer that keeps subjects.
+      key: { source: config.sources[value.source].keeps?.source ?? value.source, subject: value.subject }, name: value.name, email: value.email } : null,
   });
 }
 

@@ -2,7 +2,8 @@ import {Pool} from 'pg';
 import {postgresAdapter} from './store.mjs';
 import {issuer} from './issuer.mjs';
 import {signIn} from '../worker.mjs';
-import sites from '../sites.json' with {type:'json'};
+import live from '../sites.json' with {type:'json'};
+import {cutover} from '../cutover.mjs';
 import upstream from './upstreams.json' with {type:'json'};
 import {createRequire} from 'node:module';
 import {createServer,request} from 'node:https';
@@ -10,6 +11,8 @@ import {readFileSync} from 'node:fs';
 import {X509Certificate,randomBytes,generateKeyPairSync,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
+// The live registry switches neither site. This drill runs both as if they had moved.
+const sites=cutover(cutover(live,'pilrs.org'),'stsil.com','stsil-web');
 const env={AUTH_COOKIE_KEY:randomBytes(32).toString('base64url')};
 const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const jwk={...privateKey.export({format:'jwk'}),kid:'local',use:'sig',alg:'RS256'};
@@ -60,7 +63,8 @@ const products=new Map();
 for(const file of components){
  const doc=JSON.parse(readFileSync(file,'utf8'));
  const [host]=Object.keys(doc.sites);
- assert.deepEqual(doc.sites[host],sites.sites[host]);
+ const {closed:_,...moved}=sites.sites[host];
+ assert.deepEqual(doc.sites[host],{...moved,clients:{biziops:moved.clients.biziops}});
  assert.deepEqual(doc.sources,{biziops:sites.sources.biziops});
  products.set(host,signIn(doc));
 }
@@ -165,7 +169,7 @@ try{
   const session=()=>page.evaluate(async()=> (await fetch('/auth/session')).json());
   const s=await session();
   assert.equal(s.user?.source,'biziops');
-  assert.equal(s.user.subject,'user-1');
+  assert.deepEqual(s.user.key,{source:'re8ch',subject:'user-1'});
   if(host==='stsil.com'){
     const response=await page.evaluate(async()=>{const r=await fetch('/api/space/probe');return [r.status,await r.text()]});
     assert.deepEqual(response,[200,'[{"role":"member"}]']);

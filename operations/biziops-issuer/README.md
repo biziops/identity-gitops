@@ -25,13 +25,59 @@ the two product sites. The only downstream issuer is https://bzops.net.
    declared in functions/site-sign-in/broker/clients.json and issuer.mjs.
    The optional /login/auth.re8ch.com path accepts an authorization request.
    Only configured domains are eligible. Products never select an upstream.
-4. Roll out Pillars first, then Strata together with its ledger adapter.
-   A Firebase login cannot mint the legacy storage token. Deny those calls
-   until an independent service authorization is available. Site logout clears
-   the product session only. No cross-site logout is implied.
-5. On failure restore the previous site worker and storage backend together.
-   Do not turn off the issuer while clients still use it. Do not change unrelated
+4. Move one site first: Pillars, as described below. Strata follows later, together
+   with its ledger adapter. A Firebase login cannot mint the legacy storage token.
+   Deny those calls until an independent service authorization is available.
+   Site logout clears the product session only. No cross-site logout is implied.
+5. Do not turn off the issuer while a site still uses it. Do not change unrelated
    Atlantic mail, admin OIDC, GitHub deployment credentials, or machine grants.
+
+## Moving Pillars, and going back
+
+Merging this directory or the site registry moves nobody. In sites.json pilrs.org
+lists biziops as a `closed` source, so every site still signs in with RE8CH, also
+when someone deploys the shared Worker for another reason.
+
+**What stays the same.** A person is keyed by source and subject. The issuer passes
+on the RE8CH subject and names RE8CH in the `idp_iss` claim. The Worker refuses a
+token without it and reports `user.key` as `{source: "re8ch", subject}` on both
+paths. Consumers store `user.key`; `user.source` only says which way they came in.
+Accounts, memberships and balances are not copied or changed.
+
+**Before.** All of these on the real issuer, not the drill:
+
+- discovery, JWKS and both replicas answer on https://bzops.net, and the public
+  pages of that host still work (they are served by GitHub Pages today);
+- the RE8CH client accepts https://bzops.net/auth/callback/re8ch;
+- a test account gets the same subject through the issuer as directly from RE8CH;
+- the database can be restored, and signing keys have an offline copy;
+- the owner has been told the time of the switch and agreed.
+
+**Switch.** In sites.json, for pilrs.org only, set `defaultSource` to `biziops` and
+`closed` to `["re8ch"]`. Deploy the shared Worker with the same AUTH_COOKIE_KEY.
+
+- People already signed in stay signed in until their 12-hour session ends, then
+  sign in through the issuer. Nobody has to act.
+- A sign-in that was under way at RE8CH still completes.
+- Old links with `source=re8ch` go to the issuer.
+
+Then sign in, reload and sign out on pilrs.org, compare `user.key` with the value
+from before, and check that stsil.com and 8i.fyi are unchanged.
+
+**Go back** if sign-in fails, a subject differs, or the issuer is unavailable.
+Swap the two values again and deploy, or run `npx wrangler rollback`. New sign-ins
+use RE8CH at once and sessions from either path stay valid, so nothing has to be
+migrated back. If the issuer itself cannot be trusted, also remove the `biziops`
+client: that ends every session it vouched for. Its database can be discarded; it
+holds sign-in state only.
+
+**After.** Keep `re8ch` as a closed source for at least 12 hours, and longer while
+going back should remain possible. Move the next site only after a week without a
+return to RE8CH.
+
+The separate product image (Dockerfile.product) has its own cookies and knows only
+BiziOps. It cannot keep existing sessions or go back this way, so do not use it for
+this move.
 
 The local drill uses Chrome and a real PostgreSQL adapter. All hostnames
 resolve to loopback in that browser. Upstream Auth and the ledger are fixtures.

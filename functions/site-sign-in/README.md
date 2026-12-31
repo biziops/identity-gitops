@@ -36,6 +36,13 @@ default source). To add a site: register its callback address with the source, a
 the site here and add its routes in [`wrangler.jsonc`](wrangler.jsonc). The issuer
 must support OpenID Connect discovery and be reachable from the internet.
 
+A source listed in a site's `closed` starts no new sign-in and is not offered, but
+sessions that it vouched for stay valid. This is how a site changes source, and
+changes back, without signing people out. A source with `keeps` passes on the
+subjects of another source and must name it in the `idp_iss` claim. `user.key` in
+`/auth/session` is that original source and subject: store this, not `user.source`.
+See [moving Pillars](../../operations/biziops-issuer/README.md#moving-pillars-and-going-back).
+
 Only RE8CH is an owner today. Before an outside owner is added, sessions must be
 endable per person and the owner's claim to the organization must be checked.
 
