@@ -24,6 +24,7 @@ spec:
         image: {{ .Values.image | quote }}
         securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
         ports: [{name: https, containerPort: 8443}]
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
         readinessProbe:
           httpGet:
             scheme: HTTPS
@@ -33,11 +34,18 @@ spec:
         envFrom:
           - secretRef: {name: {{ required "runtime secret required" .Values.runtimeSecret | quote }}}
         env:
-          - name: DATABASE_URL
+          # The login has no database of its own to use. Its name comes from the owner binding,
+          # and the host is one that the server certificate covers.
+          - name: DB_NAME
             valueFrom:
-              secretKeyRef:
-                name: {{ required "issuer database binding required" .Values.databaseSecret | quote }}
-                key: uri
+              secretKeyRef: {name: {{ required "owner binding required" .Values.migrationSecret | quote }}, key: database}
+          - name: DB_USER
+            valueFrom:
+              secretKeyRef: {name: {{ required "issuer database binding required" .Values.databaseSecret | quote }}, key: username}
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef: {name: {{ .Values.databaseSecret | quote }}, key: password}
+          - {name: DATABASE_URL, value: "postgresql://$(DB_USER):$(DB_PASSWORD)@{{ .Values.databaseHost }}:5432/$(DB_NAME)"}
           {{- if .Values.databaseCaConfigMap }}
           - {name: NODE_EXTRA_CA_CERTS, value: /ca/ca.crt}
           {{- end }}

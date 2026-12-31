@@ -1,0 +1,10 @@
+{{- if .Values.databaseService }}
+# The database certificate names pg-re8ch, not the Kubernetes service behind it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.databaseHost }}
+spec:
+  type: ExternalName
+  externalName: {{ .Values.databaseService }}
+{{- end }}

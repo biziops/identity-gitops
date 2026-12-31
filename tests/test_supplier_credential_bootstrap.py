@@ -45,3 +45,17 @@ def test_pull_projection_rejects_unexpected_source_type(monkeypatch):
     monkeypatch.setattr(module.subprocess, 'run', lambda *args, **kwargs: pytest.fail('must not create a binding'))
     with pytest.raises(ValueError, match='unexpected binding type'):
         module.project()
+
+
+def test_pull_binding_reaches_only_reviewed_namespaces(monkeypatch):
+    module = load('project_registry_pull_binding')
+    monkeypatch.setattr(module.subprocess, 'check_output', lambda *args, **kwargs: pytest.fail('must not read'))
+    with pytest.raises(ValueError, match='reviewed'):
+        module.project('default')
+    source = {'type': 'kubernetes.io/dockerconfigjson', 'data': {'.dockerconfigjson': 'eyJhdXRocyI6eyJnaGNyLmlvIjp7ImF1dGgiOiJ4In19fQ=='}}
+    replies = iter(['', json.dumps(source)])
+    created = []
+    monkeypatch.setattr(module.subprocess, 'check_output', lambda *args, **kwargs: next(replies))
+    monkeypatch.setattr(module.subprocess, 'run', lambda *args, **kwargs: created.append(json.loads(kwargs['input'])))
+    module.project('re8ch-bzops')
+    assert [item['metadata']['namespace'] for item in created] == ['re8ch-bzops']

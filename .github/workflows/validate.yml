@@ -64,8 +64,8 @@ jobs:
       - name: Verify the sign-in program of the product sites
         if: github.event_name == 'pull_request'
         run: |
-          if git diff --quiet HEAD^ HEAD -- functions/site-sign-in/ .github/workflows/validate.yml; then exit 0; fi
-          node --test functions/site-sign-in/*.test.mjs
+          if git diff --quiet HEAD^ HEAD -- functions/site-sign-in/ functions/bzops-edge/ .github/workflows/validate.yml; then exit 0; fi
+          node --test functions/site-sign-in/*.test.mjs functions/bzops-edge/*.test.mjs
       - id: delta
         if: github.event_name != 'pull_request'
         env:

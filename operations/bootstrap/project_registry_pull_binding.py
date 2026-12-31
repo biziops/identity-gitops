@@ -6,11 +6,16 @@ inside the cluster-side process and is never emitted, archived or added to Git.
 import base64
 import json
 import subprocess
+import sys
+
+NAMESPACES = ('supabase-billing', 're8ch-bzops')
 
 
-def project():
+def project(namespace='supabase-billing'):
+    if namespace not in NAMESPACES:
+        raise ValueError('namespace is not a reviewed supplier installation')
     target = ['sudo', '-n', 'kubectl', 'get', 'secret', 'biziops-ghcr-pull',
-              '-n', 'supabase-billing', '--ignore-not-found', '-o', 'name']
+              '-n', namespace, '--ignore-not-found', '-o', 'name']
     if subprocess.check_output(target, text=True).strip():
         print('Supplier pull binding already exists; no credential rotation performed')
         return
@@ -23,7 +28,7 @@ def project():
     if not auth:
         raise ValueError('approved source has no GHCR binding')
     projected = {'apiVersion': 'v1', 'kind': 'Secret',
-        'metadata': {'name': 'biziops-ghcr-pull', 'namespace': 'supabase-billing',
+        'metadata': {'name': 'biziops-ghcr-pull', 'namespace': namespace,
             'labels': {'app.kubernetes.io/part-of': 'biziops'},
             'annotations': {'delivery.biziops.com/binding-source': 'approved-installation-registry-pull'}},
         'type': 'kubernetes.io/dockerconfigjson',
@@ -34,4 +39,4 @@ def project():
 
 
 if __name__ == '__main__':
-    project()
+    project(*sys.argv[1:])
