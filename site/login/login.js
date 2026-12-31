@@ -1,8 +1,10 @@
 // Public routing only. Each product owns its PKCE state, callback and session.
+// The CDN keeps this file for four hours: raise ?v= in index.html with every change here.
 const params = new URLSearchParams(location.search);
 const routes = new Map([
   ['pilrs-web', 'pilrs.org'],
   ['stsil-web', 'stsil.com'],
+  ['siren-web', 'srn.observer'],
 ]);
 const host = routes.get(params.get('client'));
 const locale = params.get('lang') || 'en';
@@ -38,7 +40,9 @@ if (!host || window.top !== window.self) {
     }
     const start = new URL('/auth/start', 'https://' + host);
     start.searchParams.set('source', source);
-    start.searchParams.set('return_to', host === 'pilrs.org' ? '/' + lang + '/account/' : '/console/');
+    // srn.observer keeps the requested view in its own cookie.
+    const back = { 'pilrs.org': '/' + lang + '/account/', 'stsil.com': '/console/', 'srn.observer': '/' };
+    start.searchParams.set('return_to', back[host]);
     location.assign(start);
   });
 }
