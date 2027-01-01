@@ -38,6 +38,8 @@
  "provider": "Identiteitsprovider",
  "until": "Ingelogd tot",
  "security": "Inlogmethoden en beveiliging",
+ "organizations": "Organisaties en leden",
+ "billing": "Saldo en facturering",
  "apps_empty": "Geen actieve applicaties in deze organisatie.",
  "usage_empty": "Geen gebruik vastgelegd voor deze dag.",
  "period": "Periode",

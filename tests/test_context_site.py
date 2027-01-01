@@ -69,3 +69,21 @@ def test_a_page_names_one_source_or_a_federation(tmp_path, monkeypatch, rules, a
             build_site.sign_in()
     else:
         assert build_site.sign_in()["pages"]["usage"] == accepted
+
+
+@pytest.mark.parametrize("manage, valid", [
+    ({"security": "https://id.example.org/security"}, True),
+    ({"security": "http://id.example.org/security"}, False),
+    ({"other": "https://id.example.org/"}, False),
+])
+def test_account_pages_of_a_provider(tmp_path, monkeypatch, manage, valid):
+    (tmp_path / "site/src").mkdir(parents=True)
+    (tmp_path / "site/src/sign-in.json").write_text(json.dumps({"providers": {
+        "own": {"name": "Own", "issuer": "https://id.example.org", "manage": manage}},
+        "pages": {"default": {"source": "own"}}}))
+    monkeypatch.setattr(build_site, "ROOT", tmp_path)
+    if valid:
+        assert build_site.sign_in()["providers"]["own"]["manage"] == manage
+    else:
+        with pytest.raises(ValueError):
+            build_site.sign_in()

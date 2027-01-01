@@ -13,6 +13,8 @@ SITE = 'https://bzops.net'
 PAGES = ('home', 'apps', 'usage', 'connect', 'apis', 'deploy')
 # The pages that show something of the person who signed in.
 SIGN_IN_PAGES = ('home', 'account', 'apps', 'usage')
+# What a provider may offer on its own pages. Each name is also the label in the text files.
+MANAGE = ('security', 'organizations', 'billing')
 ANALYTICS = '<script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>'
 
 
@@ -31,6 +33,9 @@ def sign_in():
             raise ValueError('the issuer must use HTTPS: ' + name)
         if 'logo' in provider and not (ROOT / 'site/shell' / provider['logo']).is_file():
             raise ValueError('missing logo: ' + name)
+        for label, address in provider.get('manage', {}).items():
+            if label not in MANAGE or not address.startswith('https://'):
+                raise ValueError('unknown or insecure account page: ' + name)
     pages = {}
     for page, rule in config['pages'].items():
         if page != 'default' and page not in SIGN_IN_PAGES:

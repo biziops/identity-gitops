@@ -28,7 +28,7 @@
 <script type="application/json" id="sign-in-sources">{{sources}}</script>
 </head>
 <body>
-<re8ch-navigator product="biziops" home-href="{{path}}" extra-actions="[]" glass-opacity="0.4" account-href="https://bzops.net{{path}}#account" account-label="{{signin}}" locale="{{lang}}" language-mode="available" language-options="{{languages}}" links="{{links}}"></re8ch-navigator>
+<re8ch-navigator link-layout="tabs" product="biziops" home-href="{{path}}" extra-actions="[]" glass-opacity="0.4" account-href="https://bzops.net{{path}}#account" account-label="{{signin}}" locale="{{lang}}" language-mode="available" language-options="{{languages}}" links="{{links}}"></re8ch-navigator>
 <main>
 <section class="heading glass">
 <div><nav class="crumbs" aria-label="BiziOps"><a href="#home">BiziOps</a><span aria-hidden="true">/</span><span id="crumb" aria-current="page">{{home}}</span></nav>
@@ -41,14 +41,14 @@
 <noscript><p class="glass notice">JavaScript is required to sign in.</p></noscript>
 
 <section class="glass card sign-in" id="sign-in" data-when="out" data-pages="home account apps usage" hidden>
-<h2>{{signin_title}}</h2><p>{{signin_text}}</p>
+<h2>{{signin_title}}</h2><p id="ask" role="status">{{signin_text}}</p>
 <div class="comb" id="sources"><span class="hex hub" aria-hidden="true"><img src="/shell/PRODUCTS/biziops/SVG/icon.svg" alt="" width="52" height="52"></span></div>
 <form id="other" hidden><label for="domain">{{hint}}</label><input id="domain" name="domain" required maxlength="300" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="id.example.org" dir="ltr">
 <label for="client" hidden>{{client}}</label><input id="client" name="client" hidden maxlength="300" autocapitalize="none" autocomplete="off" spellcheck="false" dir="ltr"><button>{{continue}}</button></form>
 </section>
 
 <section data-page="home" class="is-current">
-<div class="glass card person" data-when="in" hidden><span class="avatar" id="avatar" aria-hidden="true"></span><div><h2 id="hello"></h2><p id="hello-email"></p></div><a class="button secondary" href="#account">{{account}}</a></div>
+<div class="glass card person" data-when="in" hidden><span class="avatar" id="avatar" aria-hidden="true"></span><div><h2 id="hello"></h2><p id="hello-email"></p></div><div class="actions"><a class="button secondary" href="#account">{{account}}</a><span class="actions" data-manage></span></div></div>
 <div class="grid">
 <a class="quick-link" href="#apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><strong>{{apps}} <b id="apps-count"></b></strong><span>{{d_apps}}</span></a>
 <a class="quick-link" href="#usage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 17v-4M13 17V8M18 17v-7"/></svg><strong>{{usage}}</strong><span>{{d_usage}}</span></a>
@@ -59,7 +59,7 @@
 
 <section data-page="account" data-when="in" hidden class="glass card">
 <dl><div><dt>{{name}}</dt><dd id="a-name"></dd></div><div><dt>{{email}}</dt><dd id="a-email"></dd></div><div><dt>{{id}}</dt><dd><code id="a-id"></code></dd></div><div><dt>{{provider}}</dt><dd id="a-provider"></dd></div><div><dt>{{until}}</dt><dd id="a-until"></dd></div></dl>
-<div class="actions"><a class="button" id="a-security" href="https://auth.re8ch.com/#access">{{security}} ↗</a><button type="button" class="secondary" data-sign-out>{{signout}}</button></div>
+<div class="actions"><span class="actions" data-manage></span><button type="button" class="secondary" data-sign-out>{{signout}}</button></div>
 </section>
 
 <section data-page="apps" data-when="in" hidden class="glass card" aria-live="polite"><div id="apps-list"></div></section>
@@ -69,18 +69,18 @@
 <section data-page="connect" class="pair">
 <article class="glass card"><h2>{{add_title}}</h2><p>{{add_text}}</p>
 <dl><div><dt>Issuer</dt><dd><code>https://bzops.net</code><button type="button" class="secondary" data-copy>{{copy}}</button></dd></div><div><dt>Discovery</dt><dd><code>https://bzops.net/.well-known/openid-configuration</code><button type="button" class="secondary" data-copy>{{copy}}</button></dd></div><div><dt>Scopes</dt><dd><code>openid profile email</code><button type="button" class="secondary" data-copy>{{copy}}</button></dd></div></dl>
-<div class="actions"><a class="button" href="https://github.com/biziops/identity-gitops/issues/new">{{request}} ↗</a></div></article>
+<div class="actions"><a class="button" href="https://github.com/biziops/identity-gitops/issues/new" target="_blank" rel="noopener">{{request}} ↗</a></div></article>
 <article class="glass card"><h2>{{own_title}}</h2><p>{{own_text}}</p>
-<div class="actions"><a class="button" href="https://bifurc.org/app/">bifurc.org ↗</a><a class="button secondary" href="https://github.com/biziops/bifurcate/blob/main/docs/protocol/v0{{protocol_file}}.md">{{protocol}} ↗</a></div></article>
+<div class="actions"><a class="button" href="https://bifurc.org/app/" target="_blank" rel="noopener">bifurc.org ↗</a><a class="button secondary" href="https://github.com/biziops/bifurcate/blob/main/docs/protocol/v0{{protocol_file}}.md" target="_blank" rel="noopener">{{protocol}} ↗</a></div></article>
 </section>
 
 <section data-page="apis">
 <div class="grid three">
-<article class="glass card"><h2>PG Identity</h2><p>{{m_identity}}</p><div class="actions"><a href="/api/identity/">Scalar ↗</a><a href="/api/contracts/identity-session.json" aria-label="PG Identity OpenAPI">OpenAPI JSON ↗</a></div></article>
-<article class="glass card"><h2>Bifurcate</h2><p>{{m_bifurcate}}</p><div class="actions"><a href="/api/contracts/bifurcate-credit-ledger.json" aria-label="Bifurcate OpenAPI">OpenAPI JSON ↗</a></div></article>
-<article class="glass card"><h2>PG Billing</h2><p>{{m_billing}}</p><div class="actions"><a href="/api/contracts/bifurcate-credit-ledger.json" aria-label="PG Billing OpenAPI">OpenAPI JSON ↗</a></div></article>
+<article class="glass card"><h2>PG Identity</h2><p>{{m_identity}}</p><div class="actions"><a href="/api/identity/" target="_blank" rel="noopener">Scalar ↗</a><a href="/api/contracts/identity-session.json" aria-label="PG Identity OpenAPI" target="_blank" rel="noopener">OpenAPI JSON ↗</a></div></article>
+<article class="glass card"><h2>Bifurcate</h2><p>{{m_bifurcate}}</p><div class="actions"><a href="/api/contracts/bifurcate-credit-ledger.json" aria-label="Bifurcate OpenAPI" target="_blank" rel="noopener">OpenAPI JSON ↗</a></div></article>
+<article class="glass card"><h2>PG Billing</h2><p>{{m_billing}}</p><div class="actions"><a href="/api/contracts/bifurcate-credit-ledger.json" aria-label="PG Billing OpenAPI" target="_blank" rel="noopener">OpenAPI JSON ↗</a></div></article>
 </div>
-<div class="glass card"><p>{{api_note}}</p><div class="actions"><a class="button" href="/api/">{{console}} ↗</a></div></div>
+<div class="glass card"><p>{{api_note}}</p><div class="actions"><a class="button" href="/api/" target="_blank" rel="noopener">{{console}} ↗</a></div></div>
 </section>
 
 <section data-page="deploy" id="customers">
@@ -88,7 +88,7 @@
 <div class="glass card" id="receipts" hidden><h2>{{receipts}}</h2><div class="table tall" tabindex="0"></div></div>
 </section>
 
-<p class="links"><a href="https://github.com/biziops/identity-gitops">GitHub ↗</a><a href="https://github.com/biziops/identity-gitops/releases">Releases ↗</a><a href="https://github.com/biziops/identity-gitops/wiki">Identity Wiki ↗</a><a href="https://github.com/biziops/identity-gitops/discussions">Discussions ↗</a><a href="/llms.txt">llms.txt</a></p>
+<p class="links"><a href="https://github.com/biziops/identity-gitops" target="_blank" rel="noopener">GitHub ↗</a><a href="https://github.com/biziops/identity-gitops/releases" target="_blank" rel="noopener">Releases ↗</a><a href="https://github.com/biziops/identity-gitops/wiki" target="_blank" rel="noopener">Identity Wiki ↗</a><a href="https://github.com/biziops/identity-gitops/discussions" target="_blank" rel="noopener">Discussions ↗</a><a href="/llms.txt">llms.txt</a></p>
 </main>
 <re8ch-footer active-product="biziops" brand-logo="/shell/SVG/logo.svg" locale="{{lang}}" language-mode="available" language-options="{{languages}}"></re8ch-footer>
 </body>

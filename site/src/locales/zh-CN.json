@@ -38,6 +38,8 @@
  "provider": "身份提供方",
  "until": "登录有效期至",
  "security": "登录方式与安全",
+ "organizations": "组织与成员",
+ "billing": "余额与账单",
  "apps_empty": "当前组织没有启用的应用。",
  "usage_empty": "这一天没有用量记录。",
  "period": "统计时段",

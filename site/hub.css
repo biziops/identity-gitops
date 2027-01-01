@@ -48,6 +48,9 @@ main > *, .card > *, .grid > *, .pair > * { min-width: 0; }
 .glass, .quick-link { border: 1px solid var(--glass-edge); border-radius: 12px; background-color: var(--lens-fill); background-repeat: no-repeat; background-size: 100% 100%; background-origin: border-box; box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(15 23 42 / .06); }
 .card { padding: 24px; }
 .notice { padding: 16px 24px; max-width: none; }
+/* Asking again in the background is usually over before this would show. */
+#busy { animation: appear .2s .5s both; }
+@keyframes appear { from { opacity: 0; } }
 .notice[role=alert] { color: var(--danger); }
 .heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 16px; padding: 24px; }
 .heading p { margin-top: 4px; }
@@ -70,14 +73,20 @@ main > .inquiry, main > .inquiry + p { max-width: none; margin: 0; padding: 0 8p
 button.hex:hover { filter: none; }
 button.hex:hover::before { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 button.hex:focus-visible { outline: 0; }
+button.hex[aria-busy=true] { animation: waiting 1.2s ease-in-out infinite alternate; }
+@keyframes waiting { to { opacity: .55; } }
+button, .button, .quick-link, .card li { transition: filter .12s, border-color .12s, transform .12s; }
+:is(button, .button, .quick-link):active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }
 button.hex:is(:focus-visible, [aria-expanded=true])::before { inset: 4px; }
 .hex.hub { width: 104px; height: 120px; background: var(--line-strong); }
 .hex.hub::before { background: var(--surface); }
 #other { display: grid; gap: 8px; width: min(100%, 420px); text-align: start; }
 #other label { color: var(--muted); }
 
-.person { grid-template-columns: auto 1fr auto; align-items: center; }
+.person { grid-template-columns: auto 1fr; align-items: center; }
 .avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 20px; font-weight: 600; }
+.person > .actions { grid-column: 1 / -1; }
 .person p { overflow-wrap: anywhere; }
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .grid.three { grid-template-columns: repeat(3, 1fr); }
@@ -94,8 +103,13 @@ dl div, .card li, .table { border: 1px solid var(--line); border-radius: 8px; ba
 dl div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 16px; }
 dt { color: var(--muted); }
 dd { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
-dd button { flex: none; min-height: 32px; padding: 4px 12px; font-size: 12px; }
+dd button { flex: none; min-width: 76px; min-height: 32px; padding: 4px 12px; font-size: 12px; }
 .card li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; }
+/* The whole row opens the application; its ID can still be selected. */
+.card li { position: relative; }
+.card li a::after { content: ""; position: absolute; inset: 0; }
+.card li:has(a):hover { border-color: var(--accent); }
+.card li code { position: relative; z-index: 1; width: fit-content; }
 .card li strong, .card li code { display: block; overflow-wrap: anywhere; }
 .card li code { color: var(--muted); }
 #apps-list, #usage-list, #usage-list > div { display: grid; gap: 12px; justify-items: start; }
@@ -123,7 +137,6 @@ table img { display: block; max-width: 100%; }
   .hex.hub img { width: 36px; height: 36px; }
   .comb i { flex-basis: 20px; }
   .person { grid-template-columns: auto 1fr; }
-  .person .button { grid-column: 1 / -1; }
   dl div { grid-template-columns: 1fr; gap: 2px; padding: 12px; }
   /* Each row becomes a small record with its own labels. */
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

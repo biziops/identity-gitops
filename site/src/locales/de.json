@@ -38,6 +38,8 @@
  "provider": "Identitätsanbieter",
  "until": "Angemeldet bis",
  "security": "Anmeldemethoden und Sicherheit",
+ "organizations": "Organisationen und Mitglieder",
+ "billing": "Guthaben und Abrechnung",
  "apps_empty": "Keine aktiven Anwendungen in dieser Organisation.",
  "usage_empty": "Für diesen Tag wurde keine Nutzung erfasst.",
  "period": "Zeitraum",

@@ -38,6 +38,8 @@
  "provider": "Penyedia identitas",
  "until": "Masuk berlaku hingga",
  "security": "Metode masuk dan keamanan",
+ "organizations": "Organisasi dan anggota",
+ "billing": "Saldo dan tagihan",
  "apps_empty": "Tidak ada aplikasi aktif di organisasi ini.",
  "usage_empty": "Tidak ada penggunaan yang tercatat pada hari ini.",
  "period": "Periode",

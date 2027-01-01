@@ -38,6 +38,8 @@
  "provider": "Mtoa huduma wa utambulisho",
  "until": "Umeingia hadi",
  "security": "Njia za kuingia na usalama",
+ "organizations": "Mashirika na wanachama",
+ "billing": "Salio na malipo",
  "apps_empty": "Hakuna programu zinazotumika katika shirika hili.",
  "usage_empty": "Hakuna matumizi yaliyorekodiwa siku hii.",
  "period": "Kipindi",

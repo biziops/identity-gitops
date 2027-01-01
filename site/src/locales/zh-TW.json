@@ -38,6 +38,8 @@
  "provider": "身分提供者",
  "until": "登入有效期至",
  "security": "登入方式與安全",
+ "organizations": "組織與成員",
+ "billing": "餘額與帳單",
  "apps_empty": "目前組織沒有啟用的應用程式。",
  "usage_empty": "這一天沒有用量記錄。",
  "period": "統計期間",

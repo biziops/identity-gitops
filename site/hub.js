@@ -7,11 +7,13 @@
 // A person is the pair of issuer and subject; accounts of two providers are never merged here.
 // The token can only read and stays in memory. The tab remembers just which provider signed the
 // person in, so that a reload asks it again without showing its pages.
+// Signing in opens a small window, and this page stays where it is. Where no window can open, the
+// whole page goes to the provider and comes back.
 import * as oauth from './vendor/oauth4webapi-3.8.9.js';
 
 const CLIENT = 'bzops-web', ISSUER = 'https://bzops.net', REDIRECT = 'https://bzops.net/';
 const ANY = '*', DOCUMENT = 'https://bzops.net/client.json';
-const SIGNED_IN = 'bzops.signed-in', PENDING = 'bzops.pending', ANSWER = 'bzops.answer';
+const SIGNED_IN = 'bzops.signed-in', PENDING = 'bzops.pending', ANSWER = 'bzops.answer', KNOWN = 'bzops.known';
 const t = JSON.parse(document.getElementById('texts').textContent);
 const { providers, pages: accepted } = JSON.parse(document.getElementById('sign-in-sources').textContent);
 const lang = document.documentElement.lang;
@@ -22,7 +24,7 @@ const pages = ['home', 'account', 'apps', 'usage', 'connect', 'apis', 'deploy'];
 const aliases = { customers: 'deploy', modules: 'apis' };
 
 const take = key => { try { const v = sessionStorage.getItem(key); sessionStorage.removeItem(key); return v; } catch { return null; } };
-let session = null, busy = '', error = '', apps = null, usage = null;
+let session = null, busy = '', waiting = null, error = '', apps = null, usage = null;
 const options = () => ({ signal: AbortSignal.timeout(15000) });
 
 function node(tag, text, ...children) {
@@ -126,27 +128,119 @@ async function clientFor(as, client, redirect) {
   }
 }
 
-async function signIn(choose, silent) {
-  busy = t.busy; error = ''; render();
-  try {
-    const to = choose(), as = await discover(to.issuer);
-    // An issuer that does not know this site yet: the same account opens there.
-    if (as.issuer === ISSUER && as.biziops_hub_client !== CLIENT) { location.assign('https://bifurc.org/app/'); return; }
-    const redirect = await redirectFor(as), client = await clientFor(as, to.client, redirect);
-    const pending = { source: to.source, issuer: as.issuer, client, redirect, verifier: oauth.generateRandomCodeVerifier(),
-      state: oauth.generateRandomState(), nonce: oauth.generateRandomNonce(), page: location.pathname + '#' + current() };
-    sessionStorage.setItem(PENDING, JSON.stringify(pending));
-    const url = new URL(as.authorization_endpoint);
-    for (const [key, value] of Object.entries({ client_id: client, redirect_uri: redirect, response_type: 'code',
-      scope: scopeFor(as), state: pending.state, nonce: pending.nonce,
-      ...(silent ? { prompt: 'none' } : to.domain && { bz_domain: to.domain }),
-      code_challenge: await oauth.calculatePKCECodeChallenge(pending.verifier), code_challenge_method: 'S256' })) url.searchParams.set(key, value);
-    if (silent) location.replace(url); else location.assign(url);
-  } catch (reason) { console.warn('Sign-in:', reason.name); busy = ''; error = reason.text || t.e_failed; render(); }
+async function prepare(to, silent) {
+  const as = await discover(to.issuer);
+  // An issuer that does not know this site yet: the same account opens there.
+  if (as.issuer === ISSUER && as.biziops_hub_client !== CLIENT) return { url: 'https://bifurc.org/app/' };
+  const redirect = await redirectFor(as), client = await clientFor(as, to.client, redirect);
+  const pending = { source: to.source, issuer: as.issuer, client, redirect, verifier: oauth.generateRandomCodeVerifier(),
+    state: oauth.generateRandomState(), nonce: oauth.generateRandomNonce(), page: location.pathname + '#' + current() };
+  const url = new URL(as.authorization_endpoint);
+  for (const [key, value] of Object.entries({ client_id: client, redirect_uri: redirect, response_type: 'code',
+    scope: scopeFor(as), state: pending.state, nonce: pending.nonce,
+    ...(silent ? { prompt: 'none' } : to.domain && { bz_domain: to.domain }),
+    code_challenge: await oauth.calculatePKCECodeChallenge(pending.verifier), code_challenge_method: 'S256' })) url.searchParams.set(key, value);
+  return { pending, url: url.href };
 }
 
-async function finish(answer) {
-  const pending = JSON.parse(take(PENDING)), query = new URLSearchParams(answer);
+// A phone shows a window as another tab, so there the page itself goes to the provider.
+function openWindow() {
+  if (!matchMedia('(min-width: 700px) and (pointer: fine)').matches) return null;
+  // The new window gets a copy of this tab's storage. boot.js tells the two apart by this entry.
+  take(PENDING);
+  const width = 480, height = 720;
+  const left = Math.round(screenX + Math.max(0, (outerWidth - width) / 2)), top = Math.round(screenY + Math.max(0, (outerHeight - height) / 2));
+  const win = window.open('', 'bzops-sign-in', `popup,width=${width},height=${height},left=${left},top=${top}`);
+  try {
+    const style = getComputedStyle(document.documentElement);
+    win.document.title = t.signin_title;
+    win.document.body.textContent = t.busy;
+    win.document.body.style.cssText = `margin:40vh 24px;text-align:center;font:${style.font};color:${style.color};background:${style.backgroundColor}`;
+  } catch { /* blocked, or it shows a provider already */ }
+  return win;
+}
+
+// Ends the waiting for a window, whatever came of it.
+function stopWaiting() {
+  clearInterval(waiting?.timer);
+  waiting?.win?.close();
+  waiting = null;
+}
+
+async function signIn(choose) {
+  let to;
+  try { to = choose(); } catch (reason) { error = reason.text || t.e_failed; render(); return; }
+  if (waiting?.pending && waiting.source === to.source && to.source !== ANY && !waiting.win.closed) { waiting.win.focus(); return; }
+  stopWaiting();
+  // A browser opens a window only right after a click. A typed address is checked first, so that a
+  // mistake does not flash a window.
+  const mine = waiting = { source: to.source, win: to.source === ANY ? null : openWindow() };
+  error = ''; render();
+  try {
+    const { pending, url } = await prepare(to);
+    if (waiting !== mine) return;
+    if (pending && to.source === ANY) mine.win = openWindow();
+    if (!pending || !mine.win) {
+      stopWaiting();
+      if (pending) sessionStorage.setItem(PENDING, JSON.stringify(pending));
+      busy = t.busy; render();
+      location.assign(url);
+      return;
+    }
+    mine.pending = pending;
+    mine.win.location.replace(url);
+    mine.win.focus();
+    // Closing the window is a way to cancel. The answer may still be on its way for a moment.
+    let closed = 0;
+    mine.timer = setInterval(() => { if (mine.win.closed && ++closed > 2) { stopWaiting(); render(); } }, 400);
+  } catch (reason) {
+    console.warn('Sign-in:', reason.name);
+    if (waiting !== mine) return;
+    stopWaiting(); error = reason.text || t.e_failed; render();
+  }
+}
+
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel('bzops.sign-in') : null;
+if (channel) channel.onmessage = async ({ data }) => {
+  if (data?.signedOut && session?.as.issuer === ISSUER) { drop(); return; }
+  const mine = waiting;
+  if (!data?.answer || !mine?.pending || new URLSearchParams(data.answer).get('state') !== mine.pending.state) return;
+  clearInterval(mine.timer);
+  mine.win.close();
+  await complete(data.answer, mine.pending);
+  if (waiting === mine) waiting = null;
+  render(); load();
+};
+
+// Asks the provider again without showing anything. Our own issuer is on this origin and answers a
+// request in the background; another provider only answers the page itself.
+async function resume(to, quiet) {
+  busy = t.busy; render();
+  try {
+    const { pending, url } = await prepare(to, true);
+    if (!pending) throw Error('unknown site');
+    if (pending.issuer !== ISSUER) {
+      sessionStorage.setItem(PENDING, JSON.stringify(pending));
+      location.replace(url);
+      return;
+    }
+    const response = await fetch(url, { cache: 'no-store', ...options() });
+    await complete(new URL(response.url).search, pending);
+  } catch (reason) { console.warn('Sign-in:', reason.name); error = reason.text || t.e_failed; }
+  if (quiet && !session) { error = ''; store(KNOWN, null); }
+  busy = ''; render(); load();
+}
+
+async function complete(answer, pending) {
+  try { await finish(answer, pending); } catch (reason) {
+    console.warn('Sign-in refused:', reason.code || reason.name);
+    error = reason.text || (reason.error === 'access_denied' ? t.e_denied
+      : ['login_required', 'interaction_required', 'consent_required'].includes(reason.error) ? t.e_expired : t.e_failed);
+  }
+}
+
+async function finish(answer, pending) {
+  const query = new URLSearchParams(answer);
   if (!pending || pending.state !== query.get('state') ||
       new URL(pending.redirect).searchParams.get('idp') !== query.get('idp')) throw Error('not asked for');
   const as = await discover(pending.issuer), client = { client_id: pending.client };
@@ -174,6 +268,10 @@ async function finish(answer) {
     name: typeof name === 'string' ? name : '', email: claims.email, provider: ours ? claims.idp_iss : as.issuer,
     until: Date.now() + (tokens.expires_in || 3600) * 1000 };
   sessionStorage.setItem(SIGNED_IN, JSON.stringify({ source: pending.source, issuer: as.issuer, client: pending.client }));
+  // A new tab may ask our own issuer, which still knows the person.
+  if (ours) store(KNOWN, pending.source);
+  const owner = session;
+  setTimeout(() => { if (session === owner) drop(t.e_expired); }, owner.until - Date.now());
 }
 
 // A page shows an account only if it accepts the provider that confirmed it.
@@ -191,11 +289,26 @@ async function signOut() {
   drop();
   // The session at another provider belongs to that provider.
   if (as && as.issuer !== ISSUER) return;
+  store(KNOWN, null);
+  channel?.postMessage({ signedOut: true });
+  let url;
   try {
-    const url = new URL((await discover(ISSUER)).end_session_endpoint);
+    url = new URL((await discover(ISSUER)).end_session_endpoint);
     url.search = new URLSearchParams({ client_id: CLIENT, post_logout_redirect_uri: REDIRECT, ...(hint && { id_token_hint: hint }) });
-    location.assign(url);
-  } catch { /* this page is signed out; the issuer could not be reached */ }
+    // The issuer asks for a confirmation, which the person has just given on this page.
+    const asked = await fetch(url, { cache: 'no-store', ...options() });
+    const form = new DOMParser().parseFromString(await asked.text(), 'text/html').getElementById('op.logoutForm');
+    if (!form) { if (asked.ok) return; throw Error('no confirmation'); }
+    const action = new URL(form.getAttribute('action'), ISSUER);
+    if (action.origin !== ISSUER) throw Error('another origin');
+    const body = new URLSearchParams(new FormData(form));
+    body.set('logout', 'yes');
+    if (!(await fetch(action, { method: 'POST', body, ...options() })).ok) throw Error('not signed out');
+  } catch (reason) {
+    console.warn('Sign-out:', reason.message);
+    // Let the issuer show its own page rather than leave its session open unnoticed.
+    if (url) location.assign(url);
+  }
 }
 
 // --- lists ---
@@ -242,16 +355,18 @@ function applicationName(id) {
 }
 
 // --- page ---
+// An address that is not a page, such as #demo of the contact form, leaves the page as it is.
+let latest = 'home';
 function current() {
-  const name = location.hash.slice(1);
-  return pages.includes(name) ? name : aliases[name] || 'home';
+  const name = location.hash.slice(1) || 'home';
+  return latest = pages.includes(name) ? name : aliases[name] || latest;
 }
 
 const nav = document.querySelector('re8ch-navigator');
 const links = JSON.parse(nav.getAttribute('links'));
 
 function render() {
-  const page = current(), state = busy ? 'busy' : session && accepts(page, session.source) ? 'in' : 'out';
+  const page = current(), state = busy && !session ? 'busy' : session && accepts(page, session.source) ? 'in' : 'out';
   $('crumb').textContent = $('title').textContent = t[page];
   $('lead').textContent = t['d_' + page];
   document.title = (page === 'home' ? t.signin_title : t[page]) + ' · BiziOps';
@@ -261,11 +376,16 @@ function render() {
   }
   for (const el of all('[data-page]')) el.classList.toggle('is-current', el.dataset.page === page);
   $('error').hidden = !error; $('error').textContent = error;
-  $('busy').hidden = !busy; $('busy').textContent = busy;
+  $('busy').hidden = state !== 'busy'; $('busy').textContent = busy;
   // The navigator reads the label only when its links change; the space makes them differ.
-  nav.setAttribute('account-label', session ? session.name || t.account : t.signin);
-  nav.setAttribute('links', JSON.stringify(links.map(link => ({ ...link, current: link.href === '#' + page }))) + (session ? ' ' : ''));
+  // Drawing the navigator again drops the keyboard focus, so put it back.
+  const focused = nav.shadowRoot?.activeElement?.getAttribute('href');
+  nav.setAttribute('account-label', session ? session.name || t.account : busy ? t.account : t.signin);
+  nav.setAttribute('links', JSON.stringify(links.map(link => ({ ...link, current: link.href === '#' + page }))) + (session ? ' ' : busy ? '  ' : ''));
+  if (focused && !nav.shadowRoot.activeElement) [...nav.shadowRoot.querySelectorAll('a')].find(a => a.getAttribute('href') === focused && a.offsetParent)?.focus();
+  $('ask').textContent = waiting ? t.busy : t.signin_text;
   if (state === 'out' && accepted[page]) sources(page);
+  for (const button of all('#sources button')) button.ariaBusy = !!waiting && waiting.source === (button.dataset.source || ANY);
   if (!session) return;
   const name = session.name || session.email || t.account;
   $('who').textContent = $('hello-email').textContent = session.email || '';
@@ -277,7 +397,7 @@ function render() {
   // RE8CH signs people in at auth.re8ch.com; its tokens name the service behind that page.
   const provider = session.provider ? new URL(session.provider).host : '–';
   $('a-provider').textContent = provider === 'db-rw.re8ch.com' ? 'RE8CH · auth.re8ch.com' : provider;
-  $('a-security').hidden = provider !== 'db-rw.re8ch.com';
+  manage();
   $('a-until').textContent = when(session.until);
   $('apps-count').textContent = Array.isArray(apps) ? apps.length.toLocaleString(lang) : '';
   list($('apps-list'), apps, t.apps_empty, rows => scroll(node('ul', null, ...rows.map(app => {
@@ -296,6 +416,20 @@ function render() {
     node('p', t.period + ': ' + utc(rows[0].periodStart) + ' – ' + utc(rows[0].periodEnd) + ' UTC'),
     scroll(table([t.resource, t.meter, t.quantity], rows.map(row => [applicationName(row.resourceRef), row.meter,
       Number(row.quantity).toLocaleString(lang, { maximumFractionDigits: 6 }) + ' ' + row.unit])))));
+}
+
+// Pages of the provider itself, such as RE8CH User Hub, where the person manages the account.
+function manage() {
+  let pages = providers[session.source]?.manage;
+  if (!pages) try {
+    const url = new URL(session.as.account_management_uri);
+    pages = url.protocol === 'https:' ? { security: url.href } : {};
+  } catch { pages = {}; }
+  for (const el of all('[data-manage]')) el.replaceChildren(...Object.entries(pages).map(([label, href]) => {
+    const a = node('a', t[label] + ' ↗');
+    a.className = 'button secondary'; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    return a;
+  }));
 }
 
 function openOther(open) {
@@ -372,28 +506,65 @@ for (const el of all('[data-copy]')) el.onclick = async () => {
   setTimeout(() => { el.textContent = t.copy; }, 2000);
 };
 window.addEventListener('re8ch-theme-change', theme);
-window.addEventListener('hashchange', () => { error = ''; render(); scrollTo(0, 0); });
+
+// --- clicks on the navigator ---
+// It closes its menus only by their own button; a click elsewhere or on a link does it too.
+function closeMenus(panel) {
+  nav.closePopovers?.();
+  if (!panel) return;
+  nav.classList.remove('is-open');
+  nav.shadowRoot?.querySelector('.re8ch-nav__panel')?.removeAttribute('data-open');
+  nav.shadowRoot?.querySelector('.re8ch-nav__menu')?.setAttribute('aria-expanded', 'false');
+}
+// One click signs in with the first provider of the page; the others stay one click away on the page.
+function start() {
+  if (!accepted[current()]) { location.hash = '#account'; scrollTo(0, 0); }
+  const source = accepted[current()].find(name => name !== ANY);
+  if (source) signIn(() => named(source));
+  else { render(); openOther(true); $('domain').focus(); }
+}
+nav.addEventListener('click', event => {
+  const link = event.composedPath().find(el => el.tagName === 'A');
+  if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  closeMenus(true);
+  if (link.dataset.authState && !session && !busy) { event.preventDefault(); start(); return; }
+  // The mark leads to the address of this page; there is nothing to load again.
+  if (link.origin === location.origin && link.pathname === location.pathname && !link.hash) { event.preventDefault(); location.hash = '#home'; }
+});
+document.addEventListener('pointerdown', event => {
+  const path = event.composedPath();
+  if (!path.some(el => el.dataset?.re8chMenu || el.dataset?.re8chMenuButton)) closeMenus(!path.includes(nav));
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenus(true); });
+// Another language shows the same page.
+nav.addEventListener('re8ch-language-change', event => {
+  const to = JSON.parse(nav.getAttribute('language-options')).find(option => option.value === event.detail.locale);
+  if (to) location.assign(to.href + '#' + current());
+});
+window.addEventListener('hashchange', () => {
+  const before = latest;
+  if (current() === before) return;
+  error = ''; render(); scrollTo(0, 0);
+});
 // The browser's Back button must not bring back a page that is waiting for the provider.
 window.addEventListener('pageshow', event => { if (event.persisted) { busy = ''; render(); } });
 
 theme();
-const answer = take(ANSWER), remembered = take(SIGNED_IN);
+const answer = take(ANSWER), remembered = take(SIGNED_IN), known = stored(KNOWN);
 if (answer) {
   busy = t.busy; render();
-  try { await finish(answer); } catch (reason) {
-    console.warn('Sign-in refused:', reason.code || reason.name);
-    error = reason.text || (reason.error === 'access_denied' ? t.e_denied
-      : ['login_required', 'interaction_required', 'consent_required'].includes(reason.error) ? t.e_expired : t.e_failed);
-  }
+  let pending;
+  try { pending = JSON.parse(take(PENDING)); } catch { /* not ours */ }
+  await complete(answer, pending);
   busy = '';
 }
 render();
-if (!answer && remembered) {
-  let last;
-  try { last = JSON.parse(remembered); } catch { /* not ours */ }
-  // A provider that the page no longer accepts is not asked.
-  if (last?.source && (last.source === ANY || providers[last.source]) && accepts(current(), last.source)) signIn(() => last, true);
-}
-if (session) setTimeout(() => drop(t.e_expired), session.until - Date.now());
+let last;
+try { last = JSON.parse(remembered); } catch { /* not ours */ }
+// A provider that the page no longer accepts is not asked.
+if (!answer && last?.source && (last.source === ANY || providers[last.source]) && accepts(current(), last.source)) resume(last);
+else if (!session && !answer && providers[known]?.domain && accepts(current(), known)) resume(named(known), true);
+// So that the sign-in window does not have to wait for it.
+else if (!session) discover(ISSUER).catch(() => {});
 load();
 receipts().catch(() => {});

@@ -38,6 +38,8 @@
  "provider": "Penyedia identiti",
  "until": "Log masuk sah hingga",
  "security": "Kaedah log masuk dan keselamatan",
+ "organizations": "Organisasi dan ahli",
+ "billing": "Baki dan pengebilan",
  "apps_empty": "Tiada aplikasi aktif dalam organisasi ini.",
  "usage_empty": "Tiada penggunaan direkodkan pada hari ini.",
  "period": "Tempoh",
