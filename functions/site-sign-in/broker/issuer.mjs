@@ -4,6 +4,7 @@ import {chooseUpstream} from './choice.mjs';
 import Provider from 'oidc-provider';
 import clients from './clients.json' with {type:'json'};
 import { signIn, delegatedAccess } from '../worker.mjs';
+import {applications,usage,readScope,readPaths} from './reads.mjs';
 
 // As long as a grant, so that every token issued for a sign-in finds it.
 const profileSeconds=12*3600;
@@ -24,8 +25,11 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
   }
   const upstream=signIn(sites);
   const profiles=new adapter('Profile');
+  const delegated=new adapter('DelegatedSession');
   const oidc=new Provider(origin,{
     extraParams:['bz_domain'],
+    scopes:['openid','offline_access',readScope],
+    discovery:{bifurcate_applications_endpoint:origin+readPaths.applications,bifurcate_usage_endpoint:origin+readPaths.usage},
     ...(adapter && {adapter}),jwks,cookies:{keys},responseTypes:['code'],
     features:{devInteractions:{enabled:false}},
     pkce:{required:()=>true},
@@ -44,6 +48,8 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       const {client,session,result}=ctx.oidc;
       const grantId=result?.consent?.grantId || session.grantIdFor(client.clientId);
       const found=grantId && await oidc.Grant.find(grantId);
+      // The saved authorization ends before the grant does. Ask for a new one instead of showing nothing.
+      if(found && client.clientId===clients['bifurc.org'] && !result?.consent && !await delegated.find(grantId))return undefined;
       if(found || client.clientId!==clients['pilrs.org'])return found || undefined;
       const grant=new oidc.Grant({accountId:session.accountId,clientId:client.clientId});
       grant.addOIDCScope('openid profile email');
@@ -53,31 +59,62 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     // Ask RE8CH again after an hour: an account closed there must not keep signing in here.
     ttl:{Session:3600,Interaction:600,Grant:12*3600,AccessToken:3600,IdToken:600,AuthorizationCode:60},
   });
-  const delegated=new adapter('DelegatedSession');
   const handle=oidc.callback();
+  async function saveDelegation(headers,grantId,sub,user){
+    const access=await delegatedAccess(sites,env,host,headers);
+    if(!access || !user || (await subject(user))!==sub)return false;
+    const cookie=headers.cookie.split(/; */).filter(x=>/^__Host-(session|access)=/.test(x)).join('; ');
+    await delegated.upsert(grantId,{cookie,sub,grantId},access.exp-Math.floor(Date.now()/1000));
+    return true;
+  }
+  async function bearerAccess(req,client,scope){
+    const bearer=/^Bearer ([^ ]+)$/i.exec(req.headers.authorization||'');
+    const token=bearer && await oidc.AccessToken.find(bearer[1]);
+    if(!token || token.clientId!==client || (scope && !token.scopes.has(scope)))return {status:403};
+    const saved=token.grantId && await delegated.find(token.grantId);
+    if(!saved || saved.sub!==token.accountId)return {status:403};
+    const access=await delegatedAccess(sites,env,host,{cookie:saved.cookie});
+    return access ? {access} : {status:401};
+  }
+  const ledger=(rpc,access,body)=>fetch(sites.ledger+rpc,{method:'POST',redirect:'error',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+access.token},
+    body,signal:AbortSignal.timeout(8000)});
+  async function bifurcateRead(req,res,read){
+    const reader='https://bifurc.org';
+    const headers={'Cache-Control':'no-store','Content-Type':'application/json',Vary:'Origin',
+      ...(req.headers.origin===reader && {'Access-Control-Allow-Origin':reader})};
+    if(req.method==='OPTIONS'){
+      res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'GET','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'600'}).end();return;
+    }
+    if(req.method!=='GET'){res.writeHead(405,{...headers,Allow:'GET, OPTIONS'}).end();return}
+    const {access,status}=await bearerAccess(req,clients['bifurc.org'],readScope);
+    if(!access){res.writeHead(status,headers).end();return}
+    try{
+      const body=await read(async(rpc,args={})=>{
+        const r=await ledger(rpc,access,JSON.stringify(args));
+        if(!r.ok)throw Error(rpc+' '+r.status);
+        return r.json();
+      });
+      res.writeHead(200,headers).end(JSON.stringify(body));
+    }catch{res.writeHead(502,headers).end()}
+  }
   return async (req,res)=>{
     try {
       if (req.headers.host!==host) {res.writeHead(400).end();return}
       const url=new URL(req.url,origin);
       if(url.origin!==origin){res.writeHead(400).end();return}
+      if(url.pathname===readPaths.applications)return await bifurcateRead(req,res,applications);
+      if(url.pathname===readPaths.usage)return await bifurcateRead(req,res,usage);
       if(url.pathname.startsWith('/identity/rpc/')){
         const rpc=url.pathname.slice('/identity/rpc/'.length);
         const allowed=['bifurcate_model_read','credits_spend_report','bifurcate_resource_quotas',
           'organization_directory','bifurcate_resource_tree','my_tenant_runtime_contexts','billing_wallets'];
-        const bearer=/^Bearer ([^ ]+)$/i.exec(req.headers.authorization||'');
-        if(req.method!=='POST'||!allowed.includes(rpc)||!bearer){res.writeHead(403).end();return}
-        const token=await oidc.AccessToken.find(bearer[1]);
-        const saved=token?.grantId && await delegated.find(token.grantId);
-        if(!saved || token.clientId!==clients['stsil.com'] || saved.sub!==token.accountId){
-          res.writeHead(403).end();return;
-        }
-        const access=await delegatedAccess(sites,env,host,{cookie:saved.cookie});
-        if(!access){res.writeHead(401).end();return}
+        if(req.method!=='POST'||!allowed.includes(rpc)){res.writeHead(403).end();return}
+        const {access,status}=await bearerAccess(req,clients['stsil.com']);
+        if(!access){res.writeHead(status).end();return}
         const chunks=[];let size=0;
         for await(const b of req){size+=b.length;if(size>32768){res.writeHead(413).end();return}chunks.push(b)}
-        const result=await fetch(sites.ledger+rpc,{method:'POST',redirect:'error',
-          headers:{'Content-Type':'application/json',Authorization:'Bearer '+access.token},
-          body:Buffer.concat(chunks),signal:AbortSignal.timeout(8000)});
+        const result=await ledger(rpc,access,Buffer.concat(chunks));
         res.writeHead(result.status,{'Content-Type':'application/json','Cache-Control':'no-store'})
           .end(Buffer.from(await result.arrayBuffer()));return;
       }
@@ -124,19 +161,22 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
         return await oidc.interactionFinished(req,res,{login:{accountId}},{mergeWithLastSubmission:false});
       }
       if(prompt.name!=='consent'|| !Object.values(clients).includes(params.client_id)) throw Error('unknown client');
+      const reads=params.client_id===clients['bifurc.org'];
+      const storage=params.client_id===clients['stsil.com'];
+      let user=null;
+      if(reads||storage){
+        const r=await call(origin+'/auth/session');
+        user=r.ok && (await r.json()).user;
+        // Sign in again once when the saved authorization ended. Without it the sign-in still works, but reads do not.
+        if(reads && !match[2] && !await delegatedAccess(sites,env,host,req.headers))
+          return await send(await call(origin+'/auth/start?'+new URLSearchParams({source:'re8ch',pinned:'1',return_to:'/interaction/'+info.uid+'/finish'})));
+      }
       const grant=info.grantId ? await oidc.Grant.find(info.grantId) :
         new oidc.Grant({accountId:session.accountId,clientId:params.client_id});
-      grant.addOIDCScope('openid profile email');
+      grant.addOIDCScope('openid profile email'+(reads?' '+readScope:''));
       const grantId=await grant.save();
-      if(params.client_id===clients['stsil.com']){
-        const r=await call(origin+'/auth/session');
-        const user=r.ok && (await r.json()).user;
-        const access=await delegatedAccess(sites,env,host,req.headers);
-        if(!access || !user || (await subject(user))!==session.accountId)
-          throw Error('no matching storage authorization');
-        const cookie=req.headers.cookie.split(/; */).filter(x=>/^__Host-(session|access)=/.test(x)).join('; ');
-        await delegated.upsert(grantId,{cookie,sub:session.accountId,grantId},access.exp-Math.floor(Date.now()/1000));
-      }
+      if((reads||storage) && !await saveDelegation(req.headers,grantId,session.accountId,user) && storage)
+        throw Error('no matching storage authorization');
       return await oidc.interactionFinished(req,res,{consent:{grantId}},{mergeWithLastSubmission:true});
     }catch{if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});res.end()}
   };
