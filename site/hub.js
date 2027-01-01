@@ -5,8 +5,8 @@
 //            (biziops/bifurcate docs/protocol/v0.md)
 //   *        any provider of the second kind, typed by the person
 // A person is the pair of issuer and subject; accounts of two providers are never merged here.
-// The token can only read and stays in memory. The tab remembers just which provider signed the
-// person in, so that a reload asks it again without showing its pages.
+// The token can only read and stays in memory. The tab remembers which provider signed the person in
+// and what this page showed, so that a reload shows it at once while it asks the provider again.
 // Signing in opens a small window, and this page stays where it is. Where no window can open, the
 // whole page goes to the provider and comes back.
 import * as oauth from './vendor/oauth4webapi-3.8.9.js';
@@ -215,7 +215,8 @@ if (channel) channel.onmessage = async ({ data }) => {
 // Asks the provider again without showing anything. Our own issuer is on this origin and answers a
 // request in the background; another provider only answers the page itself.
 async function resume(to, quiet) {
-  busy = t.busy; render();
+  const shown = restore(to);
+  busy = shown ? '' : t.busy; render();
   try {
     const { pending, url } = await prepare(to, true);
     if (!pending) throw Error('unknown site');
@@ -225,21 +226,40 @@ async function resume(to, quiet) {
       return;
     }
     const response = await fetch(url, { cache: 'no-store', ...options() });
-    await complete(new URL(response.url).search, pending);
-  } catch (reason) { console.warn('Sign-in:', reason.name); error = reason.text || t.e_failed; }
+    // The person may have signed out in the meantime.
+    if (session !== shown) return;
+    await complete(new URL(response.url).search, pending, () => session === shown);
+  } catch (reason) { console.warn('Sign-in:', reason.name); if (session === shown) error = reason.text || t.e_failed; }
+  if (shown && session === shown) drop(error || t.e_failed);
   if (quiet && !session) { error = ''; store(KNOWN, null); }
   busy = ''; render(); load();
 }
 
-async function complete(answer, pending) {
-  try { await finish(answer, pending); } catch (reason) {
+// What the tab showed before it was loaded again. Without a token it can only be looked at.
+function restore({ source, issuer, shown }) {
+  if (issuer !== ISSUER || !shown || !(shown.until > Date.now())) return null;
+  ({ apps = null, usage = null } = shown);
+  return session = { ...shown, source, as: { issuer }, token: null };
+}
+function remember() {
+  if (!session?.token) return;
+  const { source, client, as, name, email, sub, provider, until } = session;
+  const rows = value => Array.isArray(value) ? value : undefined;
+  try {
+    sessionStorage.setItem(SIGNED_IN, JSON.stringify({ source, issuer: as.issuer, client,
+      ...(as.issuer === ISSUER && { shown: { name, email, sub, provider, until, apps: rows(apps), usage: rows(usage) } }) }));
+  } catch { /* storage is full or blocked: the next load starts without it */ }
+}
+
+async function complete(answer, pending, wanted = () => true) {
+  try { await finish(answer, pending, wanted); } catch (reason) {
     console.warn('Sign-in refused:', reason.code || reason.name);
     error = reason.text || (reason.error === 'access_denied' ? t.e_denied
       : ['login_required', 'interaction_required', 'consent_required'].includes(reason.error) ? t.e_expired : t.e_failed);
   }
 }
 
-async function finish(answer, pending) {
+async function finish(answer, pending, wanted) {
   const query = new URLSearchParams(answer);
   if (!pending || pending.state !== query.get('state') ||
       new URL(pending.redirect).searchParams.get('idp') !== query.get('idp')) throw Error('not asked for');
@@ -263,11 +283,12 @@ async function finish(answer, pending) {
     } catch { /* the name is for display only */ }
   }
   if (!ours) store(clientKey(as.issuer), pending.client);
+  if (!wanted()) return;
   // Only our own issuer may say that it passes on the subject of another provider.
-  session = { as, source: pending.source, token: tokens.access_token, hint: tokens.id_token, sub: claims.sub,
+  session = { as, source: pending.source, client: pending.client, token: tokens.access_token, hint: tokens.id_token, sub: claims.sub,
     name: typeof name === 'string' ? name : '', email: claims.email, provider: ours ? claims.idp_iss : as.issuer,
     until: Date.now() + (tokens.expires_in || 3600) * 1000 };
-  sessionStorage.setItem(SIGNED_IN, JSON.stringify({ source: pending.source, issuer: as.issuer, client: pending.client }));
+  remember();
   // A new tab may ask our own issuer, which still knows the person.
   if (ours) store(KNOWN, pending.source);
   const owner = session;
@@ -328,17 +349,27 @@ async function read(name) {
   return session === owner ? rows.filter(row => row && typeof row === 'object') : null;
 }
 
+// Each list appears as soon as it is there. One that is shown already stays until the new one comes.
 async function load(force) {
-  if (!session || (apps && !force)) return;
-  apps = usage = 'loading'; render();
-  const [a, u] = await Promise.allSettled([read('applications'), read('usage')]);
-  if (!session) return;
-  apps = a.status === 'fulfilled' ? a.value : 'failed';
-  usage = u.status === 'fulfilled' ? u.value : 'failed';
+  const owner = session;
+  if (!owner?.token || (owner.loaded && !force)) return;
+  owner.loaded = true;
+  if (!Array.isArray(apps)) apps = 'loading';
+  if (!Array.isArray(usage)) usage = 'loading';
   render();
+  const into = async (name, keep) => {
+    const rows = await read(name).catch(() => 'failed');
+    if (session !== owner) return;
+    keep(rows); remember(); render();
+  };
+  await Promise.all([into('applications', rows => { apps = rows; }), into('usage', rows => { usage = rows; })]);
 }
 
+// Drawing a list again would lose its scroll position, so an unchanged one is left alone.
 function list(target, rows, empty, draw) {
+  const key = JSON.stringify([rows, target.id === 'usage-list' && apps]);
+  if (target.drawn === key) return;
+  target.drawn = key;
   if (Array.isArray(rows) && rows.length) { target.replaceChildren(draw(rows)); return; }
   const text = node('p', rows === 'failed' ? t.e_load : Array.isArray(rows) ? empty : t.loading);
   target.replaceChildren(text);

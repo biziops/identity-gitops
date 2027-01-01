@@ -307,7 +307,8 @@ try{
   await page.goto('https://bzops.net/zh-CN/#account');
   // No token is written to the browser's storage.
   assert.equal(await page.evaluate(()=>JSON.stringify({...sessionStorage,...localStorage}).includes('eyJ')),false);
-  assert.deepEqual(JSON.parse(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in'))),{source:'re8ch',issuer:'https://bzops.net',client:'bzops-web'});
+  const {shown:_shown,...kept}=JSON.parse(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in')));
+  assert.deepEqual(kept,{source:'re8ch',issuer:'https://bzops.net',client:'bzops-web'});
   assert.equal(await page.locator('#a-id').textContent(),'user-1');
   await page.waitForFunction(()=>document.querySelector('re8ch-navigator').shadowRoot?.textContent.includes('Ada'));
   assert.equal(await page.locator('#a-email').textContent(),'ada@example.org');
@@ -441,6 +442,20 @@ try{
   await page.waitForURL('https://bzops.net/de/#usage');
   await page.locator('#usage-list td').filter({hasText:'12,5'}).waitFor();
   assert.deepEqual(visited.filter(path=>path!=='/de/'),[]);
+  // A reload shows the same page before the provider has answered, and signing out then is final.
+  let answerNow;const held=new Promise(r=>{answerNow=r});
+  await page.route('**/oauth/authorize?*',async route=>{await held;await route.continue()});
+  await page.reload();
+  await page.locator('#usage-list td').filter({hasText:'12,5'}).waitFor();
+  assert.ok(await page.locator('.tools [data-sign-out]').isVisible());
+  await signOut();
+  answerNow();
+  await page.waitForTimeout(700);
+  assert.ok(await page.locator('#sign-in').isVisible());
+  await page.unroute('**/oauth/authorize?*');
+  const [back]=await Promise.all([page.waitForEvent('popup'),page.locator('[data-source=re8ch]').click()]);
+  await back.waitForEvent('close');
+  await page.locator('#usage-list td').filter({hasText:'12,5'}).waitFor();
   // So does a new tab. Signing out in one tab signs the other out.
   const second=await page.context().newPage();
   await second.goto('https://bzops.net/fr/');
