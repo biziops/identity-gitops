@@ -55,7 +55,7 @@ globalThis.fetch=async (url,options)=>{
  assert.equal(form.get('redirect_uri'),'https://bzops.net/auth/callback/re8ch');
  assert.equal(createHash('sha256').update(form.get('code_verifier')).digest('base64url'),pending.get('code_challenge'));
  const {SignJWT}=await import('jose');
- const id_token=await new SignJWT({nonce:pending.get('nonce')}).setProtectedHeader({alg:'RS256',kid:'local'}).setIssuer(source).setAudience('local-upstream').setSubject('user-1').setExpirationTime('5m').sign(privateKey);
+ const id_token=await new SignJWT({nonce:pending.get('nonce'),name:'Ada',email:'ada@example.org',email_verified:true}).setProtectedHeader({alg:'RS256',kid:'local'}).setIssuer(source).setAudience('local-upstream').setSubject('user-1').setExpirationTime('5m').sign(privateKey);
  return Response.json({id_token,access_token:'upstream-only',expires_in:3600});
 };
 const components=(process.env.RENDERED_SITES || '').split(':').filter(Boolean);
@@ -170,6 +170,7 @@ try{
   const s=await session();
   assert.equal(s.user?.source,'biziops');
   assert.deepEqual(s.user.key,{source:'re8ch',subject:'user-1'});
+  assert.deepEqual([s.user.name,s.user.email],['Ada','ada@example.org']);
   if(host==='stsil.com'){
     const response=await page.evaluate(async()=>{const r=await fetch('/api/space/probe');return [r.status,await r.text()]});
     assert.deepEqual(response,[200,'[{"role":"member"}]']);

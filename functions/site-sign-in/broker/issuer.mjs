@@ -5,6 +5,9 @@ import Provider from 'oidc-provider';
 import clients from './clients.json' with {type:'json'};
 import { signIn, delegatedAccess } from '../worker.mjs';
 
+// As long as a grant, so that every token issued for a sign-in finds it.
+const profileSeconds=12*3600;
+
 export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adapter, primarySubject, test=false}) {
   const host=new URL(origin).host;
   if (origin!=='https://bzops.net' && !test) throw Error('unexpected issuer');
@@ -18,6 +21,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     return sub;
   }
   const upstream=signIn(sites);
+  const profiles=new adapter('Profile');
   const oidc=new Provider(origin,{
     extraParams:['bz_domain'],
     ...(adapter && {adapter}),jwks,cookies:{keys},responseTypes:['code'],
@@ -30,8 +34,9 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     })),
     interactions:{url:(_ctx,interaction)=>'/interaction/'+interaction.uid},
     // Every subject is a RE8CH subject, see subject(). Say so, so that a product keeps its keys.
-    claims:{openid:['sub','idp_iss']},conformIdTokenClaims:false,
-    async findAccount(_ctx,sub){return {accountId:sub,claims:async()=>({sub,idp_iss:sites.sources.re8ch.issuer})}},
+    // The name and email are for display, and only as RE8CH last gave them.
+    claims:{openid:['sub','idp_iss'],profile:['name'],email:['email','email_verified']},conformIdTokenClaims:false,
+    async findAccount(_ctx,sub){return {accountId:sub,claims:async()=>({...await profiles.find(sub),sub,idp_iss:sites.sources.re8ch.issuer})}},
     // Ask RE8CH again after an hour: an account closed there must not keep signing in here.
     ttl:{Session:3600,Interaction:600,Grant:12*3600,AccessToken:3600,IdToken:600,AuthorizationCode:60},
   });
@@ -100,6 +105,9 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
         if (!user || user.interaction!==info.uid || url.searchParams.has('login')) throw Error('missing login');
         const accountId=await subject(user);
         if (!user.globalId && user.source!=='re8ch') throw Error('unlinked provider');
+        // Another login that is linked to this account does not rename it.
+        if (user.source==='re8ch') await profiles.upsert(accountId,{
+          ...(user.name && {name:user.name}),...(user.email && {email:user.email,email_verified:true})},profileSeconds);
         return await oidc.interactionFinished(req,res,{login:{accountId}},{mergeWithLastSubmission:false});
       }
       if(prompt.name!=='consent'|| !Object.values(clients).includes(params.client_id)) throw Error('unknown client');
