@@ -95,6 +95,11 @@ const front=createServer(tls,async(req,res)=>{
    }
    res.writeHead(200,headers).end();return;
   }
+  if(u.host==='bifurc.org' && process.env.BIFURC_DOCS){
+   const file=path.endsWith('/')?path+'index.html':path;
+   const type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html; charset=utf-8';
+   res.writeHead(200,{'content-type':type}).end(readFileSync(process.env.BIFURC_DOCS+file));return;
+  }
   if(!['pilrs.org','stsil.com'].includes(u.host)){res.writeHead(204).end();return}
   if(path.startsWith('/auth/')||path==='/api/space/probe'){
    const r=await (products.get(u.host)??worker).fetch(new Request(u.href,{headers:req.headers,method:req.method}),env);
@@ -111,7 +116,7 @@ const front=createServer(tls,async(req,res)=>{
  }catch(e){console.log(e.name);res.writeHead(500).end()}
 });
 await new Promise(r=>front.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({channel:'chrome',args:['--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1:'+front.address().port,'--ignore-certificate-errors-spki-list='+pin]});
+const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1:'+front.address().port,'--ignore-certificate-errors-spki-list='+pin]});
 try{
  const page=await browser.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -180,6 +185,30 @@ try{
   assert.equal((await session()).user,null);
   console.log('PASS',host,'login, subject, logout');
  }
+ if(process.env.BIFURC_DOCS){
+  // The published static page: no Worker, so discovery, keys and tokens cross origins in the browser.
+  await page.context().clearCookies();
+  await page.goto('https://bifurc.org/app/');
+  await page.locator('[name=issuer]').fill('bzops.net');
+  await page.locator('summary').click();
+  await page.locator('[name=client]').fill('bifurc-web');
+  await page.locator('form .primary').click();
+  await page.waitForURL('https://bzops.net/interaction/*');
+  await page.locator('button').click();
+  await page.waitForURL('https://bifurc.org/app/');
+  await page.locator('[data-subject]').filter({hasText:'user-1'}).waitFor();
+  assert.equal(await page.locator('[data-issuer]').textContent(),'https://bzops.net');
+  assert.equal(await page.locator('[data-name]').textContent(),'Ada');
+  console.log('PASS bifurc.org login in the browser');
+ }
+ for(const [client_id,origin,allowed] of [['bifurc-web','https://bifurc.org','https://bifurc.org'],['bifurc-web','https://evil.test',null],['pilrs-web','https://bifurc.org',null]]){
+  const r=await local('https://bzops.net/oauth/token',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({client_id,grant_type:'authorization_code',code:'none',code_verifier:'x'.repeat(43),redirect_uri:'https://bifurc.org/app/'}).toString()});
+  assert.equal(r.status,400);
+  assert.equal(r.headers.get('access-control-allow-origin'),allowed);
+ }
+ const other=await local('https://bzops.net/oauth/authorize?'+new URLSearchParams({client_id:'bifurc-web',response_type:'code',scope:'openid',redirect_uri:'https://bifurc.org/',code_challenge:'x'.repeat(43),code_challenge_method:'S256'}));
+ assert.equal(other.status,400);
  const bad=await local('https://bzops.net/login/untrusted.test');
  assert.equal(bad.status,400);
  const explicit=await local('https://bzops.net/login/auth.re8ch.com?client_id=pilrs-web');
