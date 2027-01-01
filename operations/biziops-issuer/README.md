@@ -34,9 +34,9 @@ the two product sites. The only downstream issuer is https://bzops.net.
 
 ## Moving Pillars, and going back
 
-Merging this directory or the site registry moves nobody. In sites.json pilrs.org
-lists biziops as a `closed` source, so every site still signs in with RE8CH, also
-when someone deploys the shared Worker for another reason.
+sites.json decides where each site signs in. pilrs.org uses BiziOps and lists re8ch as
+a `closed` source; stsil.com and 8i.fyi use RE8CH. Merging changes nothing until the
+shared Worker is deployed, and that deploy applies the whole file.
 
 **What stays the same.** A person is keyed by source and subject. The issuer passes
 on the RE8CH subject and names RE8CH in the `idp_iss` claim. The Worker refuses a
