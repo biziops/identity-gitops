@@ -56,7 +56,7 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     assert publisher['jobs']['execute']['concurrency']=={'group':'identity-access-runtime-write-${{ needs.validate.outputs.release-id }}','queue':'max','cancel-in-progress':False}
     assert workflow['concurrency']=={'group':'identity-access-accepted-reconcile-${{ inputs.release_id }}','cancel-in-progress':False}
     assert 'packages: write' not in text
-    assert 'flux push' not in text and 'cosign sign' not in text and 'compile_' not in text
+    assert 'gitops artifact push' not in text and 'cosign sign' not in text and 'compile_' not in text
 
 
 def test_accepted_replay_never_recreates_missing_resources(tmp_path):

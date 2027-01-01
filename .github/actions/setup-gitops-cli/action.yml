@@ -1,0 +1,14 @@
+name: Setup native GitOps CLI
+description: Install the attested repository-owned GitOps artifact client
+runs:
+  using: composite
+  steps:
+    - shell: sh
+      env:
+        GITOPS_CLI_VERSION: 7b6044bf9a9e62dd814bba9bf23208a287bac5ae
+        GITOPS_CLI_SHA256_AMD64: 2ee6272fb6703ab4530a8a7983410b3463b7e7b401b009eb1b98012540dcdaca
+        GITOPS_CLI_SHA256_ARM64: d769d67e419bdc293818426a5b240ff6320120c82d5d8c07dfccf4d2e5f857ce
+      run: |
+        set -eu
+        destination=$(operations/gitops-cli-install.sh)
+        echo "$destination" >> "$GITHUB_PATH"

@@ -37,7 +37,7 @@ def test_preflight_only(tmp_path, monkeypatch, case):
     writes, dry = [], []
 
     def runner(args, **kwargs):
-        if args[:3] == ["flux", "pull", "artifact"]:
+        if args[:3] == ["gitops", "artifact", "pull"]:
             (Path(args[-1]) / "release.bundle").write_bytes(old if case != "wrong payload" else b"wrong")
         elif args[:2] == ["kubectl", "apply"]:
             assert "--force-conflicts" not in args
