@@ -4,9 +4,7 @@
   "compatibility_date": "2026-06-12",
   "workers_dev": false,
   "preview_urls": false,
-  // For every site in sites.json: /auth/* and each path it forwards. pilrs.org has no route since
-  // it signs people in by itself at /my/; the broker tests still use its entry.
-  // AUTH_COOKIE_KEY is a secret, see README.md.
+  // For every site in sites.json: /auth/* and each path it forwards. AUTH_COOKIE_KEY is a secret, see README.md.
   "routes": [
     { "pattern": "stsil.com/auth/*", "zone_name": "stsil.com" },
     { "pattern": "stsil.com/api/space/*", "zone_name": "stsil.com" },

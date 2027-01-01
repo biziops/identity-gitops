@@ -34,8 +34,10 @@ the two product sites. The only downstream issuer is https://bzops.net.
 
 ## Moving Pillars, and going back
 
-sites.json decides where each site signs in. pilrs.org uses BiziOps and lists re8ch as
-a `closed` source; stsil.com and 8i.fyi use RE8CH. Merging changes nothing until the
+pilrs.org left the shared sign-in on 2027-01-01: it signs people in by itself at `/my/`, for
+any identity service. The text below describes how it moved, as the model for the next site.
+
+sites.json decides where each site signs in. stsil.com and 8i.fyi use RE8CH. Merging changes nothing until the
 shared Worker is deployed, and that deploy applies the whole file.
 
 **What stays the same.** A person is keyed by source and subject. The issuer passes
