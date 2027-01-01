@@ -26,10 +26,20 @@ if (!host || window.top !== window.self) {
   el('#hint').textContent = t('Use a domain registered with BiziOps.','请输入已在 BiziOps 登记的域名。');
   domain.setAttribute('aria-label', t('Identity domain','身份域名'));
   el('button').textContent = t('Continue','继续');
+  // srn.observer favours no provider: the visitor has to pick one.
+  if (host === 'srn.observer') {
+    for (const option of form.elements.choice) option.checked = false;
+    el('#preferred').parentElement.replaceChildren(el('#preferred').previousElementSibling, el('#preferred').nextElementSibling);
+  }
   form.hidden = false;
   form.addEventListener('input', () => { error.hidden = true; });
   form.addEventListener('submit', event => {
     event.preventDefault();
+    if (!form.elements.choice.value) {
+      error.textContent = t('Choose an identity provider first.', '请先选择身份提供方。');
+      error.hidden = false;
+      return;
+    }
     const selected = form.elements.choice.value === 'auto' ? 'auth.re8ch.com' : domain.value.trim().toLowerCase();
     const source = new Map([['auth.re8ch.com','re8ch'],['db-rw.re8ch.com','re8ch']]).get(selected);
     if (!source) {
