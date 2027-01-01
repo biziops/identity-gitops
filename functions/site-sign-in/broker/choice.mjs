@@ -13,7 +13,7 @@ export function chooseUpstream(res, url, site, pinned) {
   res.writeHead(invalid ? 400 : 200, {
     'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://db-rw.re8ch.com https://auth.re8ch.com https://pilrs.org https://stsil.com; base-uri 'none'; frame-ancestors 'none'"
+    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://db-rw.re8ch.com https://auth.re8ch.com https://pilrs.org https://stsil.com https://bifurc.org; base-uri 'none'; frame-ancestors 'none'"
   });
   res.end(`<!doctype html><html lang="${zh?'zh-CN':'en'}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>BiziOps · ${t('Sign in','登录')}</title>

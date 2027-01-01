@@ -7,6 +7,8 @@ import { signIn, delegatedAccess } from '../worker.mjs';
 
 // As long as a grant, so that every token issued for a sign-in finds it.
 const profileSeconds=12*3600;
+// A static page finishes the sign-in in the browser. Other sites use the login Worker's callback.
+const callbacks={'bifurc.org':'/app/'};
 
 export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adapter, primarySubject, test=false}) {
   const host=new URL(origin).host;
@@ -30,7 +32,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     routes:{authorization:'/oauth/authorize',token:'/oauth/token',jwks:'/oauth/jwks'},
     clients:Object.entries(clients).map(([site,client_id])=>({
       client_id,token_endpoint_auth_method:'none',grant_types:['authorization_code'],
-      response_types:['code'],redirect_uris:['https://'+site+'/auth/callback/biziops']
+      response_types:['code'],redirect_uris:['https://'+site+(callbacks[site]??'/auth/callback/biziops')]
     })),
     interactions:{url:(_ctx,interaction)=>'/interaction/'+interaction.uid},
     // Every subject is a RE8CH subject, see subject(). Say so, so that a product keeps its keys.
