@@ -29,7 +29,7 @@ def main() -> None:
     if os.environ.get("BILLING_STRATEGY_ONLY") == "true":
         import json
         from billing_strategy import Executor, run
-        print(json.dumps(run(Executor(), contract, objects)))
+        print(json.dumps(run(Executor(), contract, objects, takeover=os.environ.get("BILLING_TRANSFER") == "true")))
         return
     hive = os.environ.get("HIVE_ONLY") == "true"
     if hive or os.environ.get("PEER_RENEWAL_ONLY") == "true":

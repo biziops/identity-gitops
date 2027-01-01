@@ -74,7 +74,7 @@ def hydrate(configmap: Path, state_dir: Path, release_id: str) -> None:
 
 def request(contract_path: Path, metadata_path: Path, state_dir: Path, reference: str,
             oci_digest: str, output: Path, action: str = "reconcile", force_objects: list[str] | None = None,
-            replay_only: bool = False) -> None:
+            replay_only: bool = False, billing_strategy_transfer: bool = False) -> None:
     contract = yaml.safe_load(contract_path.read_text())
     validate_schema(contract, "release-contract.schema.json")
     metadata = json.loads(metadata_path.read_text())
@@ -107,7 +107,14 @@ def request(contract_path: Path, metadata_path: Path, state_dir: Path, reference
         operation["github"].update({key: replay[key] for key in ("workflow", "environment", "audience")})
     if state:
         operation["previousApprovedDigest"] = state["appliedDigest"]
-    if force_objects:
+    if billing_strategy_transfer:
+        from billing_strategy import AUTHORIZED, RELEASE, NS
+        if (force_objects or replay_only or action != "force-reconcile" or release_id != RELEASE
+                or contract["spec"]["target"] != {"cluster": "re8ch", "namespace": NS}
+                or not set(AUTHORIZED).issubset(contract["spec"]["authorization"]["forceConflictObjects"])):
+            raise ValueError("billing strategy transfer requires the exact publisher scope")
+        operation["forceConflictObjects"] = AUTHORIZED
+    elif force_objects:
         namespace = contract["spec"]["target"]["namespace"]
         if namespace in {"supabase-identity", "supabase-billing"}:
             auth = f"apps/Deployment/{namespace}/{namespace}-auth"
@@ -172,6 +179,7 @@ def main() -> int:
     make.add_argument("--state-dir", type=Path, required=True); make.add_argument("--reference", required=True)
     make.add_argument("--digest", required=True); make.add_argument("--output", type=Path, required=True)
     make.add_argument("--action", choices=["reconcile", "force-reconcile", "reset", "suspend", "resume", "rollback"], default="reconcile")
+    make.add_argument("--billing-strategy-transfer", action="store_true")
     make.add_argument("--force-object", action="append", default=[])
     make.add_argument("--replay-only", action="store_true")
     save = sub.add_parser("persist")
@@ -192,7 +200,7 @@ def main() -> int:
     patch.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "hydrate": hydrate(args.configmap, args.state_dir, args.release_id)
-    elif args.command == "request": request(args.contract, args.metadata, args.state_dir, args.reference, args.digest, args.output, args.action, args.force_object, args.replay_only)
+    elif args.command == "request": request(args.contract, args.metadata, args.state_dir, args.reference, args.digest, args.output, args.action, args.force_object, args.replay_only, args.billing_strategy_transfer)
     elif args.command == "persist": persist(args.state_dir, args.release_id, args.namespace, args.result, args.output)
     elif args.command == "accepted-bundle":
         result = accepted_bundle(args.configmap, args.contract)
