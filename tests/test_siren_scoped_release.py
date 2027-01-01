@@ -10,11 +10,21 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "operations/releases"))
 import operation_materialize
 import ssa_executor as ssa
-from unified_bundle import compile_bundle, digest, object_identity
+from unified_bundle import canonical, compile_bundle, digest, normalize_documents, object_identity
 
 RELEASE = "identity-access-domain-supabase-pg-re8ch"
 CONTRACT = ROOT / "contracts/siren-preflight" / (RELEASE + ".yaml")
 SOURCE = ROOT / "releases/siren-preflight"
+
+
+def test_siren_inventory_extends_only_the_pinned_base():
+    base = yaml.safe_load((ROOT / "contracts" / CONTRACT.name).read_text())
+    rendered = subprocess.check_output(["kubectl", "kustomize", str(ROOT / "releases" / RELEASE)])
+    _, inventory = normalize_documents(rendered, base)
+    assert digest(canonical(inventory)) == base["spec"]["inventory"]["digest"]
+    assert not set(inventory).intersection(ssa.PREFLIGHT)
+    expected = sorted(inventory + list(ssa.PREFLIGHT))
+    assert digest(canonical(expected)) == yaml.safe_load(CONTRACT.read_text())["spec"]["inventory"]["digest"]
 
 
 @pytest.mark.parametrize("case", ["success", "failed", "wrong payload", "sql", "image", "sidecar", "other", "unscoped"])

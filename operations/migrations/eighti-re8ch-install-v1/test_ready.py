@@ -1,10 +1,14 @@
 """Offline validator tests, never receipts for a rollout."""
 import copy
 import hashlib
+import sys
 import time
 import unittest
 from unittest.mock import patch
-import ready
+# The standalone migration and subscription pilot both ship a local release.py.
+with patch.dict(sys.modules):
+    sys.modules.pop("release", None)
+    import ready
 
 
 def fixture():

@@ -2137,7 +2137,10 @@ spec:
     matchLabels:
       app.kubernetes.io/component: rest-ro
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   template:
     metadata:
       labels:
@@ -2230,7 +2233,10 @@ spec:
     matchLabels:
       app.kubernetes.io/component: rest
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   template:
     metadata:
       labels:
