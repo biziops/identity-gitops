@@ -43,7 +43,7 @@ class Server:
             obj['spec']['replicas'] = 2
         return SimpleNamespace(stdout=json.dumps(obj))
 
-    def apply(self, objects, manager, dry_run):
+    def apply(self, objects, manager, dry_run, force_objects=None):
         assert self.dry == list(b.PINS) and manager == b.MANAGER and not dry_run
         item, = objects
         name = item['metadata']['name']
@@ -85,3 +85,56 @@ def test_reject_modified_or_wrong_target(inputs):
     contract['spec']['target']['namespace'] = 'elsewhere'
     with pytest.raises(ValueError):
         b.select(contract, objects)
+
+
+class Retired(Server):
+    def __init__(self, objects):
+        super().__init__(objects)
+        for obj in self.live.values():
+            obj['metadata']['managedFields'] = [{
+                'manager':'kustomize-controller','operation':'Apply','apiVersion':'apps/v1',
+                'time':'2026-11-05T12:00:00Z',
+                'fieldsV1':{'f:spec':{'f:strategy':{'f:type':{}}}},
+            }]
+
+    def command(self, args, stdin=None):
+        if args[1] == 'get':
+            return super().command(args, stdin)
+        if '--force-conflicts' not in args:
+            raise b.Rejected(b.CONFLICT)
+        return super().command(args[:-1], stdin)
+
+    def apply(self, objects, manager, dry_run, force_objects=None):
+        assert force_objects == {b.object_identity(objects[0])}
+        super().apply(objects, manager, dry_run)
+
+
+def test_retired_exact_transfer(inputs):
+    server = Retired(b.select(*inputs))
+    with pytest.raises(b.Rejected):
+        b.run(server, *inputs)
+    receipts = b.run(server, *inputs, execute=True, takeover=True)
+    assert server.writes == list(b.PINS)
+    assert all(r['retiredOwnerTransfer'] for r in receipts)
+
+
+@pytest.mark.parametrize('key,value', [
+    ('manager','new-owner'), ('time','2027-01-01T03:01:02Z'), ('fieldsV1',{}), ('operation','Update'),
+])
+def test_refuse_ambiguous_owner(inputs, key, value):
+    server = Retired(b.select(*inputs))
+    list(server.live.values())[-1]['metadata']['managedFields'][0][key] = value
+    with pytest.raises(ValueError):
+        b.run(server, *inputs, execute=True, takeover=True)
+    assert not server.writes
+
+
+def test_conflict_must_be_exact(inputs):
+    live = next(iter(Retired(b.select(*inputs)).live.values()))
+    for other in (b.CONFLICT + 's', b.CONFLICT.replace('1 conflict','2 conflicts'),
+                  b.CONFLICT.replace('.spec.strategy.type','.spec.template')):
+        with pytest.raises(ValueError):
+            b.retired(live,b.Rejected(other))
+    inputs[0]['spec']['authorization']['forceConflictObjects'] = []
+    with pytest.raises(ValueError):
+        b.run(Retired(b.select(*inputs)), *inputs, execute=True, takeover=True)

@@ -57,7 +57,7 @@ on:
         type: boolean
         default: false
       force_takeover:
-        description: Force only the reviewed Helm ownership conflicts during one-time takeover
+        description: Transfer only reviewed ownership conflicts during one-time takeover
         type: boolean
         default: false
 concurrency:
@@ -85,7 +85,7 @@ jobs:
         if: inputs.billing_strategy_only
         run: |
           [[ '${{ inputs.contract == 'contracts/identity-access-domain-supabase-billing.yaml' && inputs.mode == 'publish' }}' == true ]]
-          [[ '${{ inputs.peer_renewal_only || inputs.hive_only || inputs.force_takeover || inputs.siren_preflight_only || inputs.payment_registry_only || inputs.workload_input_gateway_only || inputs.version_tag != '' }}' == false ]]
+          [[ '${{ inputs.peer_renewal_only || inputs.hive_only || inputs.siren_preflight_only || inputs.payment_registry_only || inputs.workload_input_gateway_only || inputs.version_tag != '' }}' == false ]]
           [[ '${{ inputs.execute != inputs.dry_run && inputs.reuse_digest != '' && inputs.reuse_source_commit != '' }}' == true ]]
           python -m pip install 'pytest>=8.3'
           python -m pytest -q tests/test_billing_strategy.py tests/test_billing_rest_rollout.py
@@ -321,6 +321,7 @@ jobs:
           PY
           )
           kubectl kustomize "${fields[0]}" > "$RUNNER_TEMP/rendered.yaml"
+          export BILLING_TRANSFER='${{ inputs.force_takeover }}'
           export BILLING_STRATEGY_ONLY='${{ inputs.billing_strategy_only }}'
           export EXECUTOR_AUDIENCE='${{ needs.validate.outputs.audience }}'
           export HIVE_ONLY='${{ inputs.hive_only }}'
@@ -445,7 +446,9 @@ jobs:
           if [[ '${{ inputs.mode }}' == reset ]]; then
             request_args+=(--action reset)
           fi
-          if [[ '${{ inputs.force_takeover }}' == true ]]; then
+          if [[ '${{ inputs.billing_strategy_only && inputs.force_takeover }}' == true ]]; then
+            request_args+=(--action force-reconcile --billing-strategy-transfer)
+          elif [[ '${{ inputs.force_takeover }}' == true ]]; then
             request_args+=(--action force-reconcile)
             while IFS= read -r object; do request_args+=(--force-object "$object"); done < <(
               python - "$CONTRACT" <<'PY'
