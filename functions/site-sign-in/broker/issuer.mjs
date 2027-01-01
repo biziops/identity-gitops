@@ -12,6 +12,16 @@ const profileSeconds=12*3600;
 // The public Pillars network is a relay that finishes the sign-in itself.
 const callbacks={'bifurc.org':'/app/','login.pages.amocls.org:8449':'/.pillars/callback'};
 
+// Ledger functions that a product's service may call for the signed-in person, by client.
+const ledgerCalls={
+  [clients['stsil.com']]:['bifurcate_model_read','credits_spend_report','bifurcate_resource_quotas',
+    'organization_directory','bifurcate_resource_tree','my_tenant_runtime_contexts','billing_wallets'],
+  // The Siren data service decides what to show from the person's organizations.
+  [clients['srn.observer']]:['my_tenant_runtime_memberships'],
+};
+// These products read for the person after sign-in, so the sign-in keeps a RE8CH authorization for them.
+const readers=[clients['bifurc.org'],clients['srn.observer']];
+
 export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adapter, primarySubject, test=false}) {
   const host=new URL(origin).host;
   if (origin!=='https://bzops.net' && !test) throw Error('unexpected issuer');
@@ -34,7 +44,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     ...(adapter && {adapter}),jwks,cookies:{keys},responseTypes:['code'],
     features:{devInteractions:{enabled:false}},
     pkce:{required:()=>true},
-    routes:{authorization:'/oauth/authorize',token:'/oauth/token',jwks:'/oauth/jwks'},
+    routes:{authorization:'/oauth/authorize',token:'/oauth/token',userinfo:'/oauth/userinfo',jwks:'/oauth/jwks'},
     clients:Object.entries(clients).map(([site,client_id])=>({
       client_id,token_endpoint_auth_method:'none',grant_types:['authorization_code'],
       response_types:['code'],redirect_uris:['https://'+site+(callbacks[site]??'/auth/callback/biziops')]
@@ -50,7 +60,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       const grantId=result?.consent?.grantId || session.grantIdFor(client.clientId);
       const found=grantId && await oidc.Grant.find(grantId);
       // The saved authorization ends before the grant does. Ask for a new one instead of showing nothing.
-      if(found && client.clientId===clients['bifurc.org'] && !result?.consent && !await delegated.find(grantId))return undefined;
+      if(found && readers.includes(client.clientId) && !result?.consent && !await delegated.find(grantId))return undefined;
       if(found || client.clientId!==clients['pilrs.org'])return found || undefined;
       const grant=new oidc.Grant({accountId:session.accountId,clientId:client.clientId});
       grant.addOIDCScope('openid profile email');
@@ -68,10 +78,10 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     await delegated.upsert(grantId,{cookie,sub,grantId},access.exp-Math.floor(Date.now()/1000));
     return true;
   }
-  async function bearerAccess(req,client,scope){
+  async function bearerAccess(req,allows,scope){
     const bearer=/^Bearer ([^ ]+)$/i.exec(req.headers.authorization||'');
     const token=bearer && await oidc.AccessToken.find(bearer[1]);
-    if(!token || token.clientId!==client || (scope && !token.scopes.has(scope)))return {status:403};
+    if(!token || !allows(token.clientId) || (scope && !token.scopes.has(scope)))return {status:403};
     const saved=token.grantId && await delegated.find(token.grantId);
     if(!saved || saved.sub!==token.accountId)return {status:403};
     const access=await delegatedAccess(sites,env,host,{cookie:saved.cookie});
@@ -88,7 +98,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'GET','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'600'}).end();return;
     }
     if(req.method!=='GET'){res.writeHead(405,{...headers,Allow:'GET, OPTIONS'}).end();return}
-    const {access,status}=await bearerAccess(req,clients['bifurc.org'],readScope);
+    const {access,status}=await bearerAccess(req,client=>client===clients['bifurc.org'],readScope);
     if(!access){res.writeHead(status,headers).end();return}
     try{
       const body=await read(async(rpc,args={})=>{
@@ -108,10 +118,8 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       if(url.pathname===readPaths.usage)return await bifurcateRead(req,res,usage);
       if(url.pathname.startsWith('/identity/rpc/')){
         const rpc=url.pathname.slice('/identity/rpc/'.length);
-        const allowed=['bifurcate_model_read','credits_spend_report','bifurcate_resource_quotas',
-          'organization_directory','bifurcate_resource_tree','my_tenant_runtime_contexts','billing_wallets'];
-        if(req.method!=='POST'||!allowed.includes(rpc)){res.writeHead(403).end();return}
-        const {access,status}=await bearerAccess(req,clients['stsil.com']);
+        if(req.method!=='POST'||!Object.values(ledgerCalls).flat().includes(rpc)){res.writeHead(403).end();return}
+        const {access,status}=await bearerAccess(req,client=>Boolean(ledgerCalls[client]?.includes(rpc)));
         if(!access){res.writeHead(status).end();return}
         const chunks=[];let size=0;
         for await(const b of req){size+=b.length;if(size>32768){res.writeHead(413).end();return}chunks.push(b)}
@@ -144,7 +152,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       if(prompt.name==='login'){
         const back='/interaction/'+info.uid+'/finish';
         if(!match[2]){
-          const choice=chooseUpstream(res,url,sites.sites[host],params.bz_domain);
+          const choice=chooseUpstream(res,url,sites.sites[host],params.bz_domain,params.client_id===clients['srn.observer']);
           if(!choice)return;
           const q=new URLSearchParams({source:choice.source,return_to:back});
           if(choice.pinned)q.set('pinned','1');
@@ -162,7 +170,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
         return await oidc.interactionFinished(req,res,{login:{accountId}},{mergeWithLastSubmission:false});
       }
       if(prompt.name!=='consent'|| !Object.values(clients).includes(params.client_id)) throw Error('unknown client');
-      const reads=params.client_id===clients['bifurc.org'];
+      const reads=readers.includes(params.client_id);
       const storage=params.client_id===clients['stsil.com'];
       let user=null;
       if(reads||storage){
@@ -174,7 +182,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       }
       const grant=info.grantId ? await oidc.Grant.find(info.grantId) :
         new oidc.Grant({accountId:session.accountId,clientId:params.client_id});
-      grant.addOIDCScope('openid profile email'+(reads?' '+readScope:''));
+      grant.addOIDCScope('openid profile email'+(params.client_id===clients['bifurc.org']?' '+readScope:''));
       const grantId=await grant.save();
       if((reads||storage) && !await saveDelegation(req.headers,grantId,session.accountId,user) && storage)
         throw Error('no matching storage authorization');

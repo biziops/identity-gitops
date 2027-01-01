@@ -1,5 +1,6 @@
 // The browser supplies a domain name only. Discovery stays bound to the registry.
-export function chooseUpstream(res, url, site, pinned) {
+// neutral: no provider is preselected or called preferred.
+export function chooseUpstream(res, url, site, pinned, neutral=false) {
   const mode = url.searchParams.get('choice');
   if (!pinned && mode === 'auto') return {source:site.defaultSource, pinned:false};
   const domain = (pinned || url.searchParams.get('domain') || '').trim().toLowerCase();
@@ -16,7 +17,7 @@ export function chooseUpstream(res, url, site, pinned) {
   res.writeHead(invalid ? 400 : 200, {
     'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-    'Content-Security-Policy':`default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://db-rw.re8ch.com https://auth.re8ch.com https://pilrs.org https://stsil.com https://bifurc.org ${pillars}; base-uri 'none'; frame-ancestors 'none'`
+    'Content-Security-Policy':`default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://db-rw.re8ch.com https://auth.re8ch.com https://pilrs.org https://stsil.com https://bifurc.org https://srn.observer ${pillars}; base-uri 'none'; frame-ancestors 'none'`
   });
   res.end(`<!doctype html><html lang="${zh?'zh-CN':'en'}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>BiziOps · ${t('Sign in','登录')}</title>
@@ -32,7 +33,7 @@ form:not(:has([value=custom]:checked)) section{display:none}button{display:block
 </style><main><header><b>B</b>BiziOps<small>bzops.net</small></header>
 <h1>${t('Choose an identity provider','选择身份提供方')}</h1>
 <form method="get" autocomplete="off">
-<label><input type="radio" name="choice" value="auto" ${invalid?'':'checked'}><span><strong>RE8CH</strong> · ${t('Preferred','首选')}<small>auth.re8ch.com</small></span></label>
+<label><input type="radio" name="choice" value="auto" required ${invalid||neutral?'':'checked'}><span><strong>RE8CH</strong>${neutral?'':' · '+t('Preferred','首选')}<small>auth.re8ch.com</small></span></label>
 <label><input type="radio" name="choice" value="custom" ${invalid?'checked':''}><span>${t('Custom identity domain','自定义身份域名')}</span></label>
 <section><input type="text" name="domain" aria-label="${t('Identity domain','身份域名')}" maxlength="253" autocapitalize="none" spellcheck="false" placeholder="auth.example.org"><small>${t('Use a domain registered with BiziOps.','请输入已在 BiziOps 登记的域名。')}</small></section>
 ${invalid?'<p role="alert">'+t('Unknown identity domain. Try again or select RE8CH.','未找到该身份域名，请重试或选择 RE8CH。')+'</p>':''}
