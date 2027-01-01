@@ -277,18 +277,17 @@ test('linking requires opt-in, both issuers and a sealed proof', async () => {
   assert.equal((await post('https://' + host, 'action=confirm&first_subject=a&second_subject=b')).status, 403);
 });
 
-test('merging the BiziOps source switches no site', async (t) => {
+test('only pilrs.org signs in with BiziOps', async (t) => {
   source(t);
   for (const host of Object.keys(registry.sites)) {
+    const id = host === 'pilrs.org' ? 'biziops' : 're8ch';
     const read = (path) => signIn(registry).fetch(new Request('https://' + host + path), env);
-    assert.deepEqual(await (await read('/auth/session')).json(), { sources: ['re8ch'], defaultSource: 're8ch', user: null });
-    for (const query of ['?source=re8ch', ...(registry.sites[host].closed ? ['?source=biziops'] : [])]) {
+    assert.deepEqual(await (await read('/auth/session')).json(), { sources: [id], defaultSource: id, user: null });
+    for (const query of ['?source=re8ch', '?source=' + id]) {
       const to = new URL((await read('/auth/start' + query)).headers.get('Location'));
-      assert.equal(to.searchParams.get('redirect_uri'), `https://${host}/auth/callback/re8ch`);
+      assert.equal(to.searchParams.get('redirect_uri'), `https://${host}/auth/callback/${id}`);
     }
   }
-  const prepared = Object.keys(registry.sites).filter((host) => registry.sites[host].clients.biziops);
-  assert.deepEqual(prepared, ['pilrs.org']);
   assert.equal(registry.sources.biziops.keeps.issuer, registry.sources.re8ch.issuer);
 });
 
