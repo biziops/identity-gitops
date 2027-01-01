@@ -37,7 +37,9 @@ function table(head, rows) {
 }
 
 // --- sign-in ---
-const discover = () => discovery ??= oauth.discoveryRequest(ISSUER, options())
+// The discovery document may be cached for hours; always check that the copy is current.
+const discover = () => discovery ??= oauth.discoveryRequest(ISSUER, { ...options(),
+  [oauth.customFetch]: (url, init) => fetch(url, { ...init, cache: 'no-cache' }) })
   .then(response => oauth.processDiscoveryResponse(ISSUER, response))
   .catch(reason => { discovery = undefined; throw reason; });
 
