@@ -93,7 +93,15 @@ const front=createServer(tls,async(req,res)=>{
  try {
   const u=new URL('https://'+req.headers.host+req.url),path=u.pathname;
   if(req.headers['sec-fetch-dest']==='document')console.log(u.host,path.replace(/\/[\w-]{20,}/g,'/…'));
-  if(u.host==='bzops.net')return app(req,res);
+  if(u.host==='bzops.net'){
+   // As live: GitHub Pages serves everything that is not a route of functions/bzops-edge.
+   if(!process.env.BZOPS_SITE||/^\/(\.well-known|oauth|interaction|login\/auth|identity|auth|session)\b/.test(path))return app(req,res);
+   const file=path.endsWith('/')?path+'index.html':path;
+   const type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.json')?'application/json':'text/html; charset=utf-8';
+   let data;
+   try{data=readFileSync(process.env.BZOPS_SITE+file)}catch{res.writeHead(404).end();return}
+   res.writeHead(200,{'content-type':type}).end(data);return;
+  }
   if(u.host==='db-rw.re8ch.com'){
    pending=u.searchParams;
    assert.equal(pending.get('redirect_uri'),'https://bzops.net/auth/callback/re8ch');
@@ -238,6 +246,61 @@ try{
   await pool.query("delete from oidc_objects where kind='DelegatedSession'");
   assert.equal((await local(path,{headers})).status,403);
   console.log('PASS bifurc.org read limits and renewal');
+ }
+ if(process.env.BZOPS_SITE){
+  // The account hub signs in on its own issuer and comes back to the language it started in.
+  const shot=async name=>{if(process.env.BZ_SCREEN){await page.waitForTimeout(700);await page.screenshot({path:process.env.BZ_SCREEN+'/hub-'+name+'.png',fullPage:true})}};
+  await page.context().clearCookies();
+  await page.goto('https://bzops.net/zh-CN/#usage');
+  await page.locator('[data-domain]').click();
+  await page.waitForURL('https://bzops.net/zh-CN/#usage');
+  await page.locator('#usage-list td').filter({hasText:'12.5'}).waitFor();
+  assert.match(await page.locator('#usage-list').innerText(),/Notes/);
+  assert.doesNotMatch(await page.locator('main').innerText(),/900|912/);
+  await shot('usage');
+  await page.goto('https://bzops.net/zh-CN/#apps');
+  await page.getByText('notes.example').waitFor();
+  assert.doesNotMatch(await page.locator('#apps-list').innerText(),/Closed app/);
+  await shot('apps');
+  await page.goto('https://bzops.net/zh-CN/#account');
+  assert.equal(await page.locator('#a-id').textContent(),'user-1');
+  assert.equal(await page.locator('#a-email').textContent(),'ada@example.org');
+  await shot('account');
+  await page.goto('https://bzops.net/zh-CN/');
+  await shot('home');
+  // A reload keeps the sign-in of this tab.
+  await page.reload();
+  await page.locator('#hello').filter({hasText:'Ada'}).waitFor();
+  // A token that stopped working ends the sign-in instead of showing empty lists.
+  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  await page.goto('https://bzops.net/de/#apps');
+  await page.locator('#error:visible').waitFor();
+  await page.locator('#sign-in').waitFor();
+  await page.locator('[data-domain]').click();
+  await page.waitForURL('https://bzops.net/de/#apps');
+  await page.getByText('notes.example').waitFor();
+  // Signing out ends the session at the issuer as well.
+  await page.locator('#account [data-sign-out], .tools [data-sign-out]').first().click();
+  await page.waitForURL('https://bzops.net/session/end*');
+  await shot('sign-out');
+  await page.locator('button').click();
+  await page.waitForURL(u=>u.href.startsWith('https://bzops.net/') && !u.pathname.startsWith('/session'));
+  assert.equal(new URL(page.url()).pathname,'/');
+  await page.locator('#sign-in').waitFor();
+  assert.ok(!(await page.context().cookies('https://bzops.net')).some(c=>c.name==='_session'));
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('bzops.session')),null);
+  // An answer nobody asked for is refused, and leaves the address at once.
+  await page.goto('https://bzops.net/?code=x&state=y');
+  await page.locator('#error:visible').waitFor();
+  assert.equal(page.url(),'https://bzops.net/');
+  // An unknown domain stays on the issuer.
+  await page.locator('[data-other]').click();
+  await page.locator('#domain').fill('untrusted.test');
+  await page.locator('#other button').click();
+  await page.waitForURL('https://bzops.net/interaction/*');
+  await page.locator('[role=alert]').waitFor();
+  await shot('choice');
+  console.log('PASS bzops.net hub login, lists, language, expiry, sign-out');
  }
  {
   // srn.observer: no provider is preselected, and its token reads the person's organizations only.
