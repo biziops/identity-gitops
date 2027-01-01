@@ -2,7 +2,7 @@ import {Pool} from 'pg';
 import {postgresAdapter} from './store.mjs';
 import {issuer} from './issuer.mjs';
 import {signIn} from '../worker.mjs';
-import live from '../sites.json' with {type:'json'};
+import registry from '../sites.json' with {type:'json'};
 import {cutover} from '../cutover.mjs';
 import upstream from './upstreams.json' with {type:'json'};
 import {createRequire} from 'node:module';
@@ -11,7 +11,9 @@ import {readFileSync} from 'node:fs';
 import {X509Certificate,randomBytes,generateKeyPairSync,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
-// The live registry switches neither site. This drill runs both as if they had moved.
+// The live registry switches neither site, and pilrs.org left it: that site signs people
+// in by itself. This drill runs both as if they had moved.
+const live={...registry,sites:{...registry.sites,'pilrs.org':{defaultSource:'re8ch',clients:{re8ch:'pillars',biziops:'pilrs-web'}}}};
 const sites=cutover(cutover(live,'pilrs.org'),'stsil.com','stsil-web');
 const env={AUTH_COOKIE_KEY:randomBytes(32).toString('base64url')};
 const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});

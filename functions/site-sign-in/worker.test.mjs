@@ -277,10 +277,10 @@ test('linking requires opt-in, both issuers and a sealed proof', async () => {
   assert.equal((await post('https://' + host, 'action=confirm&first_subject=a&second_subject=b')).status, 403);
 });
 
-test('only pilrs.org signs in with BiziOps', async (t) => {
+test('every site signs in with RE8CH', async (t) => {
   source(t);
   for (const host of Object.keys(registry.sites)) {
-    const id = host === 'pilrs.org' ? 'biziops' : 're8ch';
+    const id = 're8ch';
     const read = (path) => signIn(registry).fetch(new Request('https://' + host + path), env);
     assert.deepEqual(await (await read('/auth/session')).json(), { sources: [id], defaultSource: id, user: null });
     for (const query of ['?source=re8ch', '?source=' + id]) {

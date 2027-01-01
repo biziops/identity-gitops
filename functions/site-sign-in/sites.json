@@ -7,11 +7,6 @@
     }
   },
   "sites": {
-    "pilrs.org": {
-      "defaultSource": "biziops",
-      "clients": { "re8ch": "3680cd01-9185-453d-981a-0945fe520a3e", "biziops": "pilrs-web" },
-      "closed": ["re8ch"]
-    },
     "stsil.com": {
       "defaultSource": "re8ch",
       "clients": { "re8ch": "9b297f7e-c910-447d-ab79-e1829e67fcff" },
