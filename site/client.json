@@ -1,0 +1,10 @@
+{
+  "client_id": "https://bzops.net/client.json",
+  "client_name": "BiziOps",
+  "client_uri": "https://bzops.net/",
+  "redirect_uris": ["https://bzops.net/"],
+  "grant_types": ["authorization_code"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "openid profile bifurcate.read"
+}

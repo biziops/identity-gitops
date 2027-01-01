@@ -14,17 +14,18 @@
 <meta property="og:title" content="BiziOps">
 <meta property="og:description" content="{{d_home}}">
 <meta property="og:url" content="https://bzops.net{{path}}">
-<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/biziops/SVG/icon-light.svg">
-<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
-<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
+<link rel="icon" href="/shell/PRODUCTS/biziops/SVG/icon-light.svg">
+<link rel="stylesheet" href="/shell/dist/navigator/{{shell}}/re8ch-navigator.css">
+<link rel="stylesheet" href="/shell/dist/footer/{{shell}}/re8ch-footer.css">
 <link rel="stylesheet" href="/hub.css?v={{v}}">
-<script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
-<script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
+<script defer src="/shell/dist/navigator/{{shell}}/re8ch-navigator.js"></script>
+<script defer src="/shell/dist/footer/{{shell}}/re8ch-footer.js"></script>
 <script type="module" src="/hub.js?v={{v}}"></script>
 <script defer src="/lens.js?v={{v}}"></script>
 {{analytics}}
 <script type="application/ld+json">{{jsonld}}</script>
 <script type="application/json" id="texts">{{texts}}</script>
+<script type="application/json" id="sign-in-sources">{{sources}}</script>
 </head>
 <body>
 <re8ch-navigator product="biziops" home-href="{{path}}" extra-actions="[]" glass-opacity="0.4" account-href="https://bzops.net{{path}}#account" account-label="{{signin}}" locale="{{lang}}" language-mode="available" language-options="{{languages}}" links="{{links}}"></re8ch-navigator>
@@ -41,14 +42,9 @@
 
 <section class="glass card sign-in" id="sign-in" data-when="out" data-pages="home account apps usage" hidden>
 <h2>{{signin_title}}</h2><p>{{signin_text}}</p>
-<div class="comb">
-<button type="button" class="hex" data-domain="auth.re8ch.com"><img src="https://brand-assets.re8ch.com/SVG/logo.svg" alt="" width="36" height="30"><strong>RE8CH</strong></button>
-<i aria-hidden="true"></i>
-<span class="hex hub" aria-hidden="true"><img src="https://brand-assets.re8ch.com/PRODUCTS/biziops/SVG/icon.svg" alt="" width="52" height="52"></span>
-<i aria-hidden="true"></i>
-<button type="button" class="hex" data-other aria-expanded="false" aria-controls="other"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg><strong>{{other}}</strong></button>
-</div>
-<form id="other" hidden><label for="domain">{{hint}}</label><div><input id="domain" name="domain" required maxlength="253" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="auth.example.org" dir="ltr"><button>{{continue}}</button></div></form>
+<div class="comb" id="sources"><span class="hex hub" aria-hidden="true"><img src="/shell/PRODUCTS/biziops/SVG/icon.svg" alt="" width="52" height="52"></span></div>
+<form id="other" hidden><label for="domain">{{hint}}</label><input id="domain" name="domain" required maxlength="300" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="id.example.org" dir="ltr">
+<label for="client" hidden>{{client}}</label><input id="client" name="client" hidden maxlength="300" autocapitalize="none" autocomplete="off" spellcheck="false" dir="ltr"><button>{{continue}}</button></form>
 </section>
 
 <section data-page="home" class="is-current">
@@ -94,6 +90,6 @@
 
 <p class="links"><a href="https://github.com/biziops/identity-gitops">GitHub ↗</a><a href="https://github.com/biziops/identity-gitops/releases">Releases ↗</a><a href="https://github.com/biziops/identity-gitops/wiki">Identity Wiki ↗</a><a href="https://github.com/biziops/identity-gitops/discussions">Discussions ↗</a><a href="/llms.txt">llms.txt</a></p>
 </main>
-<re8ch-footer active-product="biziops" brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" locale="{{lang}}" language-mode="available" language-options="{{languages}}"></re8ch-footer>
+<re8ch-footer active-product="biziops" brand-logo="/shell/SVG/logo.svg" locale="{{lang}}" language-mode="available" language-options="{{languages}}"></re8ch-footer>
 </body>
 </html>
