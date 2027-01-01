@@ -319,3 +319,31 @@ test('a site moves to BiziOps and back without signing anyone out or changing th
   assert.equal(await login(after, 'biziops', { iss: broker }), '');
   assert.equal(await login(after, 'biziops', { iss: broker, idp_iss: 'https://other.example' }), '');
 });
+
+test('a service that checks ID tokens itself gets the ID token, and no other service does', async (t) => {
+  const seen = source(t);
+  const site = { ...sites.sites['pilrs.org'], forward: [
+    { path: '/store/', to: 'https://api.example', source: 'other', idTokens: ['re8ch'] }, { path: '/api/', to: 'https://api.example', source: 'other' },
+  ] };
+  const taking = { ...sites, sites: { 'pilrs.org': site } };
+  const { state, cookie } = await begin(seen);
+  const cookies = jar(await get(`/auth/callback/re8ch?code=c&state=${state}`, cookie, { sites: taking }));
+  const ours = { headers: { 'Sec-Fetch-Site': 'same-origin' }, sites: taking };
+  await get('/store/x', cookies, ours);
+  const [, body] = seen.service.headers.get('Authorization').slice(7).split('.');
+  const claims = JSON.parse(Buffer.from(body, 'base64url'));
+  assert.deepEqual([claims.sub, claims.aud], ['u1', 'pillars']);
+  await get('/api/x', cookies, ours);
+  assert.equal(seen.service.headers.get('Authorization'), null);
+  await get('/store/x', cookies, { headers: { 'Sec-Fetch-Site': 'cross-site' }, sites: taking });
+  assert.equal(seen.service.headers.get('Authorization'), null);
+  // The session lasts as long as the token that it passes on.
+  assert.equal((await (await get('/auth/session', cookies, { sites: taking })).json()).user.subject, 'u1');
+  t.mock.method(Date, 'now', ((later) => () => later)(Date.now() + 400_000));
+  assert.equal((await (await get('/auth/session', cookies, { sites: taking })).json()).user, null);
+});
+
+test('a secret of its own wins, and the others stay', () => {
+  const config = siteConfig(sites, { ...env, AUTH_CLIENT_SECRET_PILRS_ORG_OTHER: 'new' }, 'pilrs.org');
+  assert.deepEqual([config.sources.re8ch.secret, config.sources.other.secret], ['s:cret', 'new']);
+});

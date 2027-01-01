@@ -23,6 +23,13 @@ site asks and the person signed in with that source, the Worker adds their acces
 token. A caller that sends its own `Authorization` keeps it. The service then
 decides, as it does for any other caller.
 
+`"idTokens": ["google"]` in a rule names further sources whose ID token is passed on
+instead of an access token. Use it for a service that checks issuer, audience and
+signature itself and has nothing to ask at that source. It never gets a token that
+opens something else. A source has one kind of token per site, so do not also make
+it the `source` of another rule there. The session then ends with the ID token,
+after one hour for Google.
+
 For such a site the access token is kept too, sealed in a second cookie, so it
 never reaches the page or another source's service. It is not renewed: when it
 expires, `/auth/session` names nobody any more and the page starts signing in again. A service
@@ -52,6 +59,7 @@ endable per person and the owner's claim to the organization must be checked.
 | --- | --- |
 | `AUTH_COOKIE_KEY` | 32 random bytes, base64url |
 | `AUTH_CLIENT_SECRETS` | Optional: `{"<site>": {"<source>": "<secret>"}}`, for sources that issue client secrets |
+| `AUTH_CLIENT_SECRET_<SITE>_<SOURCE>` | Optional: one such secret by itself, such as `AUTH_CLIENT_SECRET_STSIL_COM_GOOGLE`. It wins over the entry above, and setting it leaves the other secrets alone |
 
 ```sh
 node --test functions/site-sign-in/*.test.mjs

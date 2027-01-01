@@ -25,6 +25,9 @@ const random = () => toBase64url(crypto.getRandomValues(new Uint8Array(32)));
 const now = () => Math.floor(Date.now() / 1000);
 const own = (object, key) => (Object.hasOwn(object, key) ? object[key] : undefined);
 
+// The secret that one source gave one site, such as AUTH_CLIENT_SECRET_STSIL_COM_GOOGLE. Setting it touches no other site.
+const secretName = (host, id) => `AUTH_CLIENT_SECRET_${`${host}_${id}`.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+
 // Everything one request needs to know about its site, or null when it cannot sign anyone in.
 // A source without a client secret is a public client, which PKCE protects.
 export function siteConfig({ sources, sites }, env, host) {
@@ -39,7 +42,7 @@ export function siteConfig({ sources, sites }, env, host) {
       // A closed source starts no new sign-in, but the sessions it already vouched for stay valid.
       closed: site.closed ?? [],
       sources: Object.fromEntries(Object.entries(site.clients)
-        .map(([id, clientId]) => [id, { issuer: sources[id].issuer, keeps: sources[id].keeps, clientId, secret: own(secrets, id) }])),
+        .map(([id, clientId]) => [id, { issuer: sources[id].issuer, keeps: sources[id].keeps, clientId, secret: env[secretName(host, id)] ?? own(secrets, id) }])),
     };
   } catch { return null; }
 }
@@ -261,7 +264,9 @@ async function callback(config, request, url, id) {
         cookies: [forget, cookie(proofCookie, await seal(config, proofCookie, proof), exp - now())] });
     }
     const cookies = [forget, cookie(sessionCookie, await seal(config, sessionCookie, session), sessionSeconds)];
-    if (config.forward.some((rule) => rule.source === id) || (config.host==='bzops.net' && id==='re8ch')) cookies.push(await accessTokenCookie(config, id, session, token));
+    if (config.forward.some((rule) => takesIdToken(rule, id))) {
+      cookies.push(await accessTokenCookie(config, id, session, { access_token: token.id_token, expires_in: Math.floor(claims.exp - now()) }));
+    } else if (config.forward.some((rule) => rule.source === id) || (config.host==='bzops.net' && id==='re8ch')) cookies.push(await accessTokenCookie(config, id, session, token));
     return answer(302, null, { location: config.origin + attempt.back, cookies });
   } catch (error) {
     console.error('sign-in failed', id, error.message);
@@ -284,6 +289,11 @@ async function vouched(config, purpose, request) {
   return value && own(config.sources, value.source)?.issuer === value.issuer ? value : null;
 }
 
+// What a service behind this site is given: the access token of its own source, or the ID token of a source that it
+// checks itself (idTokens). An ID token names one person and one client, and opens nothing at the source.
+const takesIdToken = (rule, id) => rule.idTokens?.includes(id) ?? false;
+const takes = (rule, id) => rule.source === id || takesIdToken(rule, id);
+
 // Passes a request on to the service behind this site. The person's token goes along only
 // when a page of this site asked, and only to a service of the source that issued it.
 // A caller that brings its own token keeps it.
@@ -298,7 +308,7 @@ async function forward(config, request, url, rule) {
     const ours = (from ? from === config.origin : reading) && (!site || site === 'same-origin' || (reading && site === 'none'));
     if (!reading && !ours) return answer(403, { error: 'wrong_origin' });
     const [person, access] = await Promise.all([vouched(config, sessionCookie, request), vouched(config, accessCookie, request)]);
-    if (ours && person && access?.source === rule.source && person.source === access.source && person.subject === access.subject) {
+    if (ours && person && access && takes(rule, access.source) && person.source === access.source && person.subject === access.subject) {
       headers.set('Authorization', `Bearer ${access.token}`);
     }
   }
@@ -350,7 +360,7 @@ async function linkAccounts(config, request) {
 async function session(config, request) {
   let value = await vouched(config, sessionCookie, request);
   // Where a service needs the token, nobody is signed in without it: the page then starts again.
-  if (value && config.forward.some((rule) => rule.source === value.source)) {
+  if (value && config.forward.some((rule) => takes(rule, value.source))) {
     const access = await vouched(config, accessCookie, request);
     if (access?.source !== value.source || access.subject !== value.subject) value = null;
   }
