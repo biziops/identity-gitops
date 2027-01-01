@@ -99,14 +99,13 @@ dd button { flex: none; min-height: 32px; padding: 4px 12px; font-size: 12px; }
 .card li strong, .card li code { display: block; overflow-wrap: anywhere; }
 .card li code { color: var(--muted); }
 #apps-list, #usage-list, #usage-list > div { display: grid; gap: 12px; justify-items: start; }
-#apps-list ul, #usage-list > div, #usage-list table { width: 100%; }
+#apps-list .tall, #usage-list > div, #usage-list .table, #usage-list table { width: 100%; }
 .table { overflow: auto; }
-.tall { max-height: 440px; overscroll-behavior: contain; }
+.tall { max-height: 470px; overflow: auto; overscroll-behavior: contain; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
 tr:last-child :is(th, td) { border-bottom: 0; }
 thead th { position: sticky; top: 0; background: var(--surface-2); color: var(--muted); font-weight: 500; }
-#usage-list table { border: 1px solid var(--line); background: var(--tile); }
 #usage-list td:last-child { font-variant-numeric: tabular-nums; }
 table img { display: block; max-width: 100%; }
 
