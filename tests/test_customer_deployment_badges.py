@@ -19,9 +19,9 @@ def test_readme_and_site_tables_match_registry():
     for lang, path in badges.READMES.items():
         text = path.read_text()
         assert badges.replace(text, badges.table(REGISTRY, lang)) == text, path.name
-    for lang, path in badges.PAGES.items():
-        text = path.read_text()
-        assert badges.replace(text, badges.site_table(REGISTRY, lang)) == text, path.name
+    table = badges.site_table(REGISTRY, ('Customer', 'Applied', 'Usage'))
+    for customer in REGISTRY['customers']:
+        assert f"{customer['id']}-native.json" in table and f"{customer['id']}-usage.json" in table
 
 
 def test_native_and_usage_endpoints(tmp_path):

@@ -28,7 +28,6 @@ START, END = '<!-- customer-deployments:start -->', '<!-- customer-deployments:e
 HEADERS = {'en': ('Customer', 'Last successful native apply', 'Usage'),
            'zh': ('客户', '最近一次成功的原生交付', '用量')}
 READMES = {'en': ROOT / 'README.md', 'zh': ROOT / 'README.zh-CN.md'}
-PAGES = {'en': ROOT / 'site/index.html', 'zh': ROOT / 'site/zh-CN/index.html'}
 sys.path.insert(0, str(ROOT / 'customers/livehook'))
 import report as status_report  # noqa: E402
 
@@ -144,15 +143,18 @@ def table(registry: dict, lang: str) -> str:
     return '\n'.join(rows + [END])
 
 
-def site_table(registry: dict, lang: str) -> str:
-    rows = [START, '<table><thead><tr>' + ''.join(f'<th>{h}</th>' for h in HEADERS[lang]) + '</tr></thead><tbody>']
+def site_table(registry: dict, headers: tuple) -> str:
+    """The table of the site, rendered by operations/api/build_site.py in every language."""
+    heads = [html.escape(h, quote=True) for h in headers]
+    rows = ['<table><thead><tr>' + ''.join(f'<th>{h}</th>' for h in heads) + '</tr></thead><tbody>']
     for c in registry['customers']:
         name = html.escape(c['name'])
         label = f'<a href="{html.escape(c["homepage"])}">{name}</a>' if c.get('homepage', '').startswith('https://') else name
         cells = [f'<a href="{SITE}customer-status/index.json"><img alt="{name} native receipt" height="20" src="{html.escape(shields(c, "native"))}"></a>',
                  f'<a href="{USAGE_DOC}"><img alt="{name} usage" height="20" src="{html.escape(shields(c, "usage"))}"></a>']
-        rows.append(f'<tr><th scope="row">{label}</th>' + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>')
-    return '\n'.join(rows + ['</tbody></table>', END])
+        rows.append(f'<tr><th scope="row">{label}</th>' + ''.join(
+            f'<td data-label="{head}">{cell}</td>' for head, cell in zip(heads[1:], cells)) + '</tr>')
+    return '\n'.join(rows + ['</tbody></table>'])
 
 
 def replace(text: str, block: str) -> str:
@@ -170,7 +172,7 @@ def main() -> None:
         render(args.out, registry)
     if args.readme:
         stale = []
-        targets = [(p, table(registry, l)) for l, p in READMES.items()] + [(p, site_table(registry, l)) for l, p in PAGES.items()]
+        targets = [(p, table(registry, l)) for l, p in READMES.items()]
         for path, block in targets:
             current = path.read_text()
             wanted = replace(current, block)

@@ -1,4 +1,4 @@
-import {chooseUpstream} from './choice.mjs';
+import {chooseUpstream,signOutPage} from './choice.mjs';
 // BiziOps terminates the downstream OIDC flow. Upstream credentials never
 // become product credentials. Keep the provider and login Worker same-origin.
 import Provider from 'oidc-provider';
@@ -10,7 +10,7 @@ import {applications,usage,readScope,readPaths} from './reads.mjs';
 const profileSeconds=12*3600;
 // A static page finishes the sign-in in the browser. Other sites use the login Worker's callback.
 // The public Pillars network is a relay that finishes the sign-in itself.
-const callbacks={'bifurc.org':'/app/','login.pages.amocls.org:8449':'/.pillars/callback'};
+const callbacks={'bzops.net':'/','bifurc.org':'/app/','login.pages.amocls.org:8449':'/.pillars/callback'};
 
 // Ledger functions that a product's service may call for the signed-in person, by client.
 const ledgerCalls={
@@ -20,7 +20,9 @@ const ledgerCalls={
   [clients['srn.observer']]:['my_tenant_runtime_memberships'],
 };
 // These products read for the person after sign-in, so the sign-in keeps a RE8CH authorization for them.
-const readers=[clients['bifurc.org'],clients['srn.observer']];
+const readers=[clients['bzops.net'],clients['bifurc.org'],clients['srn.observer']];
+// These show the person their own applications and usage. bzops.net reads from its own origin.
+const hubs=[clients['bzops.net'],clients['bifurc.org']];
 
 export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adapter, primarySubject, test=false}) {
   const host=new URL(origin).host;
@@ -40,14 +42,15 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
   const oidc=new Provider(origin,{
     extraParams:['bz_domain'],
     scopes:['openid','offline_access',readScope],
-    discovery:{bifurcate_applications_endpoint:origin+readPaths.applications,bifurcate_usage_endpoint:origin+readPaths.usage},
+    discovery:{biziops_hub_client:clients['bzops.net'],bifurcate_applications_endpoint:origin+readPaths.applications,bifurcate_usage_endpoint:origin+readPaths.usage},
     ...(adapter && {adapter}),jwks,cookies:{keys},responseTypes:['code'],
-    features:{devInteractions:{enabled:false}},
+    features:{devInteractions:{enabled:false},rpInitiatedLogout:{enabled:true,logoutSource:signOutPage}},
     pkce:{required:()=>true},
     routes:{authorization:'/oauth/authorize',token:'/oauth/token',userinfo:'/oauth/userinfo',jwks:'/oauth/jwks'},
     clients:Object.entries(clients).map(([site,client_id])=>({
       client_id,token_endpoint_auth_method:'none',grant_types:['authorization_code'],
-      response_types:['code'],redirect_uris:['https://'+site+(callbacks[site]??'/auth/callback/biziops')]
+      response_types:['code'],redirect_uris:['https://'+site+(callbacks[site]??'/auth/callback/biziops')],
+      ...(site==='bzops.net' && {post_logout_redirect_uris:['https://bzops.net/']})
     })),
     interactions:{url:(_ctx,interaction)=>'/interaction/'+interaction.uid},
     // Every subject is a RE8CH subject, see subject(). Say so, so that a product keeps its keys.
@@ -98,7 +101,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'GET','Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'600'}).end();return;
     }
     if(req.method!=='GET'){res.writeHead(405,{...headers,Allow:'GET, OPTIONS'}).end();return}
-    const {access,status}=await bearerAccess(req,client=>client===clients['bifurc.org'],readScope);
+    const {access,status}=await bearerAccess(req,client=>hubs.includes(client),readScope);
     if(!access){res.writeHead(status,headers).end();return}
     try{
       const body=await read(async(rpc,args={})=>{
@@ -182,7 +185,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       }
       const grant=info.grantId ? await oidc.Grant.find(info.grantId) :
         new oidc.Grant({accountId:session.accountId,clientId:params.client_id});
-      grant.addOIDCScope('openid profile email'+(params.client_id===clients['bifurc.org']?' '+readScope:''));
+      grant.addOIDCScope('openid profile email'+(hubs.includes(params.client_id)?' '+readScope:''));
       const grantId=await grant.save();
       if((reads||storage) && !await saveDelegation(req.headers,grantId,session.accountId,user) && storage)
         throw Error('no matching storage authorization');
