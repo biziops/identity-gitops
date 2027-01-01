@@ -116,6 +116,8 @@ function outside(host,discovery,extra){
  };
 }
 const others={
+ // Answers in the name of another provider.
+ 'nobody.test':(_req,res)=>res.writeHead(200,{'access-control-allow-origin':'*','content-type':'application/json'}).end('{"issuer":"https://register.test"}'),
  // Registers clients itself, and does not announce that its answers name it.
  'register.test':outside('register.test',{bifurcate_applications_endpoint:'https://register.test/applications',
   authorization_response_iss_parameter_supported:undefined},{features:{registration:{enabled:true}}}),
@@ -452,6 +454,5 @@ try{
  const explicit=await local('https://bzops.net/login/auth.re8ch.com?client_id=pilrs-web');
  assert.equal(explicit.status,302);
  assert.equal(new URL(explicit.headers.get('location'),'https://bzops.net').searchParams.get('bz_domain'),'auth.re8ch.com');
- // nobody.test is no provider; the browser reports that by itself.
- assert.deepEqual(errors.filter(e=>!e.includes('https://nobody.test/')),[]);
+ assert.deepEqual(errors,[]);
 }finally{await browser.close();server.close();front.close();await pool.end()}
