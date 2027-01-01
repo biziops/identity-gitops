@@ -46,7 +46,18 @@ globalThis.fetch=async (url,options)=>{
  assert.equal(u.host,'db-rw.re8ch.com');
  if(url===upstream.ledger+'my_tenant_runtime_contexts'){
    assert.equal(options.headers.Authorization,'Bearer upstream-only');
-   return Response.json([{role:'member'}]);
+   return Response.json([{role:'member',tenant_ref:'org-1',is_active:true}]);
+ }
+ if(url===upstream.ledger+'my_oauth_applications'){
+   assert.equal(options.headers.Authorization,'Bearer upstream-only');
+   return Response.json([{application_id:'app-1',name:'Notes',client_uri:'https://notes.example',lifecycle:'active',redirect_uris:['https://notes.example/cb']},
+     {application_id:'app-2',name:'Closed app',client_uri:null,lifecycle:'disabled'}]);
+ }
+ if(url===upstream.ledger+'bifurcate_resource_usage'){
+   const {p_start,p_end}=JSON.parse(options.body);
+   assert.equal(Date.parse(p_end)-Date.parse(p_start),86400000);
+   return Response.json({items:[{tenant_ref:'org-1',resource_ref:'app-1',meter:'usage.requests',measurement_unit:'request',quantity:'12.5'},
+     {tenant_ref:'org-2',resource_ref:'app-1',meter:'usage.requests',measurement_unit:'request',quantity:'900'}]});
  }
  if(url.endsWith('openid-configuration'))return Response.json({issuer:source,authorization_endpoint:source+'/authorize',token_endpoint:source+'/token',jwks_uri:source+'/keys'});
  if(url.endsWith('/keys'))return Response.json({keys:[jwk]});
@@ -178,7 +189,7 @@ try{
   assert.deepEqual([s.user.name,s.user.email],['Ada','ada@example.org']);
   if(host==='stsil.com'){
     const response=await page.evaluate(async()=>{const r=await fetch('/api/space/probe');return [r.status,await r.text()]});
-    assert.deepEqual(response,[200,'[{"role":"member"}]']);
+    assert.deepEqual(response,[200,'[{"role":"member","tenant_ref":"org-1","is_active":true}]']);
     console.log('PASS Strata scoped ledger call');
   }
   assert.equal(await page.evaluate(async()=> (await fetch('/auth/logout',{method:'POST'})).status),204);
@@ -199,7 +210,27 @@ try{
   await page.locator('[data-subject]').filter({hasText:'user-1'}).waitFor();
   assert.equal(await page.locator('[data-issuer]').textContent(),'https://bzops.net');
   assert.equal(await page.locator('[data-name]').textContent(),'Ada');
-  console.log('PASS bifurc.org login in the browser');
+  await page.getByText('Notes',{exact:true}).waitFor();
+  assert.match(await page.locator('main').innerText(),/12\.5/);
+  assert.doesNotMatch(await page.locator('main').innerText(),/Closed app|900|912/);
+  console.log('PASS bifurc.org login, applications, usage');
+  // The saved authorization ended while the sign-in lives on: ask RE8CH again instead of showing nothing.
+  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  await page.context().clearCookies({name:'__Host-access'});
+  await page.goto('https://bifurc.org/app/');
+  const sent=page.waitForRequest(r=>r.url().endsWith('/oauth/bifurcate/applications') && r.method()==='GET');
+  await page.locator('[data-presets] button').click();
+  const headers={authorization:(await sent).headers().authorization};
+  await page.getByText('Notes',{exact:true}).waitFor();
+  const path='https://bzops.net/oauth/bifurcate/applications';
+  assert.equal((await local(path,{headers:{...headers,origin:'https://bifurc.org'}})).headers.get('access-control-allow-origin'),'https://bifurc.org');
+  assert.equal((await local(path,{headers:{...headers,origin:'https://evil.test'}})).headers.get('access-control-allow-origin'),null);
+  assert.equal((await local(path)).status,403);
+  assert.equal((await local(path,{method:'POST',headers})).status,405);
+  assert.equal((await local('https://bzops.net/identity/rpc/billing_wallets',{method:'POST',headers,body:'{}'})).status,403);
+  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  assert.equal((await local(path,{headers})).status,403);
+  console.log('PASS bifurc.org read limits and renewal');
  }
  for(const [client_id,origin,allowed] of [['bifurc-web','https://bifurc.org','https://bifurc.org'],['bifurc-web','https://evil.test',null],['pilrs-web','https://bifurc.org',null]]){
   const r=await local('https://bzops.net/oauth/token',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded'},
