@@ -267,6 +267,7 @@ try{
   assert.equal(await page.evaluate(()=>JSON.stringify({...sessionStorage,...localStorage}).includes('eyJ')),false);
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in')),'1');
   assert.equal(await page.locator('#a-id').textContent(),'user-1');
+  await page.waitForFunction(()=>document.querySelector('re8ch-navigator').shadowRoot?.textContent.includes('Ada'));
   assert.equal(await page.locator('#a-email').textContent(),'ada@example.org');
   await shot('account');
   await page.goto('https://bzops.net/zh-CN/');

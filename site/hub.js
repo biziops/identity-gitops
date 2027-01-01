@@ -36,6 +36,14 @@ function table(head, rows) {
   return node('table', null, node('thead', null, line('th', head)), node('tbody', null, ...rows.map(row => line('td', row))));
 }
 
+// A long list scrolls inside its card, and the page stays short.
+function scroll(content) {
+  const box = node('div', null, content);
+  box.className = content.tagName === 'TABLE' ? 'table tall' : 'tall';
+  box.tabIndex = 0;
+  return box;
+}
+
 // --- sign-in ---
 // The discovery document may be cached for hours; always check that the copy is current.
 const discover = () => discovery ??= oauth.discoveryRequest(ISSUER, { ...options(),
@@ -151,9 +159,9 @@ function render() {
   for (const el of all('[data-page]')) el.classList.toggle('is-current', el.dataset.page === page);
   $('error').hidden = !error; $('error').textContent = error;
   $('busy').hidden = !busy; $('busy').textContent = busy;
-  // The navigator draws again when its links change, and then reads the label too.
+  // The navigator reads the label only when its links change; the space makes them differ.
   nav.setAttribute('account-label', session ? session.name || t.account : t.signin);
-  nav.setAttribute('links', JSON.stringify(links.map(link => ({ ...link, current: link.href === '#' + page }))));
+  nav.setAttribute('links', JSON.stringify(links.map(link => ({ ...link, current: link.href === '#' + page }))) + (session ? ' ' : ''));
   if (!session) return;
   const name = session.name || session.email || t.account;
   $('who').textContent = $('hello-email').textContent = session.email || '';
@@ -168,7 +176,7 @@ function render() {
   $('a-security').hidden = provider !== 'db-rw.re8ch.com';
   $('a-until').textContent = when(session.until);
   $('apps-count').textContent = Array.isArray(apps) ? apps.length.toLocaleString(lang) : '';
-  list($('apps-list'), apps, t.apps_empty, rows => node('ul', null, ...rows.map(app => {
+  list($('apps-list'), apps, t.apps_empty, rows => scroll(node('ul', null, ...rows.map(app => {
     const item = node('li', null, node('div', null, node('strong', app.name || app.id), node('code', app.id)));
     try {
       const url = new URL(app.url);
@@ -179,11 +187,11 @@ function render() {
       }
     } catch { /* no address */ }
     return item;
-  })));
+  }))));
   list($('usage-list'), usage, t.usage_empty, rows => node('div', null,
     node('p', t.period + ': ' + utc(rows[0].periodStart) + ' – ' + utc(rows[0].periodEnd) + ' UTC'),
-    table([t.resource, t.meter, t.quantity], rows.map(row => [applicationName(row.resourceRef), row.meter,
-      Number(row.quantity).toLocaleString(lang, { maximumFractionDigits: 6 }) + ' ' + row.unit]))));
+    scroll(table([t.resource, t.meter, t.quantity], rows.map(row => [applicationName(row.resourceRef), row.meter,
+      Number(row.quantity).toLocaleString(lang, { maximumFractionDigits: 6 }) + ' ' + row.unit])))));
 }
 
 async function receipts() {
