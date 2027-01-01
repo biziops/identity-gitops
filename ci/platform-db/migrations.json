@@ -1,0 +1,4 @@
+{
+  "biziops": "sql/049_billing_credit_api.sql",
+  "user-hub": "sql/025_supabase_identity_core.sql"
+}

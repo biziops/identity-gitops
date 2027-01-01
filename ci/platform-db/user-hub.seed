@@ -1,0 +1,4 @@
+insert into auth.users values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
+insert into core.organizations(tenant_ref,display_name,identity_ref) values ('org-a','Alpha','test');
+insert into core.organization_members(tenant_ref,user_id,role) values ('org-a','00000000-0000-4000-8000-000000000001','owner');
+notify pgrst,'reload schema';
