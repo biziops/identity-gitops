@@ -10,6 +10,7 @@ import {createServer,request} from 'node:https';
 import {readFileSync} from 'node:fs';
 import {X509Certificate,randomBytes,generateKeyPairSync,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+import Provider from 'oidc-provider';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 // The live registry switches neither site, and pilrs.org left it: that site signs people
 // in by itself. This drill runs both as if they had moved.
@@ -87,19 +88,57 @@ for(const file of components){
 }
 if(components.length)assert.equal(products.size,2);
 const worker=signIn(sites);
+// Providers of other people, which bzops.net signs in to from the browser. Neither knows RE8CH.
+function outside(host,discovery,extra){
+ const oidc=new Provider('https://'+host,{jwks:{keys:[{...jwk,kid:host}]},cookies:{keys:['test']},pkce:{required:()=>true},
+  scopes:['openid','profile','bifurcate.read'],claims:{openid:['sub'],profile:['name']},discovery,
+  interactions:{url:(_ctx,i)=>'/interaction/'+i.uid},
+  findAccount:(_ctx,sub)=>({accountId:sub,claims:()=>({sub,name:'Grace',idp_iss:source})}),
+  async loadExistingGrant(ctx){
+   const grant=new oidc.Grant({accountId:ctx.oidc.session.accountId,clientId:ctx.oidc.client.clientId});
+   grant.addOIDCScope('openid profile bifurcate.read');
+   await grant.save();
+   return grant;
+  },...extra,features:{devInteractions:{enabled:false},...extra.features}});
+ const handle=oidc.callback();
+ return (req,res)=>{
+  if(req.url.startsWith('/interaction/'))return oidc.interactionFinished(req,res,{login:{accountId:'user-1'}});
+  if(req.url==='/reg'){
+   // oidc-provider leaves CORS on its registration endpoint to the operator.
+   res.setHeader('access-control-allow-origin','https://bzops.net');
+   if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-headers':'content-type'}).end();return}
+  }
+  if(req.url!=='/applications')return handle(req,res);
+  const headers={'access-control-allow-origin':'https://bzops.net','access-control-allow-headers':'authorization','content-type':'application/json'};
+  if(req.method==='OPTIONS'){res.writeHead(204,headers).end();return}
+  assert.match(req.headers.authorization,/^Bearer ./);
+  res.writeHead(200,headers).end('{"applications":[{"id":"x-1","name":"Outside app","url":"javascript:alert(1)"}]}');
+ };
+}
+const others={
+ // Registers clients itself, and does not announce that its answers name it.
+ 'register.test':outside('register.test',{bifurcate_applications_endpoint:'https://register.test/applications',
+  authorization_response_iss_parameter_supported:undefined},{features:{registration:{enabled:true}}}),
+ // Only knows a client that its owner entered by hand.
+ 'manual.test':outside('manual.test',{},{clients:[{client_id:'by-hand',token_endpoint_auth_method:'none',redirect_uris:['https://bzops.net/']}]}),
+};
 const tls={cert:readFileSync(process.env.TEST_CERT),key:readFileSync(process.env.TEST_KEY)};
 const pin=createHash('sha256').update(new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'})).digest('base64');
+// The published page accepts a federation everywhere. This makes its usage page name one source.
+let oneSource=false;
 const front=createServer(tls,async(req,res)=>{
  try {
   const u=new URL('https://'+req.headers.host+req.url),path=u.pathname;
   if(req.headers['sec-fetch-dest']==='document')console.log(u.host,path.replace(/\/[\w-]{20,}/g,'/…'));
+  if(others[u.host])return await others[u.host](req,res);
   if(u.host==='bzops.net'){
    // As live: GitHub Pages serves everything that is not a route of functions/bzops-edge.
    if(!process.env.BZOPS_SITE||/^\/(\.well-known|oauth|interaction|login\/auth|identity|auth|session)\b/.test(path))return app(req,res);
    const file=path.endsWith('/')?path+'index.html':path;
-   const type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.json')?'application/json':'text/html; charset=utf-8';
+   const type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.json')?'application/json':file.endsWith('.svg')?'image/svg+xml':'text/html; charset=utf-8';
    let data;
    try{data=readFileSync(process.env.BZOPS_SITE+file)}catch{res.writeHead(404).end();return}
+   if(oneSource&&file.endsWith('.html'))data=data.toString().replace(/("usage": )\[[^\]]*\]/,'$1["re8ch"]');
    res.writeHead(200,{'content-type':type}).end(data);return;
   }
   if(u.host==='db-rw.re8ch.com'){
@@ -147,6 +186,7 @@ try{
  const page=await browser.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&!m.text().startsWith('Failed to load resource'))errors.push(m.text().slice(0,200))});
+ page.on('console',m=>{if(m.type()==='warning')console.log(m.text().slice(0,200))});
  page.on('response',r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()).pathname.slice(0,28))});
  page.setDefaultTimeout(9000);
  for(const [host,back] of [['pilrs.org','/en/account/'],['stsil.com','/console/']]){
@@ -252,7 +292,7 @@ try{
   const shot=async name=>{if(process.env.BZ_SCREEN){await page.waitForTimeout(700);await page.screenshot({path:process.env.BZ_SCREEN+'/hub-'+name+'.png',fullPage:true})}};
   await page.context().clearCookies();
   await page.goto('https://bzops.net/zh-CN/#usage');
-  await page.locator('[data-domain]').click();
+  await page.locator('[data-source=re8ch]').click();
   await page.waitForURL('https://bzops.net/zh-CN/#usage');
   await page.locator('#usage-list td').filter({hasText:'12.5'}).waitFor();
   assert.match(await page.locator('#usage-list').innerText(),/Notes/);
@@ -265,7 +305,7 @@ try{
   await page.goto('https://bzops.net/zh-CN/#account');
   // No token is written to the browser's storage.
   assert.equal(await page.evaluate(()=>JSON.stringify({...sessionStorage,...localStorage}).includes('eyJ')),false);
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in')),'1');
+  assert.deepEqual(JSON.parse(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in'))),{source:'re8ch',issuer:'https://bzops.net',client:'bzops-web'});
   assert.equal(await page.locator('#a-id').textContent(),'user-1');
   await page.waitForFunction(()=>document.querySelector('re8ch-navigator').shadowRoot?.textContent.includes('Ada'));
   assert.equal(await page.locator('#a-email').textContent(),'ada@example.org');
@@ -280,7 +320,7 @@ try{
   await page.goto('https://bzops.net/de/#apps');
   await page.locator('#error:visible').waitFor();
   await page.locator('#sign-in').waitFor();
-  await page.locator('[data-domain]').click();
+  await page.locator('[data-source=re8ch]').click();
   await page.waitForURL('https://bzops.net/de/#apps');
   await page.getByText('notes.example').waitFor();
   // Signing out ends the session at the issuer as well.
@@ -297,13 +337,68 @@ try{
   await page.goto('https://bzops.net/?code=x&state=y');
   await page.locator('#error:visible').waitFor();
   assert.equal(page.url(),'https://bzops.net/');
-  // An unknown domain stays on the issuer.
-  await page.locator('[data-other]').click();
-  await page.locator('#domain').fill('untrusted.test');
+  // The page itself needs nothing from the RE8CH CDN.
+  const cdn=[];page.on('request',q=>{if(new URL(q.url()).host==='brand-assets.re8ch.com')cdn.push(q.url())});
+  await page.goto('https://bzops.net/fr/');
+  await page.waitForFunction(()=>document.querySelector('re8ch-navigator').shadowRoot?.querySelector('a')&&document.querySelector('re8ch-footer').textContent+document.querySelector('re8ch-footer').shadowRoot?.textContent);
+  await shot('shell');
+  // A provider of somebody else: no account of ours, no token of ours, its own applications.
+  const other=async address=>{
+   if(!await page.locator('#other').isVisible())await page.locator('[data-other]').click();
+   await page.locator('#domain').fill(address);
+   await page.locator('#other button').click();
+  };
+  await other('nobody.test');
+  await page.locator('#error:visible').waitFor();
+  assert.equal(new URL(page.url()).pathname,'/fr/');
+  assert.ok(await page.locator('#other').isVisible());
+  await other('register.test');
+  await page.locator('#hello').filter({hasText:'Grace'}).waitFor();
+  assert.equal(page.url(),'https://bzops.net/fr/#home');
+  await page.goto('https://bzops.net/fr/#account');
+  // It claims to pass on a RE8CH account, and is not believed.
+  assert.equal(await page.locator('#a-provider').textContent(),'register.test');
+  assert.ok(!await page.locator('#a-security').isVisible());
+  await shot('outside');
+  await page.goto('https://bzops.net/fr/#apps');
+  await page.getByText('Outside app').waitFor();
+  assert.equal(await page.locator('#apps-list a').count(),0);
+  await page.reload();
+  await page.getByText('Outside app').waitFor();
+  await page.locator('.tools [data-sign-out]').click();
+  await page.locator('#sign-in').waitFor();
+  // A provider that needs a client ID says so and shows the address to register.
+  await other('https://manual.test/');
+  await page.locator('#client').waitFor();
+  assert.match(await page.locator('#error').textContent(),/https:\/\/bzops\.net\//);
+  await shot('client');
+  await page.locator('#client').fill('by-hand');
   await page.locator('#other button').click();
-  await page.waitForURL('https://bzops.net/interaction/*');
-  await page.locator('[role=alert]').waitFor();
-  await shot('choice');
+  await page.locator('#apps-list p').waitFor();
+  await page.goto('https://bzops.net/fr/#home');
+  await page.locator('#hello').filter({hasText:'Grace'}).waitFor();
+  // A page that names one source offers only that one, and does not accept another sign-in.
+  oneSource=true;
+  await page.reload();
+  await page.locator('#hello').filter({hasText:'Grace'}).waitFor();
+  await page.goto('https://bzops.net/fr/#usage');
+  await page.locator('#sign-in').waitFor();
+  assert.equal(await page.locator('#sources button').count(),1);
+  assert.ok(!await page.locator('#usage-list').isVisible());
+  await shot('single');
+  await page.locator('[data-source=re8ch]').click();
+  await page.waitForURL('https://bzops.net/fr/#usage');
+  await page.locator('#usage-list td').filter({hasText:'12,5'}).waitFor();
+  oneSource=false;
+  // Typing the address of a source that the page lists is the same as its button.
+  await page.goto('https://bzops.net/fr/#home');
+  await page.locator('.tools [data-sign-out]').click();
+  await page.waitForURL('https://bzops.net/session/end*');
+  await page.locator('button').click();
+  await page.locator('#sign-in').waitFor();
+  await other('AUTH.RE8CH.COM');
+  await page.locator('#hello').filter({hasText:'Ada'}).waitFor();
+  assert.deepEqual(cdn,[]);
   console.log('PASS bzops.net hub login, lists, language, expiry, sign-out');
  }
  {
@@ -357,5 +452,6 @@ try{
  const explicit=await local('https://bzops.net/login/auth.re8ch.com?client_id=pilrs-web');
  assert.equal(explicit.status,302);
  assert.equal(new URL(explicit.headers.get('location'),'https://bzops.net').searchParams.get('bz_domain'),'auth.re8ch.com');
- assert.deepEqual(errors,[]);
+ // nobody.test is no provider; the browser reports that by itself.
+ assert.deepEqual(errors.filter(e=>!e.includes('https://nobody.test/')),[]);
 }finally{await browser.close();server.close();front.close();await pool.end()}

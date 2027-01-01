@@ -18,8 +18,10 @@ github = 'https://github.com/' + repo
 languages = data['languages']
 
 
-ASSETS = 'https://brand-assets.re8ch.com/dist/current'
-NAVIGATOR = 'https://brand-assets.re8ch.com/dist/navigator/20261231-cf27760'
+# The header and footer are files of this site; operations/api/vendor_shell.py updates them.
+RELEASE = json.loads((source.parent / 'site/shell/source.json').read_text())['release']
+ASSETS = f'/shell/dist/footer/{RELEASE}'
+NAVIGATOR = f'/shell/dist/navigator/{RELEASE}'
 CHROME = ''.join(
     f'<link rel="stylesheet" href="{base}/re8ch-{part}.css">'
     f'<script defer src="{base}/re8ch-{part}.js"></script>'

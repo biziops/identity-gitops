@@ -1,0 +1,8 @@
+{
+ "providers": {
+  "re8ch": { "name": "RE8CH", "logo": "SVG/logo.svg", "domain": "auth.re8ch.com" }
+ },
+ "pages": {
+  "default": { "federation": ["re8ch", "*"] }
+ }
+}
