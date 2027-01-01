@@ -9,7 +9,8 @@ import {applications,usage,readScope,readPaths} from './reads.mjs';
 // As long as a grant, so that every token issued for a sign-in finds it.
 const profileSeconds=12*3600;
 // A static page finishes the sign-in in the browser. Other sites use the login Worker's callback.
-const callbacks={'bifurc.org':'/app/'};
+// The public Pillars network is a relay that finishes the sign-in itself.
+const callbacks={'bifurc.org':'/app/','login.pages.amocls.org:8449':'/.pillars/callback'};
 
 export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adapter, primarySubject, test=false}) {
   const host=new URL(origin).host;

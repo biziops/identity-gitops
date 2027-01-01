@@ -10,10 +10,13 @@ export function chooseUpstream(res, url, site, pinned) {
   const invalid = Boolean(pinned || mode);
   const zh = /^zh/i.test(res.req?.headers['accept-language'] || '');
   const t = (en,cn) => zh ? cn : en;
+  // form-action also covers every later redirect: back to the Pillars network, and from there to the
+  // program on the same computer, the phone app, or a shared page.
+  const pillars = 'https://*.pages.amocls.org:8449 http://127.0.0.1:* org.amocls.pillars:';
   res.writeHead(invalid ? 400 : 200, {
     'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://db-rw.re8ch.com https://auth.re8ch.com https://pilrs.org https://stsil.com https://bifurc.org; base-uri 'none'; frame-ancestors 'none'"
+    'Content-Security-Policy':`default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://db-rw.re8ch.com https://auth.re8ch.com https://pilrs.org https://stsil.com https://bifurc.org ${pillars}; base-uri 'none'; frame-ancestors 'none'`
   });
   res.end(`<!doctype html><html lang="${zh?'zh-CN':'en'}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>BiziOps · ${t('Sign in','登录')}</title>
