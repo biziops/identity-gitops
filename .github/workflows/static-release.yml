@@ -36,6 +36,10 @@ on:
         description: Apply only the reviewed Hive attribution migration pair
         type: boolean
         default: false
+      billing_strategy_only:
+        description: Verify or install only the pinned billing REST strategies
+        type: boolean
+        default: false
       peer_renewal_only:
         description: Apply only the reviewed peer renewal pair, leaving domain state unchanged
         type: boolean
@@ -77,6 +81,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+      - name: Require the reviewed unforced billing strategy scope
+        if: inputs.billing_strategy_only
+        run: |
+          [[ '${{ inputs.contract == 'contracts/identity-access-domain-supabase-billing.yaml' && inputs.mode == 'publish' }}' == true ]]
+          [[ '${{ inputs.peer_renewal_only || inputs.hive_only || inputs.force_takeover || inputs.siren_preflight_only || inputs.payment_registry_only || inputs.workload_input_gateway_only || inputs.version_tag != '' }}' == false ]]
+          [[ '${{ inputs.execute != inputs.dry_run && inputs.reuse_digest != '' && inputs.reuse_source_commit != '' }}' == true ]]
+          python -m pip install 'pytest>=8.3'
+          python -m pytest -q tests/test_billing_strategy.py tests/test_billing_rest_rollout.py
       - name: Restrict supplier publication to the signed supplier migration pair
         if: inputs.peer_renewal_only || inputs.hive_only
         run: |
@@ -309,6 +321,8 @@ jobs:
           PY
           )
           kubectl kustomize "${fields[0]}" > "$RUNNER_TEMP/rendered.yaml"
+          export BILLING_STRATEGY_ONLY='${{ inputs.billing_strategy_only }}'
+          export EXECUTOR_AUDIENCE='${{ needs.validate.outputs.audience }}'
           export HIVE_ONLY='${{ inputs.hive_only }}'
           export PEER_RENEWAL_ONLY='${{ inputs.peer_renewal_only }}'
           python operations/releases/bounded_dry_run.py --contract "$CONTRACT" \
@@ -414,7 +428,7 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
           flux pull artifact "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
           scope=()
-          if [[ '${{ inputs.peer_renewal_only || inputs.hive_only }}' == true ]]; then
+          if [[ '${{ inputs.peer_renewal_only || inputs.hive_only || inputs.billing_strategy_only }}' == true ]]; then
             : # The scoped publisher performs no historical retirements.
           elif [[ '${{ inputs.payment_registry_only }}' == true ]]; then
             scope+=(--payment-registry-only)
@@ -441,6 +455,11 @@ jobs:
             )
           fi
           python operations/releases/operation_materialize.py "${request_args[@]}"
+          if [[ '${{ inputs.billing_strategy_only }}' == true ]]; then
+            python operations/releases/billing_strategy.py --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
+              --bundle "$RUNNER_TEMP/pulled/release.bundle" --root "$root" > static-release-result.json
+            exit 0
+          fi
           if [[ '${{ inputs.peer_renewal_only || inputs.hive_only }}' == true ]]; then
             python operations/releases/peer_renewal.py ${{ inputs.hive_only && '--hive' || '' }} --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
               --bundle "$RUNNER_TEMP/pulled/release.bundle" --root "$root" > static-release-result.json
