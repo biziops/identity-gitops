@@ -1,9 +1,10 @@
 // The account hub of bzops.net. It is a public client of the issuer on the same origin.
-// The sign-in is kept for this browser tab only, and the token can only read.
+// The token can only read and stays in memory. The tab remembers just that someone is signed in,
+// so that a reload asks the issuer again without showing its pages.
 import * as oauth from './vendor/oauth4webapi-3.8.9.js';
 
 const CLIENT = 'bzops-web', ISSUER = new URL('https://bzops.net'), REDIRECT = 'https://bzops.net/';
-const SESSION = 'bzops.session', PENDING = 'bzops.pending', ANSWER = 'bzops.answer';
+const SIGNED_IN = 'bzops.signed-in', PENDING = 'bzops.pending', ANSWER = 'bzops.answer';
 const t = JSON.parse(document.getElementById('texts').textContent);
 const lang = document.documentElement.lang;
 const $ = id => document.getElementById(id);
@@ -14,7 +15,6 @@ const aliases = { customers: 'deploy', modules: 'apis' };
 
 const take = key => { try { const v = sessionStorage.getItem(key); sessionStorage.removeItem(key); return v; } catch { return null; } };
 let session = null, busy = '', error = '', discovery, apps = null, usage = null;
-try { session = JSON.parse(sessionStorage.getItem(SESSION)); } catch { /* signed out */ }
 const options = () => ({ signal: AbortSignal.timeout(15000) });
 
 function node(tag, text, ...children) {
@@ -41,7 +41,7 @@ const discover = () => discovery ??= oauth.discoveryRequest(ISSUER, options())
   .then(response => oauth.processDiscoveryResponse(ISSUER, response))
   .catch(reason => { discovery = undefined; throw reason; });
 
-async function signIn(domain) {
+async function signIn(domain, silent) {
   busy = t.busy; error = ''; render();
   try {
     const as = await discover();
@@ -52,9 +52,10 @@ async function signIn(domain) {
     sessionStorage.setItem(PENDING, JSON.stringify(pending));
     const url = new URL(as.authorization_endpoint);
     url.search = new URLSearchParams({ client_id: CLIENT, redirect_uri: REDIRECT, response_type: 'code',
-      scope: 'openid profile email bifurcate.read', state: pending.state, nonce: pending.nonce, bz_domain: domain,
+      scope: 'openid profile email bifurcate.read', state: pending.state, nonce: pending.nonce,
+      ...(silent ? { prompt: 'none' } : { bz_domain: domain }),
       code_challenge: await oauth.calculatePKCECodeChallenge(pending.verifier), code_challenge_method: 'S256' });
-    location.assign(url);
+    if (silent) location.replace(url); else location.assign(url);
   } catch (reason) { console.warn('Sign-in:', reason.name); busy = ''; error = t.e_failed; render(); }
 }
 
@@ -68,12 +69,12 @@ async function finish(answer) {
   const { sub, name, email, idp_iss } = oauth.getValidatedIdTokenClaims(tokens);
   session = { token: tokens.access_token, hint: tokens.id_token, sub, name, email, provider: idp_iss,
     until: Date.now() + (tokens.expires_in || 3600) * 1000 };
-  sessionStorage.setItem(SESSION, JSON.stringify(session));
+  sessionStorage.setItem(SIGNED_IN, '1');
 }
 
 function drop(message = '') {
   session = apps = usage = null; error = message;
-  take(SESSION);
+  take(SIGNED_IN);
   render();
 }
 
@@ -224,17 +225,18 @@ window.addEventListener('hashchange', () => { error = ''; render(); scrollTo(0, 
 window.addEventListener('pageshow', event => { if (event.persisted) { busy = ''; render(); } });
 
 theme();
-const answer = take(ANSWER);
-if (session?.until <= Date.now()) drop(t.e_expired);
+const answer = take(ANSWER), remembered = take(SIGNED_IN);
 if (answer) {
   busy = t.busy; render();
   try { await finish(answer); } catch (reason) {
     console.warn('Sign-in refused:', reason.code || reason.name);
-    error = reason.error === 'access_denied' ? t.e_denied : t.e_failed;
+    error = reason.error === 'access_denied' ? t.e_denied
+      : ['login_required', 'interaction_required', 'consent_required'].includes(reason.error) ? t.e_expired : t.e_failed;
   }
   busy = '';
 }
 render();
+if (!answer && remembered) signIn(null, true);
 if (session) setTimeout(() => drop(t.e_expired), session.until - Date.now());
 load();
 receipts().catch(() => {});

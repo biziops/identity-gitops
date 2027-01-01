@@ -263,12 +263,15 @@ try{
   assert.doesNotMatch(await page.locator('#apps-list').innerText(),/Closed app/);
   await shot('apps');
   await page.goto('https://bzops.net/zh-CN/#account');
+  // No token is written to the browser's storage.
+  assert.equal(await page.evaluate(()=>JSON.stringify({...sessionStorage,...localStorage}).includes('eyJ')),false);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in')),'1');
   assert.equal(await page.locator('#a-id').textContent(),'user-1');
   assert.equal(await page.locator('#a-email').textContent(),'ada@example.org');
   await shot('account');
   await page.goto('https://bzops.net/zh-CN/');
   await shot('home');
-  // A reload keeps the sign-in of this tab.
+  // A reload signs in again through the issuer's own session, without a page in between.
   await page.reload();
   await page.locator('#hello').filter({hasText:'Ada'}).waitFor();
   // A token that stopped working ends the sign-in instead of showing empty lists.
@@ -288,7 +291,7 @@ try{
   assert.equal(new URL(page.url()).pathname,'/');
   await page.locator('#sign-in').waitFor();
   assert.ok(!(await page.context().cookies('https://bzops.net')).some(c=>c.name==='_session'));
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('bzops.session')),null);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in')),null);
   // An answer nobody asked for is refused, and leaves the address at once.
   await page.goto('https://bzops.net/?code=x&state=y');
   await page.locator('#error:visible').waitFor();
