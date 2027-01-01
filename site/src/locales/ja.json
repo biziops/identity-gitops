@@ -38,6 +38,8 @@
  "provider": "ID プロバイダー",
  "until": "ログインの有効期限",
  "security": "ログイン方法とセキュリティ",
+ "organizations": "組織とメンバー",
+ "billing": "残高と請求",
  "apps_empty": "この組織に有効なアプリはありません。",
  "usage_empty": "この日の利用記録はありません。",
  "period": "期間",

@@ -38,6 +38,8 @@
  "provider": "Nhà cung cấp danh tính",
  "until": "Phiên có hiệu lực đến",
  "security": "Cách đăng nhập và bảo mật",
+ "organizations": "Tổ chức và thành viên",
+ "billing": "Số dư và thanh toán",
  "apps_empty": "Tổ chức này không có ứng dụng nào đang hoạt động.",
  "usage_empty": "Không ghi nhận mức sử dụng nào trong ngày này.",
  "period": "Khoảng thời gian",

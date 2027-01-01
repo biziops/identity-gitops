@@ -38,6 +38,8 @@
  "provider": "Kimlik sağlayıcı",
  "until": "Oturumun geçerlilik sonu",
  "security": "Oturum açma yöntemleri ve güvenlik",
+ "organizations": "Kuruluşlar ve üyeler",
+ "billing": "Bakiye ve faturalandırma",
  "apps_empty": "Bu kuruluşta etkin uygulama yok.",
  "usage_empty": "Bu gün için kayıtlı kullanım yok.",
  "period": "Dönem",

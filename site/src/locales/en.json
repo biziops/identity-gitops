@@ -38,6 +38,8 @@
  "provider": "Identity provider",
  "until": "Signed in until",
  "security": "Sign-in methods and security",
+ "organizations": "Organizations and members",
+ "billing": "Balance and billing",
  "apps_empty": "No active applications in this organization.",
  "usage_empty": "No usage recorded for this day.",
  "period": "Period",

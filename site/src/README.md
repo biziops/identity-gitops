@@ -25,6 +25,9 @@
   [open protocol](https://github.com/biziops/bifurcate/blob/main/docs/protocol/v0.md). `client` may be left
   out if it reads `https://bzops.net/client.json` or registers clients itself.
 - `source` accepts one provider, `federation` several. `*` accepts any provider that the person types.
+- The first provider of a page is the one that “Sign in” in the header opens.
+- `manage` lists pages of the provider itself: `security`, `organizations`, `billing`. They are shown to the
+  people it signed in. Without it, the `account_management_uri` of the provider's discovery document is used.
 - Pages: `home`, `account`, `apps` and `usage`. A page without a rule of its own uses `default`.
 
 An account is the pair of issuer and subject. Signing in with another provider is another account; nothing is

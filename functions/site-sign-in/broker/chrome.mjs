@@ -185,7 +185,7 @@ const front=createServer(tls,async(req,res)=>{
 await new Promise(r=>front.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1:'+front.address().port,'--ignore-certificate-errors-spki-list='+pin]});
 try{
- const page=await browser.newPage();
+ const page=await (await browser.newContext()).newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&!m.text().startsWith('Failed to load resource'))errors.push(m.text().slice(0,200))});
  page.on('console',m=>{if(m.type()==='warning')console.log(m.text().slice(0,200))});
@@ -325,15 +325,19 @@ try{
   await page.locator('[data-source=re8ch]').click();
   await page.waitForURL('https://bzops.net/de/#apps');
   await page.getByText('notes.example').waitFor();
-  // Signing out ends the session at the issuer as well.
-  await page.locator('#account [data-sign-out], .tools [data-sign-out]').first().click();
-  await page.waitForURL('https://bzops.net/session/end*');
-  await shot('sign-out');
-  await page.locator('button').click();
-  await page.waitForURL(u=>u.href.startsWith('https://bzops.net/') && !u.pathname.startsWith('/session'));
-  assert.equal(new URL(page.url()).pathname,'/');
+  // Signing out ends the session at the issuer as well, and the page stays where it is.
+  const signOut=async()=>{
+   const ended=page.waitForResponse(r=>r.url().startsWith('https://bzops.net/session/end/')&&r.request().method()==='POST');
+   await page.locator('.tools [data-sign-out]').click();
+   await page.locator('.tools [data-sign-out]').waitFor({state:'hidden'});
+   await (await ended).finished();
+   await page.waitForTimeout(300);
+   assert.ok(!(await page.context().cookies('https://bzops.net')).some(c=>c.name==='_session'));
+  };
+  await signOut();
+  assert.equal(page.url(),'https://bzops.net/de/#apps');
+  await page.reload();
   await page.locator('#sign-in').waitFor();
-  assert.ok(!(await page.context().cookies('https://bzops.net')).some(c=>c.name==='_session'));
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('bzops.signed-in')),null);
   // An answer nobody asked for is refused, and leaves the address at once.
   await page.goto('https://bzops.net/?code=x&state=y');
@@ -360,7 +364,7 @@ try{
   await page.goto('https://bzops.net/fr/#account');
   // It claims to pass on a RE8CH account, and is not believed.
   assert.equal(await page.locator('#a-provider').textContent(),'register.test');
-  assert.ok(!await page.locator('#a-security').isVisible());
+  assert.equal(await page.locator('[data-manage] a').count(),0);
   await shot('outside');
   await page.goto('https://bzops.net/fr/#apps');
   await page.getByText('Outside app').waitFor();
@@ -394,14 +398,78 @@ try{
   oneSource=false;
   // Typing the address of a source that the page lists is the same as its button.
   await page.goto('https://bzops.net/fr/#home');
-  await page.locator('.tools [data-sign-out]').click();
-  await page.waitForURL('https://bzops.net/session/end*');
-  await page.locator('button').click();
-  await page.locator('#sign-in').waitFor();
+  await signOut();
   await other('AUTH.RE8CH.COM');
   await page.locator('#hello').filter({hasText:'Ada'}).waitFor();
+  // On a phone the menu of the header opens again after it changed the page.
+  const menu=page.locator('re8ch-navigator .re8ch-nav__menu'),tab=name=>page.locator(`re8ch-navigator .re8ch-nav__tabs a[href="#${name}"]`);
+  for(const name of ['deploy','apis']){await menu.click();await tab(name).click();await page.locator(`[data-page=${name}]`).waitFor();assert.ok(!await tab(name).isVisible())}
+  await signOut();
+  // With a mouse the page never leaves: one click on the header, a small window, and the account is there.
+  await page.setViewportSize({width:1360,height:860});
+  await page.goto('https://bzops.net/zh-CN/#connect');
+  await page.evaluate(()=>{window.stayed=true});
+  const account=page.locator('re8ch-navigator .re8ch-nav__actions [data-auth-state]');
+  const [popup]=await Promise.all([page.waitForEvent('popup'),account.click()]);
+  await popup.waitForEvent('close');
+  await page.locator('#a-name').filter({hasText:'Ada'}).waitFor();
+  assert.equal(page.url(),'https://bzops.net/zh-CN/#account');
+  assert.equal(await page.locator('[data-page=account] [data-manage] a').count(),3);
+  await shot('desktop-account');
+  await tab('home').click();
+  await page.locator('#hello').filter({hasText:'Ada'}).waitFor();
+  await shot('desktop-home');
+  for(const name of ['apps','usage','connect','apis','deploy']){await tab(name).click();await page.locator(`[data-page=${name}]`).waitFor()}
+  await page.locator('re8ch-navigator .re8ch-nav__brand').click();
+  await page.locator('#hello').waitFor();
+  // A menu closes with a click beside it, and an address that is not a page changes nothing.
+  const languages=page.locator('re8ch-navigator .re8ch-nav__actions [data-re8ch-menu=language]');
+  await page.locator('re8ch-navigator .re8ch-nav__actions [data-re8ch-menu-button=language]').click();
+  await languages.locator('button').first().waitFor();
+  await page.locator('#title').click();
+  await languages.locator('button').first().waitFor({state:'hidden'});
+  await tab('usage').click();
+  await page.locator('#usage-list').waitFor();
+  await page.evaluate(()=>{location.hash='#demo'});
+  await page.waitForTimeout(200);
+  assert.ok(await page.locator('#usage-list').isVisible());
+  assert.equal(await page.evaluate(()=>window.stayed),true);
+  // Another language keeps the page and the account, without a trip to the provider.
+  const visited=[];page.on('request',q=>{if(q.isNavigationRequest())visited.push(new URL(q.url()).pathname)});
+  await page.locator('re8ch-navigator .re8ch-nav__actions [data-re8ch-menu-button=language]').click();
+  await languages.locator('[data-language-option=de]').click();
+  await page.waitForURL('https://bzops.net/de/#usage');
+  await page.locator('#usage-list td').filter({hasText:'12,5'}).waitFor();
+  assert.deepEqual(visited.filter(path=>path!=='/de/'),[]);
+  // So does a new tab. Signing out in one tab signs the other out.
+  const second=await page.context().newPage();
+  await second.goto('https://bzops.net/fr/');
+  await second.locator('#hello').filter({hasText:'Ada'}).waitFor();
+  await signOut();
+  await second.locator('#sign-in').waitFor();
+  await second.close();
+  // Closing the window cancels. The next click opens it again.
+  await page.context().route('**/oauth/authorize?*',route=>route.fulfill({body:'waiting'}));
+  const [closed]=await Promise.all([page.waitForEvent('popup'),page.locator('[data-source=re8ch]').click()]);
+  await closed.waitForURL('**/oauth/authorize?*');
+  await page.locator('#sources [aria-busy=true]').waitFor();
+  await shot('waiting');
+  await closed.close();
+  await page.locator('#sources [data-source=re8ch][aria-busy=false]').waitFor();
+  await page.context().unroute('**/oauth/authorize?*');
+  const [again]=await Promise.all([page.waitForEvent('popup'),page.locator('[data-source=re8ch]').click()]);
+  await again.waitForEvent('close');
+  await page.locator('#usage-list td').filter({hasText:'12,5'}).waitFor();
+  // Another provider uses the same window.
+  await signOut();
+  const [outsideWindow]=await Promise.all([page.waitForEvent('popup'),other('register.test')]);
+  await outsideWindow.waitForEvent('close');
+  await page.locator('.tools [data-sign-out]').waitFor();
+  assert.equal(page.url(),'https://bzops.net/de/#usage');
+  await page.locator('.tools [data-sign-out]').click();
+  await page.locator('#sign-in').waitFor();
   assert.deepEqual(cdn,[]);
-  console.log('PASS bzops.net hub login, lists, language, expiry, sign-out');
+  console.log('PASS bzops.net hub login, lists, language, expiry, sign-out, clicks, window');
  }
  {
   // srn.observer: no provider is preselected, and its token reads the person's organizations only.

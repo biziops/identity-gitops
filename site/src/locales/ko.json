@@ -38,6 +38,8 @@
  "provider": "ID 공급자",
  "until": "로그인 만료 시각",
  "security": "로그인 방법 및 보안",
+ "organizations": "조직 및 구성원",
+ "billing": "잔액 및 청구",
  "apps_empty": "이 조직에 활성화된 앱이 없습니다.",
  "usage_empty": "이 날짜에 기록된 사용량이 없습니다.",
  "period": "기간",

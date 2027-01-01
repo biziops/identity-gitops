@@ -38,6 +38,8 @@
  "provider": "Identity provider",
  "until": "Naka-sign in hanggang",
  "security": "Mga paraan ng pag-sign in at seguridad",
+ "organizations": "Mga organisasyon at miyembro",
+ "billing": "Balanse at pagsingil",
  "apps_empty": "Walang aktibong aplikasyon sa organisasyong ito.",
  "usage_empty": "Walang naitalang paggamit sa araw na ito.",
  "period": "Panahon",

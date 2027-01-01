@@ -38,6 +38,8 @@
  "provider": "Provedor de identidade",
  "until": "Sessão válida até",
  "security": "Métodos de login e segurança",
+ "organizations": "Organizações e membros",
+ "billing": "Saldo e cobrança",
  "apps_empty": "Nenhum aplicativo ativo nesta organização.",
  "usage_empty": "Nenhum uso registrado nesse dia.",
  "period": "Período",

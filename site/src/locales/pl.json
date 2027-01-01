@@ -38,6 +38,8 @@
  "provider": "Dostawca tożsamości",
  "until": "Zalogowano do",
  "security": "Metody logowania i bezpieczeństwo",
+ "organizations": "Organizacje i członkowie",
+ "billing": "Saldo i rozliczenia",
  "apps_empty": "Brak aktywnych aplikacji w tej organizacji.",
  "usage_empty": "Brak zapisanego zużycia z tego dnia.",
  "period": "Okres",
