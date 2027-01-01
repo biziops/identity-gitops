@@ -581,7 +581,7 @@ class Executor:
                 or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", PREFLIGHT_RELEASE)):
             raise Rejected("preflight requires the accepted supplier baseline and publisher")
         with tempfile.TemporaryDirectory(prefix="preflight-baseline-") as directory:
-            self.command(["flux", "pull", "artifact", previous["bundleReference"] + "@" + previous["appliedDigest"],
+            self.command(["gitops", "artifact", "pull", previous["bundleReference"] + "@" + previous["appliedDigest"],
                           "--output", directory], timeout=300)
             baseline = Path(directory) / "release.bundle"
             if digest(baseline.read_bytes()) != previous["payloadDigest"]:
@@ -602,7 +602,7 @@ class Executor:
                 or previous["bundleReference"] != artifact_reference("biziops/identity-gitops", operation["releaseId"])):
             raise Rejected("registry update requires a matching accepted payments release")
         with tempfile.TemporaryDirectory(prefix="registry-baseline-") as directory:
-            self.command(["flux", "pull", "artifact", previous["bundleReference"] + "@" + previous["appliedDigest"],
+            self.command(["gitops", "artifact", "pull", previous["bundleReference"] + "@" + previous["appliedDigest"],
                           "--output", directory], timeout=300)
             baseline = Path(directory) / "release.bundle"
             if digest(baseline.read_bytes()) != previous["payloadDigest"]:
@@ -619,7 +619,7 @@ class Executor:
         if not rollback_path.exists():
             with tempfile.TemporaryDirectory(prefix="re8ch-rollback-") as temporary:
                 self.command([
-                    "flux", "pull", "artifact",
+                    "gitops", "artifact", "pull",
                     previous["bundleReference"] + "@" + rollback_digest,
                     "--output", temporary,
                 ], timeout=300)
