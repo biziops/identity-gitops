@@ -12,6 +12,8 @@
     { "pattern": "bzops.net/interaction/*", "zone_name": "bzops.net" },
     { "pattern": "bzops.net/login/auth.re8ch.com*", "zone_name": "bzops.net" },
     { "pattern": "bzops.net/identity/rpc/*", "zone_name": "bzops.net" },
-    { "pattern": "bzops.net/auth/*", "zone_name": "bzops.net" }
+    { "pattern": "bzops.net/auth/*", "zone_name": "bzops.net" },
+    // The sign-out page that the discovery document names.
+    { "pattern": "bzops.net/session/*", "zone_name": "bzops.net" }
   ]
 }
