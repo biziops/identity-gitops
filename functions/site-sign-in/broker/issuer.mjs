@@ -37,6 +37,17 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     // The name and email are for display, and only as RE8CH last gave them.
     claims:{openid:['sub','idp_iss'],profile:['name'],email:['email','email_verified']},conformIdTokenClaims:false,
     async findAccount(_ctx,sub){return {accountId:sub,claims:async()=>({...await profiles.find(sub),sub,idp_iss:sites.sources.re8ch.issuer})}},
+    // Our own sites need no consent page. Strata still takes that step, because it stores a storage authorization there.
+    async loadExistingGrant(ctx){
+      const {client,session,result}=ctx.oidc;
+      const grantId=result?.consent?.grantId || session.grantIdFor(client.clientId);
+      const found=grantId && await oidc.Grant.find(grantId);
+      if(found || client.clientId!==clients['pilrs.org'])return found || undefined;
+      const grant=new oidc.Grant({accountId:session.accountId,clientId:client.clientId});
+      grant.addOIDCScope('openid profile email');
+      await grant.save();
+      return grant;
+    },
     // Ask RE8CH again after an hour: an account closed there must not keep signing in here.
     ttl:{Session:3600,Interaction:600,Grant:12*3600,AccessToken:3600,IdToken:600,AuthorizationCode:60},
   });
@@ -97,7 +108,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
           if(!choice)return;
           const q=new URLSearchParams({source:choice.source,return_to:back});
           if(choice.pinned)q.set('pinned','1');
-          res.writeHead(303,{location:'/auth/start?'+q,'Cache-Control':'no-store'}).end();return;
+          return await send(await call(origin+'/auth/start?'+q));
         }
         const r=await call(origin+'/auth/session');
         if (!r.ok) throw Error('upstream unavailable');
