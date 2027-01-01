@@ -48,6 +48,10 @@ globalThis.fetch=async (url,options)=>{
    assert.equal(options.headers.Authorization,'Bearer upstream-only');
    return Response.json([{role:'member',tenant_ref:'org-1',is_active:true}]);
  }
+ if(url===upstream.ledger+'my_tenant_runtime_memberships'){
+   assert.equal(options.headers.Authorization,'Bearer upstream-only');
+   return Response.json([{tenant_ref:'org-1',role:'member'}]);
+ }
  if(url===upstream.ledger+'my_oauth_applications'){
    assert.equal(options.headers.Authorization,'Bearer upstream-only');
    return Response.json([{application_id:'app-1',name:'Notes',client_uri:'https://notes.example',lifecycle:'active',redirect_uris:['https://notes.example/cb']},
@@ -111,6 +115,7 @@ const front=createServer(tls,async(req,res)=>{
    const type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html; charset=utf-8';
    res.writeHead(200,{'content-type':type}).end(readFileSync(process.env.BIFURC_DOCS+file));return;
   }
+  if(u.host==='srn.observer'){res.writeHead(200,{'content-type':'text/html'}).end('<title>Siren</title>');return}
   if(!['pilrs.org','stsil.com'].includes(u.host)){res.writeHead(204).end();return}
   if(path.startsWith('/auth/')||path==='/api/space/probe'){
    const r=await (products.get(u.host)??worker).fetch(new Request(u.href,{headers:req.headers,method:req.method}),env);
@@ -231,6 +236,44 @@ try{
   await pool.query("delete from oidc_objects where kind='DelegatedSession'");
   assert.equal((await local(path,{headers})).status,403);
   console.log('PASS bifurc.org read limits and renewal');
+ }
+ {
+  // srn.observer: no provider is preselected, and its token reads the person's organizations only.
+  await page.context().clearCookies();
+  const verifier=randomBytes(32).toString('base64url'),redirect_uri='https://srn.observer/auth/callback/biziops';
+  const authorize='https://bzops.net/oauth/authorize?'+new URLSearchParams({client_id:'siren-web',response_type:'code',
+   scope:'openid profile email',state:'s',redirect_uri,code_challenge_method:'S256',
+   code_challenge:createHash('sha256').update(verifier).digest('base64url')});
+  const signInToken=async()=>{
+   await page.waitForURL(redirect_uri+'?*');
+   const r=await local('https://bzops.net/oauth/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({client_id:'siren-web',grant_type:'authorization_code',code:new URL(page.url()).searchParams.get('code'),code_verifier:verifier,redirect_uri}).toString()});
+   assert.equal(r.status,200);
+   return {authorization:'Bearer '+(await r.json()).access_token};
+  };
+  await page.goto(authorize);
+  await page.waitForURL('https://bzops.net/interaction/*');
+  assert.equal(await page.locator('input:checked').count(),0);
+  assert.doesNotMatch(await page.locator('form').innerText(),/Preferred/);
+  await page.locator('button').click();
+  assert.equal(new URL(page.url()).hostname,'bzops.net');
+  await page.locator('input[value=auto]').check();
+  await page.locator('button').click();
+  const headers=await signInToken();
+  const me=await (await local('https://bzops.net/oauth/userinfo',{headers})).json();
+  assert.deepEqual([me.sub,me.idp_iss,me.name,me.email,me.email_verified],['user-1',source,'Ada','ada@example.org',true]);
+  const rpc=(name,h=headers)=>local('https://bzops.net/identity/rpc/'+name,{method:'POST',headers:h,body:'{}'});
+  assert.deepEqual(await (await rpc('my_tenant_runtime_memberships')).json(),[{tenant_ref:'org-1',role:'member'}]);
+  for(const name of ['my_tenant_runtime_contexts','billing_wallets','my_oauth_applications'])assert.equal((await rpc(name)).status,403);
+  assert.equal((await rpc('my_tenant_runtime_memberships',{authorization:'Bearer none'})).status,403);
+  assert.equal((await local('https://bzops.net/oauth/bifurcate/usage',{headers})).status,403);
+  // The RE8CH authorization ended while the sign-in lives on: the next sign-in renews it.
+  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  await page.context().clearCookies({name:'__Host-access'});
+  assert.equal((await rpc('my_tenant_runtime_memberships')).status,403);
+  await page.goto(authorize);
+  assert.equal((await rpc('my_tenant_runtime_memberships',await signInToken())).status,200);
+  console.log('PASS srn.observer login, organizations, limits and renewal');
  }
  for(const [client_id,origin,allowed] of [['bifurc-web','https://bifurc.org','https://bifurc.org'],['bifurc-web','https://evil.test',null],['pilrs-web','https://bifurc.org',null]]){
   const r=await local('https://bzops.net/oauth/token',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded'},
