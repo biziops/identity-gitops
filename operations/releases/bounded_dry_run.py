@@ -26,6 +26,11 @@ def main() -> None:
     allowed_force = set(authorization.get("forceConflictObjects", []))
 
     objects = [doc for doc in yaml.safe_load_all(args.rendered.read_text()) if doc]
+    if os.environ.get("BILLING_STRATEGY_ONLY") == "true":
+        import json
+        from billing_strategy import Executor, run
+        print(json.dumps(run(Executor(), contract, objects)))
+        return
     hive = os.environ.get("HIVE_ONLY") == "true"
     if hive or os.environ.get("PEER_RENEWAL_ONLY") == "true":
         from peer_renewal import select
