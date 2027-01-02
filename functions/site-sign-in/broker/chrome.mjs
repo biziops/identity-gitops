@@ -290,12 +290,31 @@ try{
   console.log('PASS bifurc.org read limits and renewal');
  }
  if(process.env.BZOPS_SITE){
+  // Two sign-ins at once: the first waits at the choice while the second one finishes.
+  const pair=await browser.newContext(),[slow,fast]=[await pair.newPage(),await pair.newPage()];
+  const ask=(client,back,more='')=>'https://bzops.net/oauth/authorize?response_type=code&client_id='+client+'&redirect_uri='+encodeURIComponent(back)
+   +'&scope=openid&state=s&nonce=n&code_challenge='+'a'.repeat(43)+'&code_challenge_method=S256'+more;
+  await slow.goto(ask('siren-web','https://srn.observer/auth/callback/biziops'));
+  await fast.goto(ask('bzops-web','https://bzops.net/','&bz_domain=auth.re8ch.com'));
+  await fast.waitForURL(u=>u.host==='bzops.net'&&u.pathname==='/');
+  await slow.locator('input[value=auto]').check();
+  await slow.locator('button').click();
+  await slow.waitForURL(u=>u.host==='srn.observer'&&u.searchParams.has('code'));
+  await pair.close();
+  console.log('PASS two sign-ins at once');
   // The account hub signs in on its own issuer and comes back to the language it started in.
   const shot=async name=>{if(process.env.BZ_SCREEN){await page.waitForTimeout(700);await page.screenshot({path:process.env.BZ_SCREEN+'/hub-'+name+'.png',fullPage:true})}};
   await page.context().clearCookies();
   await page.goto('https://bzops.net/zh-CN/#usage');
+  let steps=[];
+  const count=q=>{const u=new URL(q.url());if(q.isNavigationRequest()&&u.host==='bzops.net'&&u.pathname.length>1&&!u.pathname.startsWith('/zh-CN/'))steps.push(u.pathname)};
+  page.on('request',count);
   await page.locator('[data-source=re8ch]').click();
   await page.waitForURL('https://bzops.net/zh-CN/#usage');
+  // Every redirect costs a distant person half a second: one step out to RE8CH and one back.
+  assert.deepEqual(steps,['/oauth/authorize','/auth/callback/re8ch']);
+  page.off('request',count);
+  assert.ok(!(await page.context().cookies('https://bzops.net')).some(c=>c.name==='__Host-flow'));
   await page.locator('#usage-list td').filter({hasText:'12.5'}).waitFor();
   assert.match(await page.locator('#usage-list').innerText(),/Notes/);
   assert.doesNotMatch(await page.locator('main').innerText(),/900|912/);
@@ -316,8 +335,10 @@ try{
   await page.goto('https://bzops.net/zh-CN/');
   await shot('home');
   // A reload signs in again through the issuer's own session, without a page in between.
+  const renewed=['applications','usage'].map(list=>page.waitForResponse(r=>r.url().endsWith('/oauth/bifurcate/'+list)));
   await page.reload();
   await page.locator('#hello').filter({hasText:'Ada'}).waitFor();
+  await Promise.all(renewed);
   // A token that stopped working ends the sign-in instead of showing empty lists.
   await pool.query("delete from oidc_objects where kind='DelegatedSession'");
   await page.goto('https://bzops.net/de/#apps');

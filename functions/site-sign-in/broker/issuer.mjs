@@ -4,6 +4,7 @@ import {chooseUpstream,signOutPage} from './choice.mjs';
 import Provider from 'oidc-provider';
 import clients from './clients.json' with {type:'json'};
 import { signIn, delegatedAccess } from '../worker.mjs';
+import {follow} from './follow.mjs';
 import {applications,usage,readScope,readPaths} from './reads.mjs';
 
 // As long as a grant, so that every token issued for a sign-in finds it.
@@ -112,7 +113,7 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
       res.writeHead(200,headers).end(JSON.stringify(body));
     }catch{res.writeHead(502,headers).end()}
   }
-  return async (req,res)=>{
+  return follow(async (req,res)=>{
     try {
       if (req.headers.host!==host) {res.writeHead(400).end();return}
       const url=new URL(req.url,origin);
@@ -191,5 +192,5 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
         throw Error('no matching storage authorization');
       return await oidc.interactionFinished(req,res,{consent:{grantId}},{mergeWithLastSubmission:true});
     }catch{if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});res.end()}
-  };
+  },origin);
 }
