@@ -176,7 +176,8 @@
     }
   </style>
   <header>
-    <a href="/" style="color:inherit">登录与个人中心</a> <strong>BiziOps / UserHub</strong><span>Re8ch · 平台管理</span>
+    <a href="/" style="color: inherit">登录与个人中心</a>
+    <strong>BiziOps / UserHub</strong><span>Re8ch · 平台管理</span>
     <button id="refresh" style="color: #142538">刷新</button>
   </header>
   <main>
@@ -303,7 +304,9 @@
         return null;
       }
     }
-    async function request(path, session, method = "GET", body) {
+    const usageEndpoint =
+      "https://tools.service.re8ch.com/tenant-native/billing/usage";
+    async function request(path, session, method = "GET", body, tenant) {
       const url = new URL(path, location.origin);
       const identity =
         url.origin === "https://auth.re8ch.com" &&
@@ -315,9 +318,13 @@
           url.pathname,
         ) &&
         !url.search;
+      const usage =
+        url.origin + url.pathname === usageEndpoint &&
+        typeof tenant === "string" &&
+        orgRef.test(tenant);
       const commerce = url.href === "https://api.re8ch.com/commerce/v1/orders";
       if (
-        (!identity && !commerce && !inventory && !ledger) ||
+        (!identity && !commerce && !inventory && !ledger && !usage) ||
         currentSession()?.access_token !== session.access_token
       )
         throw Error();
@@ -331,6 +338,7 @@
         referrerPolicy: "no-referrer",
         signal: AbortSignal.timeout(12000),
         headers: {
+          ...(usage ? { "X-RE8CH-Tenant": tenant } : {}),
           Accept: "application/json",
           Authorization: "Bearer " + session.access_token,
           ...(body ? { "Content-Type": "application/json" } : {}),
@@ -663,6 +671,64 @@
         const dd = el("dd", "");
         dd.textContent = v ?? "未返回";
         dl.append(el("dt", k), dd);
+      }
+      if (row[1] === "组织") {
+        const output = el("section", "");
+        output.setAttribute("aria-live", "polite");
+        const inspect = button("查看近 7 天工作负载用量", async () => {
+          inspect.disabled = true;
+          output.textContent = "正在读取用量…";
+          try {
+            const session = currentSession();
+            const url = new URL(usageEndpoint);
+            const end = Date.now();
+            url.searchParams.set(
+              "from",
+              new Date(end - 7 * 86400000).toISOString(),
+            );
+            url.searchParams.set("to", new Date(end).toISOString());
+            const response = await request(
+              url,
+              session,
+              "GET",
+              undefined,
+              row[0],
+            );
+            if (response.status === 403) {
+              output.textContent = "无权查看该组织的用量";
+              return;
+            }
+            if (!response.ok) throw Error();
+            const data = await response.json();
+            if (
+              currentSession()?.access_token !== session.access_token ||
+              data.tenantRef !== row[0] ||
+              data.pricingApplied !== false ||
+              !Array.isArray(data.items)
+            )
+              throw Error();
+            const list = el("ul", "");
+            for (const item of data.items) {
+              const fields = [
+                item.resourceRef,
+                item.meter,
+                item.quantity,
+                item.unit,
+              ].map(scalar);
+              if (fields.includes(null)) throw Error();
+              list.append(el("li", fields.join(" · ")));
+            }
+            output.replaceChildren(
+              el("p", data.items.length + " 个计量项 · 尚未计价或扣费"),
+              list,
+            );
+          } catch {
+            output.textContent = "用量不可用或租户与计价信息无法确认";
+          } finally {
+            inspect.disabled = false;
+          }
+        });
+        d.append(inspect, output);
       }
       if (row[1] === "钱包") {
         const result = el("p", "尚未对账");
