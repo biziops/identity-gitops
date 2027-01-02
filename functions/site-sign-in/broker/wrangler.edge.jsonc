@@ -1,0 +1,13 @@
+{
+  // Not deployed by CI. Routes move here from functions/bzops-edge only after operations/biziops-issuer/README.md.
+  "name": "bzops-issuer",
+  "main": "edge.mjs",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "ISSUER_LOCATION": "weur", "UPSTREAM_CLIENT_ID": "6871db9f-fcf7-49a3-9772-a85ec962367c" },
+  // Secrets: AUTH_COOKIE_KEY, SIGNING_JWKS, COOKIE_KEYS.
+  "durable_objects": { "bindings": [{ "name": "ISSUER", "class_name": "Issuer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Issuer"] }],
+  "routes": []
+}
