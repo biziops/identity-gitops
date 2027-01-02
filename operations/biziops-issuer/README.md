@@ -135,5 +135,11 @@ PublicEdge registers them. The gateway checks the issuer's certificate against
 `isrg-root-x1.pem`, the public Let's Encrypt root. Replace that file if the certificate
 stops chaining to it.
 
+The Worker keeps the discovery document and the public keys (`/oauth/jwks`) for 5 minutes, and
+up to 1 hour while the issuer does not answer. Browsers keep them for 5 minutes. Nothing else is
+kept. To change the signing key, publish the new public key beside the old one, wait over an hour,
+then sign with the new key, and remove the old one once its last token has ended. To check the
+issuer itself, ask the origin host: an answer from bzops.net may be a copy.
+
 To go back, delete the routes of `bzops-edge`. The issuer paths then return the
 GitHub Pages 404 again.
