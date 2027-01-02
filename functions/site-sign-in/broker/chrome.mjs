@@ -20,9 +20,15 @@ const env={AUTH_COOKIE_KEY:randomBytes(32).toString('base64url')};
 const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const jwk={...privateKey.export({format:'jwk'}),kid:'local',use:'sig',alg:'RS256'};
 upstream.sites['bzops.net'].clients.re8ch='local-upstream';
-const pool=new Pool();
-await pool.query(readFileSync(new URL('store.sql',import.meta.url),'utf8'));
-const app=issuer({adapter:postgresAdapter(pool),sites:upstream,env,jwks:{keys:[jwk]},keys:[randomBytes(32).toString('hex')],test:true});
+// EDGE=1 runs the issuer in the Workers runtime, as edge.mjs does, instead of Node with PostgreSQL.
+const cookieKeys=[randomBytes(32).toString('hex')];
+const edge=process.env.EDGE&&await (await import('./drill-runtime.mjs')).start({AUTH_COOKIE_KEY:env.AUTH_COOKIE_KEY,
+ UPSTREAM_CLIENT_ID:'local-upstream',SIGNING_JWKS:JSON.stringify({keys:[jwk]}),COOKIE_KEYS:JSON.stringify(cookieKeys)},
+ (url,options)=>globalThis.fetch(url,options));
+const pool=edge?null:new Pool();
+if(pool)await pool.query(readFileSync(new URL('store.sql',import.meta.url),'utf8'));
+const forgetDelegations=()=>edge?edge.forget('DelegatedSession'):pool.query("delete from oidc_objects where kind='DelegatedSession'");
+const app=edge?edge.handle:issuer({adapter:postgresAdapter(pool),sites:upstream,env,jwks:{keys:[jwk]},keys:cookieKeys,test:true});
 const server=createServer({cert:readFileSync(process.env.TEST_CERT),key:readFileSync(process.env.TEST_KEY)},app);
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 function local(url,opts={}) {
@@ -272,7 +278,7 @@ try{
   assert.doesNotMatch(await page.locator('main').innerText(),/Closed app|900|912/);
   console.log('PASS bifurc.org login, applications, usage');
   // The saved authorization ended while the sign-in lives on: ask RE8CH again instead of showing nothing.
-  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  await forgetDelegations();
   await page.context().clearCookies({name:'__Host-access'});
   await page.goto('https://bifurc.org/app/');
   const sent=page.waitForRequest(r=>r.url().endsWith('/oauth/bifurcate/applications') && r.method()==='GET');
@@ -285,7 +291,7 @@ try{
   assert.equal((await local(path)).status,403);
   assert.equal((await local(path,{method:'POST',headers})).status,405);
   assert.equal((await local('https://bzops.net/identity/rpc/billing_wallets',{method:'POST',headers,body:'{}'})).status,403);
-  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  await forgetDelegations();
   assert.equal((await local(path,{headers})).status,403);
   console.log('PASS bifurc.org read limits and renewal');
  }
@@ -340,7 +346,7 @@ try{
   await page.locator('#hello').filter({hasText:'Ada'}).waitFor();
   await Promise.all(renewed);
   // A token that stopped working ends the sign-in instead of showing empty lists.
-  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  await forgetDelegations();
   await page.goto('https://bzops.net/de/#apps');
   await page.locator('#error:visible').waitFor();
   await page.locator('#sign-in').waitFor();
@@ -538,7 +544,7 @@ try{
   assert.equal((await rpc('my_tenant_runtime_memberships',{authorization:'Bearer none'})).status,403);
   assert.equal((await local('https://bzops.net/oauth/bifurcate/usage',{headers})).status,403);
   // The RE8CH authorization ended while the sign-in lives on: the next sign-in renews it.
-  await pool.query("delete from oidc_objects where kind='DelegatedSession'");
+  await forgetDelegations();
   await page.context().clearCookies({name:'__Host-access'});
   assert.equal((await rpc('my_tenant_runtime_memberships')).status,403);
   await page.goto(authorize);
@@ -559,4 +565,4 @@ try{
  assert.equal(explicit.status,302);
  assert.equal(new URL(explicit.headers.get('location'),'https://bzops.net').searchParams.get('bz_domain'),'auth.re8ch.com');
  assert.deepEqual(errors,[]);
-}finally{await browser.close();server.close();front.close();await pool.end()}
+}finally{await browser.close();server.close();front.close();await (edge??pool).end()}

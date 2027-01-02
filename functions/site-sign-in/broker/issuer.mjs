@@ -25,7 +25,7 @@ const readers=[clients['bzops.net'],clients['bifurc.org'],clients['srn.observer'
 // These show the person their own applications and usage. bzops.net reads from its own origin.
 const hubs=[clients['bzops.net'],clients['bifurc.org']];
 
-export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adapter, primarySubject, test=false}) {
+export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adapter, primarySubject, proxy=false, test=false}) {
   const host=new URL(origin).host;
   if (origin!=='https://bzops.net' && !test) throw Error('unexpected issuer');
   if (!test && (!adapter || !jwks?.keys?.length || !keys?.length)) throw Error('persistent provider configuration required');
@@ -74,6 +74,8 @@ export function issuer({origin='https://bzops.net', sites, env, jwks, keys, adap
     // Ask RE8CH again after an hour: an account closed there must not keep signing in here.
     ttl:{Session:3600,Interaction:600,Grant:12*3600,AccessToken:3600,IdToken:600,AuthorizationCode:60},
   });
+  // Behind the edge Worker, which names the protocol itself and lets nobody else do so.
+  oidc.proxy=proxy;
   const handle=oidc.callback();
   async function saveDelegation(headers,grantId,sub,user){
     const access=await delegatedAccess(sites,env,host,headers);
