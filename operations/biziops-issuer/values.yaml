@@ -1,5 +1,5 @@
 enabled: false
-image: "ghcr.io/biziops/bzops-issuer@sha256:26b3401e1665aefa497c2e135be2eb073bdced651683c0c770bdc4c281e989c4"
+image: "ghcr.io/biziops/bzops-issuer@sha256:7ce39a16e6d4930a85768049c58ada559dbb727bcfda8d56ea0fa585bb8e9150"
 runtimeSecret: bzops-runtime
 signingSecret: bzops-signing
 tlsSecret: bzops-tls
